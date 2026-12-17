@@ -127,11 +127,12 @@ jobs:
           import os, re
           path = Path('app/build.gradle')
           source = path.read_text()
-          version = int(os.environ['GITHUB_RUN_NUMBER']) + 10000
+          version = 20000 + int(os.environ['GITHUB_RUN_NUMBER'])
+          assert version > 10107, 'V47 APK must be newer than the verified legacy V46 APK versionCode 10107'
           source, count = re.subn(r'versionCode\s+\d+', f'versionCode {version}', source, count=1)
           assert count == 1, 'Expected one Android versionCode declaration'
           path.write_text(source)
-          print('Android versionCode:', version)
+          print('V47 Android versionCode (must exceed legacy V46 10107):', version)
           PY
       - name: Build signed release APK and AAB
         working-directory: android-app/android
