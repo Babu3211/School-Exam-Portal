@@ -35,7 +35,14 @@ try{
  stage='read back first Teacher save';
  const ledger=p(teacherDb,'spark_reviewed_class_saves',id);
  let stored=(await api.getDocFromServer(ledger)).data();
- assert.equal(stored.draft.format,'smss-v47-teacher-class-draft-v1');assert.equal(stored.draft.entries[0].values.th,30);
+ assert.equal(stored.draft.format,'smss-v47-teacher-class-draft-v1');assert.equal(stored.draft.entries.a.values.th,30);
+ stage='forged or incomplete roster IDs are rejected by Firestore Rules';
+ const forged={...stored,saveRevision:2,savedAt:api.serverTimestamp(),draft:{...stored.draft,revision:2,updatedAt:api.serverTimestamp(),entries:{...stored.draft.entries,intruder:stored.draft.entries.a}}};
+ delete forged.draft.entries.a;
+ await assertFails(api.updateDoc(ledger,forged));
+ const incomplete={...stored,saveRevision:2,savedAt:api.serverTimestamp(),draft:{...stored.draft,revision:2,updatedAt:api.serverTimestamp(),entries:{a:stored.draft.entries.a}}};
+ await assertFails(api.updateDoc(ledger,incomplete));
+ assert.equal((await api.getDocFromServer(ledger)).data().saveRevision,1);
  await env.withSecurityRulesDisabled(async c=>assert.equal((await api.getDoc(p(c.firestore(),'teacher_mark_drafts','teacherA','class_drafts',id))).exists(),false));
  stage='shared reads and unauthorized access';
  for(const [db,uid,role] of [[adminDb,'admin','school_admin'],[viewerDb,'viewer','viewer'],[teacherDb,'teacherA','teacher']]){
@@ -74,5 +81,5 @@ try{
  stage='school write freeze';
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
  await assert.rejects(save(3,32));
- console.log('PASS Teacher direct Save/Edit, Admin correction of same ledger record, Admin/Viewer shared read, no private Teacher Draft, stale CAS, assignment revocation, freeze and no public-result write');
+ console.log('PASS exact roster-key enforcement, Teacher direct Save/Edit, Admin correction of same ledger record, Admin/Viewer shared read, no private Teacher Draft, stale CAS, assignment revocation, freeze and no public-result write');
 }catch(error){console.error('FAILED STAGE:',stage,error);throw error}finally{await env.cleanup()}
