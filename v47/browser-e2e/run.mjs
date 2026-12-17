@@ -2161,6 +2161,8 @@ try{
       assert.equal(await review.count(),0);assert.equal(reviewCalls,0);
       await studentView.locator('#students tr').first().getByRole('button',{name:'Delete review',exact:true}).click();
       await review.getByRole('button',{name:'Check related records',exact:true}).click();
+      await page.waitForTimeout(500);
+      console.log('DELETE REVIEW UI DIAGNOSTIC',reviewCalls,await review.locator('[role="status"]').textContent().catch(()=>'<missing status>'));
       await review.getByRole('status').filter({hasText:'मेटाउने प्रस्ताव: 3'}).waitFor({state:'visible'});
       assert.equal(reviewCalls,1);
       assert.match(await review.getByRole('status').textContent(),/वास्तविक स्थायी Delete सक्रिय छैन/);
