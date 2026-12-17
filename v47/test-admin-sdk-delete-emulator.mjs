@@ -141,7 +141,34 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
    assert.equal((await db.doc(root).get()).data().academicWriteFrozen,false);
    const savedBackup=(await db.collection('_v47_delete_backups').doc(executed.backupId).get());
    assert.equal(savedBackup.exists,true);assert.equal(savedBackup.data().format,'smss-v47-encrypted-delete-backup-v1');
-   console.log('PASS new V47 HTTP Delete review/execute API: Admin SDK transaction, encrypted backup, permanent student+mark removal, read-back verification and freeze release; local emulator only');
+   const executeReviewed=async(kind,targetId,phrase)=>{
+    const p=await fetch(base+'/api/v47/delete/review',{method:'POST',headers,body:JSON.stringify({schoolId,kind,targetId})});
+    assert.equal(p.status,200);const review=(await p.json()).result;assert.deepEqual(review.blockers,[]);
+    const done=await fetch(base+'/api/v47/delete/execute',{method:'POST',headers,body:JSON.stringify({schoolId,kind,targetId,reviewFingerprint:review.reviewFingerprint,confirmation:phrase})});
+    assert.equal(done.status,200);const result=await done.json();assert.equal(result.verified,true);return result;
+   };
+   // Subject deletion removes its linked mark row, without touching other subjects.
+   await r('subjects/api_math').create({schoolId,class:'5',name:'API Math',active:true});
+   await r('marks/api_math_sita').create({schoolId,studentId:'sita',class:'5',subjectId:'api_math',theory:10});
+   const subjectDone=await executeReviewed('subject','api_math','DELETE SUBJECT '+schoolId+'/api_math');
+   assert.equal(subjectDone.kind,'subject');assert.equal((await r('subjects/api_math').get()).exists,false);assert.equal((await r('marks/api_math_sita').get()).exists,false);
+   // Staff departure removes only staff identity, membership and current duty.
+   // Teacher-authored marks and attendance remain byte-for-byte unchanged.
+   await r('members/'+teacherUid).create({uid:teacherUid,role:'teacher',active:true});
+   await r('staff/staff_api').create({schoolId,nameEnglish:'Former API Teacher',authUid:teacherUid});
+   const apiDuty='teacher_assignments/'+[schoolId,teacherUid,'5','math'].join(':');
+   await r(apiDuty).create({schoolId,uid:teacherUid,classId:'5',subjectId:'math',active:true});
+   const authoredMark={schoolId,studentId:'sita',class:'5',subjectId:'math',theory:35,createdBy:teacherUid};
+   const authoredAttendance={schoolId,studentId:'sita',class:'5',date:'2083-01-01',present:true,createdBy:teacherUid};
+   await r('marks/teacher_authored_api').create(authoredMark);
+   await r('attendance/teacher_authored_api').create(authoredAttendance);
+   const staffDone=await executeReviewed('staff','staff_api','DELETE STAFF '+schoolId+'/staff_api');
+   assert.equal(staffDone.kind,'staff');
+   for(const path of ['staff/staff_api','members/'+teacherUid,apiDuty])assert.equal((await r(path).get()).exists,false);
+   assert.deepEqual((await r('marks/teacher_authored_api').get()).data(),authoredMark);
+   assert.deepEqual((await r('attendance/teacher_authored_api').get()).data(),authoredAttendance);
+   assert.equal((await db.doc(root).get()).data().academicWriteFrozen,false);
+   console.log('PASS new V47 HTTP Delete API for Student, Subject and Staff: encrypted backups, exact scoped cascade, teacher-authored marks/attendance preserved, read-back verification and school freeze release; local emulator only');
   }finally{apiServer.close();await once(apiServer,'close')}
   console.log('PASS actual Admin SDK Class 3 Science exact subject deletion, stale review rejection, dependent marks backup and restore, and same-name other school/class protection');
   console.log('PASS real Admin SDK nested inventory, stale/cancel/unknown/freeze rejection, permanent Ram removal, linked teacher departure and preserved student evidence; local only');
