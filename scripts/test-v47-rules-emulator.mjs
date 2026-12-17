@@ -321,18 +321,7 @@ try{
   assert.equal(saved.data().present,true,'10-row Excel transaction must update every existing attendance row');
  }
  console.log('PASS actual Firestore Emulator: 10-row Attendance Excel import across two 5-row compare-and-swap transactions under canonical Rules; all rows updated without access-budget denial');
- // The trusted Delete API freezes every school-scoped browser write while
- // its Admin SDK transaction runs; normal reads remain available.
- await env.withSecurityRulesDisabled(async ctx=>{
-  await ctx.firestore().doc('schools/300160001').update({academicWriteFrozen:true,deleteOperationLock:{id:'fixture-lock'}});
- });
- await assertSucceeds(admin.doc('schools/300160001/students/s1').get());
- await assertFails(admin.doc('schools/300160001/students/s1').update({name:'Must stay frozen'}));
- await assertFails(admin.doc('schools/300160001/attendance/2026-11-16_s1').update({present:false}));
- await assertFails(superDb.doc('schools/300160001/members/teacherB').update({active:false}));
- await env.withSecurityRulesDisabled(async ctx=>{
-  await ctx.firestore().doc('schools/300160001').update({academicWriteFrozen:false,deleteOperationLock:null});
- });
- await assertSucceeds(admin.doc('schools/300160001/students/s1').update({name:'Freeze released'}));
+ // The active canonical Rules remain unchanged; the separately approved
+ // maintenance candidate is checked by test-delete-write-freeze-rules.mjs.
  console.log('V47 cross-school emulator access tests passed');
 }finally{await env.cleanup();}
