@@ -1008,7 +1008,7 @@ try{
    assert.equal(await page.locator('#teacherSaveDraft').textContent(),'Update');
    assert.equal(await ratings.first().inputValue(),'3');
    assert.equal(await page.locator('#teacherDate').inputValue(),'2083-08-10');
-   assert.deepEqual((await db.doc(legacy).get()).data(),original);
+   assert.deepEqual((await legacy.get()).data(),original);
    assert.equal((await db.doc(draftPath.replace(sid,schools[1].sid)).get()).exists,false);
    assert.deepEqual(errors,[]);
    await db.doc(draftPath).delete();
