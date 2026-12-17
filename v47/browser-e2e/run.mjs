@@ -4134,7 +4134,8 @@ try{
     await t.page.locator('#classId').selectOption('1');await t.page.locator('#draftTerm').selectOption('final');
     await wait(t.page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='english'));
     await t.page.locator('#subjectId').selectOption('english');await t.page.locator('#loadTeacherDraft').click();
-    await wait(t.page,()=>document.querySelectorAll('#teacherDraftRows tr').length===1);
+    await Promise.race([wait(t.page,()=>document.querySelectorAll('#teacherDraftRows tr').length===1),wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.startsWith('Mark Entry खोल्न सकिएन'))]);
+    if(await t.page.locator('#teacherDraftRows tr').count()!==1)throw new Error('NEB Class 12 Teacher Draft load failed: '+await t.page.locator('#teacherDraftStatus').textContent());
     await t.page.locator('#teacherDraftRows input[data-component="count"]').fill('5');
     await t.page.locator('#teacherDraftRows input[data-component="got"]').fill('16');
     await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
