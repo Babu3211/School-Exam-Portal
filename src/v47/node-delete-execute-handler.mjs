@@ -59,7 +59,7 @@ export function createV47NodeDeleteExecuteHandler({auth,firestore,deleteExecutio
    const targetPath=root+'/'+collection[body.kind]+'/'+body.targetId;
    const target=initial.records.find(r=>r.path===targetPath)?.data;
    if(!target)throw Error('Verified target not found');
-   const classId=target.class??target.classId;
+   const classId=target.class??target.classId??target.grade??null;
    const expectedReview=createHash('sha256').update(JSON.stringify([initial.inventoryFingerprint,body.kind,body.targetId,['student','subject'].includes(body.kind)?classId:null])).digest('hex');
    if(expectedReview!==body.reviewFingerprint)throw Error('School data changed; review Delete again');
    const lockMember=firestore.doc(root+'/members/'+initial.actorUid);
