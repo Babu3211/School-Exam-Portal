@@ -1,6 +1,6 @@
 // Read-only local/staging review. No destructive route or write capability.
 import {previewPermanentDelete} from './delete-review-service.mjs';
-export function createV47NodeDeleteReviewHandler({auth,firestore,deleteReviewEnabled=false}){
+export function createV47NodeDeleteReviewHandler({auth,firestore,deleteReviewEnabled=false,deleteExecutionEnabled=false}){
  let running=false;const starts=[];
  return async function handle(req,res){
   const respond=(status,body)=>{
@@ -31,7 +31,7 @@ export function createV47NodeDeleteReviewHandler({auth,firestore,deleteReviewEna
   starts.push(now);running=true;
   const assertCurrent=()=>{if(req.aborted||res.destroyed)throw Error('Review request cancelled')};
   try{
-   const result=await previewPermanentDelete({auth,firestore,idToken:match[1],schoolId:body.schoolId,kind:body.kind,targetId:body.targetId,assertCurrent});
+   const result=await previewPermanentDelete({auth,firestore,idToken:match[1],schoolId:body.schoolId,kind:body.kind,targetId:body.targetId,assertCurrent,deleteExecutionEnabled});
    return respond(200,{result});
   }catch{if(!res.destroyed)return respond(403,{error:'Review unavailable or access denied'});}finally{running=false;}
  };
