@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {Readable} from "node:stream";
 import {createV47NodeStudentWriteHandler} from "../src/v47/node-student-write-handler.mjs";
 const docs=new Map(Object.entries({
- "schools/school_A001":{status:"active"},
+ "schools/school_A001":{id:"school_A001",active:true,status:"active",academicWriteFrozen:false},
  "schools/school_A001/members/user1":{uid:"user1",schoolId:"school_A001",active:true,roles:["school_admin"]}
 }));
 let serial=0;
