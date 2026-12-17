@@ -134,11 +134,13 @@ if(process.env.GITHUB_HEAD_REF==="fix/v47-teacher-ledger-save-gates-20261217"){
   ["v47/diagnostics/test-school-internal-save-opt-in.mjs","8fe027e0398c90132476782dd72c26ea7ead9206"]
  ];
  const scopeWorkflow=".github/workflows/v45-final-integration-check.yml";
- const expected=new Set([...reviewed.map(([path])=>path),scopeWorkflow,"scripts/test-v47-production-boundary.mjs"]);
+ const androidWorkflow=".github/workflows/android-release.yml";
+ const expected=new Set([...reviewed.map(([path])=>path),scopeWorkflow,"scripts/test-v47-production-boundary.mjs",androidWorkflow]);
  const workflow=readFileSync(scopeWorkflow,"utf8");
  teacherSaveGateScopeSafe=git(["rev-parse",base])===exactBase &&
   changed.length===expected.size && changed.every(path=>expected.has(path)) &&
   reviewed.every(([path,blob])=>git(["rev-parse","HEAD:"+path])===blob) &&
+  git(["rev-parse","HEAD:"+androidWorkflow])==="d0f435ded6c61d047d8283e38147b888cdb47e4e" &&
   workflow.includes("fix/v47-teacher-ledger-save-gates-20261217") &&
   workflow.includes("Unexpected V47 teacher-ledger Save gate repair scope") &&
   workflow.includes("Teacher Save boundary test drift");
