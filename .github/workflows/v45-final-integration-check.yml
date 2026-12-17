@@ -493,6 +493,16 @@ jobs:
               assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed Teacher Save file drift: '+path
             assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='c4dafbd934295e2e91bf4588cf612b85378a4d07', 'Teacher Save boundary drift'
             allowed=expected
+          # Exact V46 to V47 migration requested by the owner; only these reviewed redirect/update files are permitted.
+          if os.environ.get('GITHUB_HEAD_REF')=='feat/v46-open-v47-force-android-update':
+            reviewed=[["index.html","2e249bf7568155c8d922f17edefbecc26c0a35f5"],["android-app/capacitor.config.json","526c7fb4e46cf5dbf0212f00a0ba64fcc05a5141"],["android-app/RELEASE-GUIDE.md","923f1dc49a437ae0c614cc37a9ecf3409ce7ea66"],[".github/workflows/android-release.yml","5dc63c26367e089747cb64551907fe198f80a085"],["scripts/test-pwa-upgrade.mjs","577cc33ce563cd22b35225de833f1d9777c3f761"],["scripts/test-v46-preservation.mjs","d5baac9063afa510c021f788570b435dfdfe51e4"]]
+            expected={p[0] for p in reviewed}|{'.github/workflows/v45-final-integration-check.yml','scripts/test-v47-production-boundary.mjs'}
+            assert changed==expected, 'Unexpected V46 to V47 migration scope'
+            assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='56ebdad357829169a96e1909daffe8923a231a83', 'Main changed: repeat V46 to V47 review'
+            for path,blob in reviewed:
+              assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed V46 to V47 migration file drift: '+path
+            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='__BOUNDARY_BLOB__', 'V46 to V47 boundary drift'
+            allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
           print('Approved dashboard and IEMIS source files remain protected.')
