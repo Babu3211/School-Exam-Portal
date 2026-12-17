@@ -99,7 +99,9 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
     // ledger until the school's shared Main Mark Ledger feature is enabled.
     // Keep the V46-compatible Draft-only grid without probing either path.
     status.dataset.loadPhase='read-school-ledger-gate';const schoolSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId));check();
-    const ledgerReadable=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true;
+    const schoolData=schoolSnap.exists()?schoolSnap.data():null;
+    const ledgerReadable=schoolData?.sparkReviewedClassSavesEnabled===true&&schoolData?.sparkAssignedTeacherInternalSaveEnabled===true&&roster.mode==='ready';
+    if(!ledgerReadable)return {skipped:assignedSubject.subjectName};
     let ledgerSnap=null,manifestSnap=null;
     if(ledgerReadable){
      status.dataset.loadPhase='read-class-roster-manifest';manifestSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'class_roster_manifests',classId));check();
