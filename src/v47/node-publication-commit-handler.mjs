@@ -1,3 +1,4 @@
+import {createV47SchoolWriteFreezeFirestore} from './school-write-freeze-guard.mjs';
 /**
  * V47 Node-only official marks publication final commit.
  * Critical fail-closed gate: disabled unless the server operator explicitly
@@ -62,7 +63,8 @@ export function createV47NodePublicationCommitHandler({
       decoded.firebase?.sign_in_provider==='anonymous')
     throw new Error('Authenticated School Admin required');
    const actorUid=decoded.uid;
-   const readers=createAdminClassPublicationReaders({firestore,...body.scope,actorUid});
+   const guardedFirestore=createV47SchoolWriteFreezeFirestore(firestore,body.scope.schoolId);
+   const readers=createAdminClassPublicationReaders({firestore:guardedFirestore,...body.scope,actorUid});
    // Trusted existing commit re-reads authoritative drafts, settings,
    // membership, staged manifest, pages and expected old pointer. Its ONE
    // Admin SDK transaction atomically writes pointer, header and audit.
