@@ -52,7 +52,7 @@ jobs:
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import {createRequire} from 'node:module';
-          import {safeGoogleReadFailure} from './v47/diagnostics/google-read-failure.mjs';
+          import {safeGoogleReadFailure,isExpectedBillingDisabledMetrics} from './v47/diagnostics/google-read-failure.mjs';
           const project='smss-exam-portal-v47';
           if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/.github/workflows/v47-spark-usage-readonly.yml@refs/heads/smss-v47-multischool-work'||process.env.FIRESTORE_EMULATOR_HOST)throw Error('Exact V47 audit workflow required');
           const raw=process.env.V47_TARGET_AUDIT_CREDENTIAL;delete process.env.V47_TARGET_AUDIT_CREDENTIAL;
@@ -135,7 +135,10 @@ jobs:
           }
           console.log('V47 OBSERVED USAGE: '+JSON.stringify(observed));
           console.log('READ ONLY. Monitoring counts are estimates, may lag or omit billing-related operations. Empty series are unknown, never zero. No API enablement, IAM policy mutation, billing, database, or Hosting changes. No quota or production approval inferred.');
-          if(!billingStatus.available||billingStatus.billingEnabled!==false||observed.some(w=>Object.values(w.metrics).some(m=>!m.available||m.observed===null)))process.exitCode=1;
+          const billingDisabledMetricsExpected=isExpectedBillingDisabledMetrics({billingStatus,observed});
+          const measuredUsageComplete=observed.length>0&&observed.every(w=>['read','write','delete'].every(k=>w.metrics[k]?.available===true&&w.metrics[k]?.observed!==null));
+          console.log('V47 USAGE INTERPRETATION: '+JSON.stringify({billingDisabledMetricsExpected,measuredUsageComplete,usageCountsKnown:measuredUsageComplete}));
+          if(!billingStatus.available||billingStatus.billingEnabled!==false||(!billingDisabledMetricsExpected&&!measuredUsageComplete))process.exitCode=1;
           JS
 
 # 2026-12-09 release preflight: refresh existing GET-only billing and measured Firestore operation evidence for current V47 candidate. No quota authorization inferred; no API enablement, IAM, billing, document or Hosting change by this diagnostic.
