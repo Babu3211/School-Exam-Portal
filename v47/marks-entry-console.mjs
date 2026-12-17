@@ -24,6 +24,7 @@ import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {canFinalizeAdminSubject,verifyAdminInternalSaveEnabled,finalizeVerifiedAdminSubject} from './admin-internal-subject-save.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
+import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
@@ -440,19 +441,31 @@ $('loadClassMarks').onclick=async()=>{
   }
   roster=selectSubjectDraftRoster(roster,elective);
   const draftDocId=completeClassDraftId({classId,subjectId,examId:term});
-  const draftSnap=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'class_mark_drafts',draftDocId));
+  const [draftSnap,ledgerSnap]=await Promise.all([
+   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'class_mark_drafts',draftDocId)),
+   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'spark_reviewed_class_saves',draftDocId))
+  ]);
   const priorDraft=draftSnap.exists()?draftSnap.data():null;
+  // Teacher Save is the shared Main Mark Ledger. If Admin has no newer
+  // editable draft yet, prefill the Admin grid from that exact verified
+  // ledger snapshot. Keep the Admin Draft revision independent (0 on first
+  // Admin correction) so the subsequent reviewed Save can CAS-update the
+  // same ledger instead of pretending the teacher record is an Admin Draft.
   const restoredDraft=priorDraft?verifyStoredCompleteClassDraft({
    schoolId:selectedSchoolId,classId,subjectId,examId:term,settings,
    expectedStudentIds:roster.studentIds,stored:priorDraft
+  }):ledgerSnap.exists()?verifyReviewedClassSnapshot({
+   schoolId:selectedSchoolId,classId,subjectId,examId:term,
+   manifest:{schoolId:selectedSchoolId,classId,version:roster.version,ids:roster.studentIds},
+   settings:{...settings,id:draftDocId},saved:ledgerSnap.data()
   }):null;
   const finalSession=await verifySchoolSession({schoolId:selectedSchoolId,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});
   if(finalSession.role!=='school_admin')throw new Error('School Admin session revoked during roster load');
   if(request!==rosterRequest||attempt!==epoch||classId!==$('schoolClass').value||term!==$('term').value||subjectId!==$('subjectId').value)return;
   if(auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==selectedSchoolId||actor?.schoolId!==selectedSchoolId)throw new Error('Authentication or school changed during roster load');
   // Display alphabetically without changing the authoritative roster IDs used for completeness checks.
-  classDraftRevision=restoredDraft?.revision??0;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');
-  $('classDraftStatus').textContent=restoredDraft?'Previously saved full-class Draft Revision '+classDraftRevision+' restored. Check all marks before updating.':'No prior Draft. Inspect all marks before saving.';
+  classDraftRevision=priorDraft?(restoredDraft?.revision??0):0;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');
+  $('classDraftStatus').textContent=priorDraft?'Previously saved full-class Draft Revision '+classDraftRevision+' restored. Check all marks before updating.':restoredDraft?'Teacher Main Mark Ledger values loaded for Admin correction. Inspect before saving.':'No prior Draft or Main Ledger record. Inspect all marks before saving.';
   classMarkSettings=settings;
   const header=$('classMarkHeader');header.replaceChildren();for(const label of ['Student','Absent',...settings.components.map(entryComponentLabel)]){const th=document.createElement('th');th.textContent=label;header.append(th)}
   classMarkRoster=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id));
