@@ -31,10 +31,12 @@ jobs:
       - name: Test aggregate inventory and Nepali names without Firebase
         run: |
           node v47/diagnostics/test-v46-migration-preflight.mjs
+          node v47/diagnostics/test-v46-settings-parity.mjs
           node --check v47/diagnostics/v46-migration-preflight.mjs
+          node --check v47/diagnostics/v46-settings-parity.mjs
       - name: Install isolated Admin SDK
         run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
-      - name: Compare existing academic collection counts only (no Auth listing or writes)
+      - name: Compare academic counts and V46 shared Settings parity only (no Auth listing or writes)
         env:
           V46_READ_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
           V47_READ_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
