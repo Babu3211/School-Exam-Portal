@@ -6,7 +6,7 @@ const groupFor = cls => Object.keys(groups).find(group=>groups[group].includes(S
 const norm = value => String(value??'').normalize('NFC').trim().toLocaleLowerCase('en');
 function componentSignature(rows){
  if(!Array.isArray(rows)||rows.length<1||rows.length>6)throw Error('Invalid component list');
- return JSON.stringify(rows.filter(row=>!/^TH\\b|THEORY/i.test(String(row?.name??'').trim())).map(row=>{
+ return JSON.stringify(rows.filter(row=>!/^TH\b|THEORY/i.test(String(row?.name??'').trim())).map(row=>{
   if(typeof row?.name!=='string'||!row.name.trim()||typeof row.fullMarks!=='number'||!Number.isFinite(row.fullMarks)||row.fullMarks<=0)throw Error('Invalid component');
   return {name:norm(row.name),fullMarks:row.fullMarks};
  }));
@@ -17,7 +17,7 @@ function componentSignature(rows){
  * Only aggregate class/term counts leave the runner; never returns names or marks.
  */
 export function summarizeV46SettingsParity({schoolId,legacySettings,subjects,targetSettings}){
- if(typeof schoolId!=='string'||!/^\\d{5,20}$/.test(schoolId)||!Array.isArray(legacySettings)||legacySettings.length>500||!Array.isArray(subjects)||subjects.length>500||!Array.isArray(targetSettings)||targetSettings.length>3000)throw Error('Bounded V46/V47 Settings inventory required');
+ if(typeof schoolId!=='string'||!/^\d{5,20}$/.test(schoolId)||!Array.isArray(legacySettings)||legacySettings.length>500||!Array.isArray(subjects)||subjects.length>500||!Array.isArray(targetSettings)||targetSettings.length>3000)throw Error('Bounded V46/V47 Settings inventory required');
  const legacy=legacySettings.map(row=>({id:row.id,fields:{...row.fields,schoolId}}));
  const activeSubjects=subjects.filter(s=>s?.active===true&&s.schoolId===schoolId&&typeof s.id==='string'&&typeof s.class==='string'&&typeof s.name==='string');
  const scopedSettings=targetSettings.filter(s=>s?.schoolId===schoolId&&s.active===true&&typeof s.classId==='string'&&typeof s.subjectId==='string'&&typeof s.examId==='string');
