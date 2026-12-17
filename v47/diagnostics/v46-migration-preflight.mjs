@@ -2,6 +2,7 @@
 // Keep all record names, account identifiers and credential material out of logs.
 import {createRequire} from 'node:module';
 import {summarizeCollectionCounts,inspectSubjectNames,compareAuthIdentities,academicCountCollections,compareAcademicCounts} from './v46-migration-preflight-core.mjs';
+import {summarizeV46SettingsParity} from './v46-settings-parity.mjs';
 const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
 const {initializeApp,cert,deleteApp}=requireAdmin('firebase-admin/app');
 const {getFirestore}=requireAdmin('firebase-admin/firestore');
@@ -57,8 +58,21 @@ try{
   const after=await school.get();
   if(!after.exists||!before.updateTime.isEqual(after.updateTime))throw Error('Target registry changed');
   console.log('V46/V47 ACADEMIC COUNT COMPARISON (aggregate only): '+JSON.stringify(compareAcademicCounts(sc,tc)));
+  const [legacySettingsSnap,subjectsSnap,targetSettingsSnap]=await Promise.all([
+   sdb.collection('mark_settings').limit(501).get(),
+   school.collection('subjects').where('active','==',true).select('schoolId','class','name','active').limit(501).get(),
+   school.collection('mark_settings').limit(3001).get()
+  ]);
+  if(legacySettingsSnap.size!==sc.mark_settings||subjectsSnap.size>500||targetSettingsSnap.size!==tc.mark_settings||targetSettingsSnap.size>3000)throw Error('Settings inventory changed or exceeded audit cap');
+  const parity=summarizeV46SettingsParity({
+   schoolId:sid,
+   legacySettings:legacySettingsSnap.docs.map(d=>({id:d.id,fields:d.data()})),
+   subjects:subjectsSnap.docs.map(d=>({id:d.id,...d.data(),class:String(d.data().class)})),
+   targetSettings:targetSettingsSnap.docs.map(d=>({id:d.id,...d.data(),classId:String(d.data().classId)}))
+  });
+  console.log('V46/V47 SETTINGS PARITY (aggregate only; no subject labels or marks): '+JSON.stringify(parity));
   console.log('TARGET SCHOOL ACTIVE: '+String(after.data().active));
-  console.log('READ ONLY: ZERO WRITES; COUNT COMPARISON ONLY; NOT A CONSISTENT SNAPSHOT, RECORD PARITY OR RELEASE APPROVAL');
+  console.log('READ ONLY: ZERO WRITES; bounded aggregate and component-identity comparison only; not a consistent snapshot or release approval');
  }else{
  try{
   const school=tdb.collection('schools').doc(sid);
