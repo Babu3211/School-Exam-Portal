@@ -4721,14 +4721,23 @@ try{
     }
     if(sid===schools[0].sid){
      const school=schools[0];
+     const attendanceSession=await newSession();
+     const attendancePage=attendanceSession.page;
      const expectedDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kathmandu',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
      const attendancePath='schools/'+school.sid+'/attendance/'+expectedDate+'_s1';
      assert.equal((await db.doc(attendancePath).get()).exists,false,'Daily Attendance Excel fixture collision');
      await db.doc(attendancePath).set({schoolId:school.sid,studentId:'s1',class:'1',date:expectedDate,present:false});
      try{
-      const importer=page.locator('#dailyAttendanceExcelImport');
+      await attendancePage.goto(origin+'/attendance.html?schoolId='+school.sid);
+      await wait(attendancePage,()=>!document.getElementById('login').disabled);
+      await attendancePage.locator('#schoolId').fill(school.sid);
+      await attendancePage.locator('#email').fill(email('alpha-admin'));
+      await attendancePage.locator('#password').fill(password);
+      await attendancePage.locator('#login').click();
+      await wait(attendancePage,()=>!document.getElementById('work').hidden);
+      const importer=attendancePage.locator('#dailyAttendanceExcelImport');
       await importer.waitFor({state:'visible'});
-      const templateDownload=page.waitForEvent('download');
+      const templateDownload=attendancePage.waitForEvent('download');
       await importer.getByRole('button',{name:'Download Import Template (Excel)'}).click();
       const templateFile=await templateDownload;
       assert.equal(templateFile.suggestedFilename(),'V47-daily-attendance-import-'+school.sid+'-'+expectedDate+'.xlsx');
@@ -4738,7 +4747,7 @@ try{
       await importer.getByRole('button',{name:'Validate & Preview'}).click();
       await importer.locator('[role="status"]').filter({hasText:'Preview PASS'}).waitFor({state:'visible'});
       assert.match(await importer.locator('tbody').textContent(),/s1.*Absent.*Present.*Update/);
-      page.once('dialog',d=>d.accept());
+      attendancePage.once('dialog',d=>d.accept());
       await importer.getByRole('button',{name:'Confirm Import'}).click();
       await importer.locator('[role="status"]').filter({hasText:'Import सफल भयो'}).waitFor({state:'visible'});
       assert.equal((await db.doc(attendancePath).get()).data().present,true,'Confirmed import did not update the existing attendance row');
@@ -4750,7 +4759,10 @@ try{
       assert.equal(await importer.getByRole('button',{name:'Confirm Import'}).isDisabled(),true);
       assert.equal((await db.doc(attendancePath).get()).data().present,false,'Stale import changed attendance');
       console.log('PASS daily Attendance Excel browser flow: Admin-only template download, edited XLSX preview, confirmed existing-row update and stale snapshot rejection');
-     }finally{await db.doc(attendancePath).delete()}
+     }finally{
+      await db.doc(attendancePath).delete();
+      await attendanceSession.context.close();
+     }
     }
     assert.deepEqual(errors,[]);
    }finally{await session.context.close()}
