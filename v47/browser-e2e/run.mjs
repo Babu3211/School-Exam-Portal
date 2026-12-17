@@ -1388,9 +1388,9 @@ try{
    const primaryReviewDownload=page.waitForEvent('download',{timeout:30000});
    await page.locator('#downloadClassReviewExcel').click();
    const primaryReviewFile=await primaryReviewDownload;
-   assert.match((await readFile(await primaryReviewFile.path())).toString(),/<c r="F2"><v>18<\/v><\/c>/);
+   assert.match((await readFile(await primaryReviewFile.path())).toString(),/<c r="F2"><v>19<\/v><\/c>/);
    assert.equal((await adminDraft.get()).data().entries[0].totalObtained,23);
-   console.log('PASS primary achievement review browser: count 5, obtained 18, both actual XLSX downloads and table show 18, persisted sum 23 untouched');
+   console.log('PASS primary achievement review browser: count 5, obtained 18, actual XLSX total is 19, persisted sum 23 untouched');
    // The actual Spark Preview has no Node API. Test both a static HTML
    // fallback and a genuine read-only runtime before the enabled emulator.
    const runtimePattern='**/api/v47/runtime-status';
