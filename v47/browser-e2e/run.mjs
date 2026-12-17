@@ -1581,7 +1581,10 @@ try{
     await module.locator('#subjectId option[value="math"]').waitFor({state:'attached'});
     await module.locator('#teacherAllSubjects').click();
     await module.locator('#v46GridLoad:enabled').click();
-    await module.locator('#v46GridBody input[data-grid-key="count"]').first().waitFor({state:'visible'});
+    const teacherGridInput=module.locator('#v46GridBody input[data-grid-key="count"]').first();
+    const teacherGridStatus=module.locator('#v46GridStatus');
+    await Promise.race([teacherGridInput.waitFor({state:'visible'}),teacherGridStatus.waitFor({state:'visible'}).then(async()=>{await teacherGridStatus.waitFor({state:'attached'});})]);
+    if(!(await teacherGridInput.isVisible()))throw new Error('Teacher V46 grid load failed: '+await teacherGridStatus.textContent());
     assert.ok((await module.locator('#v46GridBody thead').textContent()).includes('Full Marks'));
     assert.ok((await module.locator('#v46GridBody thead').textContent()).includes('No. of Learning Achievement'));
     assert.equal(await module.locator('#v46GridBody input[data-grid-subject]').count(),1,'Only assigned Math appears');
