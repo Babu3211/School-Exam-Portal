@@ -32,7 +32,7 @@ jobs:
     needs: verify
     environment: production
     if: >-
-      ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'release: deploy approved V45 to production [deploy-v45-live]') }}
+      ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.event.head_commit.message == 'release: deploy approved V45 to production [deploy-v45-live]' || contains(github.event.head_commit.message, '[v46-v47-cutover]'))) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
