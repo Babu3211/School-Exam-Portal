@@ -48,6 +48,7 @@ jobs:
       - name: Run Chromium with canonical V47 Rules and synthetic Auth/Firestore
         env:
           GCLOUD_PROJECT: demo-smss-v47-browser
+          V47_TEACHER_INTERNAL_CANDIDATE: 'false'
         run: |
           npx firebase emulators:exec --project demo-smss-v47-browser --config v47/firebase.browser-test.json --only auth,firestore "node v47/browser-e2e/run.mjs && node v47/test-server-atomic-student-import-emulator.mjs"
       - name: Retain synthetic annual review PDFs
