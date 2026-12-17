@@ -1296,9 +1296,6 @@ try{
    }
   }finally{
    await teacherSession.context.close();
-   const revisions=await reviewCollection.get();for(const doc of revisions.docs)await doc.ref.delete();
-   await teacherLedger.delete();await adminDraft.delete();await manifest.delete();await duty.delete();await legacy.delete();
-   await registry.set(originalRegistry);
   }
   const adminSession=await newSession();
   try{
@@ -1386,7 +1383,7 @@ try{
    assert.match((await readFile(await teacherReviewFile.path())).toString(),/<c r="L2"><v>18<\/v><\/c>/);
    assert.equal((await db.doc(teacherDraft).get()).data().entries[0].totalObtained,23);
    assert.equal((await db.doc(adminDraft).get()).data().revision,1);
-   assert.equal((await db.doc(root+'/marks/legacy_math_s1').get()).exists,false,'Synthetic legacy mark fixture must be cleaned up before the next Admin workflow');
+   assert.deepEqual((await legacy.get()).data(),original);
    assert.equal((await db.doc('schools/'+schools[1].sid+'/class_mark_drafts/1_math_final').get()).exists,false);
    assert.deepEqual(errors,[]);
    // Real School Admin session and saved Draft flow through the same-origin
@@ -1883,14 +1880,17 @@ try{
    assert.equal(view.data().publicationId,pointer.publicationId);
    assert.equal(view.data().entries[0].values.got,18,'Only persisted revision is published');
    assert.deepEqual((await db.doc(otherPointer).get()).data(),otherBefore);
-   assert.equal((await db.doc(root+'/marks/legacy_math_s1').get()).exists,false,'Synthetic legacy mark fixture must be cleaned up before the next Admin workflow');
+   assert.deepEqual((await legacy.get()).data(),original);
    assert.equal((await db.doc(teacherDraft).get()).data().revision,1);
    assert.equal((await db.doc(adminDraft).get()).data().revision,1);
    assert.deepEqual(errors,[]);
    console.log('PASS real browser Admin Draft to authenticated API stage and commit; atomic pointer, audit, saved revision, original data and second school verified');
   }finally{await adminSession.context.close()}
-  // Leave other existing emulator tests' fixtures unchanged.
-  await Promise.all([duty,root+'/marks/legacy_math_s1',teacherDraft,adminDraft,root+'/dashboard_activity/'+teacherUid].map(path=>db.doc(path).delete()));
+  // Retain shared Teacher/Admin fixtures through both browser workflows, then clean them.
+  const revisions=await reviewCollection.get();for(const doc of revisions.docs)await doc.ref.delete();
+  await Promise.all([teacherLedger,adminDraft,manifest,duty,legacy,teacherDraft].map(ref=>ref.delete()));
+  await db.doc(root+'/dashboard_activity/'+teacherUid).delete();
+  await registry.set(originalRegistry);
   console.log('PASS real browser migrated marks prefill, first teacher draft Save, reload and Admin transfer; original marks unchanged');
  }
  // A direct Attendance login must register verified activity without visiting Dashboard.
