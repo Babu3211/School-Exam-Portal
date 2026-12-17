@@ -19,7 +19,7 @@ export async function previewPermanentDelete({auth,firestore,idToken,schoolId,ki
  const target=inventory.records.find(r=>r.path===targetPath)?.data;
  if(!target)throw Error('Verified target not found');
  const scope={schoolId,records:inventory.records};
- const classId=['student','subject'].includes(kind)?target.class:null;
+ const classId=['student','subject'].includes(kind)?(target.class??target.classId??target.grade??null):null;
  const args=kind==='student'?{...scope,studentId:targetId,classId}:kind==='subject'?{...scope,subjectId:targetId,classId}:{...scope,uid:targetId,actorUid:inventory.actorUid};
  const planner=kind==='student'?planStudentCascadeReview:kind==='subject'?planSubjectCascadeReview:planMemberCascadeReview;
  const builder=kind==='student'?buildStudentCascadeMutations:kind==='subject'?buildSubjectCascadeMutations:buildMemberCascadeMutations;
