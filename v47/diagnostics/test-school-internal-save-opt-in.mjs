@@ -6,7 +6,7 @@ const base={name:path,updateTime:'2026-12-14T00:00:00.000000Z',fields:{id:{strin
 const enabled={...base,fields:{...base.fields,sparkReviewedClassSavesEnabled:{booleanValue:true},sparkAssignedTeacherInternalSaveEnabled:{booleanValue:true}}};
 const rule={rulesetName:'projects/'+project+'/rulesets/test'};
 const source={source:{files:[{content:readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')}]}};
-assert.equal(activationPlan(base).prior,null);
+assert.deepEqual(activationPlan(base).prior,{sparkReviewedClassSavesEnabled:null,sparkAssignedTeacherInternalSaveEnabled:null});
 assert.equal(activationPlan(enabled).alreadyEnabled,true);
 assert.deepEqual(activationPlan(base).patch,{fields:{sparkReviewedClassSavesEnabled:{booleanValue:true},sparkAssignedTeacherInternalSaveEnabled:{booleanValue:true}}});
 assert.equal(activationPlan({...base,fields:{...base.fields,sparkReviewedClassSavesEnabled:{booleanValue:true}}}).alreadyEnabled,false);
