@@ -929,11 +929,10 @@ try{
    assert.equal(await page.locator('#subjectId').inputValue(),'math');
    await page.locator('#examId').selectOption('final');
    await page.locator('#review').click();
-   await wait(page,()=>document.getElementById('reviewStatus').textContent.includes('यस शिक्षक')&&document.getElementById('reviewStatus').textContent.includes('Draft भेटिएन'));
-   // Direct Save writes only the shared Main Ledger. The legacy private
-   // Teacher Draft Review must not offer Copy/Export or manufacture a
-   // private teacher draft/review for that same saved record.
-   assert.equal(await page.locator('#copyDraft').isDisabled(),true,'Direct Main Ledger Save is not a private Teacher Draft');
+   await wait(page,()=>document.getElementById('reviewStatus').textContent.includes('Main Mark Ledger Revision 2'));
+   // Admin sees the same shared Main Ledger revision, not a second private Draft.
+   // Copy/Export are intentionally disabled to avoid creating duplicate records.
+   assert.equal(await page.locator('#copyDraft').isDisabled(),true,'Shared Main Ledger must not be copied into a duplicate Admin Draft');
    assert.equal(await page.locator('#exportDraft').isDisabled(),true,'No private Teacher Draft export is available');
    assert.equal((await teacherDraft.get()).exists,false,'Direct Save must not create teacher_mark_drafts');
    assert.equal((await reviewCollection.get()).size,0,'Direct Save must not create private review revisions');
