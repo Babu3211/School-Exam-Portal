@@ -4719,6 +4719,53 @@ try{
      for(const id of current.ids.filter(id=>!beforeCreate.ids.includes(id)))await db.doc(base+'/students/'+id).delete();
      await manifest.set(beforeCreate);
     }
+    if(sid===schools[0].sid){
+     const school=schools[0];
+     const attendanceSession=await newSession();
+     const attendancePage=attendanceSession.page;
+     const expectedDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kathmandu',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+     const attendancePath='schools/'+school.sid+'/attendance/'+expectedDate+'_s1';
+     assert.equal((await db.doc(attendancePath).get()).exists,false,'Daily Attendance Excel fixture collision');
+     await db.doc(attendancePath).set({schoolId:school.sid,studentId:'s1',class:'1',date:expectedDate,present:false});
+     try{
+      await attendancePage.goto(origin+'/attendance.html?schoolId='+school.sid);
+      await wait(attendancePage,()=>!document.getElementById('login').disabled);
+      await attendancePage.locator('#schoolId').fill(school.sid);
+      await attendancePage.locator('#email').fill(email('alpha-admin'));
+      await attendancePage.locator('#password').fill(password);
+      await attendancePage.locator('#login').click();
+      await wait(attendancePage,()=>!document.getElementById('work').hidden);
+      await attendancePage.locator('#schoolClass').selectOption('1');
+      await attendancePage.locator('#date').fill(expectedDate);
+      const importer=attendancePage.locator('#dailyAttendanceExcelImport');
+      await importer.waitFor({state:'visible'});
+      const templateDownload=attendancePage.waitForEvent('download');
+      await importer.getByRole('button',{name:'Download Import Template (Excel)'}).click();
+      const templateFile=await templateDownload;
+      assert.equal(templateFile.suggestedFilename(),'V47-daily-attendance-import-'+school.sid+'-'+expectedDate+'.xlsx');
+      const headers=['School ID','Date (AD)','Class','Student ID','Expected Attendance Status','Attendance Status'];
+      const edited=excelWorkbook(headers,[[school.sid,expectedDate,'1','s1','Absent','Present']],{sheetName:'Daily Attendance Import'});
+      await importer.locator('input[type="file"]').setInputFiles({name:'edited-attendance.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(await edited.arrayBuffer())});
+      await importer.getByRole('button',{name:'Validate & Preview'}).click();
+      await importer.locator('[role="status"]').filter({hasText:'Preview PASS'}).waitFor({state:'visible'});
+      assert.match(await importer.locator('tbody').textContent(),/s1.*Absent.*Present.*Update/);
+      attendancePage.once('dialog',d=>d.accept());
+      await importer.getByRole('button',{name:'Confirm Import'}).click();
+      await importer.locator('[role="status"]').filter({hasText:'Import सफल भयो'}).waitFor({state:'visible'});
+      assert.equal((await db.doc(attendancePath).get()).data().present,true,'Confirmed import did not update the existing attendance row');
+      await db.doc(attendancePath).update({present:false});
+      const stale=excelWorkbook(headers,[[school.sid,expectedDate,'1','s1','Present','Absent']],{sheetName:'Daily Attendance Import'});
+      await importer.locator('input[type="file"]').setInputFiles({name:'stale-attendance.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(await stale.arrayBuffer())});
+      await importer.getByRole('button',{name:'Validate & Preview'}).click();
+      await importer.locator('[role="status"]').filter({hasText:'changed since the template'}).waitFor({state:'visible'});
+      assert.equal(await importer.getByRole('button',{name:'Confirm Import'}).isDisabled(),true);
+      assert.equal((await db.doc(attendancePath).get()).data().present,false,'Stale import changed attendance');
+      console.log('PASS daily Attendance Excel browser flow: Admin-only template download, edited XLSX preview, confirmed existing-row update and stale snapshot rejection');
+     }finally{
+      await db.doc(attendancePath).delete();
+      await attendanceSession.context.close();
+     }
+    }
     assert.deepEqual(errors,[]);
    }finally{await session.context.close()}
    const viewer=await newSession();
