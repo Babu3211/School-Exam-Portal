@@ -59,8 +59,8 @@ export async function readDeleteInventory({auth,firestore,schoolId,idToken,maxDo
    const name=c.id,path=ref.path+'/'+name;
    if(!isSegment(name)||!samePath(c,path)||collections.has(path))throw Error('Invalid or duplicate collection scope');
    collections.add(path);
-   // Finance is intentionally excluded from academic Delete. Its existence
-   // blocks complete account/staff deletion until a separate review.
+   // Finance is intentionally excluded and preserved byte-for-byte; staff
+   // departure never mutates payroll or accounting history.
    if(ref.path===root&&name.startsWith('accounting_')){
     continue; // Finance history is intentionally preserved byte-for-byte; never part of academic Delete.
    }
