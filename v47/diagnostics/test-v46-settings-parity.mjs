@@ -25,6 +25,7 @@ assert.equal(report.targetTermScopedSettings,4);
 assert.equal(report.classes['6'].legacySource.matched,1);
 assert.equal(report.classes['6'].terms['1st'].duplicate,1);
 assert.equal(report.classes['6'].terms['2nd'].conflict,1);
+assert.deepEqual(Object.keys(report.classes['6'].terms),['1st','2nd','final']);
 assert.equal(report.classes['6'].terms.final.missing,1);
 assert.equal(report.classes['3'].legacySource.missing,1);
 assert.equal(report.classes['3'].terms['1st'].invalid,0);
