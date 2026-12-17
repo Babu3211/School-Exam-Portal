@@ -31,7 +31,9 @@ export function buildStaffCascadeMutations({schoolId,staffId,records,confirmatio
  const staff=all.find(r=>r.path===target)?.data;
  if(!staff)throw Error('Verified staff record required');
  if(['authUid','firebaseUid','userUid','uid'].some(k=>String(staff[k]??'').trim()))throw Error('Linked account and staff require separate identity review');
- // Known and unknown references are deliberately not guessed or removed.
+ // Academic records are historical evidence: retain them byte-for-byte even
+ // when their author is a legacy staff ID rather than a Firebase UID.
+ const academic=new Set(['marks','component_marks','attendance','subject_attendance','cdc_observations','cdc_serofero_indicators','class_mark_drafts','teacher_mark_drafts','teacher_assessment_drafts','admin_assessment_drafts','class_mark_draft_reviews','official_marks_publications','official_marks_audit','official_read_views','official_marks_pointers','marks_staging','public_results','public_result_lookup','public_result_exams','audit_logs','certificates']);
  const refs=new Set([staffId,...[staff.staffId,staff.employeeId,staff.email,staff.emailId].filter(v=>typeof v==='string'&&v.trim())]);
  const hasReference=v=>{
   if(typeof v==='string')return refs.has(v);
@@ -39,8 +41,18 @@ export function buildStaffCascadeMutations({schoolId,staffId,records,confirmatio
   if(v&&typeof v==='object'&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null))return Object.entries(v).some(([k,x])=>refs.has(k)||hasReference(x));
   return false;
  };
- for(const r of all)if(r.path!==target&&(r.p.slice(3).some(x=>refs.has(x))||hasReference(r.data)))blocked();
- return {...finish(schoolId,[{path:target,operation:'delete'}]),staffId,requiresFinanceReview:true,globalAuthDeletionAuthorized:false};
+ const mutations=[{path:target,operation:'delete'}];
+ for(const r of all){
+  if(r.path===target||academic.has(r.c))continue;
+  const isCurrentDuty=r.c==='teacher_assignments'&&r.data.schoolId===schoolId&&
+    (r.data.staffId===staffId||r.data.employeeId===staffId||r.data.teacherId===staffId);
+  if(isCurrentDuty){
+   if(r.p.length!==4||!safe(r.data.classId??r.data.class)||!safe(r.data.subjectId))blocked();
+   mutations.push({path:r.path,operation:'delete'});continue;
+  }
+  if(r.p.slice(3).some(x=>refs.has(x))||hasReference(r.data))blocked();
+ }
+ return {...finish(schoolId,mutations),staffId,requiresFinanceReview:true,globalAuthDeletionAuthorized:false};
 }
 const aliases={first:'1st',second:'2nd',third:'3rd',annual:'final',weekly:'weekly',monthly:'monthly','1st':'1st','2nd':'2nd','3rd':'3rd',final:'final'};
 const termOf=v=>typeof v==='string'&&Object.hasOwn(aliases,v)?aliases[v]:null;
