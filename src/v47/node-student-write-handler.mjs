@@ -31,6 +31,6 @@ export function createV47NodeStudentWriteHandler({auth,firestore}) {
    const write=createV47StudentWriteHttpHandler({auth,firestore:guardedFirestore});
    const result=await write({method:"POST",headers:req.headers,body:data});
    return respond(result.status,result.body);
-  }catch {return respond(400,{error:"Invalid JSON request"});}
+  }catch(error) {console.error('[V47 student write] request rejected:',error instanceof Error?error.message:'unknown error');return respond(400,{error:"Invalid JSON request"});}
  };
 }
