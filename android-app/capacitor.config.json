@@ -4,7 +4,10 @@
   "webDir": "www",
   "server": {
     "url": "https://smss-exam-portal-v47.web.app/",
-    "cleartext": false
+    "cleartext": false,
+    "allowNavigation": [
+      "smss-exam-portal-v47.web.app"
+    ]
   },
   "android": {
     "allowMixedContent": false
