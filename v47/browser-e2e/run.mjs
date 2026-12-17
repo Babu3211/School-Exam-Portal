@@ -1261,13 +1261,16 @@ try{
     await page.locator('#loadClassMarks').click();await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 restored'));
     assert.equal(await assessment.inputValue(),'137.5');assert.equal(await project.inputValue(),'62.5');
     try{
-     assert.equal((await db.doc(privateReviewPath).get()).exists,false);
+     assert.equal((await db.doc(privateReviewPath).get()).exists,true,'Internal Admin Save must create its private review before Main Ledger commit');
+     const beforeReview=(await db.doc(privateReviewPath).get()).data();
+     assert.deepEqual(beforeReview.draft,draft);
      await assessment.fill('12');
      page.once('dialog',d=>d.dismiss());await page.locator('#privateClassReview').click();
-     assert.equal((await db.doc(privateReviewPath).get()).exists,false);
+     assert.deepEqual((await db.doc(privateReviewPath).get()).data(),beforeReview,'Cancel must not change the saved private review');
      page.once('dialog',d=>d.accept());await page.locator('#privateClassReview').click();
      await wait(page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
      const snapshot=(await db.doc(privateReviewPath).get()).data();
+     assert.deepEqual(snapshot,beforeReview,'Repeated review must be idempotent');
      assert.deepEqual(snapshot.draft,draft);
      assert.deepEqual(snapshot.components,savedSettings.components);
      assert.equal(await assessment.inputValue(),'12');
