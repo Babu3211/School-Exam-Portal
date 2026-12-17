@@ -987,6 +987,8 @@ try{
    for(const path of extraPaths)assert.equal((await db.doc(path).get()).exists,false);
    assert.equal((await db.doc(customSettingsPath).get()).exists,false);
    assert.equal((await db.doc(customDraftPath).get()).exists,false);
+   const privateReviewPath=customDraftPath.replace('/class_mark_drafts/','/class_mark_draft_reviews/')+'/revisions/r1';
+   await db.doc(privateReviewPath).delete(); // Isolate this synthetic fixture from earlier browser cases.
    try{
     await page.locator('#loadSetupSubjects').click();
     await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math'));
@@ -1258,7 +1260,6 @@ try{
     assert.equal(draft.revision,1);assert.deepEqual(draft.entries[0].values,{assessment:137.5,project:62.5});assert.equal(draft.entries[0].totalObtained,200);
     await page.locator('#loadClassMarks').click();await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 restored'));
     assert.equal(await assessment.inputValue(),'137.5');assert.equal(await project.inputValue(),'62.5');
-    const privateReviewPath=customDraftPath.replace('/class_mark_drafts/','/class_mark_draft_reviews/')+'/revisions/r1';
     try{
      assert.equal((await db.doc(privateReviewPath).get()).exists,false);
      await assessment.fill('12');
