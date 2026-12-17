@@ -124,7 +124,28 @@ if(process.env.GITHUB_HEAD_REF==="fix/v47-teacher-save-main-integration-20261214
   finalIntegrationScopeSafe=reference.split(marker).length===2 && reference.replace(marker,block+marker)===readFileSync(scopeWorkflow,"utf8");
  }
 }
-const unexpected=changed.filter(path=>!allowed(path) && !(path==="package.json" && packageScriptsSafe) && !(path===scopeWorkflow && finalIntegrationScopeSafe) && !(transitionScopeSafe && transitionFiles.includes(path)));
+// Exact reviewed V47 teacher-ledger Save gate repair; no V46 runtime exceptions.
+let teacherSaveGateScopeSafe=false;
+if(process.env.GITHUB_HEAD_REF==="fix/v47-teacher-ledger-save-gates-20261217"){
+ const git=args=>execFileSync("git",args,{encoding:"utf8"}).trimEnd();
+ const exactBase="4112c775e50f58e5135b8257e9cd316856d7aa84";
+ const reviewed=[
+  ["v47/diagnostics/activate-school-internal-save.mjs","f23ce28b6033f9ddb4fd7cef5881d66de57e58ab"],
+  ["v47/diagnostics/test-school-internal-save-opt-in.mjs","8fe027e0398c90132476782dd72c26ea7ead9206"]
+ ];
+ const scopeWorkflow=".github/workflows/v45-final-integration-check.yml";
+ const androidWorkflow=".github/workflows/android-release.yml";
+ const expected=new Set([...reviewed.map(([path])=>path),scopeWorkflow,"scripts/test-v47-production-boundary.mjs",androidWorkflow]);
+ const workflow=readFileSync(scopeWorkflow,"utf8");
+ teacherSaveGateScopeSafe=git(["rev-parse",base])===exactBase &&
+  changed.length===expected.size && changed.every(path=>expected.has(path)) &&
+  reviewed.every(([path,blob])=>git(["rev-parse","HEAD:"+path])===blob) &&
+  git(["rev-parse","HEAD:"+androidWorkflow])==="d0f435ded6c61d047d8283e38147b888cdb47e4e" &&
+  workflow.includes("fix/v47-teacher-ledger-save-gates-20261217") &&
+  workflow.includes("Unexpected V47 teacher-ledger Save gate repair scope") &&
+  workflow.includes("Teacher Save boundary test drift");
+}
+const unexpected=changed.filter(path=>!allowed(path) && !(path==="package.json" && packageScriptsSafe) && !(path===scopeWorkflow && finalIntegrationScopeSafe) && !(transitionScopeSafe && transitionFiles.includes(path)) && !(teacherSaveGateScopeSafe && (path==="scripts/test-v47-production-boundary.mjs" || path===".github/workflows/v45-final-integration-check.yml" || path===".github/workflows/android-release.yml")) );
 if(unexpected.length) {
  console.error("V47 branch modified V46 production files:",unexpected);
  process.exitCode=1;

@@ -198,77 +198,7 @@ jobs:
           unset ANDROID_USER_HOME ANDROID_EMULATOR_HOME ANDROID_AVD_HOME ANDROID_SDK_HOME
           printf 'no\n' | "$AVDMANAGER" create avd --force --name smss-v46-to-v47-upgrade --package "system-images;android-35;google_apis;x86_64"
           "$AVDMANAGER" list avd | tee "$RUNNER_TEMP/avd-list.txt"
-          AVD_PATH="$(sed -n 's/^[[:space:]]*Path: //p' "$RUNNER_TEMP/avd-list.txt" | grep '/smss-v46-to-v47-upgrade\.avd        uses: actions/upload-artifact@v4
-        with:
-          name: SMSS-Signed-Android-Release
-          path: |
-            SMSS-Exam-Portal.apk
-            SMSS-Exam-Portal.aab
-          if-no-files-found: error
-      - name: Publish stable public download link
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="android-v1.0.${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" SMSS-Exam-Portal.apk SMSS-Exam-Portal.aab --title "SMSS Exam Portal Android $TAG" --notes "Signed Android release pointing to the live SMSS Exam Portal V47. APK for direct installation; AAB for Google Play Console. Online content is loaded from Firebase Hosting." --latest
-      - name: Enable mandatory V46-to-V47 APK update only after signed release verification
-        env:
-          VERSION_CODE: ${{ env.SMSS_ANDROID_VERSION_CODE }}
-          RELEASE_TAG: android-v1.0.${{ github.run_number }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json,os
-          from pathlib import Path
-          version=int(os.environ['VERSION_CODE'])
-          assert version>10107
-          tag=os.environ['RELEASE_TAG']
-          manifest={
-            'enabled':True,
-            'channel':'official',
-            'packageId':'com.smss.examportal',
-            'allowVerifiedLegacy':True,
-            'required':True,
-            'versionCode':version,
-            'downloadUrl':f'https://github.com/Babu3211/School-Exam-Portal/releases/download/{tag}/SMSS-Exam-Portal.apk'
-          }
-          Path('android-update.json').write_text(json.dumps(manifest,indent=2)+'\n')
-          PY
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add android-update.json
-          git commit -m "release: enable verified V47 Android update $RELEASE_TAG"
-          git push origin HEAD:main
-      - name: Deploy V46 update manifest to Firebase Hosting only
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
-          projectId: exam-portal-smss-95016
-          channelId: live
-          entryPoint: .
-      - name: Verify live V46 Android update manifest
-        run: |
-          set -euo pipefail
-          curl -fsSL --proto '=https' --max-time 30 -H 'Cache-Control: no-cache' "https://exam-portal-smss-95016.web.app/?cutover=$GITHUB_SHA" -o "$RUNNER_TEMP/live-v46-index.html"
-          cmp index.html "$RUNNER_TEMP/live-v46-index.html"
-          grep -Fq 'smss-exam-portal-v47.web.app' "$RUNNER_TEMP/live-v46-index.html"
-          for file in android-update-notice.mjs sw.js; do
-            curl -fsSL --proto '=https' --max-time 30 -H 'Cache-Control: no-cache' "https://exam-portal-smss-95016.web.app/$file?cutover=$GITHUB_SHA" -o "$RUNNER_TEMP/live-$file"
-            cmp "$file" "$RUNNER_TEMP/live-$file"
-          done
-          curl -fsSL --proto '=https' --max-time 30 -H 'Cache-Control: no-cache' 'https://exam-portal-smss-95016.web.app/android-update.json?verify=$GITHUB_SHA' -o "$RUNNER_TEMP/live-android-update.json"
-          python3 - <<'PY'
-          import json,os
-          from pathlib import Path
-          m=json.loads((Path(os.environ['RUNNER_TEMP'])/'live-android-update.json').read_text())
-          assert m['enabled'] is True and m['required'] is True and m['channel']=='official'
-          assert m['packageId']=='com.smss.examportal' and m['versionCode']>10107
-          assert m['downloadUrl'].startswith('https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.')
-          print('PASS live V46 Hosting now advertises the exact signed V47 APK as a required update')
-          PY
-
-)"
+          AVD_PATH="$(sed -n 's/^[[:space:]]*Path: //p' "$RUNNER_TEMP/avd-list.txt" | grep '/smss-v46-to-v47-upgrade\.avd$' | head -n 1)"
           test -n "$AVD_PATH" && test -f "$AVD_PATH/config.ini"
           export ANDROID_AVD_HOME="$(dirname "$AVD_PATH")"
           "$ANDROID_HOME/emulator/emulator" -accel-check
@@ -354,6 +284,12 @@ jobs:
           projectId: exam-portal-smss-95016
           channelId: live
           entryPoint: .
+      - name: Verify live V46 browser redirect to V47
+        run: |
+          set -euo pipefail
+          curl -fsSL --proto '=https' --max-time 30 -H 'Cache-Control: no-cache' "https://exam-portal-smss-95016.web.app/?cutover=$GITHUB_SHA" -o "$RUNNER_TEMP/live-v46-index.html"
+          cmp index.html "$RUNNER_TEMP/live-v46-index.html"
+          grep -Fq 'smss-exam-portal-v47.web.app' "$RUNNER_TEMP/live-v46-index.html"
       - name: Verify live V46 Android update manifest
         run: |
           set -euo pipefail
