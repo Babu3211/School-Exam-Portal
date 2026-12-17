@@ -91,7 +91,8 @@ for(const bad of [
 ]){
  const store=makeStore();
  await assert.rejects(stageTrustedClassMarks(makeOptions(store,bad)));
- assert.equal(store.docs.size,0,'Invalid staging request must not write any pages');
+ assert.equal(store.docs.size,1,'Invalid staging request must not write any pages beyond the school fixture');
+ assert.ok(store.docs.has('schools/'+scope.schoolId));
 }
 const frozen=makeStore();
  frozen.docs.get('schools/'+scope.schoolId).academicWriteFrozen=true;
