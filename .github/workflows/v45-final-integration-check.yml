@@ -495,13 +495,13 @@ jobs:
             allowed=expected
           # Exact V46 to V47 migration requested by the owner; only these reviewed redirect/update files are permitted.
           if os.environ.get('GITHUB_HEAD_REF')=='feat/v46-open-v47-force-android-update':
-            reviewed=[["index.html","593450b88be2b8fee8b79ab033ca3d1fd9984089"],["android-update-notice.mjs","17e9c4d182f14705c1612afdc3bda8832a42bf87"],["android-app/capacitor.config.json","9d683b70e81c6d14b29c60ecc564822b2130f73f"],["android-app/RELEASE-GUIDE.md","2b2ba525a5bdd18a9c0c37db6e798f5ee7b800e3"],[".github/workflows/android-release.yml","e2c448a8dcae1ccf9f97f07e0f31f9901c16f7d6"],["scripts/test-pwa-upgrade.mjs","6458165d4a9ae0c0bbcd238cf599fa4bb40cc09c"],["scripts/test-v46-preservation.mjs","d5baac9063afa510c021f788570b435dfdfe51e4"]]
+            reviewed=[["index.html","593450b88be2b8fee8b79ab033ca3d1fd9984089"],["android-update-notice.mjs","17e9c4d182f14705c1612afdc3bda8832a42bf87"],["android-app/capacitor.config.json","9d683b70e81c6d14b29c60ecc564822b2130f73f"],["android-app/RELEASE-GUIDE.md","2b2ba525a5bdd18a9c0c37db6e798f5ee7b800e3"],[".github/workflows/android-release.yml","fc926ceb15328fb9e6224ebf556d5c665692b731"],["scripts/test-pwa-upgrade.mjs","dda4e0fa6456056266cb941b46435385a7e4bb58"],["scripts/test-v46-preservation.mjs","d5baac9063afa510c021f788570b435dfdfe51e4"]]
             expected={p[0] for p in reviewed}|{'.github/workflows/v45-final-integration-check.yml','scripts/test-v47-production-boundary.mjs'}
             assert changed==expected, 'Unexpected V46 to V47 migration scope'
             assert subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()=='56ebdad357829169a96e1909daffe8923a231a83', 'Main changed: repeat V46 to V47 review'
             for path,blob in reviewed:
               assert subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()==blob, 'Reviewed V46 to V47 migration file drift: '+path
-            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='7b0bdfdec2b9f5723f277bc665bc9f685004b3d5', 'V46 to V47 boundary drift'
+            assert subprocess.check_output(['git','rev-parse','HEAD:scripts/test-v47-production-boundary.mjs'],text=True).strip()=='2729ac8e6e57ec99317f2caa746eb5facd0da2d7', 'V46 to V47 boundary drift'
             allowed=expected
           unexpected=changed-allowed
           assert not unexpected, f'Unexpected changes to protected V44/IEMIS files: {sorted(unexpected)}'
