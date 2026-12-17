@@ -71,7 +71,7 @@ export function createV47NodeDeleteExecuteHandler({auth,firestore,deleteExecutio
     tx.update(schoolRef,{academicWriteFrozen:true,deleteOperationLock:{id:lockId,actorUid:initial.actorUid,kind:body.kind,targetId:body.targetId,startedAt:new Date().toISOString()}});
    });
    locked=true;
-   const inv=await readDeleteInventory({auth,firestore,schoolId,idToken:token,maxDocuments:400});
+   const inv=await readDeleteInventory({auth,firestore,schoolId,idToken:token,maxDocuments:2000});
    if(inv.blockers.length||inv.inventoryFingerprint!==initial.inventoryFingerprint)throw Error('School records changed while acquiring Delete lock');
    const targetRecord=inv.records.find(r=>r.path===targetPath)?.data;
    const args={schoolId,records:inv.records,actorUid:inv.actorUid,confirmation:body.confirmation};
