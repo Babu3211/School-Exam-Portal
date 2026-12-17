@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {decideAndroidUpdate} from '../android-update-notice.mjs';
 const html=await readFile('index.html','utf8');
 const androidConfig=JSON.parse(await readFile('android-app/capacitor.config.json','utf8'));
 assert.equal(androidConfig.server.url,'https://smss-exam-portal-v47.web.app/','Next signed Android build must open V47 production');
@@ -11,6 +12,16 @@ assert.match(html,/isNativePlatform\?\.\(\)===true/,'Legacy native APK must chec
 assert.match(html,/fetch\('\.\/android-update\.json',\{cache:'no-store'/,'Legacy native APK must use an uncached update manifest');
 assert.match(html,/manifest\?\.enabled!==true/,'Legacy native APK must open V47 until a signed update is published');
 assert.match(html,/addEventListener\('DOMContentLoaded',routeLegacyEntry/,'Wait for Capacitor bridge before deciding legacy APK route');
+const updateManifest={enabled:true,channel:'official',packageId:'com.smss.examportal',allowVerifiedLegacy:true,required:true,versionCode:20001,downloadUrl:'https://github.com/Babu3211/School-Exam-Portal/releases/download/android-v1.0.121/SMSS-Exam-Portal.apk'};
+const updateContext={origin:'https://exam-portal-smss-95016.web.app',platform:'android',native:true,manifest:updateManifest};
+assert.deepEqual(decideAndroidUpdate({...updateContext,installedVersion:10107}),{url:updateManifest.downloadUrl,versionCode:20001,required:true},'Legacy V46 APK must receive mandatory V47 update');
+assert.deepEqual(decideAndroidUpdate({...updateContext,installedVersion:null,legacyVerified:true}),{url:updateManifest.downloadUrl,versionCode:20001,required:true},'Explicitly verified legacy wrapper without App version API must still receive mandatory update');
+assert.equal(decideAndroidUpdate({...updateContext,installedVersion:null,legacyVerified:false}),null,'Unknown native wrappers must not be guessed as SMSS legacy installs');
+assert.equal(decideAndroidUpdate({...updateContext,installedVersion:20001}),null,'Already-current V47 APK must not be prompted');
+assert.equal(decideAndroidUpdate({...updateContext,installedVersion:20002}),null,'Newer APK must not be downgraded');
+assert.equal(decideAndroidUpdate({...updateContext,origin:'https://smss-exam-portal-v47.web.app',installedVersion:10107}),null,'V47 origin must not show legacy updater');
+assert.equal(decideAndroidUpdate({...updateContext,platform:'ios',installedVersion:10107}),null,'iOS must not receive Android APK update');
+assert.equal(decideAndroidUpdate({...updateContext,manifest:{...updateManifest,packageId:'other.app'},installedVersion:10107}),null,'Other Android packages must not receive SMSS update');
 const entry=await readFile('iemis-entry.js','utf8');
 const ledger=await readFile('iemis-ledger.js','utf8');
 const source=await readFile('sw.js','utf8');
