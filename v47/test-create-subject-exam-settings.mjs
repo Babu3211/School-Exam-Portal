@@ -101,6 +101,26 @@ console.log('PASS selected class Settings batch: original maxima, one-term scope
  const create=ui.slice(ui.indexOf("$('createLegacyClass').onclick"),ui.indexOf('function invalidateClassMarks'));
  assert.match(create,/const fresh=await readLegacyClassPreview\(\)/);
  assert.match(create,/JSON\.stringify\(now\.settings\)!==JSON\.stringify\(row\.settings\)/);
- assert.match(create,/rows\.length>5/);
+ assert.match(create,/rows\.length>200/);
  console.log('PASS independent later-term review: no First Term dependency, fresh comparison and bounded create-only batch');
+}
+
+{
+ const many=Array.from({length:8},(_,index)=>prepareNewSubjectExamSettings({
+  schoolId:'12345',classId:'9',subjectId:'subject_'+index,examId:'2nd',
+  components:[{key:'written',name:'Written '+index,fullMarks:100+index}]
+ }));
+ const manyDocs=new Map();
+ const manyApi={doc:(_db,...parts)=>parts.join('/'),runTransaction:async(_db,cb)=>{
+  const pending=[];await cb({get:async path=>{
+   if(path.includes('/subjects/'))return {exists:()=>true,data:()=>({schoolId:'12345',class:'9',active:true})};
+   return {exists:()=>manyDocs.has(path)};
+  },set:(path,data)=>pending.push([path,data])});
+  for(const [path,data] of pending)manyDocs.set(path,data);
+ }};
+ const created=await createNewSubjectExamSettings({db:{},api:manyApi,actor,settings:many[0],additionalSubjects:many.slice(1)});
+ assert.equal(created.createdCount,8);
+ assert.equal(manyDocs.size,8);
+ assert.ok([...manyDocs.values()].every(row=>row.examId==='2nd'));
+ console.log('PASS eight independent subjects can be created in one selected term');
 }
