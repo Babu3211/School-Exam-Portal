@@ -33,7 +33,7 @@ Do not place the backup key in source control, client code, or logs. Keep a sepa
 - Any incomplete or unknown dependency fails closed; no partial success is reported.
 - If a commit occurs but read-back verification or lock release fails, the school remains write-frozen for Admin review.
 - A failed pre-commit operation attempts to release only the lock it owns.
-- The encrypted backup is stored in the server-only `_v47_delete_backups` collection. Recovery tooling must decrypt it with the separately held key; never delete backup evidence automatically.
+- The encrypted backup manifest and 500 KB ciphertext chunks are stored in the server-only `_v47_delete_backups` collection. Operation progress is stored in `_v47_delete_operations`. Recovery tooling must decrypt it with the separately held key; never delete backup evidence automatically.
 
 ## Release gate
 Emulator tests are mandatory for Student, Subject (including all terms), Staff, backup persistence, verification and lock release. Run the complete V47 CI suite before merge. Never enable execution on a live school until the matching canonical Firestore Rules write-freeze has been deployed and the trusted HTTPS Node runtime is reachable from the portal. Do not use this API against V46.
