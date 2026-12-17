@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as firestoreApi from 'firebase/firestore';
-import {saveDailyAttendanceExcelBatch} from '../v47/daily-attendance-excel-import.mjs';
+import {saveDailyAttendanceExcelImport} from '../v47/daily-attendance-excel-import.mjs';
 import {initializeTestEnvironment,assertFails as firebaseAssertFails,assertSucceeds as firebaseAssertSucceeds} from '@firebase/rules-unit-testing';
 async function assertFails(operation){const callsite=new Error().stack?.split('\n')[2]?.trim()??'unknown';try{return await firebaseAssertFails(operation)}catch(error){console.error('Unexpected Firestore ALLOW at '+callsite);throw error}}
 async function assertSucceeds(operation){const callsite=new Error().stack?.split('\n')[2]?.trim()??'unknown';try{return await firebaseAssertSucceeds(operation)}catch(error){console.error('Unexpected Firestore permission failure at '+callsite);throw error}}
@@ -310,9 +310,9 @@ try{
  });
  const excelDb=env.authenticatedContext(excelUid).firestore();
  const excelEntries=Array.from({length:10},(_,i)=>({date:excelDate,class:'1',studentId:'excel_student_'+i,expectedPresent:false,present:true}));
- const excelResult=await saveDailyAttendanceExcelBatch({
+ const excelResult=await saveDailyAttendanceExcelImport({
   db:excelDb,api:firestoreApi,actor:{uid:excelUid,role:'school_admin',active:true,schoolId:excelSchool},
-  schoolId:excelSchool,preview:{schoolId:excelSchool,classId:'1',date:excelDate},entries:excelEntries
+  schoolId:excelSchool,preview:{schoolId:excelSchool,classId:'1',date:excelDate,entries:excelEntries}
  });
  assert.equal(excelResult.saved,10);
  assert.equal(excelResult.changed,10);
@@ -320,6 +320,6 @@ try{
   const saved=await excelDb.doc('schools/'+excelSchool+'/attendance/'+excelDate+'_excel_student_'+i).get();
   assert.equal(saved.data().present,true,'10-row Excel transaction must update every existing attendance row');
  }
- console.log('PASS actual Firestore Emulator: 10-row Attendance Excel compare-and-swap transaction under canonical Rules; all rows updated, no over-budget denial');
+ console.log('PASS actual Firestore Emulator: 10-row Attendance Excel import across two 5-row compare-and-swap transactions under canonical Rules; all rows updated without access-budget denial');
  console.log('V47 cross-school emulator access tests passed');
 }finally{await env.cleanup();}
