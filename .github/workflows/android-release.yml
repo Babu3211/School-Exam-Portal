@@ -205,7 +205,7 @@ jobs:
             def snapshot(name):
                 text=(root/name).read_text()
                 values={}
-                for key,pattern in [('version',r'versionCode=(\\d+)'),('uid',r'(?:userId|appId)=(\\d+)'),('firstInstall',r'firstInstallTime=([^\\r\\n]+)'),('dataDir',r'dataDir=([^\\r\\n]+)')]:
+                for key,pattern in [('version',r'versionCode=(\d+)'),('uid',r'(?:userId|appId)=(\d+)'),('firstInstall',r'firstInstallTime=([^\r\n]+)'),('dataDir',r'dataDir=([^\r\n]+)')]:
                     match=re.search(pattern,text)
                     assert match,'Missing installed package field: '+key
                     values[key]=match.group(1).strip()
