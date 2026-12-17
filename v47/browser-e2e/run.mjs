@@ -2153,7 +2153,7 @@ try{
      const mockReview=async route=>{
       reviewCalls++;const req=route.request(),body=req.postDataJSON();
       assert.equal(req.method(),'POST');assert.equal(body.schoolId,school.sid);assert.equal(body.kind,'student');
-      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({result:{format:'smss-v47-delete-review-v1',schoolId:body.schoolId,kind:body.kind,targetId:body.targetId,counts:{student_record:1,individual_record_review:2},candidateCounts:{delete:3,replace:0},blockers:[{type:'production_delete_not_enabled'}],inventoryComplete:false,writeAuthorized:false,permanentDeletion:true}})});
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({result:{format:'smss-v47-delete-review-v1',schoolId:body.schoolId,kind:body.kind,targetId:body.targetId,counts:{student_record:1,individual_record_review:2},candidateCounts:{delete:3,replace:0},reviewFingerprint:'a'.repeat(64),blockers:[{type:'production_delete_not_enabled'}],inventoryComplete:false,writeAuthorized:false,permanentDeletion:true}})});
      };
      await page.route(reviewRoute,mockReview);
      try{
