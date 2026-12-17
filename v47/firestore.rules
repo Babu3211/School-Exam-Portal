@@ -221,14 +221,10 @@ match /accounting_salary_full_profile_review_notes/{pid} {
 
       allow get: if canRead(sid);
       allow list: if superAdmin();
-      // Temporary server-owned lock: Admin SDK Delete freezes every academic browser write.
-      function academicWritesOpen(sid) {
-        return get(schoolPath(sid)).data.get('academicWriteFrozen', false) == false;
-      }
       allow create: if superAdmin() && validSchool(sid);
       allow update: if superAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
-        && request.resource.data.active is bool && academicWritesOpen(sid) && academicWritesOpen(sid);
+        && request.resource.data.active is bool;
       allow delete: if false;
       match /members/{uid} {
         function validMember() {
@@ -259,9 +255,9 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && request.resource.data.role == resource.data.role
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']);
         }
-        allow create: if (((superAdmin() && validMember()) || adminCanCreate()) && academicWritesOpen(sid)) && academicWritesOpen(sid);
-        allow update: if (((superAdmin() && validMember()) || adminCanUpdate()) && academicWritesOpen(sid)) && academicWritesOpen(sid);
-        allow delete: if superAdmin() && academicWritesOpen(sid) && academicWritesOpen(sid);
+        allow create: if (superAdmin() && validMember()) || adminCanCreate();
+        allow update: if (superAdmin() && validMember()) || adminCanUpdate();
+        allow delete: if superAdmin();
       }
       // Operational self-activity only; this does not grant any academic writes.
       // One bounded document per UID; server clock and minimum heartbeat interval.
@@ -275,11 +271,11 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         }
         allow get: if canAdmin(sid) || (activeMember(sid) && request.auth.uid == uid);
         allow list: if canAdmin(sid);
-        allow create: if validActivity() && academicWritesOpen(sid) && academicWritesOpen(sid);
+        allow create: if validActivity();
         allow update: if validActivity()
           && resource.data.schoolId == sid && resource.data.uid == uid
           && resource.data.lastSeen is timestamp
-          && request.time >= resource.data.lastSeen + duration.value(15,'m') && academicWritesOpen(sid) && academicWritesOpen(sid);
+          && request.time >= resource.data.lastSeen + duration.value(15,'m');
         allow delete: if false;
       }
       // Teacher assignments are separate from student subject assignments.
@@ -314,8 +310,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('uid', '') == request.resource.data.uid
           && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('schoolId', '') == sid
           && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('role', '') == 'teacher'
-          && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('active', false) == true && academicWritesOpen(sid) && academicWritesOpen(sid);
-        allow update: if ((memberRole(sid, 'school_admin') && validTeacherAssignment()
+          && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('active', false) == true;
+        allow update: if memberRole(sid, 'school_admin') && validTeacherAssignment()
           && immutableSchool(sid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
           && (!request.resource.data.active
@@ -325,7 +321,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('uid', '') == request.resource.data.uid
           && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('schoolId', '') == sid
           && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('role', '') == 'teacher'
-              && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('active', false) == true))) && academicWritesOpen(sid)) && academicWritesOpen(sid);
+              && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('active', false) == true));
         allow delete: if false;
       }
       // Privileged bootstrap state is not writable through any browser,
@@ -394,11 +390,11 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow get: if activeMember(sid) && (memberRole(sid,'school_admin')||memberRole(sid,'teacher')) && rosterMode()=='ready';
         // Candidate read-only viewer roster, only in an explicitly enabled school.
         allow get: if memberRole(sid,'viewer') && rosterMode()=='ready' && get(schoolPath(sid)).data.get('sparkReviewedClassSavesEnabled',false)==true;
-        allow update: if ((loggedIn() && readyRosterAdmin()
+        allow update: if loggedIn() && readyRosterAdmin()
           && ((rosterAppend(cls,resource.data,request.resource.data,request.resource.data.lastAdded)
             && newStudentMatches())
             || ('lastRenamed' in request.resource.data
-              && displayRename(cls,resource.data,request.resource.data,request.resource.data.lastRenamed)))) && academicWritesOpen(sid)) && academicWritesOpen(sid);
+              && displayRename(cls,resource.data,request.resource.data,request.resource.data.lastRenamed)));
         allow list,create,delete: if false;
       }
       match /students/{id} {
@@ -478,19 +474,19 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           let p=classRosterPath(cls);
           return rosterAppend(cls,get(p).data,getAfter(p).data,id);
         }
-        allow create: if ((loggedIn() && validStudent()
+        allow create: if loggedIn() && validStudent()
           && ((rosterMode()=='legacy' && canAdmin(sid))
-            || (readyRosterAdmin() && readyStudentAppend()))) && academicWritesOpen(sid)) && academicWritesOpen(sid);
+            || (readyRosterAdmin() && readyStudentAppend()));
         function readyStudentDisplayMatches() {
           let p=classRosterPath(request.resource.data.class);
           let before=get(p).data;
           return !('names' in before)
             || getAfter(p).data.names[id]==request.resource.data.name;
         }
-        allow update: if ((canAdmin(sid) && validStudent() && immutableSchool(sid)
+        allow update: if canAdmin(sid) && validStudent() && immutableSchool(sid)
           && request.resource.data.class == resource.data.class
           && (rosterMode()=='legacy'
-            || (rosterMode()=='ready' && resource.data.get('active',true)==true && readyStudentDisplayMatches()))) && academicWritesOpen(sid)) && academicWritesOpen(sid);
+            || (rosterMode()=='ready' && resource.data.get('active',true)==true && readyStudentDisplayMatches()));
         allow delete: if false;
       }
       function teacherMarkAllowed(sid, id) {
@@ -654,7 +650,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           // Teacher queries other teachers' draft collections are forbidden.
           allow list: if canAdmin(sid);
           allow create: if memberRole(sid, 'teacher') && request.auth.uid == teacherUid
-            && validTeacherDraft() && request.resource.data.revision == 1 && academicWritesOpen(sid) && academicWritesOpen(sid);
+            && validTeacherDraft() && request.resource.data.revision == 1;
           allow update: if memberRole(sid, 'teacher') && request.auth.uid == teacherUid
             && resource.data.get('schoolId', '') == sid
             && resource.data.get('updatedBy', '') == teacherUid
@@ -662,7 +658,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['entries','rosterCount','revision','updatedAt'])
             && request.resource.data.revision == resource.data.get('revision', 0) + 1
-            && validTeacherDraft() && academicWritesOpen(sid) && academicWritesOpen(sid);
+            && validTeacherDraft();
           allow delete: if false;
         }
       }
@@ -702,14 +698,14 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         // teachers or Viewers. Super Admin may audit; only School Admin writes.
         allow get, list: if canAdmin(sid);
         allow create: if memberRole(sid, 'school_admin')
-          && validClassDraft() && request.resource.data.revision == 1 && academicWritesOpen(sid) && academicWritesOpen(sid);
+          && validClassDraft() && request.resource.data.revision == 1;
         allow update: if memberRole(sid, 'school_admin')
           && resource.data.get('schoolId', '') == sid
           && resource.data.get('state', '') == 'draft'
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['entries','rosterCount','revision','updatedBy','updatedAt'])
           && request.resource.data.revision == resource.data.get('revision', 0) + 1
-          && validClassDraft() && academicWritesOpen(sid) && academicWritesOpen(sid);
+          && validClassDraft();
         allow delete: if false;
       }
       // Firebase-only private review snapshot. Exact current Draft and
@@ -734,7 +730,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.components == get(config).data.components;
         }
         allow get: if canAdmin(sid);
-        allow create: if memberRole(sid,'school_admin') && validPrivateReview() && academicWritesOpen(sid) && academicWritesOpen(sid);
+        allow create: if memberRole(sid,'school_admin') && validPrivateReview();
         allow list, update, delete: if false;
       }
    match /spark_reviewed_class_saves/{id}{
@@ -775,10 +771,10 @@ match /accounting_salary_full_profile_review_notes/{pid} {
     allow get: if memberRole(sid,'school_admin') && enabled()
       || (activeMember(sid) && current(resource.data));
     function writesOpen(){return get(schoolPath(sid)).data.get('academicWriteFrozen',false)==false;}
-    allow create: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data) && request.resource.data.saveRevision==1 && academicWritesOpen(sid) && academicWritesOpen(sid);
+    allow create: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data) && request.resource.data.saveRevision==1;
     allow update: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data)
       && request.resource.data.saveRevision==resource.data.saveRevision+1
-      && request.resource.data.draft.revision>resource.data.draft.revision && academicWritesOpen(sid) && academicWritesOpen(sid);
+      && request.resource.data.draft.revision>resource.data.draft.revision;
     allow list,delete: if false;
    }
       // Fail closed: individual mark writes bypass complete-class validation.
@@ -831,17 +827,17 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && get(studentPath).data.get('active',true) == true;
         }
         allow get, list: if canRead(sid);
-        allow create: if (((memberRole(sid, 'school_admin') && validAdminAttendance()) || teacherAttendanceAllowed(sid, id)) && academicWritesOpen(sid)) && academicWritesOpen(sid);
+        allow create: if (memberRole(sid, 'school_admin') && validAdminAttendance()) || teacherAttendanceAllowed(sid, id);
         // Assigned Teachers may correct ONLY Present/Absent for an enrolled
         // student in their active, same-school attendance class. Identity,
         // class, date, tenant and any extra fields are immutable.
-        allow update: if ((immutableSchool(sid)
+        allow update: if immutableSchool(sid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['present'])
           && request.resource.data.present is bool
           // Even editing an existing record requires a CURRENT enrolled student.
           // Do not permit correcting a withdrawn/transferred student's old row.
           && (memberRole(sid, 'school_admin') && validAdminAttendance()
-              || teacherAttendanceAllowed(sid, id))) && academicWritesOpen(sid)) && academicWritesOpen(sid);
+              || teacherAttendanceAllowed(sid, id));
         allow delete: if false;
       }
 
@@ -877,12 +873,12 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && (!(classId in ['9','10','11','12']) || enrolledUpper());
         }
         allow get, list: if memberRole(sid, 'school_admin') || memberRole(sid, 'viewer') || subjectDuty();
-        allow create: if (((memberRole(sid, 'school_admin') || subjectDuty()) && validSubjectAttendance()
-          && request.resource.data.revision == 1) && academicWritesOpen(sid)) && academicWritesOpen(sid);
-        allow update: if (((memberRole(sid, 'school_admin') || subjectDuty()) && validSubjectAttendance()
+        allow create: if (memberRole(sid, 'school_admin') || subjectDuty()) && validSubjectAttendance()
+          && request.resource.data.revision == 1;
+        allow update: if (memberRole(sid, 'school_admin') || subjectDuty()) && validSubjectAttendance()
           && resource.data.schoolId == sid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','remark','revision','updatedBy'])
-          && request.resource.data.revision == resource.data.revision + 1) && academicWritesOpen(sid)) && academicWritesOpen(sid);
+          && request.resource.data.revision == resource.data.revision + 1;
         allow delete: if false;
       }
       match /exams/{id} {
@@ -894,7 +890,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && request.resource.data.term == id;
         }
         allow get, list: if canRead(sid);
-        allow create: if memberRole(sid, 'school_admin') && validExamTerm() && academicWritesOpen(sid) && academicWritesOpen(sid);
+        allow create: if memberRole(sid, 'school_admin') && validExamTerm();
         // Exam terms are create-only until audited dependent-record deletion is implemented.
         allow update, delete: if false;
       }
@@ -918,10 +914,10 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && data.active == true;
         }
         allow get, list: if canRead(sid);
-        allow create: if canAdmin(sid) && validSubject() && academicWritesOpen(sid) && academicWritesOpen(sid);
+        allow create: if canAdmin(sid) && validSubject();
         // Name-only correction; grades 9/10 require linked elective review.
         // Missing legacy creditHour repair remains separately restricted.
-        allow update: if ((canAdmin(sid)
+        allow update: if canAdmin(sid)
           && resource.data.get('schoolId','') == sid
           && ((resource.data.active == true
               && resource.data.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','11','12']
@@ -931,7 +927,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             || (!resource.data.keys().hasAny(['creditHour'])
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['creditHour'])
               && request.resource.data.creditHour is number
-              && request.resource.data.creditHour > 0 && request.resource.data.creditHour <= 100))) && academicWritesOpen(sid)) && academicWritesOpen(sid);
+              && request.resource.data.creditHour > 0 && request.resource.data.creditHour <= 100));
         allow delete: if false;
       }
       match /subject_assignments/{id} {
@@ -955,7 +951,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && get(subjectPath).data.get('active',true) == true;
         }
         allow get, list: if canRead(sid);
-        allow create: if canAdmin(sid) && validAssignment() && academicWritesOpen(sid) && academicWritesOpen(sid);
+        allow create: if canAdmin(sid) && validAssignment();
         allow update, delete: if false;
       }
       // Legacy V46 collections: explicit, tenant-contained READ ONLY compatibility.
@@ -997,13 +993,13 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.updatedAt == request.time;
         }
         allow get: if worksheetScope();
-        allow create: if worksheetScope() && validWorksheet() && request.resource.data.revision == 1 && academicWritesOpen(sid) && academicWritesOpen(sid);
-        allow update: if ((worksheetScope() && validWorksheet()
+        allow create: if worksheetScope() && validWorksheet() && request.resource.data.revision == 1;
+        allow update: if worksheetScope() && validWorksheet()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ratings','date','rowDates','remarks','revision','updatedAt'])
           && (!('rowDates' in resource.data) || 'rowDates' in request.resource.data)
           && (!('remarks' in resource.data) || 'remarks' in request.resource.data)
           && request.resource.data.ratings.size() == resource.data.ratings.size()
-          && request.resource.data.revision == resource.data.revision + 1) && academicWritesOpen(sid)) && academicWritesOpen(sid);
+          && request.resource.data.revision == resource.data.revision + 1;
         allow list, delete: if false;
       }
       // Private assessment worksheet drafts; never official observations.
@@ -1052,13 +1048,13 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && classId in ['1','2','3','4','5'] && themeId.matches('^[a-f0-9]{64}$')
           && worksheetMember(get(schoolPath(sid)).data,get(/databases/$(database)/documents/schools/$(sid)/members/$(teacherUid)).data)
           && worksheetDependencies(get(/databases/$(database)/documents/schools/$(sid)/subjects/$(subjectId)).data,get(/databases/$(database)/documents/schools/$(sid)/students/$(studentId)).data,get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + teacherUid + ':' + classId + ':' + subjectId)).data));
-        allow create: if worksheetScope() && validWorksheet() && request.resource.data.revision == 1 && academicWritesOpen(sid) && academicWritesOpen(sid);
-        allow update: if ((worksheetScope() && validWorksheet()
+        allow create: if worksheetScope() && validWorksheet() && request.resource.data.revision == 1;
+        allow update: if worksheetScope() && validWorksheet()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ratings','date','rowDates','remarks','revision','updatedAt'])
           && (!('rowDates' in resource.data) || 'rowDates' in request.resource.data)
           && (!('remarks' in resource.data) || 'remarks' in request.resource.data)
           && request.resource.data.ratings.size() == resource.data.ratings.size()
-          && request.resource.data.revision == resource.data.revision + 1) && academicWritesOpen(sid)) && academicWritesOpen(sid);
+          && request.resource.data.revision == resource.data.revision + 1;
         allow list, delete: if false;
       }
       // School-specific, immutable 2083 local curriculum source; never a national catalogue.
@@ -1068,7 +1064,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && (!exists(/databases/$(database)/documents/schools/$(sid)/primary_local_curricula/$(id)) ||
             (resource.data.schoolId == sid && resource.data.year == '2083'
             && get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + resource.data.grade + ':' + resource.data.subjectId)).data.get('active',false) == true)));
-        allow create: if memberRole(sid,'school_admin') && validLocalSource() && academicWritesOpen(sid) && academicWritesOpen(sid);
+        allow create: if memberRole(sid,'school_admin') && validLocalSource();
         function validLocalSource() {
           let d=request.resource.data;
           let s=get(/databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId)).data;
@@ -1176,7 +1172,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && get(subject).data.get('active',false) == true;
         }
         allow get, list: if canRead(sid);
-        allow create: if memberRole(sid, 'school_admin') && validNewSettings() && academicWritesOpen(sid) && academicWritesOpen(sid);
+        allow create: if memberRole(sid, 'school_admin') && validNewSettings();
         allow update, delete: if false;
       }
       // Pointer, committed header and immutable audit belong to the trusted
@@ -1247,15 +1243,15 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         }
         allow get, list: if canRead(sid);
         allow create: if canAdmin(sid) && scopedRecord(sid)
-          && !request.resource.data.keys().hasAny(['authUid','firebaseUid','userUid','uid']) && academicWritesOpen(sid) && academicWritesOpen(sid);
-        allow update: if ((canAdmin(sid) && immutableSchool(sid)
-          && (profileEdit() || (memberRole(sid, 'school_admin') && newTeacherLink()))) && academicWritesOpen(sid)) && academicWritesOpen(sid);
+          && !request.resource.data.keys().hasAny(['authUid','firebaseUid','userUid','uid']);
+        allow update: if canAdmin(sid) && immutableSchool(sid)
+          && (profileEdit() || (memberRole(sid, 'school_admin') && newTeacherLink()));
         allow delete: if false;
       }
       match /{collection}/{id} {
         allow get, list: if collection in ['classes','school_settings'] && canRead(sid);
-        allow create: if collection in ['classes','school_settings'] && canAdmin(sid) && scopedRecord(sid) && academicWritesOpen(sid) && academicWritesOpen(sid);
-        allow update: if collection in ['classes','school_settings'] && canAdmin(sid) && immutableSchool(sid) && academicWritesOpen(sid) && academicWritesOpen(sid);
+        allow create: if collection in ['classes','school_settings'] && canAdmin(sid) && scopedRecord(sid);
+        allow update: if collection in ['classes','school_settings'] && canAdmin(sid) && immutableSchool(sid);
         allow delete: if false;
       }
     }
