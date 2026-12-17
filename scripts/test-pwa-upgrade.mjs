@@ -10,6 +10,7 @@ assert.match(html,/location\.replace\(target\.href\)/,'V46 browser entry must na
 assert.match(html,/isNativePlatform\?\.\(\)===true/,'Legacy native APK must check its update manifest before redirecting');
 assert.match(html,/fetch\('\.\/android-update\.json',\{cache:'no-store'/,'Legacy native APK must use an uncached update manifest');
 assert.match(html,/manifest\?\.enabled!==true/,'Legacy native APK must open V47 until a signed update is published');
+assert.match(html,/addEventListener\('DOMContentLoaded',routeLegacyEntry/,'Wait for Capacitor bridge before deciding legacy APK route');
 const entry=await readFile('iemis-entry.js','utf8');
 const ledger=await readFile('iemis-ledger.js','utf8');
 const source=await readFile('sw.js','utf8');
