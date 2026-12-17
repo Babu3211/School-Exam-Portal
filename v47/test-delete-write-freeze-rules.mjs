@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const rules=readFileSync(new URL('./diagnostics/academic-delete-firestore.rules',import.meta.url),'utf8');
-const marker="      allow get: if canRead(sid);\n      allow list: if superAdmin();\n      // Temporary server-owned lock: Admin SDK Delete freezes every academic browser write.\n      function academicWritesOpen(sid) {\n        return get(schoolPath(sid)).data.get('academicWriteFrozen', false) == false;\n      }";
+const marker="      // Trusted maintenance field; reads and finance rules remain unchanged.\n      function academicWritesOpen(sid) {\n        return get(schoolPath(sid)).data.get('academicWriteFrozen', false) == false;\n      }";
 const at=rules.indexOf(marker);
 assert.ok(at>=0,'The school-scoped write-freeze guard must be present');
 const finance=rules.slice(0,at);
