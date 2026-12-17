@@ -4087,6 +4087,7 @@ try{
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math11'));
    await page.locator('#subjectId').selectOption('math11');await page.locator('#loadClassMarks').click();
    await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
+   await page.locator('#classMarkRows input[data-field="count"]').fill('5');
    await page.locator('#classMarkRows input[data-field="got"]').fill('12');
    await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
    const singleFirst=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
