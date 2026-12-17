@@ -1322,7 +1322,7 @@ try{
    assert.equal(await page.locator('#teacherUid').inputValue(),teacherUid);
    assert.equal(await page.locator('#subjectId').inputValue(),'math');
    await page.locator('#examId').selectOption('final');
-   await page.locator('#review').click();await wait(page,()=>!document.getElementById('copyDraft').disabled);
+   await page.locator('#review').click();try{await wait(page,()=>!document.getElementById('copyDraft').disabled)}catch(error){throw new Error('Teacher Draft Review failed to enable Admin copy: review='+await page.locator('#reviewStatus').textContent()+'; adminDraft='+await page.locator('#adminDraftStatus').textContent()+'; page='+await page.locator('#status').textContent(),{cause:error})}
    page.once('dialog',d=>d.accept());await page.locator('#copyDraft').click();
    await wait(page,()=>document.getElementById('reviewStatus').textContent.includes('नयाँ Admin Draft सुरक्षित भयो'));
    assert.equal((await db.doc(adminDraft).get()).data().revision,1);
