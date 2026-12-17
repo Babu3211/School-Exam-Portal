@@ -915,6 +915,7 @@ try{
   const adminSession=await newSession();
   try{
    const {page,errors}=adminSession;
+   page.on('console',msg=>{if(msg.type()==='error'&&msg.text().includes('V47 Admin Main Ledger Review diagnostic'))console.log('ADMIN REVIEW BROWSER DIAGNOSTIC:',msg.text());});
    await page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
    await wait(page,()=>!document.getElementById('login').disabled);
    await page.locator('#email').fill(email('alpha-admin'));await page.locator('#password').fill(password);
