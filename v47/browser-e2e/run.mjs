@@ -1193,9 +1193,11 @@ try{
     assert.deepEqual((await db.doc(root+'/mark_settings/1_math_3rd').get()).data(),{...savedSettings,id:'1_math_3rd',examId:'3rd'});
     await page.locator('#term').selectOption('monthly');
     await enterCustomComponents();await createOneTerm();
-    await page.locator('#loadClassMarks').click();
-    await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
-    assert.deepEqual(await page.locator('#classMarkHeader th').allTextContents(),['Student','Absent','Assessment / 137.5','Project / 62.5']);
+    // Admin's duplicate legacy full-class form is intentionally hidden.
+    // The V46-style all-subject grid is the sole Admin mark-entry workspace.
+    assert.equal(await page.locator('#classSaveArea').isVisible(),false);
+    assert.equal(await page.locator('#loadClassMarks').isVisible(),false);
+    assert.equal(await page.locator('#v46GridLoad').isVisible(),true);
     assert.equal((await db.doc(root+'/class_mark_drafts/1_math_monthly').get()).exists,false);
     await page.locator('#term').selectOption('1st');
     console.log('PASS atomic selected-term Settings: collision rollback, exact maxima in three new terms, Monthly entry, existing Final and second school unchanged');
