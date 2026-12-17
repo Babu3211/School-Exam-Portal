@@ -928,7 +928,7 @@ try{
    assert.equal(await page.locator('#subjectId').inputValue(),'math');
    await page.locator('#examId').selectOption('final');
    await page.locator('#review').click();
-   await wait(page,()=>document.getElementById('reviewStatus').textContent.length>0);
+   await wait(page,()=>document.getElementById('reviewStatus').textContent.includes('यस शिक्षक')&&document.getElementById('reviewStatus').textContent.includes('Draft भेटिएन'));
    // Direct Save writes only the shared Main Ledger. The legacy private
    // Teacher Draft Review must not offer Copy/Export or manufacture a
    // private teacher draft/review for that same saved record.
