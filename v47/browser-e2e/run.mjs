@@ -1791,7 +1791,11 @@ try{
      await marks.locator('#subjectId').selectOption('math');
      await marks.locator('#loadClassMarks').click();
      const singleMark=marks.locator('#classMarkRows input[data-field]').first();
-     await singleMark.waitFor({state:'visible'});
+     try{await singleMark.waitFor({state:'visible',timeout:5000});}
+     catch(error){
+      const diagnostic=await marks.evaluate(el=>{const r=el.shadowRoot,$=id=>r.getElementById(id);return {role:$('actorRole')?.textContent??null,class:$('schoolClass')?.value??null,term:$('term')?.value??null,subject:$('subjectId')?.value??null,subjectNotice:$('subjectScopeNotice')?.textContent??null,count:$('classMarkCount')?.textContent??null,status:$('status')?.textContent??null,rows:$('classMarkRows')?.innerHTML??null};});
+      throw new Error('Admin class marks input not rendered after Load Class Marks: '+JSON.stringify(diagnostic)+'; '+error.message);
+     }
      const singleEdit=await singleMark.inputValue()==='1'?'2':'1';
      await singleMark.fill(singleEdit);
      page.once('dialog',d=>d.dismiss());
