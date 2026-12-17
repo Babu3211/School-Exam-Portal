@@ -14,6 +14,7 @@ import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {teacherDisplayColumns,refreshTeacherRowFullMarks,achievementLabel} from './teacher-mark-display.mjs';
 import {saveTeacherMarksToMainLedger} from './teacher-direct-main-ledger-save.mjs';
+import {saveVerifiedTeacherClassDraft} from './save-verified-teacher-class-draft.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -299,11 +300,11 @@ $('loadTeacherDraft').onclick=async()=>{
   await revalidate();
   if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
   const restored=null; // Main Mark Ledger is the sole live teacher save source.
-  const manifestSnap=await api.getDocFromServer(api.doc(db,'schools',id,'class_roster_manifests',classId));
-  // The shared ledger is opt-in per school. Rules deny even a missing-doc get
-  // while disabled, so retain the V46 Draft workflow until Admin activation.
+  // The shared ledger is opt-in per school. Rules deny missing-manifest and
+  // missing-ledger gets while disabled, so preserve the private Draft path.
   const schoolSnap=await api.getDocFromServer(api.doc(db,'schools',id));
   const ledgerReadable=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true;
+  const manifestSnap=ledgerReadable?await api.getDocFromServer(api.doc(db,'schools',id,'class_roster_manifests',classId)):null;
   const ledgerSnap=ledgerReadable?await api.getDocFromServer(api.doc(db,'schools',id,'spark_reviewed_class_saves',settings.settingsId)):null;
   const savedLedger=ledgerSnap?.exists?.()?verifyReviewedClassSnapshot({schoolId:id,classId,subjectId,examId,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data()}):null;
   await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate});
@@ -445,12 +446,24 @@ $('saveTeacherDraft').onclick=async()=>{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Teacher session expired');
   const check=()=>{if(epoch!==request||draftEpoch!==current||actor!==selectedActor||auth?.currentUser?.uid!==selectedActor.uid)throw Error('Teacher Login changed')};
   check();
-  if(!confirmSaveReview('Class: '+c.classId+' | Term: '+c.examId+' | Subject: '+c.subjectId+'\nStudents: '+drafts.length+'\nSave directly to the shared Main Mark Ledger. Online Result publication is separate.',c.saveRevision>0?'Update':'Save'))return;
-  const saved=await saveTeacherMarksToMainLedger({db,api,auth,actor:selectedActor,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,examId:c.examId,drafts,loadedContext:c.loadedContext,expectedSaveRevision:c.saveRevision,check});
-  if(epoch!==request||draftEpoch!==current||actor!==selectedActor||auth?.currentUser?.uid!==selectedActor.uid)return;
-  check();c.saveRevision=saved.saveRevision;setRevisionAction($('saveTeacherDraft'),c.saveRevision,'Main Mark Ledger');savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
-  $('teacherDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको अङ्क साझा Main Mark Ledger मा सुरक्षित भयो। Online Result Publish गरिएको छैन।';
-  message('Main Mark Ledger मा Save सफल भयो।');window.alert(saved.saveRevision>1?'Updated successfully.':'Saved successfully.');
+  const schoolSnap=await api.getDocFromServer(api.doc(db,'schools',c.schoolId));check();
+  const sharedLedgerEnabled=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true&&schoolSnap.data()?.sparkAssignedTeacherInternalSaveEnabled===true&&/^(?:[1-9]|10)$/.test(c.classId)&&['1st','2nd','final'].includes(c.examId)&&!!c.loadedContext?.rosterVersion&&!c.loadedContext?.electiveStudentIds;
+  if(sharedLedgerEnabled){
+   if(!confirmSaveReview('Class: '+c.classId+' | Term: '+c.examId+' | Subject: '+c.subjectId+'\nStudents: '+drafts.length+'\nSave directly to the shared Main Mark Ledger. Online Result publication is separate.',c.saveRevision>0?'Update':'Save'))return;
+   const saved=await saveTeacherMarksToMainLedger({db,api,auth,actor:selectedActor,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,examId:c.examId,drafts,loadedContext:c.loadedContext,expectedSaveRevision:c.saveRevision,check});
+   if(epoch!==request||draftEpoch!==current||actor!==selectedActor||auth?.currentUser?.uid!==selectedActor.uid)return;
+   check();c.saveRevision=saved.saveRevision;setRevisionAction($('saveTeacherDraft'),c.saveRevision,'Main Mark Ledger');savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
+   $('teacherDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको अङ्क साझा Main Mark Ledger मा सुरक्षित भयो। Online Result Publish गरिएको छैन।';
+   message('Main Mark Ledger मा Save सफल भयो।');window.alert(saved.saveRevision>1?'Updated successfully.':'Saved successfully.');
+  }else{
+   if(!confirmSaveReview('Class: '+c.classId+' | Term: '+c.examId+' | Subject: '+c.subjectId+'\nStudents: '+drafts.length+'\nSave privately for Admin review only. No shared marks or publication will be changed.',c.revision>0?'Update':'Save'))return;
+   const saved=await saveVerifiedTeacherClassDraft({db,api,auth,actor:selectedActor,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,examId:c.examId,drafts,expectedRevision:c.revision,loadedContext:c.loadedContext});
+   if(epoch!==request||draftEpoch!==current||actor!==selectedActor||auth?.currentUser?.uid!==selectedActor.uid)return;
+   if(saved.rosterReverified!==true)throw Error('Teacher Draft verification incomplete');
+   check();c.revision=saved.revision;setRevisionAction($('saveTeacherDraft'),c.revision,'assigned subject for Admin review');savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));draftInspected=false;
+   $('teacherDraftStatus').textContent=saved.rosterCount+' विद्यार्थीको अङ्क Admin review का लागि private Draft मा सुरक्षित भयो।';
+   message('Private Draft saved for Admin review.');window.alert(saved.revision>1?'Updated successfully.':'Saved successfully.');
+  }
  }catch(e){
   if(epoch===request&&draftEpoch===current){
    // Never discard teacher-entered marks on permission, network or quota errors.
