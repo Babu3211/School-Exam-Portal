@@ -46,6 +46,8 @@ jobs:
         env:
           V47_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^1' }}
         run: node scripts/test-v47-production-boundary.mjs
+      - name: Verify Teacher Main Ledger candidate scope and canonical Rules separation
+        run: node v47/test-teacher-internal-candidate-scope.mjs
       - name: Build isolated V47 Spark static staging preview (no deploy)
         if: success() || failure()
         run: |
