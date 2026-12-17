@@ -3968,9 +3968,9 @@ try{
     await page.locator('#review').click();await wait(page,()=>!document.getElementById('reviewStatus').textContent.includes('Teacher Draft र अधिकार जाँच हुँदैछन्'));
     assert.equal(await page.locator('#reviewRows tr').count(),1,'Admin review failed: '+await page.locator('#reviewStatus').textContent()+' | '+await page.locator('#adminDraftStatus').textContent());
     assert.deepEqual((await page.locator('#reviewRows tr td').allTextContents()).slice(-3),['60','20','80']);
-    assert.match(await page.locator('#reviewStatus').textContent(),/Main Mark Ledger Revision 2.*Read-only, NOT official\/published/);
-    assert.equal(await page.locator('#copyDraft').isDisabled(),true,'Shared Main Mark Ledger must not be copied into a second Admin Draft');
-    assert.equal(await page.locator('#exportDraft').isDisabled(),true,'Shared Main Mark Ledger review is read-only');
+    assert.match(await page.locator('#reviewStatus').textContent(),/प्रमाणित Draft Revision 1.*Read-only, NOT official\/published/);
+    assert.equal(await page.locator('#copyDraft').isDisabled(),false,'NEB Teacher Draft must remain eligible for the separate Admin Draft review path');
+    assert.equal(await page.locator('#exportDraft').isDisabled(),false,'NEB Teacher Draft may be exported without writing official marks');
     assert.equal(await page.locator('#approveMatchingDraft').isDisabled(),true,'Teacher ledger review must not trigger duplicate approval or publication');
     assert.equal((await db.doc(adminPath).get()).exists,false,'No duplicate Admin Draft may be created from the shared Ledger');
     assert.equal((await db.doc(reviewPath).get()).exists,false,'No duplicate private review receipt may be created');
