@@ -25,7 +25,7 @@ try{
    const a=rows.get(m.classId);
    if(!a||!Number.isSafeInteger(a.version)||a.version<1||Object.keys(a).some(k=>!['schoolId','classId','version','ids','names','lastAdded','lastRenamed'].includes(k))||!sameMarkJson({schoolId:a.schoolId,classId:a.classId,version:1,ids:a.ids,names:a.names},m))throw Error('Roster mismatch; no repair attempted');
   }
-  return {schoolId,mode:'ready',students:students.size,classes:expected.length,byClass:expected.map(m=>({classId:m.classId,students:m.ids.length})),exactRosterMatch:true,consistentSnapshot:true,writeAuthorized:false};
+  const schoolData=school.data();\n  return {schoolId,mode:'ready',students:students.size,classes:expected.length,byClass:expected.map(m=>({classId:m.classId,students:m.ids.length})),exactRosterMatch:true,consistentSnapshot:true,teacherDirectLedger:{sharedLedgerEnabled:schoolData.sparkReviewedClassSavesEnabled===true,assignedTeacherEnabled:schoolData.sparkAssignedTeacherInternalSaveEnabled===true,academicWriteFrozen:schoolData.academicWriteFrozen===true},writeAuthorized:false};
  },{readOnly:true});
  console.log('LIVE READY ROSTER AUDIT: '+JSON.stringify(result));
  console.log('READ ONLY TRANSACTION; ZERO WRITES; NO PRIVATE IDENTITIES OR NAMES');
