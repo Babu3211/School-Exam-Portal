@@ -26,7 +26,7 @@ const entry=await readFile('iemis-entry.js','utf8');
 const ledger=await readFile('iemis-ledger.js','utf8');
 const androidRelease=await readFile('.github/workflows/android-release.yml','utf8');
 assert.ok(androidRelease.includes("version = 20000 + int(os.environ['GITHUB_RUN_NUMBER'])"),'Signed V47 APK versionCode must exceed V46 test installs');
-assert.ok(androidRelease.includes("versionName \\"47.0\\""),'Signed APK must identify itself as V47');
+assert.ok(androidRelease.includes('versionName "47.0"'),'Signed APK must identify itself as V47');
 assert.ok(androidRelease.includes('environment: production'),'Signed release and update activation must use production approval');
 const publishIndex=androidRelease.indexOf('gh release create "$TAG"');
 const activateIndex=androidRelease.indexOf('Enable mandatory V46-to-V47 APK update only after signed release verification');
