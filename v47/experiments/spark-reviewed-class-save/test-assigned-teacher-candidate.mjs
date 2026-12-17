@@ -29,6 +29,17 @@ try{
   await set(['class_roster_manifests',classId],{schoolId,classId,version:1,ids:['a','b']});
   await set(['mark_settings',id],settings);
  });
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore(),set=(parts,data)=>api.setDoc(p(db,...parts),data);
+  const optionalId='9_optional_math_final';
+  await set(['subjects','optional_math'],{schoolId,class:'9',name:'Optional Mathematics',active:true});
+  await set(['mark_settings',optionalId],{schoolId,classId:'9',subjectId:'optional_math',examId:'final',id:optionalId,active:true,components});
+  await set(['class_roster_manifests','9'],{schoolId,classId:'9',version:1,ids:['a','b']});
+  await set(['teacher_assignments',schoolId+':teacherA:9:optional_math'],{schoolId,uid:'teacherA',classId:'9',subjectId:'optional_math',active:true});
+ });
+ const optionalId='9_optional_math_final';
+ const forgedOptional={format:'smss-v47-spark-reviewed-class-save-v1',schoolId,classId:'9',subjectId:'optional_math',examId:'final',rosterVersion:1,saveRevision:1,savedBy:'teacherA',savedAt:api.serverTimestamp(),draft:{format:'smss-v47-teacher-class-draft-v1',state:'draft',schoolId,classId:'9',subjectId:'optional_math',examId:'final',settingsId:optionalId,rosterCount:2,revision:1,updatedBy:'teacherA',updatedAt:api.serverTimestamp(),entries:[{studentId:'a',isAbsent:false,values:{th:20},totalObtained:20},{studentId:'b',isAbsent:true,values:{},totalObtained:0}]},components};
+ await assertFails(api.setDoc(p(teacherDb,'spark_reviewed_class_saves',optionalId),forgedOptional));
  stage='first Teacher save';
  const first=await save(0,30);
  assert.equal(first.mainLedgerSaved,true);assert.equal(first.saveRevision,1);assert.equal(first.publicationAllowed,false);assert.equal(first.official,false);
