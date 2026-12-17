@@ -78,6 +78,11 @@ export function buildMemberCascadeMutations({schoolId,uid,actorUid,records,confi
     if(p.length!==4||d.uid!==uid||p[3]!==[schoolId,uid,d.classId,d.subjectId].join(':'))reject();
    }else if(c==='dashboard_activity'){
     if(p.length!==4||p[3]!==uid||d.uid!==uid)reject();
+   }else if(c==='user_roles'){
+    const legacyRoles=Array.isArray(d.roles)?d.roles:[];
+    const validRole=Object.hasOwn(d,'role')?['teacher','viewer'].includes(d.role):
+      legacyRoles.length>0&&legacyRoles.every(role=>['viewer','class_teacher','subject_teacher'].includes(role));
+    if(p.length!==4||p[3]!==uid||d.uid!==uid||d.schoolId!==schoolId||typeof d.active!=='boolean'||!validRole)reject();
    }else reject();
   }else reject();
   mutations.push({path:row.path,operation:'delete'});
