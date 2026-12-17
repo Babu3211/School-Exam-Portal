@@ -77,7 +77,7 @@ export function showProtectedRecordReview({root,anchor,operation,recordLabel,rea
  if(!scope||!anchor?.parentNode)throw Error('Delete review anchor is unavailable');
  clearProtectedRecordReview(scope);
  const doc=root.ownerDocument??root,box=doc.createElement('section'),heading=doc.createElement('h3'),body=doc.createElement('p'),close=doc.createElement('button');
- box.id='protectedRecordReview';box.setAttribute('role','region');box.setAttribute('aria-label',operation+' review');
+ box.id='protectedRecordReview';box.setAttribute('role','region');box.setAttribute('aria-label',operation+' review');box.setAttribute('aria-live','polite');
  heading.textContent=operation+' review — '+recordLabel;body.textContent=reason+' कुनै अभिलेख परिवर्तन वा मेटाइएको छैन।';
  close.type='button';close.textContent=operation==='Delete'?'Cancel':'Close';close.onclick=()=>box.remove();
  if(operation==='Delete'){
