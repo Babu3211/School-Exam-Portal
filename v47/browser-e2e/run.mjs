@@ -1217,6 +1217,9 @@ try{
     const customDownload=page.waitForEvent('download',{timeout:30000});
     await page.locator('#exportEntrySettingsAudit').click();const customFile=await customDownload;
     assert.match((await readFile(await customFile.path())).toString(),/Configured settings valid/);
+    // Exercise the hidden legacy full-class fallback in the synthetic test only.
+    // Production Admin UI remains on the single V46-style grid for IEMIS terms.
+    await page.evaluate(()=>{document.getElementById('classSaveArea').hidden=false});
     await page.locator('#loadClassMarks').click();
     await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
     assert.deepEqual(await page.locator('#classMarkHeader th').allTextContents(),['Student','Absent','Assessment / 137.5','Project / 62.5']);
