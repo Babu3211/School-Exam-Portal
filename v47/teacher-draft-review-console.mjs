@@ -174,7 +174,7 @@ $('review').onclick=async()=>{
   const result=await loadSchoolAdminTeacherDraftReview({
    db,api:{...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer},auth,actor:selected,schoolId:id,...selection,assertSession:check
   });
-  check();console.info('[V47 Admin console stage] review service returned',result.found,result.sharedLedger,result.revision);
+  check();console.info('[V47 Admin console stage] review service returned',result.found,result.sharedLedger,result.revision,result.saveRevision);
   if(!result.found){$('reviewStatus').textContent='यस शिक्षक, कक्षा, विषय र Term को Draft भेटिएन। कुनै अंक परिवर्तन गरिएको छैन।';return}
   const pair=primaryAchievementPair(result.components,selection.classId);
   const fields=['Student','Student ID','Absent',...result.components.map(c=>c.name+' / '+c.fullMarks),'Total'];
@@ -208,6 +208,7 @@ $('review').onclick=async()=>{
   const displayRevision=result.sharedLedger===true?result.saveRevision:result.revision;
   $('reviewStatus').textContent=(result.sharedLedger===true?'Main Mark Ledger':'प्रमाणित Draft')+' Revision '+displayRevision+' · '+result.rosterCount+
    ' विद्यार्थी · '+result.subjectName+' · Read-only, NOT official/published.';
+  console.info('[V47 Admin console stage] final review status',$('reviewStatus').textContent);
  }catch(e){if(current===epoch&&request===requestId){
   console.error('[V47 Admin Main Ledger Review diagnostic]',e);
   clearReview('Review रोकियो: '+neError(e)+' पुनः प्रमाणित गरेर खोल्नुहोस्।');
