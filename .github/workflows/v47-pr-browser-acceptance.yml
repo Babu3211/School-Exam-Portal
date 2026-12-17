@@ -9,10 +9,19 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/v47-pr-browser-acceptance.yml'
+  push:
+    branches: [smss-v47-multischool-work]
+    paths:
+      - 'v47/**'
+      - 'v47-runtime/**'
+      - 'src/v47/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/v47-pr-browser-acceptance.yml'
 permissions:
   contents: read
 concurrency:
-  group: v47-pr-browser-${{ github.event.pull_request.number }}
+  group: v47-pr-browser-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 jobs:
   browser:
@@ -24,6 +33,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Verify GitHub test merge contains exact PR head and base
+        if: github.event_name == 'pull_request'
         env:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
           EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}
