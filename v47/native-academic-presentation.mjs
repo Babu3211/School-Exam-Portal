@@ -73,7 +73,9 @@ export const PERMANENT_DELETE_WARNING='चेतावनी: चयन गर�
 const reviewCancellation=new WeakMap();
 export function clearProtectedRecordReview(root){const box=root.getElementById('protectedRecordReview');if(box){reviewCancellation.get(box)?.();box.remove();}}
 export function showProtectedRecordReview({root,anchor,operation,recordLabel,reason,loadImpact=null,executeDelete=null,confirmationText=''}){
- clearProtectedRecordReview(root);
+ const scope=anchor?.getRootNode?.()??root;
+ if(!scope||!anchor?.parentNode)throw Error('Delete review anchor is unavailable');
+ clearProtectedRecordReview(scope);
  const doc=root.ownerDocument??root,box=doc.createElement('section'),heading=doc.createElement('h3'),body=doc.createElement('p'),close=doc.createElement('button');
  box.id='protectedRecordReview';box.setAttribute('role','region');box.setAttribute('aria-label',operation+' review');
  heading.textContent=operation+' review — '+recordLabel;body.textContent=reason+' कुनै अभिलेख परिवर्तन वा मेटाइएको छैन।';
@@ -85,7 +87,7 @@ export function showProtectedRecordReview({root,anchor,operation,recordLabel,rea
   if(typeof loadImpact==='function'){
    const impact=doc.createElement('p'),inspect=doc.createElement('button'),confirmInput=doc.createElement('input'),execute=doc.createElement('button');
    inspect.type='button';inspect.textContent='Check related records';impact.setAttribute('role','status');
-   let controller=null,reviewed=null;reviewCancellation.set(box,()=>controller?.abort());close.onclick=()=>clearProtectedRecordReview(root);
+   let controller=null,reviewed=null;reviewCancellation.set(box,()=>controller?.abort());close.onclick=()=>clearProtectedRecordReview(scope);
    inspect.onclick=async()=>{if(controller)return;controller=new AbortController();inspect.disabled=true;impact.textContent='सम्बन्धित अभिलेख जाँच हुँदैछ…';try{
     const result=await loadImpact(controller.signal);
     if(!box.isConnected||controller.signal.aborted)return;
