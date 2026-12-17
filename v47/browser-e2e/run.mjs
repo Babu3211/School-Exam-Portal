@@ -923,7 +923,8 @@ try{
    await adminPage.locator('#classMarkRows input[data-field="got"]').fill('20');
    await adminPage.locator('#inspectClassMarks').click();await wait(adminPage,()=>!document.getElementById('saveClassDraft').disabled);
    approveSaveReview(adminPage);await adminPage.locator('#saveClassDraft').click();
-   await wait(adminPage,()=>document.getElementById('classDraftStatus').textContent.includes('Save सफल।'));
+   await wait(adminPage,()=>/Save सफल।|Save को स्थिति पुष्टि भएन|Save रोकियो|Saved Revision /.test(document.getElementById('classDraftStatus').textContent));
+   assert.match(await adminPage.locator('#classDraftStatus').textContent(),/Save सफल।/,'Admin same-ledger correction failed: '+await adminPage.locator('#classDraftStatus').textContent());
    ledger=(await teacherLedger.get()).data();
    assert.equal(ledger.draft.entries[0].values.got,20,'Admin correction updates the same Main Ledger');
    assert.equal(ledger.savedBy,'alpha-admin');assert.equal(ledger.draft.format,'smss-v47-complete-class-draft-v1');
