@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {teacherInternalScope,planTeacherInternalLedger} from './teacher-internal-ledger-plan.mjs';
-import {prepareTeacherClassDraft} from './teacher-class-draft.mjs';
+import {prepareTeacherMainLedgerDraft} from './teacher-class-draft.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 const schoolId='300160003',classId='1',subjectId='nepali',examId='1st',id='1_nepali_1st';
 const scope={schoolId,classId,subjectId,examId};
@@ -11,7 +11,7 @@ const components=[{key:'th',name:'Theory',fullMarks:40}];
 const settings={...scope,id,settingsId:id,active:true,components};
 const subject={schoolId,class:classId,name:'Nepali',active:true};
 const assignment={schoolId,uid:actor.uid,classId,subjectId,active:true};
-const source=(revision,marks)=>({...prepareTeacherClassDraft({actor,...scope,settings,expectedStudentIds:manifest.ids,drafts:[{studentId:'a',values:{th:marks}},{studentId:'b',isAbsent:true}],expectedRevision:revision-1}).data,updatedAt:'timestamp'+revision});
+const source=(revision,marks)=>({...prepareTeacherMainLedgerDraft({actor,...scope,settings,expectedStudentIds:manifest.ids,drafts:[{studentId:'a',values:{th:marks}},{studentId:'b',isAbsent:true}],expectedRevision:revision-1}).data,updatedAt:'timestamp'+revision});
 const stored=source(1,30);
 const input={actor,school,manifest,settings,subject,assignment,stored,prior:null,expectedSaveRevision:0,expectedDraftRevision:1,...scope};
 assert.equal(teacherInternalScope({actor,school,...scope,subjectName:'Nepali',loadedContext:{rosterVersion:1}}),true);
