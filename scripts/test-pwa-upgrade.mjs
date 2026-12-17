@@ -28,6 +28,7 @@ const androidRelease=await readFile('.github/workflows/android-release.yml','utf
 assert.ok(androidRelease.includes("version = 20000 + int(os.environ['GITHUB_RUN_NUMBER'])"),'Signed V47 APK versionCode must exceed V46 test installs');
 assert.ok(androidRelease.includes('versionName "47.0"'),'Signed APK must identify itself as V47');
 assert.ok(androidRelease.includes('environment: production'),'Signed release and update activation must use production approval');
+assert.ok(androidRelease.includes('[v46-v47-cutover]'),'The reviewed V46→V47 merge marker must automatically start the gated signed release');
 const upgradeIndex=androidRelease.indexOf('Verify actual V46-to-V47 in-place install on isolated Android emulator');
 const publishIndex=androidRelease.indexOf('gh release create "$TAG"');
 const activateIndex=androidRelease.indexOf('Enable mandatory V46-to-V47 APK update only after signed release verification');
