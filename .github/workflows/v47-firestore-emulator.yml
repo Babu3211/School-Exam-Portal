@@ -45,3 +45,8 @@ jobs:
           GCLOUD_PROJECT: smss-v47-emulator-tests
           V47_REQUIRE_DELETE_EMULATOR: 'true'
         run: npx firebase-tools emulators:exec --project smss-v47-emulator-tests --config v47/firebase.emulator.json --only firestore "node v47/test-admin-sdk-delete-emulator.mjs"
+      - name: Verify permanent Delete HTTP API against real Admin SDK emulator
+        env:
+          GCLOUD_PROJECT: smss-v47-emulator-tests
+          V47_REQUIRE_DELETE_EMULATOR: 'true'
+        run: npx firebase-tools emulators:exec --project smss-v47-emulator-tests --config v47/firebase.emulator.json --only firestore "node v47/test-delete-execution-emulator.mjs"
