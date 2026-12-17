@@ -14,6 +14,8 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
  if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8187')throw Error('Exact local emulator required');
  const require=createRequire(new URL('../v47-runtime/package.json',import.meta.url));
  const {initializeApp,deleteApp}=require('firebase-admin/app'),{getFirestore,Timestamp}=require('firebase-admin/firestore');
+ const {once}=await import('node:events');
+ const {createV47ApiServer}=await import('../src/v47/node-api-server.mjs');
  const privateDir=await mkdtemp(join(tmpdir(),'v47-delete-')),key=randomBytes(32);
  const backup=name=>({file:join(privateDir,name),key,makeTimestamp:(s,n)=>new Timestamp(s,n)});
  const app=initializeApp({projectId},'delete-rehearsal'),db=getFirestore(app),root='schools/'+schoolId,other='schools/'+foreign;
@@ -119,6 +121,28 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   assert.deepEqual((await r('subjects/science4').get()).data(),upper);
   assert.deepEqual((await db.doc(other+'/subjects/science3').get()).data(),otherScience);
   for(const [p,d] of preserve)assert.deepEqual((await r(p).get()).data(),d);
+
+  // Exercise the newly wired HTTP execution API against the same local Admin SDK emulator.
+  await db.doc(root).update({academicWriteFrozen:false,deleteOperationLock:null});
+  await r('students/api_ram').create({schoolId,name:'API Ram',class:'5',active:true});
+  await r('marks/api_ram_math').create({schoolId,studentId:'api_ram',class:'5',subjectId:'math',theory:22,createdBy:teacherUid});
+  const apiServer=createV47ApiServer({auth,firestore:db,deleteReviewEnabled:true,deleteExecutionEnabled:true,deleteBackupKey:randomBytes(32).toString('hex')});
+  apiServer.listen(0,'127.0.0.1');await once(apiServer,'listening');
+  try{
+   const base='http://127.0.0.1:'+apiServer.address().port,headers={'content-type':'application/json',authorization:'Bearer fixture-token'};
+   const preview=await fetch(base+'/api/v47/delete/review',{method:'POST',headers,body:JSON.stringify({schoolId,kind:'student',targetId:'api_ram'})});
+   assert.equal(preview.status,200);const previewBody=await preview.json();
+   assert.equal(previewBody.result.writeAuthorized,false);assert.equal(previewBody.result.inventoryComplete,false);
+   assert.equal(previewBody.result.blockers.length,0);
+   const execute=await fetch(base+'/api/v47/delete/execute',{method:'POST',headers,body:JSON.stringify({schoolId,kind:'student',targetId:'api_ram',reviewFingerprint:previewBody.result.reviewFingerprint,confirmation:'DELETE '+schoolId+'/api_ram'})});
+   assert.equal(execute.status,200);const executed=await execute.json();
+   assert.equal(executed.committed,true);assert.equal(executed.verified,true);assert.equal(executed.kind,'student');
+   assert.equal((await r('students/api_ram').get()).exists,false);assert.equal((await r('marks/api_ram_math').get()).exists,false);
+   assert.equal((await db.doc(root).get()).data().academicWriteFrozen,false);
+   const savedBackup=(await db.collection('_v47_delete_backups').doc(executed.backupId).get());
+   assert.equal(savedBackup.exists,true);assert.equal(savedBackup.data().format,'smss-v47-encrypted-delete-backup-v1');
+   console.log('PASS new V47 HTTP Delete review/execute API: Admin SDK transaction, encrypted backup, permanent student+mark removal, read-back verification and freeze release; local emulator only');
+  }finally{apiServer.close();await once(apiServer,'close')}
   console.log('PASS actual Admin SDK Class 3 Science exact subject deletion, stale review rejection, dependent marks backup and restore, and same-name other school/class protection');
   console.log('PASS real Admin SDK nested inventory, stale/cancel/unknown/freeze rejection, permanent Ram removal, linked teacher departure and preserved student evidence; local only');
  }finally{await deleteApp(app);await rm(privateDir,{recursive:true,force:true})}
