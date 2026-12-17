@@ -124,7 +124,7 @@ try{
  assert.equal(docs.has("schools/300160001/students/suspendedBlocked"),false);
  // Platform onboarding endpoints must fail closed for ordinary school admins.
  // School-admin teacher assignment requires a verified tenant session.
- docs.set("schools/300160001",{status:"active"});
+ docs.set("schools/300160001",{id:"300160001",active:true,status:"active",academicWriteFrozen:false});
  docs.set("schools/300160001/members/user1",{uid:"user1",schoolId:"300160001",active:true,roles:["school_admin"]});
  docs.set("schools/300160001/members/teacher1",{uid:"teacher1",schoolId:"300160001",active:true,roles:["subject_teacher"]});
  const teacherPayload={input:{schoolId:"300160001",teacherUid:"teacher1",classId:"9",subjectId:"computer",kind:"subject_teacher",terms:["first","final"]}};
