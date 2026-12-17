@@ -43,7 +43,7 @@ const reviewArgs={auth:{currentUser:reviewUser},schoolId:'300160001',kind:'stude
  assert.deepEqual(JSON.parse(options.body),{schoolId:'300160001',kind:'student',targetId:'ram'});
  return {ok:true,headers:{get:()=> 'application/json'},json:async()=>({result:reviewResult})};
 }};
-assert.deepEqual(await requestPermanentDeleteReview(reviewArgs),{counts:reviewResult.counts,candidateCounts:reviewResult.candidateCounts,blockerMessages:['वास्तविक स्थायी Delete सक्रिय छैन।'],writeAuthorized:false});
+assert.deepEqual(await requestPermanentDeleteReview(reviewArgs),{counts:reviewResult.counts,candidateCounts:reviewResult.candidateCounts,reviewFingerprint:reviewResult.reviewFingerprint,blockerMessages:['वास्तविक स्थायी Delete सक्रिय छैन।'],writeAuthorized:false});
 for(const bad of [{...reviewResult,targetId:'sita'},{...reviewResult,writeAuthorized:true},{...reviewResult,inventoryComplete:true},{...reviewResult,counts:{student_record:-1}}])await assert.rejects(requestPermanentDeleteReview({...reviewArgs,fetcher:async()=>({ok:true,headers:{get:()=> 'application/json'},json:async()=>({result:bad})})}),/Unverified/);
 await assert.rejects(requestPermanentDeleteReview({...reviewArgs,fetcher:async()=>({ok:true,headers:{get:()=> 'text/html'}})}),/unavailable/);
 await assert.rejects(requestPermanentDeleteReview({...reviewArgs,assertCurrent:()=>{throw Error('School session changed')}}),/session changed/);
