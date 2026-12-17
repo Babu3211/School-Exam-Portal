@@ -24,6 +24,15 @@ assert.equal(decideAndroidUpdate({...updateContext,platform:'ios',installedVersi
 assert.equal(decideAndroidUpdate({...updateContext,manifest:{...updateManifest,packageId:'other.app'},installedVersion:10107}),null,'Other Android packages must not receive SMSS update');
 const entry=await readFile('iemis-entry.js','utf8');
 const ledger=await readFile('iemis-ledger.js','utf8');
+const androidRelease=await readFile('.github/workflows/android-release.yml','utf8');
+assert.ok(androidRelease.includes("version = 20000 + int(os.environ['GITHUB_RUN_NUMBER'])"),'Signed V47 APK versionCode must exceed V46 test installs');
+assert.ok(androidRelease.includes("versionName \\"47.0\\""),'Signed APK must identify itself as V47');
+assert.ok(androidRelease.includes('environment: production'),'Signed release and update activation must use production approval');
+const publishIndex=androidRelease.indexOf('gh release create "$TAG"');
+const activateIndex=androidRelease.indexOf('Enable mandatory V46-to-V47 APK update only after signed release verification');
+const hostingIndex=androidRelease.indexOf('Deploy V46 update manifest to Firebase Hosting only');
+assert.ok(publishIndex>=0&&activateIndex>publishIndex&&hostingIndex>activateIndex,'Only a published signed APK may activate and deploy the mandatory V46 updater');
+assert.ok(androidRelease.includes("'allowVerifiedLegacy':True")&&androidRelease.includes("'required':True"),'Verified legacy V46 APKs must receive a mandatory update');
 const source=await readFile('sw.js','utf8');
 const base='https://smss-test.example/';
 const ledgerImport=html.match(/from ["'](\.\/iemis-ledger\.js\?v=[^"']+)["']/)?.[1];
