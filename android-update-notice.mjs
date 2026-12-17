@@ -10,7 +10,8 @@ export function decideAndroidUpdate({origin:actualOrigin,platform,native,install
  // receive no prompt, and unknown versions are never force-blocked.
  const known=Number.isSafeInteger(installedVersion)&&installedVersion>0;
  if(known?installedVersion>=manifest.versionCode:!(legacyVerified===true&&manifest.allowVerifiedLegacy===true))return null;
- return {url:manifest.downloadUrl,versionCode:manifest.versionCode,required:known&&manifest.required===true};
+ const verifiedLegacy=legacyVerified===true&&manifest.allowVerifiedLegacy===true;
+ return {url:manifest.downloadUrl,versionCode:manifest.versionCode,required:manifest.required===true&&(known||verifiedLegacy)};
 }
 export async function checkAndroidUpdate(env=window){
  if(env.location?.origin!==origin)return null;
