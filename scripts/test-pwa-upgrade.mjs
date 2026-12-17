@@ -34,6 +34,7 @@ const activateIndex=androidRelease.indexOf('Enable mandatory V46-to-V47 APK upda
 const hostingIndex=androidRelease.indexOf('Deploy V46 update manifest to Firebase Hosting only');
 assert.ok(upgradeIndex>=0&&publishIndex>upgradeIndex&&activateIndex>publishIndex&&hostingIndex>activateIndex,'Only an emulator-verified, published signed APK may activate and deploy the mandatory V46 updater');
 assert.ok(androidRelease.includes("'allowVerifiedLegacy':True")&&androidRelease.includes("'required':True"),'Verified legacy V46 APKs must receive a mandatory update');
+assert.ok(androidRelease.includes('cmp index.html "$RUNNER_TEMP/live-v46-index.html"')&&androidRelease.includes('smss-exam-portal-v47.web.app'),'V46 Hosting release must verify the live redirect to V47');
 const source=await readFile('sw.js','utf8');
 const base='https://smss-test.example/';
 const ledgerImport=html.match(/from ["'](\.\/iemis-ledger\.js\?v=[^"']+)["']/)?.[1];
