@@ -195,7 +195,7 @@ $('review').onclick=async()=>{
   $('adminDraftStatus').textContent=result.electiveReview===true&&!result.electiveCopyContext?'ऐच्छिक विषयको प्रमाणित Teacher Draft हेर्न र Excel निकाल्न मिल्छ। प्रतिलिपिका लागि प्रमाणित compact roster चाहिन्छ।':!comparison.exists?'नयाँ Admin Draft बनाउन मिल्छ।':comparison.valid?'Admin Draft Revision '+comparison.revision+' पहिल्यै सुरक्षित छ। फरक अङ्क भएका विद्यार्थी: '+comparison.differences+'। पुरानो Draft बदल्न मिल्दैन।':'पहिलेको Admin Draft हालको विद्यार्थी सूची वा Settings सँग मिलेन। प्रतिलिपि रोकिएको छ।';
   check();$('reviewHeader').append(header);$('reviewRows').append(rows);
   verifiedSelection=Object.freeze({...selection});verifiedRevision=result.revision;verifiedReview=result;$('copyDraft').disabled=result.sharedLedger===true||!comparison.copyAllowed;
-  matchingAdminRevision=(result.electiveReview!==true||!!result.electiveCopyContext)&&comparison.exists&&comparison.valid&&comparison.differences===0?comparison.revision:null;
+  matchingAdminRevision=result.sharedLedger===true?null:(result.electiveReview!==true||!!result.electiveCopyContext)&&comparison.exists&&comparison.valid&&comparison.differences===0?comparison.revision:null;
   const schoolSnapshot=await api.getDocFromServer(api.doc(db,'schools',id));check();
   const internal=schoolSnapshot.exists()&&canSaveTeacherReview({school:schoolSnapshot.data(),actor:selected,review:result});
   $('approveMatchingDraft').textContent=internal?'Save to Ledger':'Confirm Admin Review (Not Published)';
