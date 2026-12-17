@@ -100,11 +100,19 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;reviewedSchool=null;missing.hidden=true;missing.textContent='';body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;delete savedActions.dataset.scopeKey;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
  let previous=filters.map(f=>f.value);
+ const supportsIemisGrid=()=>/^(?:[1-9]|10)$/.test($('schoolClass').value)&&Object.hasOwn(gridTerms,$('term').value);
+ const syncWorkspaceMode=()=>{
+  const supported=supportsIemisGrid();
+  if(!supported&&grid)clear();
+  panel.hidden=!supported;
+  $('classSaveArea').hidden=supported;
+ };
  const changed=event=>{
   if(!guardGridScopeChange({event,filters,previous,busy,dirty:!!grid&&[...grid.drafts.values()].some(d=>d.dirty),confirmDiscard:()=>window.confirm('असुरक्षित अङ्क हटाएर कक्षा वा Term परिवर्तन गर्ने?')}))return;
-  clear();previous=filters.map(f=>f.value);status.textContent='';schedulePreparation();
+  clear();previous=filters.map(f=>f.value);syncWorkspaceMode();status.textContent='';schedulePreparation();
  };
  for(const f of filters)f.addEventListener('change',changed,true);
+ syncWorkspaceMode();
  const verify=async check=>{
   check();if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');
   const verified=await verifySchoolSession({schoolId,uid:actor.uid,readDocument:async path=>{const s=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return s.exists()?s.data():null}});
