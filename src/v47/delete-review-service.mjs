@@ -10,7 +10,7 @@ import {buildSubjectCascadeMutations,buildMemberCascadeMutations} from './subjec
 import {validateSchoolId} from '../../v47/school-paths.mjs';
 const safe=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 const kinds={student:'students',subject:'subjects',role:'members',staff:'staff',exam:'exams'};
-export async function previewPermanentDelete({auth,firestore,idToken,schoolId,kind,targetId,maxDocuments=2000,assertCurrent=()=>{}}){
+export async function previewPermanentDelete({auth,firestore,idToken,schoolId,kind,targetId,maxDocuments=2000,assertCurrent=()=>{},deleteExecutionEnabled=false}){
  validateSchoolId(schoolId);
  if(!Object.hasOwn(kinds,kind)||!safe(targetId))throw Error('Invalid deletion target');
  const inventory=await readDeleteInventory({auth,firestore,idToken,schoolId,maxDocuments,assertCurrent});
@@ -26,6 +26,9 @@ export async function previewPermanentDelete({auth,firestore,idToken,schoolId,ki
  const extended=kind==='staff'||kind==='exam';
  const plan=extended?null:planner(args);
  const blockers=inventory.blockers.map(b=>({type:b.type,collection:b.collection}));
+ const schoolSnap=await firestore.doc('schools/'+schoolId).get();
+ const schoolFrozen=schoolSnap.exists&&schoolSnap.data()?.id===schoolId&&schoolSnap.data()?.active===true&&schoolSnap.data()?.academicWriteFrozen===true;
+ if(!schoolFrozen)blockers.push({type:'trusted_write_freeze_not_verified'});
  // Finance data is never read by this service. Role and account operations
  // cannot bypass finance or multi-school review. Academic operations also
  // remain blocked when unreviewed collections exist.
@@ -38,7 +41,7 @@ export async function previewPermanentDelete({auth,firestore,idToken,schoolId,ki
   if(kind==='staff')requiresStaffHandover=candidate.requiresStudentWorkHandover===true;
   candidateCounts={delete:candidate.mutations.filter(m=>m.operation==='delete').length,replace:candidate.mutations.filter(m=>m.operation==='replace').length};
  }catch{blockers.push({type:'unreviewed_mutation_dependencies'});}
- blockers.push({type:'trusted_write_freeze_not_verified'},{type:'production_delete_not_enabled'});
+ if(deleteExecutionEnabled!==true)blockers.push({type:'production_delete_not_enabled'});
  if(kind==='role'){
   blockers.push({type:'cross_school_auth_review_required'});
   if(plan.rows.some(r=>r.action==='preserve_student_work'))blockers.push({type:'teacher_student_work_handover_required'});
