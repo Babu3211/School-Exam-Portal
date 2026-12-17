@@ -30,10 +30,13 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   await put('students/sita',{name:'Sita',class:'5',active:true});
   await put('class_roster_manifests/5',{classId:'5',version:1,ids:['ram','sita'],names:{ram:'Ram',sita:'Sita'}});
   await put('marks/ram_math',{classId:'5',subjectId:'math',studentId:'ram',examId:'1st',obtainedMarks:18});
+  await put('subject_assignments/ram:math',{studentId:'ram',subjectId:'math',class:'5',active:true});
   await put('attendance/2083-01-01_ram',{class:'5',studentId:'ram',date:'2083-01-01',present:true});
   await put('subjects/math',{class:'5',name:'Mathematics',active:true});
   await put('subjects/nepali',{class:'5',name:'Nepali',active:true});
   await put('mark_settings/5_math_1st',{id:'5_math_1st',classId:'5',subjectId:'math',examId:'1st',theoryFullMarks:50,practicalFullMarks:0});
+  await put('mark_settings/5_math_2nd',{id:'5_math_2nd',classId:'5',subjectId:'math',examId:'2nd',theoryFullMarks:50,practicalFullMarks:0});
+  await put('mark_settings/5_math_final',{id:'5_math_final',classId:'5',subjectId:'math',examId:'final',theoryFullMarks:50,practicalFullMarks:0});
   await put('marks/sita_math',{classId:'5',subjectId:'math',studentId:'sita',examId:'1st',obtainedMarks:35});
   await put('component_marks/sita_math_written',{classId:'5',subjectId:'math',studentId:'sita',examId:'1st',componentKey:'written',obtainedMarks:35});
   const preserve={classId:'5',subjectId:'nepali',studentId:'sita',examId:'1st',obtainedMarks:42,createdBy:teacherUid};
@@ -59,16 +62,17 @@ if(process.env.V47_REQUIRE_DELETE_EMULATOR!=='true'){
   };
 
   const student=await execute('student','ram','DELETE '+schoolId+'/ram');
-  assert.equal(student.deleted,4,'Student row, marks, daily attendance and subject attendance are deleted');
+  assert.equal(student.deleted,5,'Student row, marks, subject assignment, daily attendance and subject attendance are deleted');
   assert.equal((await doc('students/ram').get()).exists,false);
   assert.equal((await doc('marks/ram_math').get()).exists,false);
   assert.equal((await doc('attendance/2083-01-01_ram').get()).exists,false);
+  assert.equal((await doc('subject_assignments/ram:math').get()).exists,false);
   assert.deepEqual((await doc('class_roster_manifests/5').get()).data().ids,['sita']);
   assert.equal((await doc('students/sita').get()).exists,true);
 
   const subject=await execute('subject','math','DELETE SUBJECT '+schoolId+'/math');
   assert.equal((await doc('subjects/math').get()).exists,false);
-  assert.equal((await doc('mark_settings/5_math_1st').get()).exists,false);
+  for(const term of ['1st','2nd','final'])assert.equal((await doc('mark_settings/5_math_'+term).get()).exists,false,'Every Term setting for the subject must be deleted');
   assert.equal((await doc('marks/sita_math').get()).exists,false);
   assert.equal((await doc('component_marks/sita_math_written').get()).exists,false);
   assert.equal((await doc('subjects/nepali').get()).exists,true);
