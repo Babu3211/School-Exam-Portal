@@ -83,6 +83,8 @@ export async function loadSchoolAdminTeacherDraftReview({
  const [stored,ledgerStored]=await Promise.all([readDocument(draftPath),readDocument(ledgerPath)]);
  const sharedLedger=!!ledgerStored;
  const selectedStored=sharedLedger?ledgerStored.draft:stored;
+ const sharedSaved=sharedLedger?(({id,...record})=>record)(ledgerStored):null;
+ if(sharedLedger&&ledgerStored.id!==draftId)throw Error('Main Ledger document identity mismatch');
  // Shared Main Ledger saves are pinned to the compact class-roster manifest.
  // A full student scan intentionally has no manifest version, so read and
  // verify the authoritative manifest before validating a shared save.
@@ -113,7 +115,7 @@ export async function loadSchoolAdminTeacherDraftReview({
  const verified=sharedLedger?verifyReviewedClassSnapshot({
   schoolId,classId,subjectId,examId,
   manifest:{schoolId,classId,version:sharedManifest.version,ids:sharedManifest.studentIds},
-  settings:{...settings,id:draftId},saved:ledgerStored
+  settings:{...settings,id:draftId},saved:sharedSaved
  }):verifyStoredTeacherClassDraft({
   actor:teacher,schoolId,classId,subjectId,examId,settings,
   expectedStudentIds:roster.studentIds,stored:selectedStored
