@@ -1,5 +1,5 @@
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
-import {prepareTeacherClassDraft} from './teacher-class-draft.mjs';
+import {prepareTeacherMainLedgerDraft,TEACHER_MAIN_LEDGER_DRAFT_FORMAT} from './teacher-class-draft.mjs';
 import {teacherInternalScope,planTeacherInternalLedger} from './teacher-internal-ledger-plan.mjs';
 import {loadDraftRoster,recheckDraftRosterTransaction} from './draft-roster-source.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
@@ -38,7 +38,7 @@ export async function saveTeacherMarksToMainLedger({db,api,auth,actor,schoolId,c
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
  if(roster.version!==manifest.version||roster.studentIds.length!==manifest.ids.length||roster.studentIds.some((studentId,index)=>studentId!==[...manifest.ids].sort()[index]))throw Error('Roster evidence changed; reload');
  const expectedRevision=prior?.draft?.revision??0;
- const planned=prepareTeacherClassDraft({actor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:roster.studentIds,drafts,expectedRevision});
+ const planned=prepareTeacherMainLedgerDraft({actor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:roster.studentIds,drafts,expectedRevision});
  const result=await api.runTransaction(db,async tx=>{
   const values=await Promise.all(Object.values(refs).map(r=>tx.get(r)));
   assertSession(auth,actor,schoolId,uid,check);
@@ -49,7 +49,7 @@ export async function saveTeacherMarksToMainLedger({db,api,auth,actor,schoolId,c
   if(ro?.version!==loadedContext.rosterVersion||!same(st?.components,loadedContext.components)||st?.active!==true)throw Error('Roster or Subject Settings changed');
   if(sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true||duty?.uid!==uid||duty.schoolId!==schoolId||duty.classId!==classId||duty.subjectId!==subjectId||duty.active!==true)throw Error('Teacher assignment or subject changed');
   if((old?.saveRevision??0)!==expectedSaveRevision)throw Error('Main Ledger revision changed; reload');
-  if(old&&(old.savedBy!==uid||old.draft?.format!=='smss-v47-teacher-class-draft-v1'))throw Error('Existing Admin or another Teacher record is protected');
+  if(old&&(old.savedBy!==uid||old.draft?.format!==TEACHER_MAIN_LEDGER_DRAFT_FORMAT))throw Error('Existing Admin or another Teacher record is protected');
   const plan=planTeacherInternalLedger({actor,school:s,manifest:ro,settings:st,subject:sub,assignment:duty,stored:{...planned.data,updatedAt:api.serverTimestamp()},prior:old,expectedSaveRevision,expectedDraftRevision:expectedRevision+1,...scope});
   await recheckDraftRosterTransaction({tx,api,db,school:{exists:()=>true,data:()=>s},schoolId,classId,roster});
   if(!plan.unchanged)tx.set(refs.saved,{...plan.data,savedAt:api.serverTimestamp()});
