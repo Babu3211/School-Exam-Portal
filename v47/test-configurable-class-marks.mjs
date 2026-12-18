@@ -33,8 +33,8 @@ const largeDrafts=largeRoster.map(studentId=>({studentId,values:{project:1,theor
 const large=check(largeDrafts,{expectedStudentIds:largeRoster});
 assert.equal(large.complete,true,'A 70-student roster must be supported for preflight');
 assert.equal(large.ready.length,70);
-assert.throws(()=>inspectConfiguredClassMarks({...base,expectedStudentIds:[...largeRoster,'student_71'],drafts:[...largeDrafts,{studentId:'student_71',values:{th:1,pr:1}}]}),/Complete authoritative class roster required/);
+assert.throws(()=>check([...largeDrafts,draft('student_71',{project:1,theory:2,practical:3,viva:4})],{expectedStudentIds:[...largeRoster,'student_71']}),/Complete authoritative class roster required/);
 assert.equal(large.writeAuthorized,false,'Preflight cannot authorize writes');
 assert.equal(check(largeDrafts.slice(0,-1),{expectedStudentIds:largeRoster}).complete,false,'A missing student must block a large class');
-assert.throws(()=>check([...largeDrafts,{studentId:'student_1501',values:{project:1,theory:2,practical:3,viva:4}}],{expectedStudentIds:[...largeRoster,'student_1501']}),/Complete authoritative class roster/);
+assert.throws(()=>check([...largeDrafts,{studentId:'student_71',values:{project:1,theory:2,practical:3,viva:4}}],{expectedStudentIds:[...largeRoster,'student_71']}),/Complete authoritative class roster/);
 console.log('PASS: arbitrary Examination Settings components and complete-class validation (read-only)');
