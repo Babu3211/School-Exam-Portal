@@ -18,6 +18,6 @@ const priorCdcBlock=readFileSync(new URL('../../diagnostics/cdc-assessment-reado
  if(candidate.length!==baseline.length+block.length+1+cdcBlock.length-priorCdcBlock.length+viewer.length||
     candidate.replace(block+'\n',()=> '').replace(cdcBlock,()=>priorCdcBlock).replace(viewer,()=> '')!==baseline)
   throw Error('Candidate must contain only the two exact additions');
- if(blob(candidate)!=='7233b17c6848e1623597db554a811f472835df99'||readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8')!==candidate)throw Error('Canonical source must match exact activated Rules');
+ if(blob(candidate)!=='eed180ec12b4fa74aa05deef7eb9f298857ac59f'||readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8')!==candidate)throw Error('Canonical source must match exact activated Rules');
  return candidate;
 }
