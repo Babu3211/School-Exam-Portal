@@ -72,7 +72,15 @@ export function verifyReviewedClassSnapshot({manifest,settings,saved,...input}){
  const s=scope(input);
  if(saved?.format!=='smss-v47-spark-reviewed-class-save-v1'||Object.keys(saved).sort().join(',')!=='classId,components,draft,examId,format,rosterVersion,saveRevision,savedAt,savedBy,schoolId,subjectId'||['schoolId','classId','subjectId','examId'].some(k=>saved[k]!==s[k])||saved.rosterVersion!==manifest?.version||!Number.isSafeInteger(saved.saveRevision)||saved.saveRevision<1||!uidOk(saved.savedBy)||!same(saved.components,settings?.components))throw Error('Saved class is missing or stale');
  const teacherSaved=saved.draft?.format===TEACHER_MAIN_LEDGER_DRAFT_FORMAT;
- if(teacherSaved&&saved.draft.updatedBy!==saved.savedBy)throw Error('Teacher saved record identity mismatch');
- const verified=teacherSaved?verifyStoredTeacherMainLedgerDraft({...s,actor:{uid:saved.savedBy,schoolId:s.schoolId,role:'teacher',active:true},settings:{...settings,settingsId:s.id},expectedStudentIds:eligibleRoster(manifest,s),stored:saved.draft}):validateData({s,manifest,settings,stored:saved.draft});
- return {...verified,saveRevision:saved.saveRevision,adminReviewed:!teacherSaved,schoolInternal:true,official:false,publicationAllowed:false};
+ const adminDirectSaved=saved.draft?.format==='smss-v47-admin-main-ledger-v1';
+ if((teacherSaved||adminDirectSaved)&&saved.draft.updatedBy!==saved.savedBy)throw Error('Main Ledger saved record identity mismatch');
+ let verified;
+ if(teacherSaved)verified=verifyStoredTeacherMainLedgerDraft({...s,actor:{uid:saved.savedBy,schoolId:s.schoolId,role:'teacher',active:true},settings:{...settings,settingsId:s.id},expectedStudentIds:eligibleRoster(manifest,s),stored:saved.draft});
+ else if(adminDirectSaved){
+  const rows=Object.entries(saved.draft.entries??{}).map(([studentId,row])=>({studentId,...row}));
+  const {updatedAt,...draft}=saved.draft;
+  const normalized={...draft,format:'smss-v47-complete-class-draft-v1',state:'draft',entries:rows};
+  verified=verifyStoredCompleteClassDraft({...s,settings:{...settings,settingsId:s.id},expectedStudentIds:eligibleRoster(manifest,s),stored:normalized});
+ }else verified=validateData({s,manifest,settings,stored:saved.draft});
+ return {...verified,saveRevision:saved.saveRevision,adminReviewed:!teacherSaved&&!adminDirectSaved,adminDirectSaved,schoolInternal:true,official:false,publicationAllowed:false};
 }
