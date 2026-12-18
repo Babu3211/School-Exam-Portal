@@ -20,3 +20,64 @@ assert.throws(()=>validateV46CdcRecord({...base,record:{...base.record,period:"F
 assert.throws(()=>validateV46CdcRecord({...base,record:{...base.record,date:"2083-13-40"}},"teacher1",student,subject));
 assert.throws(()=>validateV46CdcRecord({...base,record:{...base.record,classId:"2"}},"teacher1",student,subject));
 console.log("PASS CDC API fail-closed behavior and V46 ordinary/four-indicator record mapping.");
+
+
+// Authenticated transaction coverage: only the selected tenant, active member,
+// assigned teacher, active student/subject and an unfrozen school may be written.
+function fixture({frozen=false,includeAssignment=true,includeSchoolB=true}={}){
+ const rows=new Map([
+  ["schools/300160003",{id:"300160003",active:true,academicWriteFrozen:frozen}],
+  ["schools/300160003/members/teacher1",{uid:"teacher1",schoolId:"300160003",role:"teacher",active:true}],
+  ["schools/300160003/students/student1",{id:"student1",schoolId:"300160003",class:"1",section:"A",active:true}],
+  ["schools/300160003/subjects/subject1",{id:"subject1",schoolId:"300160003",class:"1",name:"Nepali",active:true}],
+  ["schools/300160003/teacher_assignments/300160003:teacher1:1:subject1",{schoolId:"300160003",uid:"teacher1",classId:"1",subjectId:"subject1",active:true}]
+ ]);
+ if(!includeAssignment)rows.delete("schools/300160003/teacher_assignments/300160003:teacher1:1:subject1");
+ if(includeSchoolB)rows.set("schools/300160004",{id:"300160004",active:true});
+ const writes=[];
+ const ref=path=>({path,get:async()=>{const value=rows.get(path);return {exists:!!value,data:()=>value};}});
+ const firestore={
+  doc:ref,
+  async runTransaction(callback){
+   const tx={
+    get:async r=>{const value=rows.get(r.path);return {exists:!!value,data:()=>value};},
+    create:(r,value)=>{if(rows.has(r.path))throw Error("already exists");writes.push({path:r.path,value});rows.set(r.path,value);}
+   };
+   return callback(tx);
+  }
+ };
+ const auth={verifyIdToken:async()=>({uid:"teacher1",firebase:{sign_in_provider:"password"}})};
+ return {rows,writes,firestore,auth};
+}
+const validBody=JSON.stringify(base);
+async function invoke(fx,schoolId="300160003"){
+ const h=createV47NodeCdcAssessmentHandler({auth:fx.auth,firestore:fx.firestore,enabled:true});
+ const body=JSON.stringify({...JSON.parse(validBody),schoolId});
+ const res=response();
+ await h(request({headers:{authorization:"Bearer verified-token","content-type":"application/json"},body}),res);
+ return res;
+}
+{
+ const fx=fixture();const res=await invoke(fx);
+ assert.equal(res.statusCode,200);
+ assert.equal(JSON.parse(res.body).status,"saved");
+ assert.equal(fx.writes.length,1);
+ assert.equal(fx.writes[0].path,"schools/300160003/cdc_observations/request_1");
+ assert.equal(fx.writes[0].value.schoolId,"300160003");
+}
+{
+ const fx=fixture();const res=await invoke(fx,"300160004");
+ assert.equal(res.statusCode,403);
+ assert.equal(fx.writes.length,0,"cross-school membership must not write");
+}
+{
+ const fx=fixture({includeAssignment:false});const res=await invoke(fx);
+ assert.equal(res.statusCode,403);
+ assert.equal(fx.writes.length,0,"unassigned teacher must not write");
+}
+{
+ const fx=fixture({frozen:true});const res=await invoke(fx);
+ assert.equal(res.statusCode,403);
+ assert.equal(fx.writes.length,0,"frozen school must not write");
+}
+console.log("PASS authenticated CDC save, tenant isolation, assignment denial and write-freeze denial.");
