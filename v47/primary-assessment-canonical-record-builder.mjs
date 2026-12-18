@@ -6,7 +6,7 @@ import {validAssessmentDate2083} from './assessment-date-2083.mjs';
 const dateAt=(rowDates,index,date)=>rowDates?.slice(index*10,index*10+10)||date;
 const clean=(value,max=500)=>typeof value==='string'&&value.trim().length>0&&value.length<=max&&!/[\\u0000-\\u001f\\u007f]/.test(value);
 
-export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,rowDates,remarks}){
+export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,rowDates,remarks,previousRatings,previousDate,previousRowDates,previousRemarks}){
  const slots=draftThemeSlots(model,themeIndex),theme=model.themes[themeIndex],binary=model.key==='serophero';
  const width=binary?4:1,expected=slots.length*width;
  if(typeof ratings!=='string'||ratings.length!==expected||
@@ -28,18 +28,18 @@ export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,ro
    const source=slots[i].sourceText;
    if(!Array.isArray(source?.indicators)||source.indicators.length!==4)throw Error('V46 Serofero source indicators unavailable');
    records.push({kind:'indicator',unit:theme.theme,outcomeId:'cdc2076-g'+model.grade+'-'+(offset+i),
-    stage,date:dateAt(rowDates,i,date),indicators:[...values].map(v=>v==='1'),
+    stage,date:selectedDate,indicators:[...values].map(v=>v==='1'),
     usedTools:Array.isArray(source.tools)&&source.tools.length===4?source.tools.map(v=>String(v??'')):undefined});
   }
  }else{
   for(let i=0;i<slots.length;i++){
-   const level=ratings[i];if(level==='_')continue;
+   const level=ratings[i];if(level==='_')continue;\n   const selectedDate=dateAt(rowDates,i,date),oldDate=dateAt(previousRowDates,i,previousDate||'');\n   const note=remarks?.[i]?.trim()??'',oldNote=previousRemarks?.[i]?.trim()??'';\n   if(previousRatings?.[i]===level&&oldDate===selectedDate&&oldNote===note)continue;
    const source=slots[i].sourceText;
    if(!clean(source?.title)||!clean(theme.theme,160))throw Error('V46 learning outcome title unavailable');
    const note=remarks?.[i]?.trim()??'';
    records.push({kind:'observation',unit:theme.theme,unitEn:theme.en||undefined,
     topic:source.title,topicAlt:source.titleEn||source.alt||undefined,
-    date:dateAt(rowDates,i,date),level:Number(level),method:'',evidence:'',feedback:note,
+    date:selectedDate,level:Number(level),method:'',evidence:'',feedback:note,
     ...(stage===undefined?{}:{stage})});
   }
  }
