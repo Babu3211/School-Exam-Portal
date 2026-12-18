@@ -33,7 +33,7 @@ function observationPayload({schoolId,grade,model,student,actor,record}){
     !optionalText(record.method,200)||!optionalText(record.evidence,500)||!optionalText(record.feedback,500))
    throw Error('Invalid V46 ordinary observation');
  return {
-  schoolId,studentId:student.id,className:grade,section:String(student.section??''),
+  schoolId,studentId:student.id,className:grade,section:String(student.section??''),subjectId:model.subjectId,
   subject:model.subjectName,academicYear:'2083',unit:record.unit,
   ...(record.unitEn?{unitEn:record.unitEn}:{}),topic:record.topic,
   ...(record.topicAlt?{topicAlt:record.topicAlt}:{}),date:record.date,level:record.level,
