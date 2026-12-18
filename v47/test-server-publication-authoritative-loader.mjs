@@ -168,7 +168,7 @@ for(const size of [1,70]){
 }
 {
  const h=makeDatabase(71),before=h.writes;
- await assert.rejects(h.getSource(),/170/);
+ await assert.rejects(h.getSource(),/Complete authoritative class roster required/);
  assert.equal(h.writes,before);
 }
 {
@@ -218,7 +218,7 @@ for(const size of [1,70]){
  await assert.rejects(read(),/inactive|roster/i);
  assert.equal(h.writes,0);
 }
-console.log('V47 Firebase Admin authoritative loader: real V47 school/member/subject/settings/complete-class Draft and 1/70/70/170 roster query, transaction-scoped reads and mutation denials PASSED');
+console.log('V47 Firebase Admin authoritative loader: real V47 school/member/subject/settings/complete-class Draft and 1/70 roster query, transaction-scoped reads and mutation denials PASSED');
 
 {
  // Entirely synthetic Firestore: no live credentials, no production writes.
