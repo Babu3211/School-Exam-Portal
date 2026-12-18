@@ -11839,7 +11839,7 @@ function iemisEntryAllowed(student,subject,cl,examId){
  const sections=assignedSectionsForSubject(cl,storedSubject);if(sections&&!sections.has(String(student.section||'').trim()))return false;
  const slot=optionalSlotForSubject(subject);return !slot||iemisSubjectKey(studentOptionalSubject(student,slot))===iemisSubjectKey(subject)||!!old;
 }
-function markVersion(record){return JSON.stringify([record?.updatedAt?.seconds,record?.updatedAt?.nanoseconds,record?.createdAt?.seconds,record?.createdAt?.nanoseconds,record?.scores,record?.isAbsent]);}
+function markVersion(record){return JSON.stringify([record?.scores??[],record?.isAbsent===true,record?.totalFullMarks??null,record?.totalObtained??null,record?.assessmentType??'marks']);}
 function validateCompleteIemisEntryBeforeSave(exam,cl){
  // A Save must cover every eligible student in each selected subject, not just
  // changed/visible rows. Zero is a valid score; explicit Absent is also valid.
