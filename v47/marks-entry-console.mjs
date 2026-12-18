@@ -454,12 +454,12 @@ $('loadClassMarks').onclick=async()=>{
    api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'class_mark_drafts',draftDocId)),
    ledgerReadable?api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'spark_reviewed_class_saves',draftDocId)):Promise.resolve(null)
   ]);
-  const priorDraft=draftSnap.exists()?draftSnap.data():null;
-  // Teacher Save is the shared Main Mark Ledger. If Admin has no newer
-  // editable draft yet, prefill the Admin grid from that exact verified
-  // ledger snapshot. Keep the Admin Draft revision independent (0 on first
-  // Admin correction) so the subsequent reviewed Save can CAS-update the
-  // same ledger instead of pretending the teacher record is an Admin Draft.
+  const rawPriorDraft=draftSnap.exists()?draftSnap.data():null;
+  const directAdminLedger=!!ledgerSnap?.exists()&&ledgerSnap.data()?.draft?.format==='smss-v47-admin-main-ledger-v1';
+  // A newly direct-saved Admin Main Ledger record is authoritative over any
+  // abandoned legacy private Draft. Never reload older Draft marks over the
+  // most recent main saved values.
+  const priorDraft=directAdminLedger?null:rawPriorDraft;
   const restoredDraft=priorDraft?verifyStoredCompleteClassDraft({
    schoolId:selectedSchoolId,classId,subjectId,examId:term,settings,
    expectedStudentIds:roster.studentIds,stored:priorDraft
@@ -473,8 +473,8 @@ $('loadClassMarks').onclick=async()=>{
   if(request!==rosterRequest||attempt!==epoch||classId!==$('schoolClass').value||term!==$('term').value||subjectId!==$('subjectId').value)return;
   if(auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==selectedSchoolId||actor?.schoolId!==selectedSchoolId)throw new Error('Authentication or school changed during roster load');
   // Display alphabetically without changing the authoritative roster IDs used for completeness checks.
-  classDraftRevision=priorDraft?(restoredDraft?.revision??0):0;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');
-  $('classDraftStatus').textContent=priorDraft?'Previously saved full-class Draft Revision '+classDraftRevision+' restored. Check all marks before updating.':restoredDraft?'Teacher Main Mark Ledger values loaded for Admin correction. Inspect before saving.':'No prior Draft or Main Ledger record. Inspect all marks before saving.';
+  classDraftRevision=directAdminLedger?(restoredDraft?.revision??0):priorDraft?(restoredDraft?.revision??0):0;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');
+  $('classDraftStatus').textContent=directAdminLedger?'Previously saved Main Marks Ledger Revision '+classDraftRevision+' restored. Check all marks before updating.':priorDraft?'Legacy private Draft found. Main Ledger Save will write the current checked marks directly.':restoredDraft?'Main Marks Ledger values loaded for Admin correction. Inspect before saving.':'No prior Main Ledger record. Inspect all marks before saving.';
   classMarkSettings=settings;
   const header=$('classMarkHeader');header.replaceChildren();for(const label of ['Student','Absent',...settings.components.map(entryComponentLabel)]){const th=document.createElement('th');th.textContent=label;header.append(th)}
   classMarkRoster=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id));
