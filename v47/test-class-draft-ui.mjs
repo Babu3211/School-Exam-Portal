@@ -28,6 +28,8 @@ assert.match(handler,/मुख्य Marks Ledger मा सिधै Save\/Upd
 assert.match(handler,/saved\.mainLedgerSaved!==true/);
 assert.match(handler,/Reload गरी Ledger Revision जाँच्नुहोस्/);
 assert.match(source,/classMarkContext\?\.internalSaveEnabled/,'Save is disabled unless direct Ledger authorization is active');
+assert.match(source,/directAdminLedger/,'Reload must prefer the latest direct Main Ledger over abandoned legacy Draft data');
+assert.match(service,/sparkAdminDirectMainLedgerSaveEnabled===true/,'Direct Save remains disabled until the isolated Rules candidate is activated and school opt-in is enabled');
 assert.match(service,/runTransaction/);
 assert.match(service,/recheckDraftRosterTransaction/);
 assert.match(service,/loadDraftRoster/);
@@ -44,6 +46,7 @@ assert.doesNotMatch(saveRules,/class_mark_draft_reviews/,'Direct Main Save must 
 assert.doesNotMatch(saveRules,/class_mark_drafts/,'Direct Main Save must not depend on private draft records');
 assert.match(saveRules,/entries\.keys\(\)\.hasAll/,'Rules bind the saved map to the full current roster');
 assert.match(saveRules,/entries\.keys\(\)\.hasOnly/);
+assert.match(saveRules,/sparkAdminDirectMainLedgerSaveEnabled/,'Candidate Rules require explicit school rollout opt-in');
 assert.match(safety,/match \/spark_reviewed_class_saves\/\{id\}/,'Canonical rules remain present and unchanged for active deployment');
 assert.doesNotMatch(safety,/smss-v47-admin-main-ledger-v1/,'Direct Admin candidate must not be active in canonical Rules before activation approval');
 const config=JSON.parse(readFileSync(new URL('./firebase.admin-main-ledger-test.json',import.meta.url),'utf8'));
