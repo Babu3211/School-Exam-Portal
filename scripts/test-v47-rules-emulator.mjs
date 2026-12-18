@@ -359,6 +359,23 @@ try{
  await assertFails(teacher.doc('schools/300160001/cdc_observations/teacher-observation').update({level:1}));
  await assertFails(admin.doc('schools/300160001/cdc_observations/admin-observation').delete());
  await assertFails(teacher.doc('schools/300160002/cdc_observations/foreign').get());
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await ctx.firestore().doc('schools/300160001').update({academicWriteFrozen:true});
+ });
+ await assertFails(admin.doc('schools/300160001/cdc_observations/frozen-admin').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
+  subject:'Mathematics',academicYear:'2083',unit:'Numbers',topic:'Frozen admin write',
+  date:'2083-08-11',level:2,evidence:'',createdBy:'adminA',createdAt:firestoreApi.serverTimestamp()
+ }));
+ await assertFails(teacher.doc('schools/300160001/cdc_observations/frozen-teacher').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
+  subject:'Mathematics',academicYear:'2083',unit:'Numbers',topic:'Frozen teacher write',
+  date:'2083-08-11',level:2,evidence:'',createdBy:'teacherA',createdAt:firestoreApi.serverTimestamp()
+ }));
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await ctx.firestore().doc('schools/300160001').update({academicWriteFrozen:false});
+ });
+
  const teacherSero='schools/300160001/teacher_assignments/300160001:teacherA:1:sero';
  await assertSucceeds(admin.doc(teacherSero).set({schoolId:'300160001',uid:'teacherA',classId:'1',subjectId:'sero',active:true}));
  await assertSucceeds(teacher.doc('schools/300160001/cdc_serofero_indicators/teacher-indicator').set({
