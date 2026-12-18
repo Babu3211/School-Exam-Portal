@@ -3,11 +3,14 @@ import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testin
 import * as api from 'firebase/firestore';
 import {tryReadyClassDraftSave} from '../../save-ready-class-draft.mjs';
 import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
-import {integratedCandidateRules} from './integrated-candidate-rules.mjs';
+import {readFileSync} from 'node:fs';
 import {saveReviewedClass,readReviewedClass} from './class-save.mjs';
 import {loadSparkReviewedSaveReport} from './reviewed-save-report.mjs';
 const projectId='demo-v47-spark-reviewed-class-save',schoolId='44331122',foreign='44331123',classId='9',subjectId='math',examId='1st',id='9_math_1st';
-const env=await initializeTestEnvironment({projectId,firestore:{rules:integratedCandidateRules(),host:'127.0.0.1',port:8189}});
+// Preserve the legacy Draft/Review reader compatibility test against the archived prior Rules.
+// The separate Admin direct-save emulator test exercises the new exact canonical Rules.
+const legacyRules=readFileSync(new URL('../../diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
+const env=await initializeTestEnvironment({projectId,firestore:{rules:legacyRules,host:'127.0.0.1',port:8189}});
 const path=(db,...p)=>api.doc(db,'schools',schoolId,...p);
 const scope={schoolId,classId,subjectId,examId},actor={uid:'admin',role:'school_admin',active:true,schoolId};
 const ids=Array.from({length:70},(_,i)=>'student_'+String(i).padStart(3,'0'));
