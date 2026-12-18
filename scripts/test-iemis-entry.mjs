@@ -45,6 +45,37 @@ const before=structuredClone(old),draft=iemisEntryDraft(old,schema);assert.equal
 const normalized=normalizeIemisEntryScores(6,'annual','Mathematics',old.scores);assert.equal(normalized.at(-1).name,'TH (Theory)');assert.equal(normalized.at(-1).obtained,20);assert.equal(normalized[2].name,'Total of Term');assert.deepEqual(old,before);
 
 assert.equal(iemisEntryDraft({scores:[{name:'Custom Exam',fullMarks:100,obtained:50}]},schema).incompatible,true);
+
+// V46 regression: recognized First/Second Term records with legacy school
+// full-mark splits remain editable, and their original maxima are preserved.
+const legacyFirst=iemisEntrySchema(6,'first','Nepali');
+const legacyRecords=[
+ {id:'legacy-a',studentId:'a',examId:'legacy-first',subject:'Nepali',scores:[
+  {name:'Participation',fullMarks:5,obtained:4},
+  {name:'Practical/Project',fullMarks:35,obtained:30},
+  {name:'First Term Term Examination',fullMarks:10,obtained:8}
+ ]},
+ {id:'legacy-b',studentId:'b',examId:'legacy-first',subject:'Nepali',scores:[
+  {name:'Participation',fullMarks:5,obtained:3},
+  {name:'Practical/Project',fullMarks:35,obtained:28},
+  {name:'First Term Term Examination',fullMarks:10,obtained:7}
+ ]}
+];
+const legacyGrid=new IemisEntryGrid(root(),{classNo:6,term:'first',examId:'legacy-first',subjects:['Nepali'],students:[{id:'a'},{id:'b'}],records:legacyRecords,canEdit:()=>true});
+assert.deepEqual(legacyGrid.schema(0).map(c=>c.max),[5,35,10]);
+assert.equal(legacyGrid.draft(0,0).incompatible,false);
+legacyGrid.selectedSubjects=new Set([0]);
+const legacyDraft=legacyGrid.draft(0,0);legacyDraft.values.term='9';legacyDraft.dirty=true;
+assert.equal(legacyGrid.pending()[0].data.totalFullMarks,50);
+assert.equal(legacyGrid.pending()[0].data.totalObtained,48);
+const mixedLegacy=[...legacyRecords,{id:'legacy-c',studentId:'c',examId:'legacy-first',subject:'Nepali',scores:[
+ {name:'Participation',fullMarks:4,obtained:3},
+ {name:'Practical/Project',fullMarks:36,obtained:30},
+ {name:'First Term Term Examination',fullMarks:10,obtained:8}
+]}];
+const mixedGrid=new IemisEntryGrid(root(),{classNo:6,term:'first',examId:'legacy-first',subjects:['Nepali'],students:[{id:'a'},{id:'b'},{id:'c'}],records:mixedLegacy,canEdit:()=>true});
+assert.deepEqual(mixedGrid.schema(0).map(c=>c.max),[4,36,10],'Mixed legacy limits must not be silently adopted');
+assert.equal(mixedGrid.draft(0,0).incompatible,true,'Inconsistent historical mark formats remain protected');
 const root=()=>({innerHTML:'',addEventListener(){},removeEventListener(){},querySelectorAll(){return [];}});
 const makeGrid=onSave=>new IemisEntryGrid(root(),{classNo:1,term:'first',examId:'exam-test',subjects:['Nepali','English'],students:[{id:'student-test',studentName:'Synthetic Student',studentIemisNo:'TEST',symbolNo:'TEST01'}],records:[],canEdit:()=>true,onSave,message:()=>{}});
 let calls=0;const grid=makeGrid(async entries=>{calls++;return {savedKeys:entries.map(e=>e.key)};});
