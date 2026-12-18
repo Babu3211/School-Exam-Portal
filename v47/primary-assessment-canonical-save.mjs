@@ -1,4 +1,4 @@
-// Append-only canonical CDC evidence writer. Uses the V46 record shape;
+// Append-only canonical CDC evidence writer. Requires the official IEMIS school ID and uses the V46 record shape;
 // does not publish, grade, or mutate legacy observations.
 import {validateSchoolId} from './school-paths.mjs';
 import {validAssessmentDate2083} from './assessment-date-2083.mjs';
