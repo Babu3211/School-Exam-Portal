@@ -47,7 +47,7 @@ export async function readCanonicalCdcWorksheet(args){
  const ordinary=binary?[]:await readCollection('cdc_observations');
  const indicators=binary?await readCollection('cdc_serofero_indicators'):[];
  await verify();check();
- const ratings=Array(binary?slots.length*4:slots.length).fill('_'),dates=Array(slots.length).fill(''),notes=Array(slots.length).fill('');
+ const ratings=Array(binary?slots.length*4:slots.length).fill('_'),dates=Array(slots.length).fill(''),notes=Array(slots.length).fill(''),usedTools=binary?Array(slots.length*4).fill(''):undefined;
  if(binary){
   let offset=1;for(let i=0;i<themeIndex;i++)offset+=Number(model.themes[i]?.scoreBlocks??0);
   const byOutcome=new Map();
@@ -56,7 +56,7 @@ export async function readCanonicalCdcWorksheet(args){
   }
   for(let i=0;i<slots.length;i++){
    const d=byOutcome.get('cdc2076-g'+grade+'-'+(offset+i));
-   if(d&&Array.isArray(d.indicators)&&d.indicators.length===4){ratings.splice(i*4,4,...d.indicators.map(v=>v===true?'1':v===false?'0':'_'));dates[i]=d.date??'';}
+   if(d&&Array.isArray(d.indicators)&&d.indicators.length===4){ratings.splice(i*4,4,...d.indicators.map(v=>v===true?'1':v===false?'0':'_'));dates[i]=d.date??'';const tools=Array.isArray(d.usedTools)&&d.usedTools.length===4?d.usedTools:slots[i].sourceText?.tools??[];for(let j=0;j<4;j++)usedTools[i*4+j]=String(tools[j]??'');}else{const tools=slots[i].sourceText?.tools??[];for(let j=0;j<4;j++)usedTools[i*4+j]=String(tools[j]??'');}
   }
  }else{
   const byTopic=new Map();
@@ -71,5 +71,5 @@ export async function readCanonicalCdcWorksheet(args){
  const populated=dates.some(Boolean);
  const firstDate=dates.find(Boolean)||todayAssessmentDate2083();
  return Object.freeze({ratings:ratings.join(''),date:firstDate,rowDates:populated?dates.map(d=>d||firstDate).join(''):undefined,
-  remarks:binary?undefined:notes.join('\n'),revision:populated?1:0,hasCanonicalRecords:populated});
+  remarks:binary?undefined:notes.join('\n'),usedTools,revision:populated?1:0,hasCanonicalRecords:populated});
 }
