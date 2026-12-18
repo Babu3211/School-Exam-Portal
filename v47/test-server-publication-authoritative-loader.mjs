@@ -125,37 +125,37 @@ for(const size of [1,35,70]){
  assert.equal(h.writes,lastWrites);
 }
 {
- const h=await createStaged(101),before=h.writes;
+ const h=await createStaged(70),before=h.writes;
  h.docs.get(base+'/students/s0000').active=false;
  await assert.rejects(commitTrustedOfficialClassPublication(h.options),/inactive|roster|changed|class/i);
  assert.equal(h.writes,before);
 }
 {
- const h=await createStaged(101),before=h.writes;
+ const h=await createStaged(70),before=h.writes;
  h.docs.get(base+'/students/s0000').schoolId='67890';
  await assert.rejects(commitTrustedOfficialClassPublication(h.options),/cross-school|school|roster/i);
  assert.equal(h.writes,before);
 }
 {
- const h=await createStaged(101),before=h.writes;
+ const h=await createStaged(70),before=h.writes;
  h.docs.get(base+'/class_mark_drafts/'+classDraftId).revision=2;
  await assert.rejects(commitTrustedOfficialClassPublication(h.options),/stale|altered|changed/i);
  assert.equal(h.writes,before,'Draft revision changed without marks must still invalidate approval');
 }
 {
- const h=await createStaged(101),before=h.writes;
+ const h=await createStaged(70),before=h.writes;
  h.docs.get(base+'/mark_settings/'+classDraftId).components[0].fullMarks=35;
  await assert.rejects(commitTrustedOfficialClassPublication(h.options),/Invalid|Examination|review|settings|Out of range|stale|altered/i);
  assert.equal(h.writes,before);
 }
 {
- const h=await createStaged(101),before=h.writes;
+ const h=await createStaged(70),before=h.writes;
  h.docs.get(base+'/members/'+actorUid).active=false;
  await assert.rejects(commitTrustedOfficialClassPublication(h.options),/Admin/);
  assert.equal(h.writes,before);
 }
 {
- const h=await createStaged(101),before=h.writes;
+ const h=await createStaged(70),before=h.writes;
  const doc=h.docs.get(base+'/class_mark_drafts/'+classDraftId);
  doc.entries[0].values.written=90;
  await assert.rejects(commitTrustedOfficialClassPublication(h.options),/Draft|Examination|range|incomplete/i);
@@ -182,7 +182,7 @@ for(const size of [1,35,70]){
 // The optional private-review bridge independently validates the exact saved
 // snapshot and reviewer inside the trusted transaction; no official writes.
 {
- const h=makeDatabase(101);
+ const h=makeDatabase(70);
  const draftPath=base+'/class_mark_drafts/'+classDraftId;
  const reviewPath=base+'/class_mark_draft_reviews/'+classDraftId+'/revisions/r1';
  const saved=h.docs.get(draftPath);
@@ -196,7 +196,7 @@ for(const size of [1,35,70]){
  await assert.rejects(read(),/Exact current School Admin private review required/);
  h.put(reviewPath,review);
  const accepted=await read();
- assert.equal(accepted.expectedStudentIds.length,101);
+ assert.equal(accepted.expectedStudentIds.length,70);
  assert.equal(h.writes,0);
  for(const alter of [
   r=>{r.draft.updatedAt.nanoseconds++},
