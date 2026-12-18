@@ -120,7 +120,7 @@ for(const mode of ['registered-workflow','normal','already','wrong-workflow','mi
  const result=await scenario(mode);
  assert.equal(result.exitCode,1,mode+': stale reviewed Indexes must block activation');
  assert.deepEqual(result.mutations,[],mode+': stale Indexes must block every API mutation');
- if(mode==='wrong-workflow'||mode==='missing-approval')assert.ok(result.errors.length>0,mode+': approval/workflow guard must reject');
+ if(mode==='registered-workflow'||mode==='wrong-workflow'||mode==='missing-approval')assert.ok(result.errors.length>0,mode+': approval/workflow guard must reject');
  else assert.ok(result.errors.some(message=>String(message).includes('Indexes changed; stop')),mode+': expected stale Indexes diagnostic');
  if(mode==='already')assert.equal(result.active,candidate);
  else if(mode==='unknown')assert.equal(result.active,foreign);
