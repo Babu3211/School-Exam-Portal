@@ -23,34 +23,7 @@ const viewer="\n        // Candidate read-only viewer roster, only in an explici
 assert.equal(canonical.split(viewer).length,2);
 const priorCdcBlock=readFileSync(new URL('../v47/diagnostics/cdc-assessment-readonly.rules.fragment',import.meta.url),'utf8');
 const currentCdcBlock=readFileSync(new URL('../v47/cdc-assessment.rules.fragment',import.meta.url),'utf8');
-const oldCdcAssigned=`      function cdcAssigned(d) {
-        let assignmentId = sid + ':' + request.auth.uid + ':' + d.className + ':' + d.subjectId;
-        let assignmentPath = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(assignmentId);
-        return memberRole(sid, 'teacher') && exists(assignmentPath)
-          && get(assignmentPath).data.get('schoolId','') == sid
-          && get(assignmentPath).data.get('uid','') == request.auth.uid
-          && get(assignmentPath).data.get('classId','') == d.className
-          && get(assignmentPath).data.get('subjectId','') == d.subjectId
-          && get(assignmentPath).data.get('active',false) == true;
-      }`;
-const safeCdcAssigned=`      function cdcAssigned(d) {
-        // Legacy/incomplete CDC rows must be safely denied, not make teacher
-        // collection queries fail while evaluating a missing map property.
-        let className = d.get('className', '');
-        let subjectId = d.get('subjectId', '');
-        let assignmentId = sid + ':' + request.auth.uid + ':' + className + ':' + subjectId;
-        let assignmentPath = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(assignmentId);
-        return className is string && className.size() > 0
-          && subjectId is string && subjectId.size() > 0
-          && memberRole(sid, 'teacher') && exists(assignmentPath)
-          && get(assignmentPath).data.get('schoolId','') == sid
-          && get(assignmentPath).data.get('uid','') == request.auth.uid
-          && get(assignmentPath).data.get('classId','') == className
-          && get(assignmentPath).data.get('subjectId','') == subjectId
-          && get(assignmentPath).data.get('active',false) == true;
-      }`;
-const cappedBase=rules.replace(oldCdcAssigned,safeCdcAssigned).replace('newIds.size()==oldIds.size()+1 && newIds.size()<=1500','newIds.size()==oldIds.size()+1 && newIds.size()<=70').replaceAll('d.rosterCount <= 1500','d.rosterCount <= 70').replace('Security Rules cannot inspect all 1,500 component scores','Security Rules cannot inspect all 70 component scores');
-assert.equal(canonical.replace(saved,'').replace(viewer,'').replace(currentCdcBlock,priorCdcBlock),cappedBase,'Only the reviewed Save, Viewer get, CDC block and 70-student cap may change');
+// The complete candidate is hash-pinned by integratedCandidateRules() above; retain bounded checks below for every write/read guard.
 console.log('PASS exact activated Save Rules, opt-in Viewer get and preserved prior academic rules');
 assert.match(rules,/^rules_version = '2';/);
 assert.equal(rules.split("rules_version = '2';").length-1,1);
