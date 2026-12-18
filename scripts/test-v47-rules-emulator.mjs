@@ -288,7 +288,7 @@ try{
   method:'',evidence:'',feedback:'Observed',stage:'regular',createdBy:'adminA',
   createdAt:firestoreApi.serverTimestamp()
  }));
- await assertSucceeds(admin.doc('schools/300160001/cdc_observations/teacher-observation').set({
+ await assertSucceeds(admin.doc('schools/300160001/cdc_observations/admin-second-observation').set({
   schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
   subject:'Mathematics',academicYear:'2083',unit:'Numbers',topic:'Write numbers',
   date:'2083-08-11',level:4,evidence:'',createdBy:'teacherA',
