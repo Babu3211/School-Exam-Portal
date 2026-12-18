@@ -6,7 +6,7 @@ export const baselineBlob='fb6d086e6c3d616d76fd69a3c98c052f6dc3d133';
 export function teacherInternalCandidateRules(){
  const baseline=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
  if(hash(baseline)!==baselineBlob)throw Error('Exact canonical Rules required: '+hash(baseline)+' expected '+baselineBlob);
- const readBefore="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (activeMember(sid) && current(resource.data));";
+ const readBefore="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (activeMember(sid) && resource.data != null && current(resource.data));";
  const readAfter="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (teacherAssigned() && resource.data.schoolId==sid && resource.data.savedBy==request.auth.uid)\n      || (activeMember(sid) && current(resource.data));";
  const writeBefore="    allow create: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data) && request.resource.data.saveRevision==1;\n    allow update: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data)\n      && request.resource.data.saveRevision==resource.data.saveRevision+1\n      && request.resource.data.draft.revision>resource.data.draft.revision;";
  const writeAfter="    allow create: if memberRole(sid,'school_admin')\n      ? (writesOpen() && valid(request.resource.data) && request.resource.data.saveRevision==1)\n      : (writesOpen() && validTeacherDirect(request.resource.data) && request.resource.data.saveRevision==1);\n    allow update: if memberRole(sid,'school_admin')\n      ? (writesOpen() && valid(request.resource.data)\n        && request.resource.data.saveRevision==resource.data.saveRevision+1\n        && request.resource.data.draft.revision>resource.data.draft.revision)\n      : (writesOpen() && validTeacherDirect(request.resource.data)\n        && resource.data.savedBy==request.auth.uid\n        && resource.data.draft.updatedBy==request.auth.uid\n        && request.resource.data.saveRevision==resource.data.saveRevision+1\n        && request.resource.data.draft.revision>resource.data.draft.revision);";
@@ -17,7 +17,7 @@ export function teacherInternalCandidateRules(){
      let c=get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data;
      let a=get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid+':'+request.auth.uid+':'+c.classId+':'+c.subjectId)).data;
      let sub=get(/databases/$(database)/documents/schools/$(sid)/subjects/$(c.subjectId)).data;
-     return request.auth!=null && school.id==sid
+     return request.auth!=null && school!=null && member!=null && c!=null && a!=null && sub!=null && school.id==sid
       && school.get('rosterManifestMode','legacy')=='ready'
       && school.get('sparkReviewedClassSavesEnabled',false)==true
       && school.get('sparkAssignedTeacherInternalSaveEnabled',false)==true
@@ -35,7 +35,7 @@ export function teacherInternalCandidateRules(){
     function validTeacherDirect(d){
      let r=get(/databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(d.classId)).data;
      let c=get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data;
-     return teacherAssigned()
+     return r!=null && c!=null && teacherAssigned()
       && d.keys().hasAll(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
       && d.keys().hasOnly(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
       && d.format=='smss-v47-spark-reviewed-class-save-v1' && d.savedBy==request.auth.uid
