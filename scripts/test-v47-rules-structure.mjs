@@ -174,3 +174,151 @@ for(const guard of [
  'get(config).data.schoolId == sid',
  'get(config).data.id == draftId && get(config).data.active == true',
  'd.components == get(config).data.components',
+ 'allow get: if canAdmin(sid);',
+ "allow create: if memberRole(sid,'school_admin') && validPrivateReview();",
+ 'allow list, update, delete: if false;'
+])assert.ok(reviewBlock.includes(guard),'Private review guard missing '+guard);
+assert.equal((reviewBlock.match(/allow\s+/g)||[]).length,3,'Unexpected private review permissions');
+assert.doesNotMatch(reviewBlock,/allow\s+(?:read|write)\s*:/);
+ // Canonical CDC records are a separately bounded, append-only allowance.
+ const activatedRules=integratedCandidateRules();
+ const cdcStart=activatedRules.indexOf('      // Canonical CDC evidence: tenant-scoped, assignment-checked, append-only.');
+ const cdcEndMarker='        allow update, delete: if false;\n      }';
+ const cdcSecondEnd=activatedRules.indexOf(cdcEndMarker,activatedRules.indexOf('match /cdc_serofero_indicators/{id}',cdcStart));
+ const cdcEnd=cdcSecondEnd<0?-1:cdcSecondEnd+cdcEndMarker.length;
+ assert.ok(cdcStart>=0&&cdcEnd>cdcStart,'Dedicated canonical CDC rule block required');
+ const cdcBlock=activatedRules.slice(cdcStart,cdcEnd);
+ assert.ok(cdcBlock.length<8000,'Unexpected canonical CDC rule expansion');
+ assert.equal(activatedRules.split('match /cdc_observations/{id}').length-1,1);
+ assert.equal(activatedRules.split('match /cdc_serofero_indicators/{id}').length-1,1);
+ for(const guard of [
+  "memberRole(sid, 'teacher') && exists(assignmentPath)",
+  "get(assignmentPath).data.get('active',false) == true",
+  "get(studentPath).data.get('schoolId','') == sid",
+  "get(schoolPath(sid)).data.get('academicWriteFrozen',false) == false",
+  "get(subjectPath).data.get('active',false) == true",
+  "d.createdBy == request.auth.uid",
+  "d.createdAt == request.time",
+  "d.level is int && d.level >= 1 && d.level <= 4",
+  "d.indicators.size() == 4",
+  "allow create: if validObservation();",
+  "allow create: if validIndicator();",
+  "allow update, delete: if false;"
+ ])assert.ok(cdcBlock.includes(guard),'Canonical CDC guard missing '+guard);
+ assert.equal((cdcBlock.match(/allow\s+/g)||[]).length,6);
+ assert.doesNotMatch(cdcBlock,/allow\s+(?:read|write)\s*:/);
+
+// Bound and inspect the compact-roster addition separately; the original
+// global allowance remains unchanged. Preserve the legacy student validator.
+const rosterStart=rules.indexOf('      // Privileged bootstrap state');
+const rosterEnd=rules.indexOf('      match /students/{id} {',rosterStart);
+assert.ok(rosterStart>=0&&rosterEnd>rosterStart);
+const rosterBlock=rules.slice(rosterStart,rosterEnd);
+assert.ok(rosterBlock.length<5400,'Unexpected compact roster rule expansion');
+assert.equal(rules.split('match /class_roster_manifests/{cls} {').length-1,1);
+for(const guard of [
+ "s.get('rosterManifestMode','legacy')=='ready'",
+ "m.uid==request.auth.uid && m.schoolId==sid && m.active==true && m.role=='school_admin'",
+ "after.version==before.version+1",
+ "newSet.size()==newIds.size()",
+ "newIds.size()==oldIds.size()+1 && newIds.size()<=1500",
+ "newSet.difference(oldSet)==[id].toSet()",
+ "oldSet.difference(newSet).size()==0",
+ "!exists(path) && existsAfter(path)",
+ "getAfter(path).data.schoolId==sid && getAfter(path).data.class==cls",
+ "allow update: if loggedIn() && readyRosterAdmin()",
+ "allow list,create,delete: if false;",
+ "after.names.diff(before.names).affectedKeys()==[id].toSet()",
+ "student.name==after.names[id] && get(p).data.name!=student.name",
+ "after.diff(before).affectedKeys().hasOnly(['names','version','lastRenamed'])",
+ "displayAppend(resource.data,request.resource.data,id,getAfter(path).data.name)"
+])assert.ok(rosterBlock.includes(guard),'Compact roster guard missing '+guard);
+assert.equal((rosterBlock.match(/allow\s+/g)||[]).length,3);
+assert.doesNotMatch(rosterBlock,/allow\s+(?:read|write)\s*:/);
+const rosterStudentStart=rules.indexOf('        function readyStudentAppend()',rosterEnd);
+const rosterStudentEnd=rules.indexOf('      function teacherMarkAllowed',rosterStudentStart);
+assert.ok(rosterStudentStart>=0&&rosterStudentEnd>rosterStudentStart);
+const rosterStudentBlock=rules.slice(rosterStudentStart,rosterStudentEnd);
+assert.ok(rosterStudentBlock.length<1500);
+for(const guard of ["rosterMode()=='legacy' && canAdmin(sid)","readyRosterAdmin() && readyStudentAppend()","rosterAppend(cls,get(p).data,getAfter(p).data,id)","validStudent()","request.resource.data.class == resource.data.class","resource.data.get('active',true)==true","readyStudentDisplayMatches()","getAfter(p).data.names[id]==request.resource.data.name","allow delete: if false;"])assert.ok(rosterStudentBlock.includes(guard),'Student roster guard missing '+guard);
+assert.equal((rosterStudentBlock.match(/allow\s+/g)||[]).length,3);
+assert.doesNotMatch(rosterStudentBlock,/allow\s+(?:read|write)\s*:/);
+
+ // Independently bound the proposed subject-attendance namespace; retain the
+ // original global budget and all existing marks/daily/finance protections.
+const subjectAttendanceStart='      // Subject attendance is independent from daily boolean and legacy batch attendance.';
+const subjectAttendanceEnd='      match /exams/{id} {';
+const saStart=rules.indexOf(subjectAttendanceStart),saEnd=rules.indexOf(subjectAttendanceEnd,saStart);
+assert.ok(saStart>=0&&saEnd>saStart);
+const subjectAttendanceBlock=rules.slice(saStart,saEnd);
+assert.ok(subjectAttendanceBlock.length<3300,'Unexpected subject attendance rules expansion');
+assert.equal(rules.split('match /subject_attendance/{classId}/subjects/{subjectId}/days/{date}/students/{studentId}').length-1,1);
+for(const guard of [
+ "memberRole(sid, 'teacher') && a.schoolId == sid && a.uid == request.auth.uid",
+ "a.classId == classId && a.subjectId == subjectId && a.active == true",
+ "s.schoolId == sid && s.class == classId && s.active == true",
+ "a.schoolId == sid && a.studentId == studentId && a.subjectId == subjectId",
+ "a.class == classId && a.get('active',true) == true",
+ "d.schoolId == sid && d.classId == classId && d.subjectId == subjectId && d.date == date && d.studentId == studentId",
+ "d.status in ['present','absent','leave']",
+ "d.remark.size() <= 300",
+ "d.updatedBy == request.auth.uid",
+ "s.get('active',true) == true",
+ "(!(classId in ['9','10','11','12']) || enrolledUpper())",
+ "allow get, list: if memberRole(sid, 'school_admin') || memberRole(sid, 'viewer') || subjectDuty();",
+ "allow create: if (memberRole(sid, 'school_admin') || subjectDuty()) && validSubjectAttendance()",
+ "request.resource.data.revision == 1",
+ "allow update: if (memberRole(sid, 'school_admin') || subjectDuty()) && validSubjectAttendance()",
+ "request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','remark','revision','updatedBy'])",
+ "request.resource.data.revision == resource.data.revision + 1",
+ "allow delete: if false;"
+])assert.ok(subjectAttendanceBlock.includes(guard),'Subject attendance guard missing '+guard);
+assert.equal((subjectAttendanceBlock.match(/allow\s+/g)||[]).length,4);
+assert.doesNotMatch(subjectAttendanceBlock,/allow\s+(?:read|write)\s*:/);
+
+// Bound only the explicitly reviewed subject-name addition, retaining the old
+// global budget. The exact block check cannot hide any other permissions.
+const subjectStart=rules.indexOf('      match /subjects/{id} {');
+const subjectEnd=rules.indexOf('      match /subject_assignments/{id} {',subjectStart);
+assert.ok(subjectStart>=0&&subjectEnd>subjectStart);
+const subjectEditBlock=rules.slice(subjectStart,subjectEnd);
+const priorSubjectBlock="      match /subjects/{id} {\n        function validSubject() {\n          let data = request.resource.data;\n          return data.keys().hasAll(['schoolId','name','class','active','creditHour','theoryFullMarks','practicalFullMarks'])\n            && data.schoolId == sid\n            && data.creditHour is number && data.creditHour > 0 && data.creditHour <= 100\n            && data.theoryFullMarks is number && data.theoryFullMarks >= 0\n            && data.practicalFullMarks is number && data.practicalFullMarks >= 0\n            && data.name is string && data.name.size() >= 2 && data.name.size() <= 160\n            && data.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']\n            && data.active == true;\n        }\n        allow get, list: if canRead(sid);\n        allow create: if canAdmin(sid) && validSubject();\n        // Existing subjects may be missing creditHour. School Admin may add only\n        // this missing field; no other subject or marks configuration may change.\n        allow update: if canAdmin(sid)\n          && resource.data.get('schoolId','') == sid\n          && !resource.data.keys().hasAny(['creditHour'])\n          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['creditHour'])\n          && request.resource.data.creditHour is number\n          && request.resource.data.creditHour > 0 && request.resource.data.creditHour <= 100;\n        allow delete: if false;\n      }\n";
+const reviewedSubjectEditBlock="      match /subjects/{id} {\n        function validSubject() {\n          let data = request.resource.data;\n          return data.keys().hasAll(['schoolId','name','class','active','creditHour','theoryFullMarks','practicalFullMarks'])\n            && data.schoolId == sid\n            && data.creditHour is number && data.creditHour > 0 && data.creditHour <= 100\n            && data.theoryFullMarks is number && data.theoryFullMarks >= 0\n            && data.practicalFullMarks is number && data.practicalFullMarks >= 0\n            && data.name is string && data.name.size() >= 2 && data.name.size() <= 160\n            && data.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']\n            && data.active == true;\n        }\n        allow get, list: if canRead(sid);\n        allow create: if canAdmin(sid) && validSubject();\n        // Name-only correction; grades 9/10 require linked elective review.\n        // Missing legacy creditHour repair remains separately restricted.\n        allow update: if canAdmin(sid)\n          && resource.data.get('schoolId','') == sid\n          && ((resource.data.active == true\n              && resource.data.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','11','12']\n              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])\n              && request.resource.data.name is string\n              && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 160)\n            || (!resource.data.keys().hasAny(['creditHour'])\n              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['creditHour'])\n              && request.resource.data.creditHour is number\n              && request.resource.data.creditHour > 0 && request.resource.data.creditHour <= 100));\n        allow delete: if false;\n      }\n";
+assert.equal(subjectEditBlock,reviewedSubjectEditBlock,'Unexpected subject permissions');
+assert.equal((subjectEditBlock.match(/allow\s+/g)||[]).length,4);
+assert.ok(subjectEditBlock.length-priorSubjectBlock.length<450);
+const normalizedRules=rules.replace(adminBlock,'').replace(subjectEditBlock,priorSubjectBlock).replace(subjectAttendanceBlock,'').replace(rosterBlock,'').replace(rosterStudentBlock,'        allow create: if canAdmin(sid) && validStudent();\n        allow update: if canAdmin(sid) && validStudent() && immutableSchool(sid)\n          && request.resource.data.class == resource.data.class;\n        allow delete: if false;\n      }\n').replace(missingBlock,'').replace('teacherMayReadMissingDraft() || ','').replace(worksheetBlock,'').replace(reviewBlock,'').replace(cdcBlock,'');
+assert.ok(normalizedRules.length-activity.length-viewBlock.length-staff.length<40000,'Unexpected Firestore rules expansion outside bounded additions');
+for(const guard of ["activeMember(sid) && request.auth.uid == uid","d.keys().hasOnly(['schoolId','uid','lastSeen'])","d.schoolId == sid && d.uid == uid && d.lastSeen == request.time","allow list: if canAdmin(sid);","request.time >= resource.data.lastSeen + duration.value(15,'m')","allow delete: if false;"])
+ assert.ok(activity.includes(guard),'Activity guard missing: '+guard);
+assert.equal((activity.match(/allow\s+(?:create|update)\s*:/g)||[]).length,2);
+assert.doesNotMatch(activity,/allow\s+write\s*:/);
+
+const teacherDraftBlock=rules.split('match /teacher_mark_drafts/{teacherUid} {')[1]?.split('      // Complete-class DRAFT only.')[0]??'';
+assert.ok(teacherDraftBlock.length>1500&&teacherDraftBlock.length-missingBlock.length-'teacherMayReadMissingDraft() || '.length<7000,
+ 'Exactly one bounded teacher-only class draft block required');
+for(const guard of [
+ "memberRole(sid, 'teacher')",
+ 'request.auth.uid == teacherUid',
+ "d.format == 'smss-v47-teacher-class-draft-v1'",
+ "d.state == 'draft'",
+ 'function teacherMayReadDraft()',
+ 'get(duty).data.get(\'active\',false) == true',
+ "get(currentTeacherAssignment()).data.get('active', false) == true",
+ "get(config).data.get('active', false) == true",
+ "request.resource.data.revision == resource.data.get('revision', 0) + 1",
+ 'allow delete: if false;'
+])assert.ok(teacherDraftBlock.includes(guard),'Teacher Draft rule missing '+guard);
+assert.equal((rules.match(/match \/teacher_mark_drafts\/\{teacherUid\}/g)||[]).length,1,
+ 'Teacher class draft path must not be duplicated');
+assert.equal((rules.match(/match \/class_mark_drafts\/\{id\}/g)||[]).length,1,
+  'Exactly one bounded non-official draft collection required');
+assert.match(rules,/request\.resource\.data\.revision == resource\.data\.get\('revision', 0\) \+ 1/,
+  'Draft updates must use compare-and-swap revision');
+assert.match(rules,/d\.state == 'draft'/,'Draft collection may not publish results');
+assert.equal((rules.match(/match \/\{document=\*\*\}/g)||[]).length,1,'Default deny must remain unique');
+assert.ok(rules.trimEnd().endsWith('}'),'Rules missing final closing brace');
+console.log('V47 current Firestore rules structural contract passed; emulator authorization remains mandatory');
+
+// Run the exhaustive term allowlist parity gate as part of the Firestore rules CI suite.
+await import('../v47/test-term-rules-parity.mjs');
