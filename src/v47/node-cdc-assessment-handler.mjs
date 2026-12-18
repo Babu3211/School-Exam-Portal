@@ -73,10 +73,10 @@ export function createV47NodeCdcAssessmentHandler({auth,firestore,enabled=false}
     const m=member.data();
     if(session.roles.includes("school_admin")?m.role!=="school_admin":m.role!=="teacher")throw Error("Role changed");
     if(!student.exists||student.data()?.active===false||String(student.data()?.class??student.data()?.className)!==requested.classId)throw Error("Student scope mismatch");
-    if(!subject.exists||subject.data()?.active!==true||subject.data()?.schoolId!==session.schoolId||String(subject.data()?.class)!==record.classId||typeof subject.data()?.name!=="string"||!subject.data().name.trim())throw Error("Subject scope mismatch");
+    if(!subject.exists||subject.data()?.active!==true||subject.data()?.schoolId!==session.schoolId||String(subject.data()?.class)!==requested.classId||typeof subject.data()?.name!=="string"||!subject.data().name.trim())throw Error("Subject scope mismatch");
     if(!session.roles.includes("school_admin")){
      const assignment=snaps[4];
-     if(!assignment.exists||assignment.data()?.active!==true||assignment.data()?.uid!==session.uid||assignment.data()?.schoolId!==session.schoolId||assignment.data()?.classId!==record.classId||assignment.data()?.subjectId!==record.subjectId)throw Error("Teacher subject assignment required");
+     if(!assignment.exists||assignment.data()?.active!==true||assignment.data()?.uid!==session.uid||assignment.data()?.schoolId!==session.schoolId||assignment.data()?.classId!==requested.classId||assignment.data()?.subjectId!==requested.subjectId)throw Error("Teacher subject assignment required");
     }
     const existing=snaps[snaps.length-1];
     const value={...record,schoolId:session.schoolId,createdAt:new Date()};
