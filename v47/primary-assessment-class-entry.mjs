@@ -96,7 +96,7 @@ export function createClassAssessmentEntry({document,verify,selection,freshModel
      const previousRemarks=prior?.remarks===undefined?undefined:prior.remarks.split('\n');
      const records=buildCanonicalCdcRecords({model:s.args.model,themeIndex:s.args.themeIndex,stage,
       ratings:patch.ratings,date:patch.date,rowDates:patch.rowDates,remarks,
-      previousRatings:prior?.ratings,previousDate:prior?.date,previousRowDates:prior?.rowDates,previousRemarks,previousUsedTools:prior?.usedTools});
+      previousRatings:prior?.ratings,previousDate:prior?.date,previousRowDates:prior?.rowDates,previousRemarks,previousMethods:prior?.methods,previousUsedTools:prior?.usedTools});
      await saveCanonicalCdcAssessment({...s.args,student:{...student,schoolId:s.args.model.schoolId,class:String(s.args.model.grade),active:true},
       records,assertCurrent:()=>check(s)});
      check(s);
