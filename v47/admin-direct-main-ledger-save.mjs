@@ -7,6 +7,7 @@ import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
 import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
+import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 
 export const ADMIN_MAIN_LEDGER_DRAFT_FORMAT='smss-v47-admin-main-ledger-v1';
@@ -37,6 +38,7 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
   throw Error('Authenticated School Admin required');
  if(!db||!api||['doc','getDocFromServer','runTransaction','serverTimestamp'].some(k=>typeof api[k]!=='function'))
   throw Error('Verified Firestore transaction adapter required');
+ if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','final'].includes(examId))throw Error('Direct Main Ledger Save supports Classes 1–10 and First, Second or Final Term only');
  if(loadedContext?.electiveStudentIds||!Number.isSafeInteger(loadedContext?.rosterVersion)||loadedContext.rosterVersion<1)
   throw Error('Verified non-elective class roster required; reload class');
  const scope={schoolId,classId,subjectId,examId},id=completeClassDraftId(scope);
@@ -70,8 +72,8 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
     roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Active class roster mismatch; reload');
  const priorRevision=prior?.saveRevision??0;
  if(!Number.isSafeInteger(priorRevision)||priorRevision<0||priorRevision>=1000000000)throw Error('Existing Main Ledger revision invalid');
- if(prior&&prior.savedBy!==uid)throw Error('Existing Main Ledger belongs to another account; Admin must resolve');
- const existingDraftRevision=prior?.draft?.revision??0;
+ const priorVerified=prior?verifyReviewedClassSnapshot({...scope,manifest:ro,settings:config,saved:prior}):null;
+ const existingDraftRevision=priorVerified?.revision??0;
  if(!Number.isSafeInteger(existingDraftRevision)||existingDraftRevision<0)throw Error('Existing Main Ledger data is invalid');
  const planned=prepareCompleteClassDraft({actor,schoolId,classId,subjectId,examId,settings:{...config,settingsId:id},
   expectedStudentIds:roster.studentIds,drafts,expectedRevision:existingDraftRevision});
@@ -91,8 +93,7 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
   if(subj?.schoolId!==schoolId||subj.class!==classId||subj.active!==true||subj.name!==sub.name||
     ['9','10'].includes(classId)&&electiveSlotForSubject(subj.name))throw Error('Subject changed during Save');
   if(c?.id!==id||c.active!==true||!same(c.components,config.components))throw Error('Examination Settings changed during Save');
-  if((old?.saveRevision??0)!==priorRevision||old&&old.savedBy!==uid)throw Error('Main Ledger changed in another session; reload');
-  if(old&&old.draft?.revision!==existingDraftRevision)throw Error('Main Ledger class revision changed; reload');
+  if((old?.saveRevision??0)!==priorRevision||!same(old,prior))throw Error('Main Ledger changed in another session; reload');
   await recheckDraftRosterTransaction({tx,api,db,school:{exists:()=>true,data:()=>s},schoolId,classId,roster});
   assert();
   tx.set(refs.saved,ledgerData);
