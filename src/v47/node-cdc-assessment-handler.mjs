@@ -53,18 +53,20 @@ export function createV47NodeCdcAssessmentHandler({auth,firestore,enabled=false}
    const body=JSON.parse(Buffer.concat(chunks).toString("utf8"));
    const session=await loadVerifiedSchoolSession({idToken:token[1],schoolId:body?.schoolId,auth,firestore});
    if(!session.roles.includes("school_admin")&&!session.roles.includes("teacher"))return respond(403,{error:"Assessment role required"});
-   const record=validate(body,session.uid,student.data(),subject.data());
+   const requested=body?.record;
+   if(!requested||typeof requested!=="object"||!["observation","indicator"].includes(requested.kind)||!ID.test(requested.studentId||"")||!ID.test(requested.subjectId||"")||!CLASS.test(requested.classId||""))throw Error("Invalid CDC record identity");
    const db=createV47SchoolWriteFreezeFirestore(firestore,session.schoolId);
    const schoolRef=db.doc(`schools/${session.schoolId}`);
    const memberRef=db.doc(`schools/${session.schoolId}/members/${session.uid}`);
-   const studentRef=db.doc(`schools/${session.schoolId}/students/${record.studentId}`);
-   const subjectRef=db.doc(`schools/${session.schoolId}/subjects/${record.subjectId}`);
-   const assignmentRef=db.doc(`schools/${session.schoolId}/teacher_assignments/${assignmentKey({schoolId:session.schoolId,uid:session.uid,classId:record.classId,subjectId:record.subjectId})}`);
-   const targetRef=db.doc(`schools/${session.schoolId}/${record.kind==="observation"?"cdc_observations":"cdc_serofero_indicators"}/${body.requestId}`);
+   const studentRef=db.doc(`schools/${session.schoolId}/students/${requested.studentId}`);
+   const subjectRef=db.doc(`schools/${session.schoolId}/subjects/${requested.subjectId}`);
+   const assignmentRef=db.doc(`schools/${session.schoolId}/teacher_assignments/${assignmentKey({schoolId:session.schoolId,uid:session.uid,classId:requested.classId,subjectId:record.subjectId})}`);
+   const targetRef=db.doc(`schools/${session.schoolId}/${requested.kind==="observation"?"cdc_observations":"cdc_serofero_indicators"}/${body.requestId}`);
    const result=await db.runTransaction(async tx=>{
     const refs=[schoolRef,memberRef,studentRef,subjectRef,...(session.roles.includes("school_admin")?[]:[assignmentRef]),targetRef];
     const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
     const [school,member,student,subject]=snaps;
+    const record=validate(body,session.uid,student.data(),subject.data());
     if(!school.exists||school.data()?.active!==true||school.data()?.id!==session.schoolId)throw Error("School unavailable");
     if(!member.exists||member.data()?.active!==true||member.data()?.schoolId!==session.schoolId)throw Error("Membership inactive");
     const m=member.data();
@@ -80,12 +82,12 @@ export function createV47NodeCdcAssessmentHandler({auth,firestore,enabled=false}
     if(existing.exists){
      const old=existing.data();
      if(old?.schoolId!==session.schoolId||old?.createdBy!==session.uid||Object.entries(record).some(([k,v])=>JSON.stringify(old[k])!==JSON.stringify(v)))throw Error("Request ID already used");
-     return "already_saved";
+     return {status:"already_saved",kind:record.kind};
     }
     tx.create(targetRef,value);
-    return "saved";
+    return {status:"saved",kind:record.kind};
    });
-   return respond(200,{status:result,recordKind:record.kind});
+   return respond(200,{status:result.status,recordKind:result.kind});
   }catch(error){return respond(403,{error:error instanceof SyntaxError?"Invalid JSON":"Access denied or invalid CDC assessment"});}
  };
 }
