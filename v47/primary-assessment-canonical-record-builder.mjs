@@ -23,7 +23,8 @@ export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,ro
   let offset=1;
   for(let i=0;i<themeIndex;i++)offset+=Number(model.themes[i]?.scoreBlocks??0);
   for(let i=0;i<slots.length;i++){
-   const values=ratings.slice(i*4,i*4+4),prior=previousRatings?.slice(i*4,i*4+4);\n   if(prior&&[...prior].some((v,j)=>v!=='_'&&values[j]==='_'))throw Error('Canonical CDC indicators cannot be erased; enter a corrected assessment instead');
+   const values=ratings.slice(i*4,i*4+4),prior=previousRatings?.slice(i*4,i*4+4);
+   if(prior&&[...prior].some((v,j)=>v!=='_'&&values[j]==='_'))throw Error('Canonical CDC indicators cannot be erased; enter a corrected assessment instead');
    if(!/[01]/.test(values))continue;
    const selectedDate=dateAt(rowDates,i,date),oldDate=dateAt(previousRowDates,i,previousDate||'');
    if(previousRatings?.slice(i*4,i*4+4)===values&&oldDate===selectedDate)continue;
