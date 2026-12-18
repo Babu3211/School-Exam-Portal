@@ -782,6 +782,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       // Reads remain available to existing school members.
       match /marks/{id} {
         allow get, list: if canRead(sid);
+        // Legacy per-student path stays denied; unreachable read branch keeps its helper compile-checked.
+        allow get: if false && teacherMarkAllowed(sid, id);
         allow create, update, delete: if false;
       }
       function teacherAttendanceAllowed(sid, id) {
@@ -1143,7 +1145,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && (!('feedback' in d) || (d.feedback is string && d.feedback.size() <= 500))
             && (!('stage' in d) || d.stage in ['regular','support']);
         }
-        allow get, list: if canRead(sid) && resource.data.schoolId == sid
+        allow get, list: if canRead(sid) && resource.data.get('schoolId','') == sid
           && (!memberRole(sid,'teacher') || cdcAssigned(resource.data));
         allow create: if validObservation();
         allow update, delete: if false;
@@ -1168,28 +1170,6 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && (!memberRole(sid,'teacher') || cdcAssigned(resource.data));
         allow create: if validIndicator();
         allow update, delete: if false;
-      }
-      function cdcValidBase(d) {
-        let studentPath = /databases/$(database)/documents/schools/$(sid)/students/$(d.studentId);
-        let subjectPath = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
-        return activeSchool(sid) && d.schoolId == sid
-          && d.studentId is string && d.studentId.matches('^[A-Za-z0-9_-]{1,128}$')
-          && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-          && exists(studentPath) && get(studentPath).data.get('schoolId','') == sid
-          && get(studentPath).data.get('active',true) == true
-          && get(studentPath).data.get('class','') == d.className
-          && get(studentPath).data.get('section','') == d.section
-          && exists(subjectPath) && get(subjectPath).data.get('schoolId','') == sid
-          && get(subjectPath).data.get('active',false) == true
-          && get(subjectPath).data.get('class','') == d.className
-          && get(subjectPath).data.get('name','') == d.subject
-          && d.subject is string && d.subject.size() >= 2 && d.subject.size() <= 160
-          && d.className in ['1','2','3','4','5'] && d.section is string
-          && d.academicYear == '2083' && d.createdBy == request.auth.uid
-          && d.createdAt == request.time;
-      }
-      function cdcCanCreate(d) {
-        return cdcValidBase(d) && (memberRole(sid, 'school_admin') || cdcAssigned(d));
       }
       match /certificates/{id} {
         allow get, list: if canRead(sid);
