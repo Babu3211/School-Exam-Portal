@@ -216,3 +216,4 @@ for(const field of ['studentId','subjectId'])
 assert.ok(rules.trimEnd().endsWith('}'));
 assert.ok(!rules.includes('}\\n})'),'Malformed duplicate tail');
 console.log('V47 structural school isolation checks passed; emulator tests still required');
+await import('../src/v47/node-cdc-assessment-handler.test.mjs');
