@@ -24,7 +24,9 @@ assert.match(editor,/\['theory','practical'\]\.includes\(id\)&&actor\?\.role!=='
 assert.match(editor,/\$\('loadClassMarks'\)\.disabled=value\|\|!actor\|\|actor\.role!=='school_admin'/);
 assert.match(editor,/\$\('saveClassDraft'\)\.onclick=async\(\)=>/);
 assert.match(editor,/actor\?\.role!=='school_admin'/);
-assert.match(editor,/saveVerifiedCompleteClassDraft\(/);
+assert.match(editor,/saveAdminMarksToMainLedger\(/);
+assert.doesNotMatch(editor,/saveVerifiedCompleteClassDraft\(/);
+assert.match(editor,/classMarkContext\?\.internalSaveEnabled/);
 assert.match(editor,/\$\('saveClassMarks'\)\.onclick=\(\)=>status\('अङ्क सुरक्षित गर्ने वा प्रकाशन गर्ने आधिकारिक सुविधा बन्द छ। कुनै अङ्क सुरक्षित भएको छैन।'\)/);
 assert.match(editor,/\$\('save'\)\.disabled=true/);
 assert.match(editor,/\$\('work'\)\.hidden=true/);
