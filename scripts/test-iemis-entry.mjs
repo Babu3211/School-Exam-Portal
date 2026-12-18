@@ -58,14 +58,14 @@ const entries=Array.from({length:23},(_,i)=>({student:{id:'test-'+i},key:String(
 const html=readFileSync('index.html','utf8'),start=html.indexOf('async function saveIemisEntryRecords('),end=html.indexOf('function mountIemisEntryGrid()',start);
 assert.ok(start>0&&end>start);
 function persistence({failBatch=0,confirm=true,allowed=true,initial=new Map()}={}){
- const saved=new Map(initial);let batches=0,writes=0;
+ const saved=new Map(initial);let batches=0,writes=0,serverReads=0,auditWrites=0;
  const students=entries.map(e=>({...e.student,class:'1',section:'A'}));
- const dependencies={roleHas:()=>false,iemisEntryContext:()=> 'context',auth:{currentUser:{uid:'teacher-test'}},marksStudents:students,iemisEntryAllowed:()=>allowed,crypto:globalThis.crypto,TextEncoder,doc:(_db,_collection,id)=>({id}),db:null,currentSchoolSettings:{academicYear:'2083'},smssExamTermKey:()=> 'first',smssTermLabel:()=> 'First Term',window:{confirm:()=>confirm},iemisEntryBatches,runTransaction:async(_db,fn)=>{batches++;if(batches===failBatch)throw new Error('Synthetic transaction failure');const pending=[];await fn({get:async ref=>({exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),set:(ref,data)=>pending.push([ref.id,data]),update:(ref,data)=>pending.push([ref.id,{...saved.get(ref.id),...data}])});for(const [id,data] of pending){saved.set(id,data);writes++;}},serverTimestamp:()=>({seconds:1,nanoseconds:0}),getDocFromServer:async ref=>({id:ref.id,exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),existingMarks:[],writeAuditLog:async()=>true,markVersion:r=>JSON.stringify(r?.scores),safeNoticeError:e=>e.message};
+ const dependencies={roleHas:()=>false,iemisEntryContext:()=> 'context',auth:{currentUser:{uid:'teacher-test'}},marksStudents:students,iemisEntryAllowed:()=>allowed,crypto:globalThis.crypto,TextEncoder,doc:(_db,_collection,id)=>({id}),db:null,currentSchoolSettings:{academicYear:'2083'},smssExamTermKey:()=> 'first',smssTermLabel:()=> 'First Term',window:{confirm:()=>confirm},iemisEntryBatches,runTransaction:async(_db,fn)=>{batches++;if(batches===failBatch)throw new Error('Synthetic transaction failure');const pending=[];await fn({get:async ref=>({exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),set:(ref,data)=>pending.push([ref.id,data]),update:(ref,data)=>pending.push([ref.id,{...saved.get(ref.id),...data}])});for(const [id,data] of pending){saved.set(id,data);writes++;}},serverTimestamp:()=>({seconds:1,nanoseconds:0}),getDocFromServer:async ref=>{serverReads++;return {id:ref.id,exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}},existingMarks:[],writeAuditLog:async()=>{auditWrites++;return true},markVersion:r=>JSON.stringify(r?.scores),safeNoticeError:e=>e.message};
  const save=new Function(...Object.keys(dependencies),html.slice(start,end)+';return saveIemisEntryRecords;')(...Object.values(dependencies));
  const plans=entries.map((entry,i)=>({key:entry.key,student:students[i],subject:'Nepali',old:null,data:iemisEntryValues(iemisEntrySchema(1,'first'),{values:{count:'3',obtained:'10'},isAbsent:false})}));
- return {save,plans,saved,cache:dependencies.existingMarks,counts:()=>({batches,writes})};
+ return {save,plans,saved,cache:dependencies.existingMarks,counts:()=>({batches,writes,serverReads,auditWrites})};
 }
-const success=persistence();const result=await success.save(success.plans,'context',{id:'exam-test',academicYear:'2083'},'1','teacher-test');assert.equal(result.savedKeys.length,23);assert.equal(success.counts().batches,3);assert.equal(success.saved.size,23);
+const success=persistence();const result=await success.save(success.plans,'context',{id:'exam-test',academicYear:'2083'},'1','teacher-test');assert.equal(result.savedKeys.length,23);assert.equal(success.counts().batches,3);assert.equal(success.saved.size,23);assert.equal(success.counts().serverReads,0,'Post-save refresh must not read each record again');assert.equal(success.counts().auditWrites,0,'Marks save must not add audit writes');
 const denied=persistence({allowed:false});await assert.rejects(()=>denied.save(denied.plans,'context',{id:'exam-test'},'1','teacher-test'),/अनुमति/);assert.equal(denied.counts().writes,0);
 const cancel=persistence({confirm:false});assert.equal(await cancel.save(cancel.plans,'context',{id:'exam-test'},'1','teacher-test'),false);assert.equal(cancel.counts().writes,0);
 const stale=persistence();await assert.rejects(()=>stale.save(stale.plans,'different-context',{id:'exam-test'},'1','teacher-test'),/परिवर्तन/);assert.equal(stale.counts().writes,0);
@@ -126,7 +126,7 @@ let edited=repeat.saved.get('old-existing');
 assert.equal(edited.totalObtained,11);
 for(const key of ['studentId','examId','className','subject','section','academicYear','termKey','termName','createdAt','createdBy','totalFullMarks'])assert.deepEqual(edited[key],original[key],'Preserve '+key);
 assert.equal(repeat.saved.size,1);
-assert.equal(repeat.cache[0].totalObtained,11,'Server refresh supplies the latest record for another edit');
+assert.equal(repeat.cache[0].totalObtained,11,'Local cache receives the committed record for another edit without server reads');
 plan.old=repeat.cache[0];
 plan.data=iemisEntryValues(iemisEntrySchema(1,'first'),{values:{count:'3',obtained:'9'},isAbsent:false});
 await repeat.save([plan],'context',{id:'exam-test',academicYear:'2083'},'Class 1','teacher-test');
@@ -144,4 +144,5 @@ const dedup=new Function('st','let existingMarks;'+readDedup[0]+'return existing
 const fakeDoc=id=>({id,data:()=>({...original})});
 assert.equal(dedup({docs:[fakeDoc('a'),fakeDoc('a'),fakeDoc('b')]}).length,2,'Actual duplicate documents are not silently merged');
 assert.ok(html.includes("batch.update(doc(db,'marks',old.id),{scores,totalFullMarks,totalObtained,assessmentType,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid})"),'Original single-subject editor also preserves identity');
-console.log('Saved marks re-edit twice, original identity/creator preservation, section protection, authoritative refresh and overlapping assignment document deduplication passed.');
+assert.equal(repeat.counts().serverReads,0);assert.equal(repeat.counts().auditWrites,0);
+console.log('Saved marks re-edit twice, original identity/creator preservation, section protection, zero extra post-save reads/writes and overlapping assignment document deduplication passed.');
