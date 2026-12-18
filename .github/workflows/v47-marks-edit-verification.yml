@@ -23,9 +23,12 @@ jobs:
         run: |
           node --check iemis-entry.js
           node --check iemis-ledger.js
+          node --check sw.js
           node --check scripts/test-iemis-entry.mjs
       - name: Run IEMIS marks edit and ledger tests
         run: npm run test:iemis
+      - name: Run PWA cache and versioned import regression tests
+        run: npm run test:pwa
       - name: Run V47 marks save and UI regression tests
         run: |
           npm run test:v47:marks-save
