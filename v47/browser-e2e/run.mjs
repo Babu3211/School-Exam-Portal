@@ -1238,9 +1238,9 @@ try{
     // Force a document navigation so the explicit Settings route is mounted
     // from a clean DOM instead of retaining the active IEMIS grid's hidden state.
     await page.reload();
-    // A retained/auto-established Firebase connection disables Connect; only
-    // click it when the page still needs an explicit connection.
-    if(!await page.locator('#connect').isDisabled())await page.locator('#connect').click();
+    // A schoolId query auto-starts the connection during page mount
+    // (marks-entry-console.mjs queues Connect). Wait for that operation;
+    // a second click races the in-flight connection and can hit a disabled button.
     await wait(page,()=>!document.getElementById('login').disabled);
     if(await page.locator('#work').isHidden()){
      await page.locator('#email').fill(email('alpha-admin'));
