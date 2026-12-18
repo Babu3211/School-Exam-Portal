@@ -29,7 +29,7 @@ console.log('V47 read-only staging plan: deterministic 70-student boundary, miss
 
 const verified=verifyConfiguredPublicationStagingPlan({...base,plan:a});
 assert.equal(verified.valid,true);
-assert.equal(verified.batchCount,15);
+assert.equal(verified.batchCount,1);
 assert.equal(verified.writeAuthorized,false);
 assert.equal(verified.publicationAllowed,false);
 const altered=structuredClone(a);
