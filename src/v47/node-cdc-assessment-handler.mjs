@@ -20,7 +20,7 @@ export function validateV46CdcRecord(body,uid,student,subject){
  const allowed=["kind","studentId","classId","subjectId","academicYear","period","unit","unitEn","outcomeId","stage","date","topic","topicAlt","level","method","evidence","feedback","indicators","usedTools"];
  if(!r||typeof r!=="object"||Array.isArray(r)||Object.keys(r).some(k=>!allowed.includes(k)))throw Error("Invalid CDC record");
  for(const k of ["studentId","subjectId"])if(!ID.test(r[k]||""))throw Error("Invalid document ID");
- if(r.studentId!==student.id||r.subjectId!==subject.id||!CLASS.test(r.classId||"")||
+ if(!student||!subject||!CLASS.test(r.classId||"")||
     String(student.class??student.className)!==r.classId||String(subject.class)!==r.classId||
     String(r.academicYear)!=="2083"||r.period!=="Annual"||!DATE.test(r.date||"")||
     !text(r.unit,240)||!text(r.unitEn||"",240)||!["regular","support"].includes(r.stage))throw Error("Invalid CDC scope or date");
