@@ -1230,13 +1230,24 @@ try{
     const assessment=page.locator('#classMarkRows input[data-field="assessment"]'),project=page.locator('#classMarkRows input[data-field="project"]');
     assert.equal(await assessment.getAttribute('max'),'137.5');assert.equal(await project.getAttribute('max'),'62.5');
     // Prefill is supported only for the four canonical IEMIS terms; return to First Term.
+    // The legacy single-subject fallback is intentionally exposed only on
+    // the explicit Settings route. Exercise that supported route instead of
+    // manually unhiding a production-hidden duplicate form in the test.
+    await page.goto(origin+'/marks-entry.html?schoolId='+sid+'#settingsCreateArea');
+    await page.locator('#connect').click();
+    await wait(page,()=>!document.getElementById('login').disabled);
+    if(await page.locator('#work').isHidden()){
+     await page.locator('#email').fill(email('alpha-admin'));
+     await page.locator('#password').fill(password);
+     await page.locator('#login').click();
+    }
+    await wait(page,()=>!document.getElementById('work').hidden);
+    await page.locator('#schoolClass').selectOption('1');
     await page.locator('#term').selectOption('1st');
     await page.locator('#loadSubjects').click();
     await wait(page,()=>!document.getElementById('loadSubjects').disabled&&document.getElementById('subjectId').options.length===1);
     await page.locator('#subjectId').selectOption('math');
-    // Exercise the hidden single-subject fallback controller in the synthetic test only.
-    await page.evaluate(()=>{document.getElementById('classSaveArea').hidden=false});
-    console.log('ADMIN PREFILL VISIBILITY DIAGNOSTIC',await page.evaluate(()=>{const e=document.getElementById('loadClassMarks');const chain=[];for(let n=e;n;n=n.parentElement)chain.push({id:n.id,tag:n.tagName,hidden:n.hidden,display:getComputedStyle(n).display,visibility:getComputedStyle(n).visibility});return {chain,button:e.outerHTML,term:document.getElementById('term').value,classId:document.getElementById('schoolClass').value}}));
+    assert.equal(await page.locator('#classSaveArea').isVisible(),true);
     await page.locator('#loadClassMarks').click();
     await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
     // Exercise the V46-compatible prefill service in the synthetic fallback only.
