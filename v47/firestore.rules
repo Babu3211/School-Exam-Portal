@@ -1080,17 +1080,918 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         }
         allow list, update, delete: if false;
       }
-      // Per-student CDC assessment evidence remains tenant-contained;
-      // no web writes until an audited assessment schema is implemented.
-      match /cdc_observations/{id} {
+      // Canonical CDC evidence is append-only. Teachers can read/write only
+      // students in an active class/subject assignment; Admin and Viewer retain
+      // the existing school-scoped read access. No update or delete path exists.
+      function cdcAssigned(d) {
+        let assignmentId = sid + ':' + request.auth.uid + ':' + d.className + ':' + d.subjectId;
+        let assignmentPath = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(assignmentId);
+        return memberRole(sid, 'teacher') && exists(assignmentPath)
+          && get(assignmentPath).data.get('schoolId','') == sid
+          && get(assignmentPath).data.get('uid','') == request.auth.uid
+          && get(assignmentPath).data.get('classId','') == d.className
+          && get(assignmentPath).data.get('subjectId','') == d.subjectId
+          && get(assignmentPath).data.get('active',false) == true;
+      }
+      function cdcValidBase(d) {
+        let studentPath = /databases/$(database)/documents/schools/$(sid)/students/$(d.studentId);
+        let subjectPath = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
+        return activeSchool(sid) && d.schoolId == sid
+          && d.studentId is string && d.studentId.matches('^[A-Za-z0-9_-]{1,128}
+      match /certificates/{id} {
         allow get, list: if canRead(sid);
         allow create, update, delete: if false;
       }
-      // Migrated four-indicator CDC evidence; Admin and Viewer read only.
-      match /cdc_serofero_indicators/{id} {
-        allow get, list: if (memberRole(sid, 'school_admin') || memberRole(sid, 'viewer'))
-          && resource.data.schoolId == sid;
+      match /school_public_branding/{id} {
+        allow get, list: if canRead(sid);
         allow create, update, delete: if false;
+      }
+      match /school_gallery/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /user_roles/{id} {
+        allow get, list: if canAdmin(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_result_exams/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_result_lookup/{id} {
+        allow get, list: if canAdmin(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_results/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      // One immutable configuration per class/subject/term. No updates or deletes.
+      match /mark_settings/{id} {
+        function validComponent(c) {
+          return c is map
+            && c.keys().hasOnly(['key','name','fullMarks'])
+            && c.keys().hasAll(['key','name','fullMarks'])
+            && c.key is string && c.key.matches('^[A-Za-z][A-Za-z0-9_-]{0,63}$')
+            && c.name is string && c.name.size() >= 1 && c.name.size() <= 160
+            && c.fullMarks is number && c.fullMarks > 0 && c.fullMarks <= 100000;
+        }
+        function validComponents(items) {
+          return items is list && items.size() >= 1 && items.size() <= 6
+            && validComponent(items[0])
+            && (items.size() < 2 || validComponent(items[1]))
+            && (items.size() < 3 || validComponent(items[2]))
+            && (items.size() < 4 || validComponent(items[3]))
+            && (items.size() < 5 || validComponent(items[4]))
+            && (items.size() < 6 || validComponent(items[5]))
+            && (items.size() <= 1 || items[0].key != items[1].key)
+            && (items.size() <= 2 || items[0].key != items[2].key)
+            && (items.size() <= 3 || items[0].key != items[3].key)
+            && (items.size() <= 4 || items[0].key != items[4].key)
+            && (items.size() <= 5 || items[0].key != items[5].key)
+            && (items.size() <= 2 || items[1].key != items[2].key)
+            && (items.size() <= 3 || items[1].key != items[3].key)
+            && (items.size() <= 4 || items[1].key != items[4].key)
+            && (items.size() <= 5 || items[1].key != items[5].key)
+            && (items.size() <= 3 || items[2].key != items[3].key)
+            && (items.size() <= 4 || items[2].key != items[4].key)
+            && (items.size() <= 5 || items[2].key != items[5].key)
+            && (items.size() <= 4 || items[3].key != items[4].key)
+            && (items.size() <= 5 || items[3].key != items[5].key)
+            && (items.size() <= 5 || items[4].key != items[5].key);
+        }
+        function validNewSettings() {
+          let d = request.resource.data;
+          let subject = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
+          return d.keys().hasOnly(['id','schoolId','classId','subjectId','examId','active','components'])
+            && d.keys().hasAll(['id','schoolId','classId','subjectId','examId','active','components'])
+            && d.id == id && d.schoolId == sid
+            && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && id == d.classId + '_' + d.subjectId + '_' + d.examId
+            && id.size() <= 128
+            && d.active == true && validComponents(d.components)
+            && exists(subject)
+            && get(subject).data.get('schoolId','') == sid
+            && get(subject).data.get('class','') == d.classId
+            && get(subject).data.get('active',false) == true;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if memberRole(sid, 'school_admin') && validNewSettings();
+        allow update, delete: if false;
+      }
+      // Pointer, committed header and immutable audit belong to the trusted
+      // server transaction. No browser role may read or manipulate them until
+      // a verified tenant-specific Official Results API is released.
+      match /official_read_views/{id} {
+        function currentView() {
+          let p = /databases/$(database)/documents/schools/$(sid)/official_marks_pointers/$(id);
+          return resource.data.schoolId == sid && exists(p)
+            && get(p).data.publicationId == resource.data.publicationId
+            && get(p).data.digest == resource.data.digest
+            && get(p).data.contentDigest == resource.data.contentDigest
+            && get(p).data.settingsDigest == resource.data.settingsDigest;
+        }
+        allow get: if activeMember(sid) && currentView();
+        allow list, write: if false;
+      }
+      match /official_marks_pointers/{id} {
+        allow read, write: if false;
+      }
+      match /official_marks_publications/{id} {
+        allow read, write: if false;
+      }
+      match /official_marks_audit/{id} {
+        allow read, write: if false;
+      }
+      // Trusted-server-only publication staging: no client (including Super
+      // Admin) can read, list, alter, or publish partial staged marks. The
+      // Firebase Admin SDK may write via its separately protected credentials.
+      match /marks_staging/{publicationId} {
+        allow read, write: if false;
+        match /batches/{batchId} {
+          allow read, write: if false;
+        }
+      }
+      // Staff profile updates cannot bypass the browser's identity protection.
+      // A new Auth link is permitted only alongside creation of an inactive
+      // teacher membership in the same school and the same atomic commit.
+      match /staff/{id} {
+        function nonempty(v) { return v != null && v != ''; }
+        function linked(d) {
+          return nonempty(d.get('authUid', '')) || nonempty(d.get('firebaseUid', ''))
+            || nonempty(d.get('userUid', '')) || nonempty(d.get('uid', ''));
+        }
+        function validEmail() {
+          return request.resource.data.get('email', '') is string
+            && request.resource.data.get('email', '').size() <= 254;
+        }
+        function profileEdit() {
+          let changed = request.resource.data.diff(resource.data).affectedKeys();
+          return changed.hasOnly(['name','nameEn','nameEnglish','nameNepali','position',
+            'levelCategory','permanentAddress','appointmentDateBs','appointmentType',
+            'qualification','subject','phone','status','email','emailId'])
+            && (!linked(resource.data) || !changed.hasAny(['email','emailId']))
+            && (!changed.hasAny(['email']) || validEmail());
+        }
+        function newTeacherLink() {
+          let uid = request.resource.data.get('authUid', '');
+          let p = /databases/$(database)/documents/schools/$(sid)/members/$(uid);
+          let changed = request.resource.data.diff(resource.data).affectedKeys();
+          return !linked(resource.data) && uid is string
+            && uid.matches('^[A-Za-z0-9_-]{6,128}$') && uid != request.auth.uid
+            && changed.hasOnly(['authUid','email']) && changed.hasAll(['authUid'])
+            && validEmail() && request.resource.data.email.size() > 0
+            && !exists(p) && existsAfter(p)
+            && getAfter(p).data.uid == uid && getAfter(p).data.schoolId == sid
+            && getAfter(p).data.role == 'teacher' && getAfter(p).data.active == false;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if canAdmin(sid) && scopedRecord(sid)
+          && !request.resource.data.keys().hasAny(['authUid','firebaseUid','userUid','uid']);
+        allow update: if canAdmin(sid) && immutableSchool(sid)
+          && (profileEdit() || (memberRole(sid, 'school_admin') && newTeacherLink()));
+        allow delete: if false;
+      }
+      match /{collection}/{id} {
+        allow get, list: if collection in ['classes','school_settings'] && canRead(sid);
+        allow create: if collection in ['classes','school_settings'] && canAdmin(sid) && scopedRecord(sid);
+        allow update: if collection in ['classes','school_settings'] && canAdmin(sid) && immutableSchool(sid);
+        allow delete: if false;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
+)
+          && exists(studentPath) && get(studentPath).data.get('schoolId','') == sid
+          && get(studentPath).data.get('active',true) == true
+          && get(studentPath).data.get('class','') == d.className
+          && get(studentPath).data.get('section','') == d.section
+          && exists(subjectPath) && get(subjectPath).data.get('schoolId','') == sid
+          && get(subjectPath).data.get('active',false) == true
+          && get(subjectPath).data.get('class','') == d.className
+          && get(subjectPath).data.get('name','') == d.subject
+          && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}
+      match /certificates/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /school_public_branding/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /school_gallery/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /user_roles/{id} {
+        allow get, list: if canAdmin(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_result_exams/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_result_lookup/{id} {
+        allow get, list: if canAdmin(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_results/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      // One immutable configuration per class/subject/term. No updates or deletes.
+      match /mark_settings/{id} {
+        function validComponent(c) {
+          return c is map
+            && c.keys().hasOnly(['key','name','fullMarks'])
+            && c.keys().hasAll(['key','name','fullMarks'])
+            && c.key is string && c.key.matches('^[A-Za-z][A-Za-z0-9_-]{0,63}$')
+            && c.name is string && c.name.size() >= 1 && c.name.size() <= 160
+            && c.fullMarks is number && c.fullMarks > 0 && c.fullMarks <= 100000;
+        }
+        function validComponents(items) {
+          return items is list && items.size() >= 1 && items.size() <= 6
+            && validComponent(items[0])
+            && (items.size() < 2 || validComponent(items[1]))
+            && (items.size() < 3 || validComponent(items[2]))
+            && (items.size() < 4 || validComponent(items[3]))
+            && (items.size() < 5 || validComponent(items[4]))
+            && (items.size() < 6 || validComponent(items[5]))
+            && (items.size() <= 1 || items[0].key != items[1].key)
+            && (items.size() <= 2 || items[0].key != items[2].key)
+            && (items.size() <= 3 || items[0].key != items[3].key)
+            && (items.size() <= 4 || items[0].key != items[4].key)
+            && (items.size() <= 5 || items[0].key != items[5].key)
+            && (items.size() <= 2 || items[1].key != items[2].key)
+            && (items.size() <= 3 || items[1].key != items[3].key)
+            && (items.size() <= 4 || items[1].key != items[4].key)
+            && (items.size() <= 5 || items[1].key != items[5].key)
+            && (items.size() <= 3 || items[2].key != items[3].key)
+            && (items.size() <= 4 || items[2].key != items[4].key)
+            && (items.size() <= 5 || items[2].key != items[5].key)
+            && (items.size() <= 4 || items[3].key != items[4].key)
+            && (items.size() <= 5 || items[3].key != items[5].key)
+            && (items.size() <= 5 || items[4].key != items[5].key);
+        }
+        function validNewSettings() {
+          let d = request.resource.data;
+          let subject = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
+          return d.keys().hasOnly(['id','schoolId','classId','subjectId','examId','active','components'])
+            && d.keys().hasAll(['id','schoolId','classId','subjectId','examId','active','components'])
+            && d.id == id && d.schoolId == sid
+            && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && id == d.classId + '_' + d.subjectId + '_' + d.examId
+            && id.size() <= 128
+            && d.active == true && validComponents(d.components)
+            && exists(subject)
+            && get(subject).data.get('schoolId','') == sid
+            && get(subject).data.get('class','') == d.classId
+            && get(subject).data.get('active',false) == true;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if memberRole(sid, 'school_admin') && validNewSettings();
+        allow update, delete: if false;
+      }
+      // Pointer, committed header and immutable audit belong to the trusted
+      // server transaction. No browser role may read or manipulate them until
+      // a verified tenant-specific Official Results API is released.
+      match /official_read_views/{id} {
+        function currentView() {
+          let p = /databases/$(database)/documents/schools/$(sid)/official_marks_pointers/$(id);
+          return resource.data.schoolId == sid && exists(p)
+            && get(p).data.publicationId == resource.data.publicationId
+            && get(p).data.digest == resource.data.digest
+            && get(p).data.contentDigest == resource.data.contentDigest
+            && get(p).data.settingsDigest == resource.data.settingsDigest;
+        }
+        allow get: if activeMember(sid) && currentView();
+        allow list, write: if false;
+      }
+      match /official_marks_pointers/{id} {
+        allow read, write: if false;
+      }
+      match /official_marks_publications/{id} {
+        allow read, write: if false;
+      }
+      match /official_marks_audit/{id} {
+        allow read, write: if false;
+      }
+      // Trusted-server-only publication staging: no client (including Super
+      // Admin) can read, list, alter, or publish partial staged marks. The
+      // Firebase Admin SDK may write via its separately protected credentials.
+      match /marks_staging/{publicationId} {
+        allow read, write: if false;
+        match /batches/{batchId} {
+          allow read, write: if false;
+        }
+      }
+      // Staff profile updates cannot bypass the browser's identity protection.
+      // A new Auth link is permitted only alongside creation of an inactive
+      // teacher membership in the same school and the same atomic commit.
+      match /staff/{id} {
+        function nonempty(v) { return v != null && v != ''; }
+        function linked(d) {
+          return nonempty(d.get('authUid', '')) || nonempty(d.get('firebaseUid', ''))
+            || nonempty(d.get('userUid', '')) || nonempty(d.get('uid', ''));
+        }
+        function validEmail() {
+          return request.resource.data.get('email', '') is string
+            && request.resource.data.get('email', '').size() <= 254;
+        }
+        function profileEdit() {
+          let changed = request.resource.data.diff(resource.data).affectedKeys();
+          return changed.hasOnly(['name','nameEn','nameEnglish','nameNepali','position',
+            'levelCategory','permanentAddress','appointmentDateBs','appointmentType',
+            'qualification','subject','phone','status','email','emailId'])
+            && (!linked(resource.data) || !changed.hasAny(['email','emailId']))
+            && (!changed.hasAny(['email']) || validEmail());
+        }
+        function newTeacherLink() {
+          let uid = request.resource.data.get('authUid', '');
+          let p = /databases/$(database)/documents/schools/$(sid)/members/$(uid);
+          let changed = request.resource.data.diff(resource.data).affectedKeys();
+          return !linked(resource.data) && uid is string
+            && uid.matches('^[A-Za-z0-9_-]{6,128}$') && uid != request.auth.uid
+            && changed.hasOnly(['authUid','email']) && changed.hasAll(['authUid'])
+            && validEmail() && request.resource.data.email.size() > 0
+            && !exists(p) && existsAfter(p)
+            && getAfter(p).data.uid == uid && getAfter(p).data.schoolId == sid
+            && getAfter(p).data.role == 'teacher' && getAfter(p).data.active == false;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if canAdmin(sid) && scopedRecord(sid)
+          && !request.resource.data.keys().hasAny(['authUid','firebaseUid','userUid','uid']);
+        allow update: if canAdmin(sid) && immutableSchool(sid)
+          && (profileEdit() || (memberRole(sid, 'school_admin') && newTeacherLink()));
+        allow delete: if false;
+      }
+      match /{collection}/{id} {
+        allow get, list: if collection in ['classes','school_settings'] && canRead(sid);
+        allow create: if collection in ['classes','school_settings'] && canAdmin(sid) && scopedRecord(sid);
+        allow update: if collection in ['classes','school_settings'] && canAdmin(sid) && immutableSchool(sid);
+        allow delete: if false;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
+)
+          && d.subject is string && d.subject.size() >= 2 && d.subject.size() <= 160
+          && d.className in ['1','2','3','4','5'] && d.section is string
+          && d.academicYear == '2083' && d.createdBy == request.auth.uid
+          && d.createdAt == request.time;
+      }
+      function cdcCanCreate(d) {
+        return cdcValidBase(d) && (memberRole(sid, 'school_admin') || cdcAssigned(d));
+      }
+      match /cdc_observations/{id} {
+        function validObservation() {
+          let d = request.resource.data;
+          return d.keys().hasAll(['schoolId','studentId','className','section','subjectId','subject','academicYear','unit','topic','date','level','evidence','createdBy','createdAt'])
+            && d.keys().hasOnly(['schoolId','studentId','className','section','subjectId','subject','academicYear','unit','unitEn','topic','topicAlt','date','level','method','evidence','feedback','stage','createdBy','createdAt'])
+            && cdcCanCreate(d) && d.unit is string && d.unit.size() > 0 && d.unit.size() <= 160
+            && d.topic is string && d.topic.size() > 0 && d.topic.size() <= 500
+            && d.date is string && d.date.matches('^2083-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[0-2])
+      match /certificates/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /school_public_branding/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /school_gallery/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /user_roles/{id} {
+        allow get, list: if canAdmin(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_result_exams/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_result_lookup/{id} {
+        allow get, list: if canAdmin(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_results/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      // One immutable configuration per class/subject/term. No updates or deletes.
+      match /mark_settings/{id} {
+        function validComponent(c) {
+          return c is map
+            && c.keys().hasOnly(['key','name','fullMarks'])
+            && c.keys().hasAll(['key','name','fullMarks'])
+            && c.key is string && c.key.matches('^[A-Za-z][A-Za-z0-9_-]{0,63}$')
+            && c.name is string && c.name.size() >= 1 && c.name.size() <= 160
+            && c.fullMarks is number && c.fullMarks > 0 && c.fullMarks <= 100000;
+        }
+        function validComponents(items) {
+          return items is list && items.size() >= 1 && items.size() <= 6
+            && validComponent(items[0])
+            && (items.size() < 2 || validComponent(items[1]))
+            && (items.size() < 3 || validComponent(items[2]))
+            && (items.size() < 4 || validComponent(items[3]))
+            && (items.size() < 5 || validComponent(items[4]))
+            && (items.size() < 6 || validComponent(items[5]))
+            && (items.size() <= 1 || items[0].key != items[1].key)
+            && (items.size() <= 2 || items[0].key != items[2].key)
+            && (items.size() <= 3 || items[0].key != items[3].key)
+            && (items.size() <= 4 || items[0].key != items[4].key)
+            && (items.size() <= 5 || items[0].key != items[5].key)
+            && (items.size() <= 2 || items[1].key != items[2].key)
+            && (items.size() <= 3 || items[1].key != items[3].key)
+            && (items.size() <= 4 || items[1].key != items[4].key)
+            && (items.size() <= 5 || items[1].key != items[5].key)
+            && (items.size() <= 3 || items[2].key != items[3].key)
+            && (items.size() <= 4 || items[2].key != items[4].key)
+            && (items.size() <= 5 || items[2].key != items[5].key)
+            && (items.size() <= 4 || items[3].key != items[4].key)
+            && (items.size() <= 5 || items[3].key != items[5].key)
+            && (items.size() <= 5 || items[4].key != items[5].key);
+        }
+        function validNewSettings() {
+          let d = request.resource.data;
+          let subject = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
+          return d.keys().hasOnly(['id','schoolId','classId','subjectId','examId','active','components'])
+            && d.keys().hasAll(['id','schoolId','classId','subjectId','examId','active','components'])
+            && d.id == id && d.schoolId == sid
+            && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && id == d.classId + '_' + d.subjectId + '_' + d.examId
+            && id.size() <= 128
+            && d.active == true && validComponents(d.components)
+            && exists(subject)
+            && get(subject).data.get('schoolId','') == sid
+            && get(subject).data.get('class','') == d.classId
+            && get(subject).data.get('active',false) == true;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if memberRole(sid, 'school_admin') && validNewSettings();
+        allow update, delete: if false;
+      }
+      // Pointer, committed header and immutable audit belong to the trusted
+      // server transaction. No browser role may read or manipulate them until
+      // a verified tenant-specific Official Results API is released.
+      match /official_read_views/{id} {
+        function currentView() {
+          let p = /databases/$(database)/documents/schools/$(sid)/official_marks_pointers/$(id);
+          return resource.data.schoolId == sid && exists(p)
+            && get(p).data.publicationId == resource.data.publicationId
+            && get(p).data.digest == resource.data.digest
+            && get(p).data.contentDigest == resource.data.contentDigest
+            && get(p).data.settingsDigest == resource.data.settingsDigest;
+        }
+        allow get: if activeMember(sid) && currentView();
+        allow list, write: if false;
+      }
+      match /official_marks_pointers/{id} {
+        allow read, write: if false;
+      }
+      match /official_marks_publications/{id} {
+        allow read, write: if false;
+      }
+      match /official_marks_audit/{id} {
+        allow read, write: if false;
+      }
+      // Trusted-server-only publication staging: no client (including Super
+      // Admin) can read, list, alter, or publish partial staged marks. The
+      // Firebase Admin SDK may write via its separately protected credentials.
+      match /marks_staging/{publicationId} {
+        allow read, write: if false;
+        match /batches/{batchId} {
+          allow read, write: if false;
+        }
+      }
+      // Staff profile updates cannot bypass the browser's identity protection.
+      // A new Auth link is permitted only alongside creation of an inactive
+      // teacher membership in the same school and the same atomic commit.
+      match /staff/{id} {
+        function nonempty(v) { return v != null && v != ''; }
+        function linked(d) {
+          return nonempty(d.get('authUid', '')) || nonempty(d.get('firebaseUid', ''))
+            || nonempty(d.get('userUid', '')) || nonempty(d.get('uid', ''));
+        }
+        function validEmail() {
+          return request.resource.data.get('email', '') is string
+            && request.resource.data.get('email', '').size() <= 254;
+        }
+        function profileEdit() {
+          let changed = request.resource.data.diff(resource.data).affectedKeys();
+          return changed.hasOnly(['name','nameEn','nameEnglish','nameNepali','position',
+            'levelCategory','permanentAddress','appointmentDateBs','appointmentType',
+            'qualification','subject','phone','status','email','emailId'])
+            && (!linked(resource.data) || !changed.hasAny(['email','emailId']))
+            && (!changed.hasAny(['email']) || validEmail());
+        }
+        function newTeacherLink() {
+          let uid = request.resource.data.get('authUid', '');
+          let p = /databases/$(database)/documents/schools/$(sid)/members/$(uid);
+          let changed = request.resource.data.diff(resource.data).affectedKeys();
+          return !linked(resource.data) && uid is string
+            && uid.matches('^[A-Za-z0-9_-]{6,128}$') && uid != request.auth.uid
+            && changed.hasOnly(['authUid','email']) && changed.hasAll(['authUid'])
+            && validEmail() && request.resource.data.email.size() > 0
+            && !exists(p) && existsAfter(p)
+            && getAfter(p).data.uid == uid && getAfter(p).data.schoolId == sid
+            && getAfter(p).data.role == 'teacher' && getAfter(p).data.active == false;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if canAdmin(sid) && scopedRecord(sid)
+          && !request.resource.data.keys().hasAny(['authUid','firebaseUid','userUid','uid']);
+        allow update: if canAdmin(sid) && immutableSchool(sid)
+          && (profileEdit() || (memberRole(sid, 'school_admin') && newTeacherLink()));
+        allow delete: if false;
+      }
+      match /{collection}/{id} {
+        allow get, list: if collection in ['classes','school_settings'] && canRead(sid);
+        allow create: if collection in ['classes','school_settings'] && canAdmin(sid) && scopedRecord(sid);
+        allow update: if collection in ['classes','school_settings'] && canAdmin(sid) && immutableSchool(sid);
+        allow delete: if false;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
+)
+            && d.level is int && d.level >= 1 && d.level <= 4
+            && d.evidence is string && d.evidence.size() <= 500
+            && (!('unitEn' in d) || (d.unitEn is string && d.unitEn.size() <= 160))
+            && (!('topicAlt' in d) || (d.topicAlt is string && d.topicAlt.size() <= 500))
+            && (!('method' in d) || (d.method is string && d.method.size() <= 200))
+            && (!('feedback' in d) || (d.feedback is string && d.feedback.size() <= 500))
+            && (!('stage' in d) || d.stage in ['regular','support']);
+        }
+        allow get, list: if canRead(sid) && resource.data.schoolId == sid
+          && (!memberRole(sid,'teacher') || cdcAssigned(resource.data));
+        allow create: if validObservation();
+        allow update, delete: if false;
+      }
+      match /cdc_serofero_indicators/{id} {
+        function validIndicator() {
+          let d = request.resource.data;
+          return d.keys().hasAll(['schoolId','studentId','className','section','subjectId','subject','academicYear','unit','outcomeId','stage','date','indicators','createdBy','createdAt'])
+            && d.keys().hasOnly(['schoolId','studentId','className','section','subjectId','subject','academicYear','unit','outcomeId','stage','date','indicators','usedTools','createdBy','createdAt'])
+            && cdcCanCreate(d) && d.className in ['1','2','3']
+            && d.unit is string && d.unit.size() > 0 && d.unit.size() <= 160
+            && d.outcomeId is string && d.outcomeId.matches('^cdc2076-g[1-3]-[1-9][0-9]*
+      match /certificates/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /school_public_branding/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /school_gallery/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /user_roles/{id} {
+        allow get, list: if canAdmin(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_result_exams/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_result_lookup/{id} {
+        allow get, list: if canAdmin(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_results/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      // One immutable configuration per class/subject/term. No updates or deletes.
+      match /mark_settings/{id} {
+        function validComponent(c) {
+          return c is map
+            && c.keys().hasOnly(['key','name','fullMarks'])
+            && c.keys().hasAll(['key','name','fullMarks'])
+            && c.key is string && c.key.matches('^[A-Za-z][A-Za-z0-9_-]{0,63}$')
+            && c.name is string && c.name.size() >= 1 && c.name.size() <= 160
+            && c.fullMarks is number && c.fullMarks > 0 && c.fullMarks <= 100000;
+        }
+        function validComponents(items) {
+          return items is list && items.size() >= 1 && items.size() <= 6
+            && validComponent(items[0])
+            && (items.size() < 2 || validComponent(items[1]))
+            && (items.size() < 3 || validComponent(items[2]))
+            && (items.size() < 4 || validComponent(items[3]))
+            && (items.size() < 5 || validComponent(items[4]))
+            && (items.size() < 6 || validComponent(items[5]))
+            && (items.size() <= 1 || items[0].key != items[1].key)
+            && (items.size() <= 2 || items[0].key != items[2].key)
+            && (items.size() <= 3 || items[0].key != items[3].key)
+            && (items.size() <= 4 || items[0].key != items[4].key)
+            && (items.size() <= 5 || items[0].key != items[5].key)
+            && (items.size() <= 2 || items[1].key != items[2].key)
+            && (items.size() <= 3 || items[1].key != items[3].key)
+            && (items.size() <= 4 || items[1].key != items[4].key)
+            && (items.size() <= 5 || items[1].key != items[5].key)
+            && (items.size() <= 3 || items[2].key != items[3].key)
+            && (items.size() <= 4 || items[2].key != items[4].key)
+            && (items.size() <= 5 || items[2].key != items[5].key)
+            && (items.size() <= 4 || items[3].key != items[4].key)
+            && (items.size() <= 5 || items[3].key != items[5].key)
+            && (items.size() <= 5 || items[4].key != items[5].key);
+        }
+        function validNewSettings() {
+          let d = request.resource.data;
+          let subject = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
+          return d.keys().hasOnly(['id','schoolId','classId','subjectId','examId','active','components'])
+            && d.keys().hasAll(['id','schoolId','classId','subjectId','examId','active','components'])
+            && d.id == id && d.schoolId == sid
+            && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && id == d.classId + '_' + d.subjectId + '_' + d.examId
+            && id.size() <= 128
+            && d.active == true && validComponents(d.components)
+            && exists(subject)
+            && get(subject).data.get('schoolId','') == sid
+            && get(subject).data.get('class','') == d.classId
+            && get(subject).data.get('active',false) == true;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if memberRole(sid, 'school_admin') && validNewSettings();
+        allow update, delete: if false;
+      }
+      // Pointer, committed header and immutable audit belong to the trusted
+      // server transaction. No browser role may read or manipulate them until
+      // a verified tenant-specific Official Results API is released.
+      match /official_read_views/{id} {
+        function currentView() {
+          let p = /databases/$(database)/documents/schools/$(sid)/official_marks_pointers/$(id);
+          return resource.data.schoolId == sid && exists(p)
+            && get(p).data.publicationId == resource.data.publicationId
+            && get(p).data.digest == resource.data.digest
+            && get(p).data.contentDigest == resource.data.contentDigest
+            && get(p).data.settingsDigest == resource.data.settingsDigest;
+        }
+        allow get: if activeMember(sid) && currentView();
+        allow list, write: if false;
+      }
+      match /official_marks_pointers/{id} {
+        allow read, write: if false;
+      }
+      match /official_marks_publications/{id} {
+        allow read, write: if false;
+      }
+      match /official_marks_audit/{id} {
+        allow read, write: if false;
+      }
+      // Trusted-server-only publication staging: no client (including Super
+      // Admin) can read, list, alter, or publish partial staged marks. The
+      // Firebase Admin SDK may write via its separately protected credentials.
+      match /marks_staging/{publicationId} {
+        allow read, write: if false;
+        match /batches/{batchId} {
+          allow read, write: if false;
+        }
+      }
+      // Staff profile updates cannot bypass the browser's identity protection.
+      // A new Auth link is permitted only alongside creation of an inactive
+      // teacher membership in the same school and the same atomic commit.
+      match /staff/{id} {
+        function nonempty(v) { return v != null && v != ''; }
+        function linked(d) {
+          return nonempty(d.get('authUid', '')) || nonempty(d.get('firebaseUid', ''))
+            || nonempty(d.get('userUid', '')) || nonempty(d.get('uid', ''));
+        }
+        function validEmail() {
+          return request.resource.data.get('email', '') is string
+            && request.resource.data.get('email', '').size() <= 254;
+        }
+        function profileEdit() {
+          let changed = request.resource.data.diff(resource.data).affectedKeys();
+          return changed.hasOnly(['name','nameEn','nameEnglish','nameNepali','position',
+            'levelCategory','permanentAddress','appointmentDateBs','appointmentType',
+            'qualification','subject','phone','status','email','emailId'])
+            && (!linked(resource.data) || !changed.hasAny(['email','emailId']))
+            && (!changed.hasAny(['email']) || validEmail());
+        }
+        function newTeacherLink() {
+          let uid = request.resource.data.get('authUid', '');
+          let p = /databases/$(database)/documents/schools/$(sid)/members/$(uid);
+          let changed = request.resource.data.diff(resource.data).affectedKeys();
+          return !linked(resource.data) && uid is string
+            && uid.matches('^[A-Za-z0-9_-]{6,128}$') && uid != request.auth.uid
+            && changed.hasOnly(['authUid','email']) && changed.hasAll(['authUid'])
+            && validEmail() && request.resource.data.email.size() > 0
+            && !exists(p) && existsAfter(p)
+            && getAfter(p).data.uid == uid && getAfter(p).data.schoolId == sid
+            && getAfter(p).data.role == 'teacher' && getAfter(p).data.active == false;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if canAdmin(sid) && scopedRecord(sid)
+          && !request.resource.data.keys().hasAny(['authUid','firebaseUid','userUid','uid']);
+        allow update: if canAdmin(sid) && immutableSchool(sid)
+          && (profileEdit() || (memberRole(sid, 'school_admin') && newTeacherLink()));
+        allow delete: if false;
+      }
+      match /{collection}/{id} {
+        allow get, list: if collection in ['classes','school_settings'] && canRead(sid);
+        allow create: if collection in ['classes','school_settings'] && canAdmin(sid) && scopedRecord(sid);
+        allow update: if collection in ['classes','school_settings'] && canAdmin(sid) && immutableSchool(sid);
+        allow delete: if false;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
+)
+            && d.stage in ['regular','support']
+            && d.date is string && d.date.matches('^2083-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[0-2])
+      match /certificates/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /school_public_branding/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /school_gallery/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /user_roles/{id} {
+        allow get, list: if canAdmin(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_result_exams/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_result_lookup/{id} {
+        allow get, list: if canAdmin(sid);
+        allow create, update, delete: if false;
+      }
+      match /public_results/{id} {
+        allow get, list: if canRead(sid);
+        allow create, update, delete: if false;
+      }
+      // One immutable configuration per class/subject/term. No updates or deletes.
+      match /mark_settings/{id} {
+        function validComponent(c) {
+          return c is map
+            && c.keys().hasOnly(['key','name','fullMarks'])
+            && c.keys().hasAll(['key','name','fullMarks'])
+            && c.key is string && c.key.matches('^[A-Za-z][A-Za-z0-9_-]{0,63}$')
+            && c.name is string && c.name.size() >= 1 && c.name.size() <= 160
+            && c.fullMarks is number && c.fullMarks > 0 && c.fullMarks <= 100000;
+        }
+        function validComponents(items) {
+          return items is list && items.size() >= 1 && items.size() <= 6
+            && validComponent(items[0])
+            && (items.size() < 2 || validComponent(items[1]))
+            && (items.size() < 3 || validComponent(items[2]))
+            && (items.size() < 4 || validComponent(items[3]))
+            && (items.size() < 5 || validComponent(items[4]))
+            && (items.size() < 6 || validComponent(items[5]))
+            && (items.size() <= 1 || items[0].key != items[1].key)
+            && (items.size() <= 2 || items[0].key != items[2].key)
+            && (items.size() <= 3 || items[0].key != items[3].key)
+            && (items.size() <= 4 || items[0].key != items[4].key)
+            && (items.size() <= 5 || items[0].key != items[5].key)
+            && (items.size() <= 2 || items[1].key != items[2].key)
+            && (items.size() <= 3 || items[1].key != items[3].key)
+            && (items.size() <= 4 || items[1].key != items[4].key)
+            && (items.size() <= 5 || items[1].key != items[5].key)
+            && (items.size() <= 3 || items[2].key != items[3].key)
+            && (items.size() <= 4 || items[2].key != items[4].key)
+            && (items.size() <= 5 || items[2].key != items[5].key)
+            && (items.size() <= 4 || items[3].key != items[4].key)
+            && (items.size() <= 5 || items[3].key != items[5].key)
+            && (items.size() <= 5 || items[4].key != items[5].key);
+        }
+        function validNewSettings() {
+          let d = request.resource.data;
+          let subject = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
+          return d.keys().hasOnly(['id','schoolId','classId','subjectId','examId','active','components'])
+            && d.keys().hasAll(['id','schoolId','classId','subjectId','examId','active','components'])
+            && d.id == id && d.schoolId == sid
+            && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
+            && id == d.classId + '_' + d.subjectId + '_' + d.examId
+            && id.size() <= 128
+            && d.active == true && validComponents(d.components)
+            && exists(subject)
+            && get(subject).data.get('schoolId','') == sid
+            && get(subject).data.get('class','') == d.classId
+            && get(subject).data.get('active',false) == true;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if memberRole(sid, 'school_admin') && validNewSettings();
+        allow update, delete: if false;
+      }
+      // Pointer, committed header and immutable audit belong to the trusted
+      // server transaction. No browser role may read or manipulate them until
+      // a verified tenant-specific Official Results API is released.
+      match /official_read_views/{id} {
+        function currentView() {
+          let p = /databases/$(database)/documents/schools/$(sid)/official_marks_pointers/$(id);
+          return resource.data.schoolId == sid && exists(p)
+            && get(p).data.publicationId == resource.data.publicationId
+            && get(p).data.digest == resource.data.digest
+            && get(p).data.contentDigest == resource.data.contentDigest
+            && get(p).data.settingsDigest == resource.data.settingsDigest;
+        }
+        allow get: if activeMember(sid) && currentView();
+        allow list, write: if false;
+      }
+      match /official_marks_pointers/{id} {
+        allow read, write: if false;
+      }
+      match /official_marks_publications/{id} {
+        allow read, write: if false;
+      }
+      match /official_marks_audit/{id} {
+        allow read, write: if false;
+      }
+      // Trusted-server-only publication staging: no client (including Super
+      // Admin) can read, list, alter, or publish partial staged marks. The
+      // Firebase Admin SDK may write via its separately protected credentials.
+      match /marks_staging/{publicationId} {
+        allow read, write: if false;
+        match /batches/{batchId} {
+          allow read, write: if false;
+        }
+      }
+      // Staff profile updates cannot bypass the browser's identity protection.
+      // A new Auth link is permitted only alongside creation of an inactive
+      // teacher membership in the same school and the same atomic commit.
+      match /staff/{id} {
+        function nonempty(v) { return v != null && v != ''; }
+        function linked(d) {
+          return nonempty(d.get('authUid', '')) || nonempty(d.get('firebaseUid', ''))
+            || nonempty(d.get('userUid', '')) || nonempty(d.get('uid', ''));
+        }
+        function validEmail() {
+          return request.resource.data.get('email', '') is string
+            && request.resource.data.get('email', '').size() <= 254;
+        }
+        function profileEdit() {
+          let changed = request.resource.data.diff(resource.data).affectedKeys();
+          return changed.hasOnly(['name','nameEn','nameEnglish','nameNepali','position',
+            'levelCategory','permanentAddress','appointmentDateBs','appointmentType',
+            'qualification','subject','phone','status','email','emailId'])
+            && (!linked(resource.data) || !changed.hasAny(['email','emailId']))
+            && (!changed.hasAny(['email']) || validEmail());
+        }
+        function newTeacherLink() {
+          let uid = request.resource.data.get('authUid', '');
+          let p = /databases/$(database)/documents/schools/$(sid)/members/$(uid);
+          let changed = request.resource.data.diff(resource.data).affectedKeys();
+          return !linked(resource.data) && uid is string
+            && uid.matches('^[A-Za-z0-9_-]{6,128}$') && uid != request.auth.uid
+            && changed.hasOnly(['authUid','email']) && changed.hasAll(['authUid'])
+            && validEmail() && request.resource.data.email.size() > 0
+            && !exists(p) && existsAfter(p)
+            && getAfter(p).data.uid == uid && getAfter(p).data.schoolId == sid
+            && getAfter(p).data.role == 'teacher' && getAfter(p).data.active == false;
+        }
+        allow get, list: if canRead(sid);
+        allow create: if canAdmin(sid) && scopedRecord(sid)
+          && !request.resource.data.keys().hasAny(['authUid','firebaseUid','userUid','uid']);
+        allow update: if canAdmin(sid) && immutableSchool(sid)
+          && (profileEdit() || (memberRole(sid, 'school_admin') && newTeacherLink()));
+        allow delete: if false;
+      }
+      match /{collection}/{id} {
+        allow get, list: if collection in ['classes','school_settings'] && canRead(sid);
+        allow create: if collection in ['classes','school_settings'] && canAdmin(sid) && scopedRecord(sid);
+        allow update: if collection in ['classes','school_settings'] && canAdmin(sid) && immutableSchool(sid);
+        allow delete: if false;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
+)
+            && d.indicators is list && d.indicators.size() == 4
+            && d.indicators[0] is bool && d.indicators[1] is bool
+            && d.indicators[2] is bool && d.indicators[3] is bool
+            && (!('usedTools' in d) || (d.usedTools is list && d.usedTools.size() == 4
+              && d.usedTools[0] is string && d.usedTools[1] is string
+              && d.usedTools[2] is string && d.usedTools[3] is string));
+        }
+        allow get, list: if canRead(sid) && resource.data.schoolId == sid
+          && (!memberRole(sid,'teacher') || cdcAssigned(resource.data));
+        allow create: if validIndicator();
+        allow update, delete: if false;
       }
       match /certificates/{id} {
         allow get, list: if canRead(sid);
