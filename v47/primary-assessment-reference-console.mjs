@@ -176,7 +176,10 @@ async function renderTeacherDraft(){
     if(i===0){makeDate(tr,4);const score=cell(tr,'—');score.rowSpan=4;score.className='assessment-block-score';scoreCells.push(score)}};
     const peer=()=>{peerCell(tr,peerRatings);if(i===0){peerCell(tr,peerDates,4);peerCell(tr,peerScores,4)}};
     if(staged&&activeStage==='support')peer();active();if(staged&&activeStage==='regular')peer();
-    const tool=row.tools[i],toolCell=cell(tr,'');const toolInput=document.createElement('input');toolInput.type='text';toolInput.className='assessment-tool-input';toolInput.maxLength=200;toolInput.value=tool==='मूल फाराममा खाली'?'':String(tool??'');toolInput.setAttribute('aria-label','मूल्याङ्कन साधन '+(i+1));toolCell.append(toolInput);
+    const tool=row.tools[i],suggested=tool==='मूल फाराममा खाली'?'':String(tool??''),toolCell=cell(tr,suggested);
+    const toolInput=document.createElement('input');toolInput.type='text';toolInput.className='assessment-tool-input';toolInput.maxLength=200;toolInput.placeholder='प्रयोग गरेको साधन';toolInput.value='';toolInput.setAttribute('aria-label','प्रयोग गरेको साधन '+(i+1));
+    toolCell.append(toolInput);
+    if(suggested){const use=document.createElement('button');use.type='button';use.className='btn alt';use.textContent='सुझाइएको साधन प्रयोग';use.onclick=()=>{if(use.isConnected&&!toolInput.disabled)toolInput.value=suggested};toolCell.append(use);}
     $('teacherDraftRows').append(tr);
    }
    continue;
