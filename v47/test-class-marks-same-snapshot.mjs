@@ -8,5 +8,5 @@ const handler=source.slice(start,end);
 assert.match(handler,/const expectedStudentIds=classMarkRoster\.map\(student=>student\.id\),drafts=collectClassMarkEntries\(\);/);
 assert.equal((handler.match(/collectClassMarkEntries\(\)/g)||[]).length,1);
 assert.match(handler,/inspectConfiguredClassMarks\(\{[^}]*expectedStudentIds,drafts\}\)/);
-assert.match(handler,/prepareConfiguredClassPublication\(\{[^}]*expectedStudentIds,drafts\}\)/);
+assert.match(handler,/buildClassMarksReviewPackage\(\{[^}]*expectedStudentIds,drafts\}\)/);
 console.log('V47 same-snapshot marks inspection and preview wiring passed');
