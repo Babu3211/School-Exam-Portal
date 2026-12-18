@@ -1,0 +1,26 @@
+name: V47 saved marks edit verification
+on:
+  push:
+    branches:
+      - smss-v47-marks-edit-safe-dec18
+    paths:
+      - 'iemis-entry.js'
+      - 'scripts/test-iemis-entry.mjs'
+      - '.github/workflows/v47-saved-marks-edit.yml'
+permissions:
+  contents: read
+jobs:
+  saved-marks-edit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - run: node --check iemis-entry.js
+      - run: node --check scripts/test-iemis-entry.mjs
+      - run: npm run test:iemis
+      - run: node scripts/check-inline-js.mjs
+      - run: node scripts/test-v46-preservation.mjs
