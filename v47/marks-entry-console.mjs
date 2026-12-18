@@ -465,7 +465,7 @@ $('loadClassMarks').onclick=async()=>{
   classMarkRoster=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id));
   const restoredById=new Map(restoredDraft?.entries.map(entry=>[entry.studentId,entry])??[]);
   const loadedContext=subjectDraftLoadedContext(roster,settings);
-  const internalSaveEnabled=schoolSnapshot.exists()&&canFinalizeAdminSubject({school:schoolSnapshot.data(),actor,classId,examId:term,loadedContext});
+  const internalSaveEnabled=schoolSnapshot.exists()&&roster.count<=70&&canFinalizeAdminSubject({school:schoolSnapshot.data(),actor,classId,examId:term,loadedContext});
   classMarkContext={classId,term,subjectId,loadedContext,internalSaveEnabled,restoredFromMainLedger:!!restoredDraft&&!!ledgerSnap?.exists()};
   if(internalSaveEnabled)setRevisionAction($('saveClassDraft'),classDraftRevision,'Main Marks Ledger');
   const body=$('classMarkRows'),fragment=document.createDocumentFragment();
