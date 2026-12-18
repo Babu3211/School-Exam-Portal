@@ -294,6 +294,21 @@ try{
   createdAt:firestoreApi.serverTimestamp()
  }));
  await assertSucceeds(viewer.doc('schools/300160001/cdc_observations/teacher-observation').get());
+ await assertSucceeds(teacher.doc('schools/300160001/cdc_observations/teacher-observation').get());
+ await assertSucceeds(admin.doc('schools/300160001/cdc_observations/admin-science').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'science',
+  subject:'Science',academicYear:'2083',unit:'Numbers',topic:'Science evidence',
+  date:'2083-08-11',level:2,evidence:'',createdBy:'adminA',
+  createdAt:firestoreApi.serverTimestamp()
+ }));
+ await assertFails(teacher.doc('schools/300160001/cdc_observations/admin-science').get());
+ await assertFails(admin.doc('schools/300160001/cdc_observations/invalid-bs-date').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
+  subject:'Mathematics',academicYear:'2083',unit:'Numbers',topic:'Invalid BS date',
+  date:'2083-08-30',level:2,evidence:'',createdBy:'adminA',
+  createdAt:firestoreApi.serverTimestamp()
+ }));
+
  await assertSucceeds(admin.doc('schools/300160001/cdc_serofero_indicators/indicator-admin').set({
   schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
   subject:'Mathematics',academicYear:'2083',unit:'Family',outcomeId:'cdc2076-g1-1',
