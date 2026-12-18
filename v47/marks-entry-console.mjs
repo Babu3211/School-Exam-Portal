@@ -36,7 +36,6 @@ import {readEntrySettingsCoverage,entrySettingsAuditWorkbook,readAllTermSettings
 import {discoverVerifiedSubjectExamSettings} from './discover-subject-exam-settings.mjs';
 import {inspectConfiguredClassMarks,primaryAchievementPair} from './configured-mark-preflight.mjs';
 import {entryComponentLabel} from './teacher-mark-display.mjs';
-import {prepareConfiguredClassPublication} from './configured-class-publication-preview.mjs';
 import {prepareNewSubjectExamSettings,createNewSubjectExamSettings} from './create-subject-exam-settings.mjs';
 import {buildClassMarksReviewPackage} from './class-marks-review-package.mjs';
 import {verifyClassMarksReviewPackage} from './verify-class-marks-review-package.mjs';
@@ -474,7 +473,7 @@ $('loadClassMarks').onclick=async()=>{
   if(auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==selectedSchoolId||actor?.schoolId!==selectedSchoolId)throw new Error('Authentication or school changed during roster load');
   // Display alphabetically without changing the authoritative roster IDs used for completeness checks.
   classDraftRevision=directAdminLedger?(restoredDraft?.revision??0):priorDraft?(restoredDraft?.revision??0):0;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');
-  $('classDraftStatus').textContent=directAdminLedger?'Previously saved Main Marks Ledger Revision '+classDraftRevision+' restored. Check all marks before updating.':priorDraft?'Legacy private Draft found. Main Ledger Save will write the current checked marks directly.':restoredDraft?'Main Marks Ledger values loaded for Admin correction. Inspect before saving.':'No prior Main Ledger record. Inspect all marks before saving.';
+  $('classDraftStatus').textContent=directAdminLedger?'Previously saved Main Marks Ledger Revision '+classDraftRevision+' restored. Check all marks before updating.':priorDraft?'Older private record found. Direct Save writes the current complete class to Main Ledger.':restoredDraft?'Main Marks Ledger values loaded for Admin correction. Inspect before saving.':'No prior Main Ledger record. Inspect all marks before saving.';
   classMarkSettings=settings;
   const header=$('classMarkHeader');header.replaceChildren();for(const label of ['Student','Absent',...settings.components.map(entryComponentLabel)]){const th=document.createElement('th');th.textContent=label;header.append(th)}
   classMarkRoster=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id));
@@ -639,15 +638,14 @@ $('inspectClassMarks').onclick=async()=>{
   const result=inspectConfiguredClassMarks({schoolId,classId,examId:term,subjectId,settings:classMarkSettings,expectedStudentIds,drafts});
   $('draftCheckResult').textContent=(result.complete?'All student marks valid.':'Class marks incomplete.')+(result.missing.length?' Missing: '+result.missing.slice(0,8).join(', '):'')+(result.invalid.length?' Invalid: '+result.invalid.slice(0,4).map(x=>x.studentId+': '+x.message).join('; '):'');
   if(result.complete){
-   const proposal=prepareConfiguredClassPublication({actor,schoolId,classId,subjectId,examId:term,settings:classMarkSettings,expectedStudentIds,drafts});
-   $('draftCheckResult').textContent+=' Read-only publication review: '+proposal.rosterCount+' students; '+proposal.reviewBatches.length+' review groups. No data saved.';
+   $('draftCheckResult').textContent='All '+result.rosterCount+' student marks are valid. Ready to Save directly to Main Marks Ledger.';
    reviewPackage=buildClassMarksReviewPackage({actor,schoolId,classId,subjectId,examId:term,settings:classMarkSettings,expectedStudentIds,drafts});
    $('downloadClassReview').disabled=false;$('downloadClassReviewExcel').disabled=false;
    $('reviewFile').disabled=false;$('verifyClassReview').disabled=false;
    $('saveClassDraft').disabled=classDraftRevision===null;
    $('classDraftStatus').textContent='Complete roster validated. Save the marks. Official publication is unavailable.';
   }
-  status(result.complete?'Draft checked. This does not save or publish marks.':'Draft incomplete. No marks saved.');
+  status(result.complete?'सबै विद्यार्थीका अंक जाँचिए। मुख्य Marks Ledger मा Save गर्न तयार।':'अंक अपूर्ण वा अमान्य छन्। Save गरिएको छैन।');
  }catch(e){$('draftCheckResult').textContent=neError(e);status('अंक जाँच असफल भयो। कुनै अंक Save गरिएको छैन।')}
 };
 $('downloadClassReview').onclick=()=>{
@@ -687,8 +685,8 @@ $('importClassExcel').onclick=async()=>{
   }
   reviewPackage=null;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;
   $('reviewFile').value='';$('reviewVerifyResult').textContent='';
-  $('draftCheckResult').textContent='Excel imported into local draft for '+drafts.length+' students. Inspect again. Nothing saved.';
-  status('Excel बाट '+drafts.length+' विद्यार्थीको अंक Draft मा भरियो। Save गरिएको छैन।');
+  $('draftCheckResult').textContent='Excel filled in the marks table for '+drafts.length+' students. Inspect again. Nothing saved.';
+  status('Excel बाट '+drafts.length+' विद्यार्थीको अंक तालिकामा भरियो। पुनः जाँच गरी Save गर्नुहोस्।');
  }catch(e){if(attempt===epoch&&request===rosterRequest)status('Excel Import असफल: '+neError(e))}
  finally{if(attempt===epoch){lock(false)}}
 };
