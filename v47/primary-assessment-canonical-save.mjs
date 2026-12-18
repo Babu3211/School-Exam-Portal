@@ -67,21 +67,18 @@ export async function saveCanonicalCdcAssessment(args){
   const collectionName=indicator?'cdc_serofero_indicators':'cdc_observations';
   const id=(await stable(payload)).slice(0,40);
   const ref=api.doc(db,'schools',schoolId,collectionName,id);
-  const existing=await api.getDocFromServer(ref);check();
-  if(existing.exists()){
-   const data=existing.data(),comparable={...data};delete comparable.createdAt;
-   if(!sameMarkJson(comparable,payload))throw Error('Canonical CDC idempotency conflict');
-   saved.push({id,collection:collectionName,alreadySaved:true});continue;
-  }
   try{
    await api.setDoc(ref,{...payload,createdAt:api.serverTimestamp()});
+   check();saved.push({id,collection:collectionName,alreadySaved:false});
   }catch(error){
+   // Create-only Rules reject a duplicate deterministic ID; read only on
+   // failure to confirm a safe retry, avoiding one extra read per new record.
    const retry=await api.getDocFromServer(ref);check();
    if(!retry.exists())throw error;
    const data=retry.data(),comparable={...data};delete comparable.createdAt;
    if(!sameMarkJson(comparable,payload))throw error;
+   saved.push({id,collection:collectionName,alreadySaved:true});
   }
-  check();saved.push({id,collection:collectionName,alreadySaved:false});
  }
  return Object.freeze({saved:Object.freeze(saved),count:saved.length,schoolId,studentId:student.id});
 }
