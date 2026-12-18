@@ -50,7 +50,16 @@ const saved=liveDb.docs.get("schools/300160003/cdc_observations/cdc_request_001"
 assert.equal(saved.className,"1");assert.equal(saved.subject,"Nepali");assert.equal(saved.section,"A");assert.equal(saved.createdBy,"teacher1");
 res=await callEnabled(validBody,liveDb);
 assert.equal(res.statusCode,200);assert.equal(JSON.parse(res.body).status,"already_saved");
-const deniedDb=fakeFirestore({assignmentActive:false});
+
+const indicatorDb=fakeFirestore();
+res=await callEnabled({...validBody,requestId:"cdc_indicator_001",record:{...validBody.record,kind:"indicator",outcomeId:"cdc2076-g1-1",indicators:[true,false,true,false],usedTools:["tool 1","","tool 3",""]}},indicatorDb);
+assert.equal(res.statusCode,200);
+const indicatorSaved=indicatorDb.docs.get("schools/300160003/cdc_serofero_indicators/cdc_indicator_001");
+assert.deepEqual(indicatorSaved.indicators,[true,false,true,false]);assert.equal(indicatorSaved.subject,"Nepali");
+const foreignDb=fakeFirestore();
+res=await callEnabled({...validBody,schoolId:"300160004",requestId:"cdc_request_foreign"},foreignDb);
+assert.equal(res.statusCode,403);assert.equal(foreignDb.docs.has("schools/300160004/cdc_observations/cdc_request_foreign"),false);
+\nconst deniedDb=fakeFirestore({assignmentActive:false});
 res=await callEnabled({...validBody,requestId:"cdc_request_002"},deniedDb);
 assert.equal(res.statusCode,403);assert.equal(deniedDb.docs.has("schools/300160003/cdc_observations/cdc_request_002"),false);
 const viewerDb=fakeFirestore({role:"viewer"});
