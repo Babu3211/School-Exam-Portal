@@ -71,7 +71,7 @@ export function createV47NodeCdcAssessmentHandler({auth,firestore,enabled=false}
     if(!member.exists||member.data()?.active!==true||member.data()?.schoolId!==session.schoolId)throw Error("Membership inactive");
     const m=member.data();
     if(session.roles.includes("school_admin")?m.role!=="school_admin":m.role!=="teacher")throw Error("Role changed");
-    if(!student.exists||student.data()?.active===false||String(student.data()?.class??student.data()?.className)!==record.classId)throw Error("Student scope mismatch");
+    if(!student.exists||student.data()?.active===false||String(student.data()?.class??student.data()?.className)!==requested.classId)throw Error("Student scope mismatch");
     if(!subject.exists||subject.data()?.active!==true||subject.data()?.schoolId!==session.schoolId||String(subject.data()?.class)!==record.classId||typeof subject.data()?.name!=="string"||!subject.data().name.trim())throw Error("Subject scope mismatch");
     if(!session.roles.includes("school_admin")){
      const assignment=snaps[4];
