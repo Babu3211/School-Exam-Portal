@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smss-pwa-v46-iemis-retained-session-10107';
+const CACHE_NAME = 'smss-pwa-v47-existing-marks-edit-20261218';
 const APP_SHELL = [
   './iemis-direct-attendance.js?v=20261208-mobile-calendar',
   './iemis-direct-saved-marks.js?v=20261208-mobile-calendar',
@@ -19,7 +19,7 @@ const APP_SHELL = [
   './iemis-transfer-export.js',
   './iemis-importer/transfer.js',
   './iemis-ledger.js?v=20261115-class6-ledger',
-  './iemis-entry.js?v=20261122-viewer-readonly',
+  './iemis-entry.js?v=20261218-existing-marks-edit',
   './cdc-question-paper.js',
   './cdc-question-paper.js?v=20261125-grade9-quick-builder',
   './cdc-question-autogen.mjs',
