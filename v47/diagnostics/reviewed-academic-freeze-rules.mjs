@@ -11,7 +11,7 @@ export const prior=root+'/rulesets/db1e01ee-c65a-4a91-9157-5e98e10e98c2';
 export const baselineBlob='f0b324aedbdd72a1217d55dad3ff1802ed0e1d32';
 export const candidateBlob='8e0fc03ba967ac5e9c5adf8bddde78b3dc860d09';
 // Academic freeze candidate was reviewed against an archived, superseded baseline.
-export const promotedBlob='732d5de565833334d04128ebc3e5eb2d501a6eec';
+export const promotedBlob='fb6d086e6c3d616d76fd69a3c98c052f6dc3d133';
 export const promotedPointer=root+'/rulesets/f695f077-62e7-4daa-8905-c450e03c3dc6';
 export function academicFreezeCanonicalMode(op,canonicalHash){
  if(canonicalHash===baselineBlob)return 'historical';
