@@ -8,7 +8,7 @@ const host=process.env.FIRESTORE_EMULATOR_HOST||'127.0.0.1:8190';
 const [hostname,portText]=host.split(':');
 const env=await initializeTestEnvironment({projectId:'demo-v47-admin-main-ledger',firestore:{rules,host:hostname,port:Number(portText)}});
 const sid='12345678',cls='9',subject='computer',term='final',id='9_computer_final';
-const ids=['s1','s2'],components=[{key:'theory',name:'Theory',fullMarks:75},{key:'practical',name:'Practical',fullMarks:25}];
+const ids=Array.from({length:70},(_,i)=>'s'+String(i+1).padStart(2,'0')),components=[{key:'theory',name:'Theory',fullMarks:75},{key:'practical',name:'Practical',fullMarks:25}];
 const admin=env.authenticatedContext('admin').firestore(),teacher=env.authenticatedContext('teacher').firestore();
 const path=(db,...parts)=>fs.doc(db,'schools',sid,...parts);
 const record=(revision,roster=ids)=>({
@@ -35,13 +35,13 @@ try{
   auth:{currentUser:{uid:'admin'}},actor,schoolId:sid,classId:cls,subjectId:subject,examId:term,
   loadedContext:{rosterVersion:1},drafts:ids.map((studentId,i)=>({studentId,values:{theory:i===0?70:60,practical:20}}))};
  const firstSaved=await saveAdminMarksToMainLedger(saveArgs);
- assert.equal(firstSaved.mainLedgerSaved,true);assert.equal(firstSaved.rosterCount,2);assert.equal(firstSaved.revision,1);
+ assert.equal(firstSaved.mainLedgerSaved,true);assert.equal(firstSaved.rosterCount,70);assert.equal(firstSaved.revision,1);
 
  const first=(await fs.getDoc(ref)).data();
  assert.equal(first.draft.format,'smss-v47-admin-main-ledger-v1');
  assert.equal(first.draft.entries.s1.values.theory,70);
  const secondSaved=await saveAdminMarksToMainLedger({...saveArgs,drafts:ids.map((studentId,i)=>({studentId,values:{theory:i===0?65:55,practical:20}}))});
- assert.equal(secondSaved.saveRevision,2);assert.equal(secondSaved.revision,2);
+ assert.equal(secondSaved.rosterCount,70);assert.equal(secondSaved.saveRevision,2);assert.equal(secondSaved.revision,2);
  assert.equal((await fs.getDoc(ref)).data().saveRevision,2);
  await assertFails(fs.setDoc(path(teacher,'spark_reviewed_class_saves',id),record(1)));
  await assertFails(fs.setDoc(path(env.authenticatedContext('viewer').firestore(),'spark_reviewed_class_saves',id),record(1)));
