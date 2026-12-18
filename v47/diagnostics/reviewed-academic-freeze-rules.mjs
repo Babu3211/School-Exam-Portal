@@ -11,7 +11,7 @@ export const prior=root+'/rulesets/db1e01ee-c65a-4a91-9157-5e98e10e98c2';
 export const baselineBlob='f0b324aedbdd72a1217d55dad3ff1802ed0e1d32';
 export const candidateBlob='8e0fc03ba967ac5e9c5adf8bddde78b3dc860d09';
 // Academic freeze candidate was reviewed against an archived, superseded baseline.
-export const promotedBlob='7233b17c6848e1623597db554a811f472835df99';
+export const promotedBlob='e05a2c4de02bb38062cf023c699c80ff22ed56e0';
 export const promotedPointer=root+'/rulesets/f695f077-62e7-4daa-8905-c450e03c3dc6';
 export function academicFreezeCanonicalMode(op,canonicalHash){
  if(canonicalHash===baselineBlob)return 'historical';
@@ -31,7 +31,7 @@ export async function inspectRetiredAcademicFreeze({call,allSchoolsOpen}){
  if((await call('GET',release)).rulesetName!==active)throw Error('Concurrent Rules change');
  return {operation:'inspect',candidateRetired:true,active,activeBlob:promotedBlob,historicalCandidateBlob:candidateBlob,rollbackVerified:true,registry,changed:false};
 }
-const indexesBlob='1215325722c720586d685b6f1b3197e2d7159a4d';
+const indexesBlob='ebd93a0a86214beb4796eff367161f1a33dbe8c7';
 export const blob=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 const valid=n=>typeof n==='string'&&n.startsWith(root+'/rulesets/')&&/^[A-Za-z0-9_-]+$/.test(n.slice((root+'/rulesets/').length));
 export function reviewedSources(){
