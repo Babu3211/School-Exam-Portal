@@ -1,5 +1,5 @@
 import {setRevisionAction} from './save-control-presentation.mjs';
-// One selected theme/outcome, all active students, existing source-bound draft service.
+// One selected theme/outcome, all active students, canonical V46-shaped CDC evidence service.
 // No new grading formula, collection, permissions, or official publication.
 import {draftThemeSlots} from './primary-assessment-teacher-worksheet.mjs';
 import {validateMathDraftValues,hasAssessmentStages} from './primary-assessment-math-draft.mjs';
@@ -101,7 +101,7 @@ export function createClassAssessmentEntry({document,verify,selection,freshModel
     check(s);s.saved.set(key(studentId,stage),saved);confirmed++;status(confirmed+' / '+pending.length+' विद्यार्थी/चरण सुरक्षित।')
    }
    show(s);status(confirmed+' विद्यार्थी/चरणको मूल्याङ्कन मुख्य अभिलेखमा सुरक्षित भयो। Admin समीक्षा र प्रकाशन स्वीकृति अलग छन्।');
-  }catch(e){if(session===s){status(confirmed+' / '+pending.length+' Draft पुष्टि भयो। थप Save अघि पुनः खोल्नुहोस्; अन्तिम अनुरोधको अवस्था पुनः जाँच गर्नुहोस्। '+feedback(e));}}
+  }catch(e){if(session===s){status(confirmed+' / '+pending.length+' मुख्य अभिलेख पुष्टि भयो। थप Save अघि पुनः खोल्नुहोस्; अन्तिम अनुरोधको अवस्था पुनः जाँच गर्नुहोस्। '+feedback(e));}}
  finally{s.saving=false;}
  };
  async function open(){
