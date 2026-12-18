@@ -1,0 +1,29 @@
+name: Live-based Marks Edit and Firestore Quota Checks
+on:
+  push:
+    branches:
+      - smss-live-marks-edit-quota-fix
+permissions:
+  contents: read
+jobs:
+  marks-edit-quota:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Check inline JavaScript syntax
+        run: node scripts/check-inline-js.mjs
+      - name: Check IEMIS module syntax and regression
+        run: |
+          node --check iemis-entry.js
+          node --check scripts/test-live-marks-edit-quota.mjs
+          npm run test:iemis
+      - name: Verify live marks edit and Firestore quota scope
+        run: node scripts/test-live-marks-edit-quota.mjs
+      - name: Verify Firestore security rules without deployment
+        run: npm run test:rules
