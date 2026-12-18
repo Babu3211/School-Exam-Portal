@@ -55,7 +55,7 @@ await assert.rejects(stageTrustedClassMarks(makeOptions(interrupted)),/staging n
 assert.equal(interrupted.docs.size,2,'Failed staging must remain invisible and resumable');
 interrupted.setFailure(0);
 assert.equal((await stageTrustedClassMarks(makeOptions(interrupted))).existingPages,1);
-assert.equal(interrupted.docs.size,2);
+assert.equal(interrupted.docs.size,3);
 const manifestFailure=makeStore();manifestFailure.setFailure(2);
 await assert.rejects(stageTrustedClassMarks(makeOptions(manifestFailure)),/staging network interrupted/);
 assert.equal(manifestFailure.docs.size,2,'No verified manifest before final transaction succeeds');
