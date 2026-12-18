@@ -28,4 +28,4 @@ reject(b=>b[0].entries[0].values.written='75',/altered/);
 reject(b=>b[0].entries.reverse(),/altered|order/);
 assert.throws(()=>verifyCompleteStagedClass({...base,reviewDigest:'0'.repeat(64)}),/review changed/);
 assert.throws(()=>verifyCompleteStagedClass({...base,authoritativeInput:{...authoritativeInput,rosterRevision:'r2'}}),/review changed/);
-console.log('V47 staged class integrity: 70 students/15 batches; tampering, missing pages, stale roster rejected');
+console.log('V47 staged class integrity: 70 students/1 batch; tampering, missing pages, stale roster rejected');
