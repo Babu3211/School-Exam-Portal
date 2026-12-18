@@ -43,7 +43,7 @@ assert.match(source,/classMarkContext\?\.internalSaveEnabled/,'Save is disabled 
 assert.match(source,/roster\.count<=70/,'UI must disable Save for rosters above 70 students');
 assert.match(source,/saveClassDraft'\)\.disabled=!classMarkContext\?\.internalSaveEnabled/,'Editing marks does not require a separate review step before Save');
 assert.match(source,/directAdminLedger/,'Reload must restore the latest direct Main Ledger record');
-assert.match(service,/sparkAdminDirectMainLedgerSaveEnabled===true/,'Direct Save remains disabled until isolated Rules activation and school opt-in');
+assert.match(service,/sparkAdminDirectMainLedgerSaveEnabled!==true/,'Direct Save remains disabled until isolated Rules activation and school opt-in');
 assert.match(service,/runTransaction/);
 assert.match(service,/recheckDraftRosterTransaction/);
 assert.match(service,/loadDraftRoster/);
