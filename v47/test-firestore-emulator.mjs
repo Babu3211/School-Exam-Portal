@@ -199,7 +199,7 @@ try{
  const ownCdc=doc(viewer,'schools','12345678','cdc_observations','obs_1');
  await assertSucceeds(getDoc(ownCdc));
  await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),'schools','12345678','teacher_assignments','12345678:teacher_12345678:10:math'),{schoolId:'12345678',uid:'teacher_12345678',classId:'10',subjectId:'math',active:true});});
- await assertSucceeds(getDocs(query(collection(teacher,'schools','12345678','cdc_observations'),where('schoolId','==','12345678'))));
+ await assertSucceeds(getDocs(query(collection(teacher,'schools','12345678','cdc_observations'),where('schoolId','==','12345678'),where('className','==','10'),where('subjectId','==','math'))));
  await assertFails(getDoc(doc(viewer,'schools','87654321','cdc_observations','obs_1')));
  await assertFails(getDoc(doc(anon,'schools','12345678','cdc_observations','obs_1')));
  await assertFails(setDoc(doc(admin,'schools','12345678','cdc_observations','new_observation'),{schoolId:'12345678',studentId:'student_1'}));
