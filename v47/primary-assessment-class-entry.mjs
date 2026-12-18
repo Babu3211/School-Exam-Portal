@@ -2,7 +2,10 @@ import {setRevisionAction} from './save-control-presentation.mjs';
 // One selected theme/outcome, all active students, existing source-bound draft service.
 // No new grading formula, collection, permissions, or official publication.
 import {draftThemeSlots} from './primary-assessment-teacher-worksheet.mjs';
-import {loadMathAssessmentDraft,saveMathAssessmentDraft,validateMathDraftValues,hasAssessmentStages} from './primary-assessment-math-draft.mjs';
+import {validateMathDraftValues,hasAssessmentStages} from './primary-assessment-math-draft.mjs';
+import {readCanonicalCdcWorksheet} from './primary-assessment-canonical-reader.mjs';
+import {buildCanonicalCdcRecords} from './primary-assessment-canonical-record-builder.mjs';
+import {saveCanonicalCdcAssessment} from './primary-assessment-canonical-save.mjs';
 import {validAssessmentDate2083,todayAssessmentDate2083} from './assessment-date-2083.mjs';
 
 export function classOutcomePatch({saved,slotCount,index,binary,values,date,defaultDate}){
@@ -37,7 +40,7 @@ export function createClassAssessmentEntry({document,verify,selection,freshModel
  const el=id=>document.getElementById(id);
  let session=null,serial=0;
  const status=message=>{el('teacherMatrixStatus').textContent=message};
- function reset(){serial++;session=null;el('teacherMatrixArea').hidden=true;el('teacherMatrixRows').replaceChildren();setRevisionAction(el('teacherMatrixSave'),0,'Class Assessment Draft');el('teacherMatrixSave').disabled=true;status('');}
+ function reset(){serial++;session=null;el('teacherMatrixArea').hidden=true;el('teacherMatrixRows').replaceChildren();setRevisionAction(el('teacherMatrixSave'),0,'Save');el('teacherMatrixSave').disabled=true;status('');}
  function check(s){if(session!==s||s.serial!==serial)throw Error('Class selection changed');s.args.assertCurrent()}
  function lock(s,busy){s.busy=busy;el('teacherMatrixSave').disabled=busy;for(const input of el('teacherMatrixRows').querySelectorAll('input,select'))input.disabled=busy;el('teacherMatrixDefaultDate').disabled=busy;}
  const td=(tr,value)=>{const cell=document.createElement('td');cell.textContent=value;tr.append(cell);return cell};
@@ -70,7 +73,7 @@ export function createClassAssessmentEntry({document,verify,selection,freshModel
    }
    table.append(rows);wrap.append(table);block.append(wrap);body.append(block);
   }
-  setRevisionAction(el('teacherMatrixSave'),[...s.saved.values()].some(d=>d?.revision>0)?1:0,'Class Assessment Draft');
+  setRevisionAction(el('teacherMatrixSave'),[...s.saved.values()].some(d=>d?.revision>0)?1:0,'Save');
   lock(s,false);
  }
  function changes(s){const defaultDate=el('teacherMatrixDefaultDate').value.trim();return [...s.controls.values()].map(c=>({studentId:c.studentId,stage:c.stage,patch:classThemePatch({saved:s.saved.get(key(c.studentId,c.stage)),slotCount:s.slots.length,binary:s.binary,defaultDate,entries:c.entries.map(e=>({index:e.index,date:e.date.value.trim(),values:e.ratings.map(r=>r.value||'_').join('')}))})})).filter(c=>c.patch)}
@@ -82,8 +85,22 @@ export function createClassAssessmentEntry({document,verify,selection,freshModel
   s.saving=true;lock(s,true);let confirmed=0;
   try{
    await verifyFresh(s);
-   for(const {studentId,stage,patch} of pending){check(s);const saved=await saveMathAssessmentDraft({...s.args,studentId,stage,...patch,assertCurrent:()=>check(s)});check(s);s.saved.set(key(studentId,stage),saved);confirmed++;status(confirmed+' / '+pending.length+' Draft सुरक्षित।')}
-   show(s);status(confirmed+' विद्यार्थी/चरण Draft सुरक्षित भयो। आधिकारिक मूल्याङ्कन होइन।');
+   for(const {studentId,stage,patch} of pending){
+    check(s);
+    const prior=s.saved.get(key(studentId,stage)),student=s.args.model.students.find(v=>v.id===studentId);
+    if(!student)throw Error('Student left the verified roster');
+    const remarks=patch.remarks===undefined?undefined:patch.remarks.split('\\n');
+    const previousRemarks=prior?.remarks===undefined?undefined:prior.remarks.split('\\n');
+    const records=buildCanonicalCdcRecords({model:s.args.model,themeIndex:s.args.themeIndex,stage,
+      ratings:patch.ratings,date:patch.date,rowDates:patch.rowDates,remarks,
+      previousRatings:prior?.ratings,previousDate:prior?.date,previousRowDates:prior?.rowDates,previousRemarks});
+    await saveCanonicalCdcAssessment({...s.args,student:{...student,schoolId:s.args.model.schoolId,class:String(s.args.model.grade),active:true},
+      records,assertCurrent:()=>check(s)});
+    check(s);
+    const saved=await readCanonicalCdcWorksheet({...s.args,studentId,themeIndex:s.args.themeIndex,stage,assertCurrent:()=>check(s)});
+    check(s);s.saved.set(key(studentId,stage),saved);confirmed++;status(confirmed+' / '+pending.length+' विद्यार्थी/चरण सुरक्षित।')
+   }
+   show(s);status(confirmed+' विद्यार्थी/चरणको मूल्याङ्कन मुख्य अभिलेखमा सुरक्षित भयो। Admin समीक्षा र प्रकाशन स्वीकृति अलग छन्।');
   }catch(e){if(session===s){status(confirmed+' / '+pending.length+' Draft पुष्टि भयो। थप Save अघि पुनः खोल्नुहोस्; अन्तिम अनुरोधको अवस्था पुनः जाँच गर्नुहोस्। '+feedback(e));}}
  finally{s.saving=false;}
  };
@@ -93,12 +110,12 @@ export function createClassAssessmentEntry({document,verify,selection,freshModel
   const stages=hasAssessmentStages(args.model)?['regular','support']:[undefined],binary=args.model.key==='serophero';
   const s={serial,args,slots,binary,stages,saved:new Map(),busy:true};session=s;
   el('teacherMatrixArea').hidden=false;el('teacherMatrixDefaultDate').value=todayAssessmentDate2083();
-  status('कक्षाका सुरक्षित Draft जाँच हुँदैछन्…');
+  status('कक्षाका मुख्य मूल्याङ्कन अभिलेख जाँच हुँदैछन्…');
   try{if(slots.length*args.model.students.length*stages.length*(binary?4:1)>50000)throw Error('Class form exceeds 50000 rating cells; use individual form');
    await verifyFresh(s);
-   for(let i=0;i<args.model.students.length;i+=8){check(s);await Promise.all(args.model.students.slice(i,i+8).flatMap(student=>stages.map(async stage=>{const saved=await loadMathAssessmentDraft({...args,studentId:student.id,stage,assertCurrent:()=>check(s)});check(s);s.saved.set(key(student.id,stage),saved)})));}
+   for(let i=0;i<args.model.students.length;i+=8){check(s);await Promise.all(args.model.students.slice(i,i+8).flatMap(student=>stages.map(async stage=>{const saved=await readCanonicalCdcWorksheet({...args,studentId:student.id,themeIndex:args.themeIndex,stage,assertCurrent:()=>check(s)});check(s);s.saved.set(key(student.id,stage),saved)})));}
    check(s);show(s);status(args.model.students.length+' विद्यार्थी र '+slots.length+' उपलब्धि उपलब्ध छन्।');
-  }catch(e){if(session===s){status('कक्षागत Draft खोल्न सकिएन: '+feedback(e));el('teacherMatrixSave').disabled=true;}}
+  }catch(e){if(session===s){status('कक्षागत मुख्य अभिलेख खोल्न सकिएन: '+feedback(e));el('teacherMatrixSave').disabled=true;}}
  }
  function hasUnsaved(){
   const s=session;if(!s?.controls)return false;
