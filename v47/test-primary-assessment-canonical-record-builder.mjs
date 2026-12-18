@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {buildCanonicalCdcRecords} from './primary-assessment-canonical-record-builder.mjs';
+
+const base={schoolId:'schoolA',grade:'4',subjectId:'math',subjectName:'Mathematics',key:'mathematics',
+ writeAuthorized:false,officialAssessmentApproved:false,students:[{id:'s1'}],
+ themes:[{theme:'Geometry',en:'Geometry',count:2,fullMarks:8,sourceRows:[
+  {title:'Measure angles',titleEn:'Measure angles'},
+  {title:'Identify shapes',titleEn:'Identify shapes'}
+ ]}]};
+const ordinary=buildCanonicalCdcRecords({model:base,themeIndex:0,ratings:'3_',date:'2083-08-10',
+ rowDates:'2083-08-102083-08-11',stage:'regular',remarks:['Observed','']});
+assert.equal(ordinary.length,1);
+assert.deepEqual(ordinary[0],{kind:'observation',unit:'Geometry',unitEn:'Geometry',
+ topic:'Measure angles',topicAlt:'Measure angles',date:'2083-08-10',level:3,
+ method:'',evidence:'',feedback:'Observed',stage:'regular'});
+const lower={...base,grade:'2',key:'serophero',themes:[
+ {theme:'Family',en:'Family',count:1,scoreBlocks:1,fullMarks:4,sourceRows:[{title:'Family',indicators:['a','b','c','d'],tools:['x','y','z','w']}]},
+ {theme:'Community',en:'Community',count:2,scoreBlocks:2,fullMarks:8,sourceRows:[
+  {title:'Help',indicators:['a','b','c','d'],tools:['1','2','3','4']},
+  {title:'Care',indicators:['a','b','c','d'],tools:['5','6','7','8']}
+ ]}
+]};
+const binary=buildCanonicalCdcRecords({model:lower,themeIndex:1,stage:'support',ratings:'10_1____',date:'2083-08-12',
+ rowDates:'2083-08-122083-08-13'});
+assert.equal(binary.length,1);
+assert.equal(binary[0].outcomeId,'cdc2076-g2-2');
+assert.deepEqual(binary[0].indicators,[true,false,false,true]);
+assert.equal(binary[0].stage,'support');
+assert.deepEqual(binary[0].usedTools,['1','2','3','4']);
+assert.throws(()=>buildCanonicalCdcRecords({model:lower,themeIndex:1,stage:undefined,ratings:'10_1____',date:'2083-08-12'}),/Serofero stage required/);
+assert.throws(()=>buildCanonicalCdcRecords({model:base,themeIndex:0,ratings:'__',date:'2083-08-10'}),/Invalid V46 assessment worksheet values/);
+console.log('PASS canonical CDC record builder: V46 ordinary fields, row dates, remarks, four-indicator mapping and outcome IDs');
