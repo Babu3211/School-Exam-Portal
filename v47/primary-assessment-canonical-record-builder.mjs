@@ -6,7 +6,7 @@ import {validAssessmentDate2083} from './assessment-date-2083.mjs';
 const dateAt=(rowDates,index,date)=>rowDates?.slice(index*10,index*10+10)||date;
 const clean=(value,max=500)=>typeof value==='string'&&value.trim().length>0&&value.length<=max&&!Array.from(value).some(ch=>ch.charCodeAt(0)<32||ch.charCodeAt(0)===127);
 
-export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,rowDates,remarks,previousRatings,previousDate,previousRowDates,previousRemarks}){
+export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,rowDates,remarks,previousRatings,previousDate,previousRowDates,previousRemarks,usedTools,previousUsedTools}){
  const slots=draftThemeSlots(model,themeIndex),theme=model.themes[themeIndex],binary=model.key==='serophero';
  const width=binary?4:1,expected=slots.length*width;
  if(typeof ratings!=='string'||ratings.length!==expected||
@@ -30,9 +30,11 @@ export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,ro
    if(previousRatings?.slice(i*4,i*4+4)===values&&oldDate===selectedDate)continue;
    const source=slots[i].sourceText;
    if(!Array.isArray(source?.indicators)||source.indicators.length!==4)throw Error('V46 Serofero source indicators unavailable');
+   const tools=usedTools?.slice(i*4,i*4+4)??previousUsedTools?.slice(i*4,i*4+4)??source.tools;
+   if(!Array.isArray(tools)||tools.length!==4||tools.some(v=>typeof v!=='string'||v.length>200))throw Error('Invalid V46 assessment tools');
    records.push({kind:'indicator',unit:theme.theme,outcomeId:'cdc2076-g'+model.grade+'-'+(offset+i),
     stage,date:selectedDate,indicators:[...values].map(v=>v==='1'),
-    usedTools:Array.isArray(source.tools)&&source.tools.length===4?source.tools.map(v=>String(v??'')):undefined});
+    ...(tools.some(Boolean)?{usedTools:[...tools]}:{})});
   }
  }else{
   for(let i=0;i<slots.length;i++){
