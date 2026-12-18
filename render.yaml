@@ -25,7 +25,7 @@ services:
       - key: GOOGLE_APPLICATION_CREDENTIALS
         value: /etc/secrets/v47-service-account.json
       - key: V47_DELETE_REVIEW_ENABLED
-        value: "true"
+        value: "false"
       - key: V47_DELETE_EXECUTION_ENABLED
         value: "false"
       - key: V47_DELETE_RULES_FREEZE_VERIFIED
