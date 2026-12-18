@@ -7,7 +7,7 @@ function fixture(n){
  const entries=expectedStudentIds.map(studentId=>({studentId,class:classId,term,subjectId,theory:0,practical:0}));
  return {actor,schoolId,classId,term,subjectId,expectedStudentIds,entries};
 }
-for(const n of [1,2,3,4,30,300,500,1000,1500]){
+for(const n of [1,2,3,4,30,70]){
  const plan=planLargeClassMarks(fixture(n));
  assert.equal(plan.studentCount,n);
  assert.equal(plan.groupCount,Math.ceil(n/3));
@@ -27,5 +27,5 @@ for(const bad of [
  {...fixture(4),actor:{active:false,role:'school_admin',schoolId}},
  {...fixture(4),actor:{active:true,role:'school_admin',schoolId:'87654321'}},
 ])assert.throws(()=>planLargeClassMarks(bad));
-assert.throws(()=>planLargeClassMarks(fixture(1501)),/Class roster required/);
-console.log('V47 large-class read-only mark plan checks passed');
+assert.throws(()=>planLargeClassMarks(fixture(71)),/Class roster required/);
+console.log('V47 70-student read-only class mark plan checks passed');
