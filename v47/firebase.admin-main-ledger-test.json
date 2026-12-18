@@ -1,6 +1,6 @@
 {
   "firestore": {
-    "rules": "experiments/spark-reviewed-class-save/admin-main-ledger-candidate.rules",
+    "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
   "emulators": {
