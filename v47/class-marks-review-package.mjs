@@ -1,7 +1,8 @@
 import {prepareConfiguredClassPublication} from './configured-class-publication-preview.mjs';
 
 // Exportable, deterministic and read-only review package. This does not write
-// Firestore or authorize grade publication. It preserves all 1–1500 students.
+// Firestore or authorize grade publication. It accepts only the authoritative
+// class roster, bounded to the system's 70-student per-class limit.
 export function buildClassMarksReviewPackage(input){
  const proposal=prepareConfiguredClassPublication(input);
  if(!proposal.complete)throw new Error('All student marks must be complete before review export');
