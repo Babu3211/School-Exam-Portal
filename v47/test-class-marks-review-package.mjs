@@ -22,9 +22,9 @@ const absent=buildClassMarksReviewPackage({...base,expectedStudentIds:['s1'],dra
 assert.equal(JSON.parse(absent.json).entries[0].values,null);
 const ui=readFileSync(new URL('./marks-entry-console.mjs',import.meta.url),'utf8');
 const html=readFileSync(new URL('./marks-entry.html',import.meta.url),'utf8');
-assert.match(html,/id="downloadClassReview" disabled/);
-assert.match(html,/id="reviewFile" type="file"/);
-assert.match(html,/id="verifyClassReview" disabled/);
+assert.match(html,/id="downloadClassReview" disabled hidden/);
+assert.match(html,/id="reviewFile" type="file"/);assert.match(html,/id="reviewFile" type="file"[^>]*disabled/);
+assert.match(html,/id="verifyClassReview" disabled hidden/);
 assert.match(ui,/reviewPackage=buildClassMarksReviewPackage/);
 assert.match(ui,/reviewPackage=null;\$\('downloadClassReview'\)\.disabled=true/);
 assert.match(ui,/\$\('downloadClassReview'\)\.onclick=/);
