@@ -23,10 +23,13 @@ export async function readCanonicalCdcWorksheet(args){
   if(member.role!==role)throw Error('CDC worksheet role changed');
  };
  await verify();
- if(admin){
-  const [student,subject]=await Promise.all([read('schools/'+schoolId+'/students/'+studentId),read('schools/'+schoolId+'/subjects/'+model.subjectId)]);
-  if(student?.schoolId!==schoolId||student.class!==grade||student.active===false||subject?.schoolId!==schoolId||subject.class!==grade||subject.active!==true)throw Error('Active school student and subject required');
- }else{
+ const [student,subject]=await Promise.all([
+  read('schools/'+schoolId+'/students/'+studentId),read('schools/'+schoolId+'/subjects/'+model.subjectId)
+ ]);
+ if(student?.schoolId!==schoolId||student.class!==grade||student.active===false||
+    subject?.schoolId!==schoolId||subject.class!==grade||subject.active!==true||subject.name!==model.subjectName)
+  throw Error('Active school student and subject required');
+ if(!admin){
   await verifyTeacherSubjectAssignment({db,api:{...api,getDoc:api.getDocFromServer},actor,schoolId,classId:grade,subjectId:model.subjectId,revalidate:verify});
  }
  const theme=model.themes?.[themeIndex];if(!theme)throw Error('Assessment theme unavailable');
