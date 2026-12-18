@@ -33,7 +33,7 @@ assert.match(service,/sparkAdminDirectMainLedgerSaveEnabled===true/,'Direct Save
 assert.match(service,/runTransaction/);
 assert.match(service,/recheckDraftRosterTransaction/);
 assert.match(service,/loadDraftRoster/);
-assert.match(service,/roster\.studentIds\.length>70/);
+assert.match(service,/ro\.ids\.length>70/);
 assert.match(service,/academicWriteFrozen===true/);
 assert.match(service,/api\.getDocFromServer\(refs\.saved\)/,'Committed Main Ledger record must be read back');
 assert.match(reader,/smss-v47-admin-main-ledger-v1/,'Ledger reader must verify direct Admin records');
