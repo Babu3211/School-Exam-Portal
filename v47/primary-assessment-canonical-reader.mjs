@@ -56,7 +56,7 @@ export async function readCanonicalCdcWorksheet(args){
   }
   for(let i=0;i<slots.length;i++){
    const d=byOutcome.get('cdc2076-g'+grade+'-'+(offset+i));
-   if(d&&Array.isArray(d.indicators)&&d.indicators.length===4){ratings.splice(i*4,4,...d.indicators.map(v=>v===true?'1':v===false?'0':'_'));dates[i]=d.date??'';const tools=Array.isArray(d.usedTools)&&d.usedTools.length===4?d.usedTools:slots[i].sourceText?.tools??[];for(let j=0;j<4;j++)usedTools[i*4+j]=String(tools[j]??'');}else{const tools=slots[i].sourceText?.tools??[];for(let j=0;j<4;j++)usedTools[i*4+j]=String(tools[j]??'');}
+   if(d&&Array.isArray(d.indicators)&&d.indicators.length===4){ratings.splice(i*4,4,...d.indicators.map(v=>v===true?'1':v===false?'0':'_'));dates[i]=d.date??'';if(Array.isArray(d.usedTools)&&d.usedTools.length===4)for(let j=0;j<4;j++)usedTools[i*4+j]=String(d.usedTools[j]??'');}
   }
  }else{
   const byTopic=new Map();
