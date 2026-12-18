@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {saveAdminMarksToMainLedger,ADMIN_MAIN_LEDGER_DRAFT_FORMAT} from './admin-direct-main-ledger-save.mjs';
 import {canFinalizeAdminSubject} from './admin-internal-subject-save.mjs';
+import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 const schoolId='12345678',classId='9',subjectId='computer',examId='final',uid='adminA';
 const actor={uid,active:true,role:'school_admin',schoolId};
 const settings={id:'9_computer_final',schoolId,classId,subjectId,examId,active:true,components:[
@@ -54,6 +55,8 @@ const args=(f)=>({db:{},api:f.api,auth:{currentUser:{uid}},actor,schoolId,classI
  assert.equal(record.draft.format,ADMIN_MAIN_LEDGER_DRAFT_FORMAT);
  assert.equal(record.draft.state,'saved');assert.equal(record.draft.entries[f.ids[0]].values.term,29);
  assert.equal(record.savedBy,uid);
+ const verified=verifyReviewedClassSnapshot({schoolId,classId,subjectId,examId,manifest:{schoolId,classId,version:4,ids:f.ids},settings,saved:record});
+ assert.equal(verified.adminDirectSaved,true);assert.equal(verified.rosterCount,1);assert.equal(verified.entries[0].studentId,f.ids[0]);
  assert(![...f.store.keys()].some(k=>k.includes('/class_mark_drafts/')||k.includes('/class_mark_draft_reviews/')));
 }
 {
