@@ -66,7 +66,7 @@ const args=(f)=>({db:{},api:f.api,auth:{currentUser:{uid}},actor,schoolId,classI
 {
  const f=fixture(2);delete f.store.get('schools/'+schoolId).sparkAdminDirectMainLedgerSaveEnabled;
  await assert.rejects(saveAdminMarksToMainLedger(args(f)),/not enabled or is frozen/);
- assert.equal(f.writes.length,0,'No school can use candidate Rules until explicitly opted in');
+ assert.equal(f.writes.length,0,'Direct Save must remain disabled without isolated Rules activation and school opt-in');
 }
 {
  const f=fixture(71);
