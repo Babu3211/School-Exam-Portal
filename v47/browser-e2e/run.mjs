@@ -1250,6 +1250,8 @@ try{
     await page.locator('#loadSubjects').click();
     await wait(page,()=>!document.getElementById('loadSubjects').disabled&&document.getElementById('subjectId').options.length===1);
     await page.locator('#subjectId').selectOption('math');
+    const fallbackVisibility=await page.locator('#classSaveArea').evaluate(el=>({hidden:el.hidden,ariaHidden:el.getAttribute('aria-hidden'),display:getComputedStyle(el).display,visibility:getComputedStyle(el).visibility,parentHidden:el.parentElement?.hidden,parentId:el.parentElement?.id,workHidden:document.getElementById('work')?.hidden,heading:document.getElementById('heading')?.textContent,classId:document.getElementById('schoolClass')?.value,term:document.getElementById('term')?.value,hash:location.hash,html:el.outerHTML.slice(0,500)}));
+    console.log('MARKS FALLBACK VISIBILITY DIAGNOSTIC:',JSON.stringify(fallbackVisibility));
     assert.equal(await page.locator('#classSaveArea').isVisible(),true);
     await page.locator('#loadClassMarks').click();
     await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
