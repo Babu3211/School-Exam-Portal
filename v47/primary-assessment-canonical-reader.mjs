@@ -66,6 +66,6 @@ export async function readCanonicalCdcWorksheet(args){
  }
  const populated=dates.some(Boolean);
  const firstDate=dates.find(Boolean)||'';
- return Object.freeze({ratings:ratings.join(''),date:firstDate,rowDates:dates.map(d=>d||firstDate).join(''),
+ return Object.freeze({ratings:ratings.join(''),date:firstDate,rowDates:populated?dates.map(d=>d||firstDate).join(''):undefined,
   remarks:binary?undefined:notes.join('\n'),revision:populated?1:0,hasCanonicalRecords:populated});
 }
