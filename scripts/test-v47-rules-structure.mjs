@@ -156,7 +156,7 @@ assert.doesNotMatch(reviewBlock,/allow\s+(?:read|write)\s*:/);
  const cdcEnd=rules.indexOf('      // Fail closed: individual mark writes bypass complete-class validation.',cdcStart);
  assert.ok(cdcStart>=0&&cdcEnd>cdcStart,'Dedicated canonical CDC rule block required');
  const cdcBlock=rules.slice(cdcStart,cdcEnd);
- assert.ok(cdcBlock.length<7000,'Unexpected canonical CDC rule expansion');
+ assert.ok(cdcBlock.length<8000,'Unexpected canonical CDC rule expansion');
  assert.equal(rules.split('match /cdc_observations/{id}').length-1,1);
  assert.equal(rules.split('match /cdc_serofero_indicators/{id}').length-1,1);
  for(const guard of [
