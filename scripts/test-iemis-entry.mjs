@@ -52,6 +52,75 @@ grid.selectedSubjects=new Set([0,1]);assert.equal(grid.pending().length,0);
 for(const j of [0,1]){const d=grid.draft(0,j);d.values={count:'3',obtained:'10'};d.dirty=true;}
 grid.selectedSubjects=new Set([0]);await grid.save();assert.equal(calls,1);assert.equal(grid.draft(0,0).dirty,false);assert.equal(grid.draft(0,1).dirty,true,'Unselected drafts must remain unsaved');
 await grid.save();assert.equal(calls,1,'Repeated Save must not overwrite unchanged records');
+// Saved-record editing must work independently of the new-entry selection checkboxes.
+const savedStudent={id:'saved-student',studentName:'Saved Student',studentIemisNo:'SAVED',symbolNo:'SAVED01'};
+const firstRecord={id:'first-old',studentId:savedStudent.id,examId:'exam-test',subject:'Nepali',className:'6',section:'A',termKey:'first',scores:[
+ {name:'Participation',fullMarks:4,obtained:2},
+ {name:'Practical/Project',fullMarks:36,obtained:20},
+ {name:'First Term Examination',fullMarks:10,obtained:7}
+],isAbsent:false,totalFullMarks:50,totalObtained:29};
+const editRoot=root();let savedEditEntries=[];
+const editGrid=new IemisEntryGrid(editRoot,{classNo:6,term:'first',examId:'exam-test',subjects:['Nepali'],students:[savedStudent],records:[firstRecord],canView:()=>true,canEdit:()=>true,onSave:async entries=>{savedEditEntries=entries;return {savedKeys:entries.map(e=>e.key)};},message:()=>{}});
+assert.match(editRoot.innerHTML,/data-grid-edit[^>]*>Edit</);
+assert.match(editRoot.innerHTML,/data-grid-key="participation"[^>]*disabled/);
+assert.deepEqual(editGrid.schema(0,0).map(c=>c.name),['Participation','Practical/Project','First Term Examination']);
+editGrid.toggleEdit(0,0);
+assert.match(editRoot.innerHTML,/data-grid-edit[^>]*>Cancel</);
+assert.doesNotMatch(editRoot.innerHTML,/data-grid-key="participation"[^>]*disabled/);
+const firstDraft=editGrid.draft(0,0);
+assert.equal(firstDraft.values.participation,'2');
+assert.equal(firstDraft.values.practical,'20');
+assert.equal(firstDraft.values.term,'7');
+firstDraft.values={participation:'3',practical:'22',term:'8'};firstDraft.dirty=true;
+editGrid.toggleEdit(0,0);
+assert.equal(editGrid.draft(0,0).values.participation,'2','Cancel restores saved Participation');
+assert.equal(editGrid.draft(0,0).values.practical,'20','Cancel restores saved Practical/Project');
+assert.equal(editGrid.draft(0,0).values.term,'7','Cancel restores saved term exam mark');
+editGrid.toggleEdit(0,0);
+const secondDraft=editGrid.draft(0,0);secondDraft.values={participation:'3',practical:'22',term:'8'};secondDraft.dirty=true;
+editGrid.selectedSubjects.clear();editGrid.selectedStudents.clear();
+const editPending=editGrid.pending();
+assert.equal(editPending.length,1,'Existing edits are saved even if new-entry selection checkboxes are not selected');
+assert.equal(editPending[0].old.id,'first-old','Edit targets the original Firestore document');
+assert.equal(editPending[0].data.totalObtained,33);
+await editGrid.save();
+assert.equal(savedEditEntries.length,1);
+assert.equal(savedEditEntries[0].old.id,'first-old');
+assert.equal(editGrid.draft(0,0).dirty,false);
+assert.equal(editGrid.draft(0,0).editing,false);
+assert.match(editRoot.innerHTML,/data-grid-edit[^>]*>Edit</);
+editGrid.destroy();
+
+const secondRecord={...firstRecord,id:'second-old',termKey:'second',scores:[
+ {name:'Participation',fullMarks:4,obtained:3},
+ {name:'Practical/Project',fullMarks:36,obtained:25},
+ {name:'Second Term Examination',fullMarks:10,obtained:8}
+]};
+const secondGrid=new IemisEntryGrid(root(),{classNo:6,term:'second',examId:'exam-test',subjects:['Nepali'],students:[savedStudent],records:[secondRecord],canView:()=>true,canEdit:()=>true,onSave:async entries=>({savedKeys:entries.map(e=>e.key)}),message:()=>{}});
+assert.equal(secondGrid.draft(0,0).values.term,'8','Second Term existing marks prefill for editing');
+secondGrid.toggleEdit(0,0);secondGrid.draft(0,0).values.term='9';secondGrid.draft(0,0).dirty=true;
+assert.equal(secondGrid.pending()[0].data.totalObtained,37);
+secondGrid.destroy();
+
+const primaryRecord={id:'primary-old',studentId:savedStudent.id,examId:'exam-test',subject:'Nepali',scores:[
+ {name:'No. of Learning Achievement',fullMarks:3,obtained:3},
+ {name:'Full Marks',fullMarks:12,obtained:null},
+ {name:'Obtained Learning Achievement',fullMarks:12,obtained:8}
+],isAbsent:false};
+const primaryGrid=new IemisEntryGrid(root(),{classNo:1,term:'first',examId:'exam-test',subjects:['Nepali'],students:[savedStudent],records:[primaryRecord],canView:()=>true,canEdit:()=>true,onSave:async()=>true,message:()=>{}});
+assert.deepEqual(primaryGrid.schema(0,0).map(c=>c.key),['count','full','obtained']);
+assert.equal(primaryGrid.draft(0,0).values.count,'3');
+assert.equal(primaryGrid.draft(0,0).values.obtained,'8');
+primaryGrid.destroy();
+
+const readOnlyGrid=new IemisEntryGrid(root(),{classNo:6,term:'first',examId:'exam-test',subjects:['Nepali'],students:[savedStudent],records:[firstRecord],canView:()=>true,canEdit:()=>false,onSave:async()=>true,message:()=>{}});
+assert.match(readOnlyGrid.root.innerHTML,/>View</);
+assert.doesNotMatch(readOnlyGrid.root.innerHTML,/data-grid-edit/);
+readOnlyGrid.toggleEdit(0,0);
+assert.equal(readOnlyGrid.draft(0,0).editing,false,'Read-only viewers cannot open edit mode');
+readOnlyGrid.destroy();
+console.log('Saved First/Second Term marks Edit/Cancel, legacy Class I achievement editing, original-record save targeting and viewer read-only controls passed.');
+
 const entries=Array.from({length:23},(_,i)=>({student:{id:'test-'+i},key:String(i)}));assert.deepEqual(iemisEntryBatches(entries).map(b=>b.length),[10,10,3]);
 
 // Execute the production persistence controller with an isolated in-memory transaction adapter.
