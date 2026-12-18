@@ -65,6 +65,10 @@ editGrid.toggleEdit(0,0);assert.equal(editGrid.draft(0,0).editing,true);editGrid
 editGrid.toggleEdit(0,0);assert.equal(editGrid.draft(0,0).values.obtained,'8');assert.equal(editGrid.draft(0,0).dirty,false);assert.equal(editGrid.draft(0,0).editing,false);
 editGrid.toggleEdit(0,0);editGrid.draft(0,0).values.obtained='10';editGrid.draft(0,0).dirty=true;await editGrid.save();assert.equal(editGrid.draft(0,0).dirty,false);assert.equal(editGrid.draft(0,0).editing,false);editGrid.destroy();
 
+const viewerRoot=root();const viewerGrid=new IemisEntryGrid(viewerRoot,{classNo:1,term:'second',examId:'exam-test',subjects:['Nepali'],students:[{id:'student-test',studentName:'Synthetic Student'}],records:[existingRecord],canEdit:()=>false,canView:()=>true,onSave:async()=>{throw new Error('Viewer must not save');},message:()=>{}});
+assert.match(viewerRoot.innerHTML,/View only/);assert.doesNotMatch(viewerRoot.innerHTML,/data-grid-edit/);assert.match(viewerRoot.innerHTML,/data-grid-key="obtained"[^>]*disabled/);viewerGrid.destroy();
+
+
 let calls=0;const grid=makeGrid(async entries=>{calls++;return {savedKeys:entries.map(e=>e.key)};});
 grid.selectedSubjects=new Set([0,1]);assert.equal(grid.pending().length,0);
 for(const j of [0,1]){const d=grid.draft(0,j);d.values={count:'3',obtained:'10'};d.dirty=true;}
