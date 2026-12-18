@@ -12,6 +12,7 @@ import {validateSchoolId} from './school-paths.mjs';
 
 export const ADMIN_MAIN_LEDGER_DRAFT_FORMAT='smss-v47-admin-main-ledger-v1';
 const uidOk=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
+const validTimestamp=v=>v instanceof Date?Number.isFinite(v.getTime()):typeof v?.toMillis==='function';
 const read=async(tx,ref)=>{const s=await tx.get(ref);return s.exists()?s.data():null};
 function assertSession(auth,actor,schoolId,uid,check){
  check();
@@ -105,8 +106,8 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
  const {updatedAt:savedUpdatedAt,...savedDraftFields}=saved?.draft??{};
  const {updatedAt:pendingUpdatedAt,...expectedDraftFields}=ledgerDraft;
  if(saved?.format!==ledgerData.format||saved.saveRevision!==ledgerData.saveRevision||saved.savedBy!==uid||
-    saved.rosterVersion!==ro.version||typeof saved.savedAt?.toMillis!=='function'||
-    typeof savedUpdatedAt?.toMillis!=='function'||!same(savedDraftFields,expectedDraftFields)||
+    saved.rosterVersion!==ro.version||!validTimestamp(saved.savedAt)||
+    !validTimestamp(savedUpdatedAt)||!same(savedDraftFields,expectedDraftFields)||
     !same(saved.components,config.components))
   throw Error('Main Ledger Save read-back mismatch; reload before retrying');
  if(freshRoster.version!==ro.version||!same([...freshRoster.studentIds].sort(),[...roster.studentIds].sort())||
