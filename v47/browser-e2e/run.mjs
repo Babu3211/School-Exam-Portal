@@ -24,6 +24,7 @@ import {v46ScienceThemeRows} from '../primary-assessment-v46-science-text.mjs';
 import {V46_STAFF_EXCEL_HEADERS} from '../v46-staff-excel-schema.mjs';
 import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
 import {bootstrapNamedRostersInEmulator,previewLegacyRosterPlan,activateReviewedLegacyRosterInEmulator} from '../named-roster-bootstrap.mjs';
+// Match the two-step confirmation wording exactly before acknowledging each dialog.
 // Handle each native dialog through one listener so rapid confirm/alert
 // transitions cannot leave overlapping one-shot handlers on the same page.
 function approveSaveReview(page,onFirst,final=true,onSuccess){
