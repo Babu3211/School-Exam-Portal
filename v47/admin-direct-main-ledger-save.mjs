@@ -27,7 +27,8 @@ function toVerifiedDraft(stored){
  if(stored?.format!==ADMIN_MAIN_LEDGER_DRAFT_FORMAT||stored.state!=='saved'||!stored.entries||typeof stored.entries!=='object'||Array.isArray(stored.entries))
   throw Error('Direct Admin Main Ledger record format mismatch');
  const entries=Object.entries(stored.entries).map(([studentId,row])=>({studentId,isAbsent:row?.isAbsent,values:row?.values,totalObtained:row?.totalObtained}));
- const {updatedAt,...base}=stored;\n return {...base,format:'smss-v47-complete-class-draft-v1',state:'draft',entries};
+ const {updatedAt,...base}=stored;
+ return {...base,format:'smss-v47-complete-class-draft-v1',state:'draft',entries};
 }
 export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,classId,subjectId,examId,drafts,loadedContext,check=()=>{}}){
  validateSchoolId(schoolId);
