@@ -50,7 +50,7 @@ function indicatorPayload({schoolId,grade,model,student,actor,record}){
     record.usedTools!==undefined&&(!Array.isArray(record.usedTools)||record.usedTools.length!==4||record.usedTools.some(v=>typeof v!=='string'||v.length>200)))
    throw Error('Invalid V46 four-indicator record');
  return {
-  schoolId,studentId:student.id,className:grade,section:String(student.section??''),
+  schoolId,studentId:student.id,className:grade,section:String(student.section??''),subjectId:model.subjectId,
   subject:model.subjectName,academicYear:'2083',unit:record.unit,outcomeId:record.outcomeId,
   stage:record.stage,date:record.date,indicators:[...record.indicators],
   ...(record.usedTools?.some(Boolean)?{usedTools:[...record.usedTools]}:{}),createdBy:actor.uid
