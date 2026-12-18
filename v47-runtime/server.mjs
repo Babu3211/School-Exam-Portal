@@ -21,7 +21,13 @@ const deleteExecutionEnabled=deleteReviewEnabled&&process.env.V47_DELETE_EXECUTI
 const departedWorkEnabled=process.env.V47_DEPARTED_WORK_READ_ENABLED==='true';
 const server=createV47ApiServer({auth:getAuth(app),firestore:getFirestore(app),staticHandler,deleteReviewEnabled,deleteExecutionEnabled,deleteBackupKey,departedWorkEnabled});
 const host=process.env.HOST ?? "127.0.0.1";
-if(!["127.0.0.1","::1","localhost"].includes(host))throw Error("V47 runtime must bind to loopback; an independently secured HTTPS reverse proxy is required for remote access");
+const renderExternalUrl=process.env.RENDER_EXTERNAL_URL;
+let trustedRenderProxy=false;
+if(process.env.V47_TRUSTED_HTTPS_PROXY==="render"&&typeof renderExternalUrl==="string"){
+ try{trustedRenderProxy=new URL(renderExternalUrl).protocol==="https:";}catch{}
+}
+if(!["127.0.0.1","::1","localhost"].includes(host)&&!(host==="0.0.0.0"&&trustedRenderProxy))
+ throw Error("V47 runtime must bind to loopback unless the verified Render HTTPS proxy is explicitly enabled");
 server.listen(port,host,()=>{
  console.log("V47 isolated API listening on port "+port+" for "+projectId);
 });
