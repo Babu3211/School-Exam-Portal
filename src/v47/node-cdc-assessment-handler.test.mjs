@@ -60,7 +60,8 @@ assert.deepEqual(indicatorSaved.indicators,[true,false,true,false]);assert.equal
 const foreignDb=fakeFirestore();
 res=await callEnabled({...validBody,schoolId:"300160004",requestId:"cdc_request_foreign"},foreignDb);
 assert.equal(res.statusCode,403);assert.equal(foreignDb.docs.has("schools/300160004/cdc_observations/cdc_request_foreign"),false);
-\nconst deniedDb=fakeFirestore({assignmentActive:false});
+
+const deniedDb=fakeFirestore({assignmentActive:false});
 res=await callEnabled({...validBody,requestId:"cdc_request_002"},deniedDb);
 assert.equal(res.statusCode,403);assert.equal(deniedDb.docs.has("schools/300160003/cdc_observations/cdc_request_002"),false);
 const viewerDb=fakeFirestore({role:"viewer"});
@@ -69,4 +70,5 @@ assert.equal(res.statusCode,403);assert.equal(viewerDb.docs.has("schools/3001600
 const frozenDb=fakeFirestore({schoolActive:false});
 res=await callEnabled({...validBody,requestId:"cdc_request_004"},frozenDb);
 assert.equal(res.statusCode,403);assert.equal(frozenDb.docs.has("schools/300160003/cdc_observations/cdc_request_004"),false);
-\nconsole.log("PASS CDC API fail-closed behavior, V46 record mapping, tenant membership, assignment, school status, and idempotent save.");
+
+console.log("PASS CDC API fail-closed behavior, V46 record mapping, tenant membership, assignment, school status, and idempotent save.");
