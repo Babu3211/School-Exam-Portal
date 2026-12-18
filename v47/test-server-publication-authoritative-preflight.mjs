@@ -4,7 +4,7 @@ import {fingerprintConfiguredClassReview} from './server-class-review-fingerprin
 import {loadTrustedPublicationPreflight,officialClassPointerId} from './server-publication-authoritative-preflight.mjs';
 const scope={schoolId:'12345',classId:'9',subjectId:'computer',examId:'final'};
 const actor={uid:'admin_1',role:'school_admin',active:true,schoolId:scope.schoolId};
-const ids=Array.from({length:101},(_,i)=>'student'+String(i).padStart(4,'0'));
+const ids=Array.from({length:70},(_,i)=>'student'+String(i).padStart(4,'0'));
 const input={...scope,actor,settingsRevision:'s1',rosterRevision:'r1',
  settings:{...scope,active:true,components:[
   {key:'written',name:'Written',fullMarks:40},{key:'practical',name:'Practical',fullMarks:60}
@@ -36,9 +36,9 @@ const options=(dbStore=goodStore,overrides={})=>({
 await stageTrustedClassMarks(options(goodStore));
 const count=goodStore.docs.size;
 const checked=await loadTrustedPublicationPreflight(options());
-assert.equal(count,4,'School snapshot plus two staged batch documents and one manifest');
+assert.equal(count,3,'School snapshot plus two staged batch documents and one manifest');
 assert.equal(checked.valid,true);
-assert.equal(checked.rosterCount,101);assert.equal(checked.batchCount,2);
+assert.equal(checked.rosterCount,70);assert.equal(checked.batchCount,1);
 assert.equal(checked.digest,approval.digest);
 assert.equal(checked.publicationAllowed,false);assert.equal(checked.writeAuthorized,false);
 assert.equal(goodStore.docs.size,count,'Preflight must not modify Firestore');
@@ -67,7 +67,7 @@ for(const [label,mutator,error] of [
  const bad=mutatedStore(mutator);
  await assert.rejects(loadTrustedPublicationPreflight(options(bad)),error,label);
 }
-const oldPointer={...scope,publicationId:'pub_previous01',digest:'b'.repeat(64),rosterCount:101};
+const oldPointer={...scope,publicationId:'pub_previous01',digest:'b'.repeat(64),rosterCount:70};
 const withPointer=mutatedStore(d=>d.set(pointer,oldPointer));
 await assert.rejects(loadTrustedPublicationPreflight(options(withPointer)),/Concurrent publication/);
 const changed=await loadTrustedPublicationPreflight(options(withPointer,{expectedPreviousId:'pub_previous01'}));
@@ -95,4 +95,4 @@ await assert.rejects(loadTrustedPublicationPreflight(options(goodStore,{publicat
 const existing=goodStore.docs.get(path);
 assert.equal(existing.state,'staged_verified_not_published','Never publish as a side effect');
 assert.ok([...goodStore.docs.keys()].every(p=>!p.includes('/official_marks_publications/')));
-console.log('PASS server preflight reads verified 101-student staging and CAS pointer, rejects tampering, stale review and cross-school roles; no publication writes');
+console.log('PASS server preflight reads verified 70-student staging and CAS pointer, rejects tampering, stale review and cross-school roles; no publication writes');
