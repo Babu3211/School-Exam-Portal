@@ -736,7 +736,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
    match /spark_reviewed_class_saves/{id}{
     function enabled(){
      let school=get(schoolPath(sid)).data;
-     return school.id==sid && school.active==true && school.get('rosterManifestMode','legacy')=='ready' && school.get('sparkReviewedClassSavesEnabled',false)==true && school.get('sparkAdminDirectMainLedgerSaveEnabled',false)==true;
+     return school.id==sid && school.active==true && school.get('rosterManifestMode','legacy')=='ready' && school.get('sparkReviewedClassSavesEnabled',false)==true;
     }
     function current(d){
      let r=get(/databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(d.classId)).data;
