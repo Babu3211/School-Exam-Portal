@@ -47,7 +47,7 @@ results.set('schools/300160001/cdc_serofero_indicators',[{id:'ind1',data:()=>({
  academicYear:'2083',unit:'Family',outcomeId:'cdc2076-g2-1',stage:'regular',date:'2083-08-11',
  indicators:[true,false,true,false],usedTools:['custom one','','custom three','']
 })}]);
-const sero=await readCanonicalCdcWorksheet({...args,model:{schoolId:'300160001',grade:'2',subjectId:'sero',subjectName:'Our Surroundings',key:'serophero',
+const sero=await readCanonicalCdcWorksheet({...args,model:{schoolId:'300160001',grade:'2',subjectId:'sero',subjectName:'Our Surroundings',key:'serophero',writeAuthorized:false,officialAssessmentApproved:false,
  students:[{id:'s2'}],themes:[{theme:'Family',en:'Family',count:1,scoreBlocks:1,fullMarks:4,
  sourceRows:[{title:'Family',indicators:['a','b','c','d'],tools:['source one','source two','source three','source four']}]}]},
  studentId:'s2',themeIndex:0,stage:'regular'});
