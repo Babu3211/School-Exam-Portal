@@ -1318,7 +1318,8 @@ try{
      await wait(page,()=>document.getElementById('adminLegacyStatus').textContent.includes('1 विद्यार्थीको अङ्क भरियो'));
      assert.match(await page.locator('#adminLegacyStatus').textContent(),/कक्षामा कुल 1 विद्यार्थी। 0 विद्यार्थीको अङ्क भर्न बाँकी/);
      assert.equal(await assessment.inputValue(),'0');assert.equal(await project.inputValue(),'62.5');
-     assert.equal(await page.locator('#saveClassDraft').isDisabled(),true);
+     // The complete prefilled subject is now eligible for direct Main Ledger Save.
+     assert.equal(await page.locator('#saveClassDraft').isDisabled(),false);
      assert.equal((await db.doc(customDraftPath).get()).exists,false);
      assert.deepEqual((await db.doc(prefillPath).get()).data(),matching);
      assert.deepEqual((await db.doc(foreignPrefillPath).get()).data(),foreignMark);
