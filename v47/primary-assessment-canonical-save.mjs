@@ -81,7 +81,7 @@ export async function saveCanonicalCdcAssessment(args){
    const retry=await api.getDocFromServer(ref);check();
    if(!retry.exists())throw error;
    const data=retry.data(),comparable={...data};delete comparable.createdAt;
-   if(!same(comparable,payload))throw error;
+   if(!sameMarkJson(comparable,payload))throw error;
   }
   check();saved.push({id,collection:collectionName,alreadySaved:false});
  }
