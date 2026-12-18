@@ -14,7 +14,7 @@ const drafts=ids=>ids.map(studentId=>({studentId,values:{participation:7,practic
 function fixture(n=3,{prior=null,change=null}={}){
  const ids=makeIds(n),root='schools/'+schoolId;
  const store=new Map([
-  [root,{id:schoolId,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,sparkAdminDirectMainLedgerSaveEnabled:true,academicWriteFrozen:false}],
+  [root,{id:schoolId,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,academicWriteFrozen:false}],
   [root+'/members/'+uid,{uid,schoolId,role:'school_admin',active:true}],
   [root+'/class_roster_manifests/'+classId,{schoolId,classId,version:4,ids}],
   [root+'/subjects/'+subjectId,{schoolId,class:classId,active:true,name:'Computer'}],
@@ -38,10 +38,10 @@ function fixture(n=3,{prior=null,change=null}={}){
  return {ids,store,writes,api};
 }
 const eligibleSchool={id:schoolId,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,
- sparkAdminDirectMainLedgerSaveEnabled:true,academicWriteFrozen:false};
+academicWriteFrozen:false};
 const eligibleContext={rosterVersion:4};
 assert.equal(canFinalizeAdminSubject({school:eligibleSchool,actor,classId,examId,loadedContext:eligibleContext}),true);
-assert.equal(canFinalizeAdminSubject({school:{...eligibleSchool,sparkAdminDirectMainLedgerSaveEnabled:false},actor,classId,examId,loadedContext:eligibleContext}),false);
+
 assert.equal(canFinalizeAdminSubject({school:{...eligibleSchool,academicWriteFrozen:true},actor,classId,examId,loadedContext:eligibleContext}),false);
 assert.equal(canFinalizeAdminSubject({school:eligibleSchool,actor,classId,examId,loadedContext:{...eligibleContext,electiveStudentIds:['s1']}}),false);
 const args=(f)=>({db:{},api:f.api,auth:{currentUser:{uid}},actor,schoolId,classId,subjectId,examId,
