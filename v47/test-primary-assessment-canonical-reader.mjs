@@ -5,6 +5,7 @@ const docs=new Map([
  ['schools/schoolA',{id:'schoolA',active:true}],
  ['schools/schoolA/members/teacherA',{uid:'teacherA',schoolId:'schoolA',role:'teacher',active:true}],
  ['schools/schoolA/subjects/math',{schoolId:'schoolA',name:'Mathematics',class:'4',active:true}],
+ ['schools/schoolA/students/s1',{schoolId:'schoolA',class:'4',section:'A',active:true}],
  ['schools/schoolA/teacher_assignments/schoolA:teacherA:4:math',{schoolId:'schoolA',uid:'teacherA',classId:'4',subjectId:'math',active:true}],
 ]);
 const results=new Map();
