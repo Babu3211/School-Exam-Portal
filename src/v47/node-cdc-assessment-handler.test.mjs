@@ -14,6 +14,7 @@ const student={id:"student1",class:"1",section:"A"},subject={id:"subject1",class
 const base={schoolId:"300160003",requestId:"request_1",record:{kind:"observation",studentId:"student1",classId:"1",subjectId:"subject1",academicYear:"2083",period:"Annual",unit:"Listening",unitEn:"Listening",stage:"regular",date:"2083-02-15",topic:"Listen and respond",topicAlt:"",level:3,method:"",evidence:"",feedback:""}};
 const ordinary=validateV46CdcRecord(base,"teacher1",student,subject);
 assert.deepEqual(ordinary,{studentId:"student1",className:"1",subject:"Nepali",section:"A",academicYear:"2083",period:"Annual",unit:"Listening",unitEn:"Listening",date:"2083-02-15",stage:"regular",createdBy:"teacher1",topic:"Listen and respond",topicAlt:"",level:3,method:"",evidence:"",feedback:""});
+assert.equal(validateV46CdcRecord(base,"teacher1",{id:"student1",class:"कक्षा १",section:"A"},subject).className,"कक्षा १");
 const indicators=validateV46CdcRecord({...base,record:{...base.record,kind:"indicator",outcomeId:"cdc2076-g1-1",indicators:[true,false,true,false],usedTools:["tool 1","","tool 3",""]}},"teacher1",student,subject);
 assert.deepEqual(indicators.indicators,[true,false,true,false]);assert.equal(indicators.outcomeId,"cdc2076-g1-1");assert.equal(indicators.usedTools.length,4);
 assert.throws(()=>validateV46CdcRecord({...base,record:{...base.record,period:"First Term"}},"teacher1",student,subject));
