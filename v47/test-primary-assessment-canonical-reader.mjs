@@ -37,4 +37,19 @@ assert.equal(ordinary.remarks,'Observed');
 assert.equal(ordinary.hasCanonicalRecords,true);
 assert.equal(api.query({path:'x'}).path,'x');
 await assert.rejects(()=>readCanonicalCdcWorksheet({...args,actor:{...args.actor,role:'viewer'}}),/scope required/);
-console.log('PASS canonical CDC reader: verified teacher assignment, tenant query, V46 rating/date/remarks mapping and role denial');
+
+docs.set('schools/300160001/subjects/sero',{schoolId:'300160001',name:'Our Surroundings',class:'2',active:true});
+docs.set('schools/300160001/students/s2',{schoolId:'300160001',class:'2',section:'B',active:true});
+docs.set('schools/300160001/teacher_assignments/300160001:teacherA:2:sero',{schoolId:'300160001',uid:'teacherA',classId:'2',subjectId:'sero',active:true});
+results.set('schools/300160001/cdc_serofero_indicators',[{id:'ind1',data:()=>({
+ schoolId:'300160001',studentId:'s2',className:'2',section:'B',subjectId:'sero',subject:'Our Surroundings',
+ academicYear:'2083',unit:'Family',outcomeId:'cdc2076-g2-1',stage:'regular',date:'2083-08-11',
+ indicators:[true,false,true,false],usedTools:['custom one','','custom three','']
+})}]);
+const sero=await readCanonicalCdcWorksheet({...args,model:{schoolId:'300160001',grade:'2',subjectId:'sero',subjectName:'Our Surroundings',key:'serophero',
+ students:[{id:'s2'}],themes:[{theme:'Family',en:'Family',count:1,scoreBlocks:1,fullMarks:4,
+ sourceRows:[{title:'Family',indicators:['a','b','c','d'],tools:['source one','source two','source three','source four']}]}]},
+ studentId:'s2',themeIndex:0,stage:'regular'});
+assert.equal(sero.ratings,'1010');
+assert.deepEqual(sero.usedTools,['custom one','','custom three','']);
+console.log('PASS canonical CDC reader: verified teacher assignment, V46 observation and editable Serofero tool mapping, and role denial');
