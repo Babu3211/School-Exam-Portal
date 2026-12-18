@@ -182,7 +182,7 @@ for(const size of [1,70]){
 // The optional private-review bridge independently validates the exact saved
 // snapshot and reviewer inside the trusted transaction; no official writes.
 {
- const h=makeDatabase(71);
+ const h=makeDatabase(70);
  const draftPath=base+'/class_mark_drafts/'+classDraftId;
  const reviewPath=base+'/class_mark_draft_reviews/'+classDraftId+'/revisions/r1';
  const saved=h.docs.get(draftPath);
