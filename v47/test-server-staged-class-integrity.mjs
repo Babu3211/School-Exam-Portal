@@ -22,7 +22,7 @@ reject(b=>b[0].entries[0].values.written--,/altered/);
 reject(b=>b[0].entries[0].studentId='foreign',/altered/);
 reject(b=>b[0].entries[1].studentId=b[0].entries[0].studentId,/duplicated or altered/);
 reject(b=>b[0].entries.pop(),/order or size mismatch/);
-reject(b=>b.reverse(),/order or size mismatch/);
+reject(b=>b[0].index=1,/order or size mismatch/);
 reject(b=>b[0].entries[0].extra=true,/altered/);
 reject(b=>b[0].entries[0].values.written='75',/altered/);
 reject(b=>b[0].entries.reverse(),/altered|order/);
