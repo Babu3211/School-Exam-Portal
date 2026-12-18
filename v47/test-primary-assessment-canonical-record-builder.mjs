@@ -17,6 +17,20 @@ assert.throws(()=>buildCanonicalCdcRecords({model:base,themeIndex:0,ratings:'_3'
 assert.deepEqual(ordinary[0],{kind:'observation',unit:'Geometry',unitEn:'Geometry',
  topic:'Measure angles',topicAlt:'Measure angles',date:'2083-08-10',level:3,
  method:'',evidence:'',feedback:'Observed',stage:'regular'});
+const methodOnly=buildCanonicalCdcRecords({model:base,themeIndex:0,ratings:'3_',date:'2083-08-10',
+ rowDates:'2083-08-102083-08-11',stage:'regular',remarks:['Observed',''],previousRatings:'3_',
+ previousDate:'2083-08-10',previousRowDates:'2083-08-102083-08-11',previousRemarks:['Observed',''],
+ previousMethods:['Old tool',''],methods:['New tool','']});
+assert.equal(methodOnly.length,1,'Method-only edits must create a canonical correction');
+assert.equal(methodOnly[0].method,'New tool');
+const retainedMethod=buildCanonicalCdcRecords({model:base,themeIndex:0,ratings:'4_',date:'2083-08-10',
+ rowDates:'2083-08-102083-08-11',stage:'regular',remarks:['Observed',''],previousRatings:'3_',
+ previousDate:'2083-08-10',previousRowDates:'2083-08-102083-08-11',previousRemarks:['Observed',''],
+ previousMethods:['Saved tool','']});
+assert.equal(retainedMethod[0].method,'Saved tool');
+assert.throws(()=>buildCanonicalCdcRecords({model:base,themeIndex:0,ratings:'4_',date:'2083-08-10',
+ methods:['x'.repeat(181),'']}),/Invalid V46 assessment worksheet values/);
+
 const lower={...base,grade:'2',key:'serophero',themes:[
  {theme:'Family',en:'Family',count:1,scoreBlocks:1,fullMarks:4,sourceRows:[{title:'Family',indicators:['a','b','c','d'],tools:['x','y','z','w']}]},
  {theme:'Community',en:'Community',count:2,scoreBlocks:2,fullMarks:8,sourceRows:[
