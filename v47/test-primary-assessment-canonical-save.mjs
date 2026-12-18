@@ -10,9 +10,9 @@ const api={
 };
 const args={
  db:{},api,
- actor:{uid:'teacherA',schoolId:'schoolA',role:'teacher',active:true},
- model:{schoolId:'schoolA',grade:'4',subjectId:'math',subjectName:'Mathematics'},
- student:{id:'studentA',schoolId:'schoolA',class:'4',section:'A',active:true},
+ actor:{uid:'teacherA',schoolId:'300160001',role:'teacher',active:true},
+ model:{schoolId:'300160001',grade:'4',subjectId:'math',subjectName:'Mathematics'},
+ student:{id:'studentA',schoolId:'300160001',class:'4',section:'A',active:true},
  assertCurrent:()=>{}
 };
 const ordinary={kind:'observation',unit:'Geometry',unitEn:'Geometry',topic:'Measure angles',topicAlt:'Measure angles',date:'2083-08-10',level:3,stage:'regular',method:'',evidence:'',feedback:'Observed'};
@@ -20,7 +20,7 @@ const first=await saveCanonicalCdcAssessment({...args,records:[ordinary]});
 assert.equal(first.count,1);
 assert.equal(first.saved[0].collection,'cdc_observations');
 const saved=[...store.values()][0];
-assert.equal(saved.schoolId,'schoolA');
+assert.equal(saved.schoolId,'300160001');
 assert.equal(saved.academicYear,'2083');
 assert.equal(saved.createdBy,'teacherA');
 assert.equal(saved.level,3);
