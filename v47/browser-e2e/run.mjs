@@ -4061,6 +4061,7 @@ try{
    [base+'/students/s11',{schoolId:sid,class:'11',active:true,nameEnglish:'Synthetic Single Subject'}],
    [base+'/class_roster_manifests/11',{schoolId:sid,classId:'11',version:1,ids:['s11'],names:{s11:'Synthetic Single Subject'}}],
    [base+'/subjects/math11',{schoolId:sid,class:'11',active:true,name:'Mathematics',creditHour:4}],
+   [base+'/subject_assignments/s11:math11',{schoolId:sid,class:'11',studentId:'s11',subjectId:'math11',active:true}],
    [base+'/mark_settings/'+singleId,{...singleScope,id:singleId,active:true,components}]
   ]);
   const teacherUid='alpha-teacher',teacherId='1_english_final',teacherScope={...scope,subjectId:'english'};
