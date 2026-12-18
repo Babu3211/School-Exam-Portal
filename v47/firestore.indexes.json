@@ -155,6 +155,10 @@
         {
           "fieldPath": "className",
           "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "section",
+          "order": "ASCENDING"
         }
       ]
     },
@@ -180,6 +184,10 @@
         },
         {
           "fieldPath": "className",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "section",
           "order": "ASCENDING"
         }
       ]
