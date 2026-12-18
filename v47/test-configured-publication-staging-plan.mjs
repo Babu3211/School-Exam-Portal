@@ -10,10 +10,10 @@ const a=planConfiguredPublicationStaging(base);
 const b=planConfiguredPublicationStaging({...base,expectedStudentIds:[...ids].reverse(),drafts:[...drafts].reverse()});
 assert.deepEqual(a,b);
 assert.equal(a.rosterCount,70);
-assert.equal(a.batches.length,15);
-assert.deepEqual(a.batches.map(batch=>batch.count),Array(15).fill(100));
+assert.equal(a.batches.length,1);
+assert.deepEqual(a.batches.map(batch=>batch.count),[70]);
 assert.equal(a.batches[0].firstStudentId,'s0000');
-assert.equal(a.batches.at(-1).lastStudentId,'s1499');
+assert.equal(a.batches.at(-1).lastStudentId,'s0069');
 assert.equal(a.writeAuthorized,false);
 assert.equal(a.publicationAllowed,false);
 assert.equal(a.stagingOnly,true);
@@ -29,11 +29,11 @@ console.log('V47 read-only staging plan: deterministic 70-student boundary, miss
 
 const verified=verifyConfiguredPublicationStagingPlan({...base,plan:a});
 assert.equal(verified.valid,true);
-assert.equal(verified.batchCount,15);
+assert.equal(verified.batchCount,1);
 assert.equal(verified.writeAuthorized,false);
 assert.equal(verified.publicationAllowed,false);
 const altered=structuredClone(a);
-altered.batches[14].entries[99].values.theory=1;
+altered.batches[0].entries[69].values.theory=1;
 assert.throws(()=>verifyConfiguredPublicationStagingPlan({...base,plan:altered}),/differs/);
 const removed=structuredClone(a);
 removed.batches.pop();
