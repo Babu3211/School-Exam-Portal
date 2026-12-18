@@ -44,9 +44,9 @@ if(changed.includes("render.yaml")){
   blueprint.includes("value: \"false\"") &&
   blueprint.includes("key: V47_DELETE_EXECUTION_ENABLED") &&
   blueprint.includes("key: V47_DELETE_RULES_FREEZE_VERIFIED") &&
-  !/V47_DELETE_EXECUTION_ENABLED\\s+value:\\s*["']?true/i.test(blueprint) &&
-  !/V47_DELETE_RULES_FREEZE_VERIFIED\\s+value:\\s*["']?true/i.test(blueprint) &&
-  !/V47_DELETE_BACKUP_KEY|BEGIN PRIVATE KEY|private_key\\s*:/i.test(blueprint);
+  !/V47_DELETE_EXECUTION_ENABLED\s+value:\s*["']?true/i.test(blueprint) &&
+  !/V47_DELETE_RULES_FREEZE_VERIFIED\s+value:\s*["']?true/i.test(blueprint) &&
+  !/V47_DELETE_BACKUP_KEY|BEGIN PRIVATE KEY|private_key\s*:/i.test(blueprint);
  assert.ok(renderBlueprintSafe,"Root render.yaml must remain one V47-only Free service with Delete execution disabled and no credentials");
 }
 const allowed=path=>
