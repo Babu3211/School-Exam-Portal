@@ -308,6 +308,19 @@ try{
   date:'2083-08-30',level:2,evidence:'',createdBy:'adminA',
   createdAt:firestoreApi.serverTimestamp()
  }));
+ await assertSucceeds(admin.doc('schools/300160001/cdc_observations/month-three-day-32').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
+  subject:'Mathematics',academicYear:'2083',unit:'Numbers',topic:'Valid final day of month three',
+  date:'2083-03-32',level:2,evidence:'',createdBy:'adminA',
+  createdAt:firestoreApi.serverTimestamp()
+ }));
+ await assertFails(admin.doc('schools/300160001/cdc_observations/month-three-day-33').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
+  subject:'Mathematics',academicYear:'2083',unit:'Numbers',topic:'Invalid day of month three',
+  date:'2083-03-33',level:2,evidence:'',createdBy:'adminA',
+  createdAt:firestoreApi.serverTimestamp()
+ }));
+
 
  await assertSucceeds(admin.doc('schools/300160001/cdc_serofero_indicators/indicator-admin').set({
   schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
