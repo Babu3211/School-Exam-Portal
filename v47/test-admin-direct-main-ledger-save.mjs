@@ -57,6 +57,16 @@ const args=(f)=>({db:{},api:f.api,auth:{currentUser:{uid}},actor,schoolId,classI
  await assert.rejects(saveAdminMarksToMainLedger(args(f)),/Verified class roster|Roster/i);
  assert.equal(f.writes.length,0);
 }
+{
+ const f=fixture(4);
+ const first=await saveAdminMarksToMainLedger(args(f));
+ const second=await saveAdminMarksToMainLedger(args(f));
+ assert.equal(first.saveRevision,1);assert.equal(first.revision,1);
+ assert.equal(second.saveRevision,2);assert.equal(second.revision,2);
+ assert.equal(f.writes.length,2,'Update must overwrite the same Main Ledger document');
+ assert.equal(f.store.get('schools/'+schoolId+'/spark_reviewed_class_saves/9_computer_final').draft.revision,2);
+ assert(![...f.store.keys()].some(k=>k.includes('/class_mark_drafts/')||k.includes('/class_mark_draft_reviews/')));
+}
 for(const change of [
  {actor:{...actor,role:'teacher'}},
  {actor:{...actor,active:false}},
