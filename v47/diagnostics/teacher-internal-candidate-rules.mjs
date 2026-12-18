@@ -9,8 +9,8 @@ export function teacherInternalCandidateRules(){
  const readBefore="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (activeMember(sid) && current(resource.data));";
  const readAfter="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (teacherAssigned() && resource.data != null && resource.data.schoolId==sid && resource.data.savedBy==request.auth.uid)\n      || (activeMember(sid) && resource.data != null && current(resource.data));";
  const writeBefore="    allow create: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data) && request.resource.data.saveRevision==1;\n    allow update: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data)\n      && request.resource.data.saveRevision==resource.data.saveRevision+1\n      && request.resource.data.draft.revision>resource.data.draft.revision;";
- const teacherWrites="    allow create: if teacherAssigned() && writesOpen() && validTeacherDirect(request.resource.data) && request.resource.data.saveRevision==1;\\n    allow update: if teacherAssigned() && writesOpen() && validTeacherDirect(request.resource.data) && resource.data.savedBy==request.auth.uid && resource.data.draft.updatedBy==request.auth.uid && request.resource.data.saveRevision==resource.data.saveRevision+1 && request.resource.data.draft.revision>resource.data.draft.revision;";
- const writeAfter=writeBefore+"\\n"+teacherWrites
+ const teacherWrites="    allow create: if teacherAssigned() && writesOpen() && validTeacherDirect(request.resource.data) && request.resource.data.saveRevision==1;\n    allow update: if teacherAssigned() && writesOpen() && validTeacherDirect(request.resource.data) && resource.data.savedBy==request.auth.uid && resource.data.draft.updatedBy==request.auth.uid && request.resource.data.saveRevision==resource.data.saveRevision+1 && request.resource.data.draft.revision>resource.data.draft.revision;";
+ const writeAfter=writeBefore+"\n"+teacherWrites;
  const addition=String.raw`    // Assignment-scoped Teacher candidate; this file is emulator-only.
     function teacherAssigned(){
      let school=get(schoolPath(sid)).data;
