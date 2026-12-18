@@ -1,4 +1,4 @@
-// Eligibility for the isolated direct Admin Main Marks Ledger Save candidate.
+// Eligibility for the isolated direct Admin Main Marks Ledger Save.
 // Legacy review helpers remain only for reading older records; the current
 // Mark Entry Save handler does not call a private Draft or Review transaction.
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
@@ -9,7 +9,7 @@ import {saveReviewedClass,readReviewedClass} from './spark-reviewed-class-save.m
 import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs';
 
 export function canFinalizeAdminSubject({school,actor,classId,examId,loadedContext}){
- return actor?.role==='school_admin'&&school?.sparkAdminDirectMainLedgerSaveEnabled===true&&!!loadedContext&&Number.isSafeInteger(loadedContext.rosterVersion)&&loadedContext.rosterVersion>0&&!loadedContext.electiveStudentIds&&reviewedSaveReportAvailable({school,actor,classId,term:examId})&&school.academicWriteFrozen!==true;
+ return actor?.role==='school_admin'&&!!loadedContext&&Number.isSafeInteger(loadedContext.rosterVersion)&&loadedContext.rosterVersion>0&&!loadedContext.electiveStudentIds&&reviewedSaveReportAvailable({school,actor,classId,term:examId})&&school.academicWriteFrozen!==true;
 }
 
 export async function verifyAdminInternalSaveEnabled({db,api,actor,context,loadedContext,check}){
