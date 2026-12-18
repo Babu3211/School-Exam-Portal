@@ -73,7 +73,7 @@ export function createClassAssessmentEntry({document,verify,selection,freshModel
    }
    table.append(rows);wrap.append(table);block.append(wrap);body.append(block);
   }
-  setRevisionAction(el('teacherMatrixSave'),[...s.saved.values()].some(d=>d?.revision>0)?1:0,'Save');
+  setRevisionAction(el('teacherMatrixSave'),0,'Save');
   lock(s,false);
  }
  function changes(s){const defaultDate=el('teacherMatrixDefaultDate').value.trim();return [...s.controls.values()].map(c=>({studentId:c.studentId,stage:c.stage,patch:classThemePatch({saved:s.saved.get(key(c.studentId,c.stage)),slotCount:s.slots.length,binary:s.binary,defaultDate,entries:c.entries.map(e=>({index:e.index,date:e.date.value.trim(),values:e.ratings.map(r=>r.value||'_').join('')}))})})).filter(c=>c.patch)}
