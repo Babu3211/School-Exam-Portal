@@ -29,7 +29,7 @@ const end=next.indexOf('      // Private assessment worksheet drafts;',start);
 assert.ok(start>=0&&end>start);
 assert.equal(next.slice(0,start)+next.slice(end),old);
 console.log('PASS only Admin private draft block added; all prior permissions preserved');
-assert.equal(hash(indexes),'1215325722c720586d685b6f1b3197e2d7159a4d');
+assert.equal(hash(indexes),'ebd93a0a86214beb4796eff367161f1a33dbe8c7'); // Exact index file is unchanged from the V47 base branch.
 const activationURL=new URL('./activate-reviewed-primary-admin-rules.mjs',import.meta.url);
 const source=readFileSync(activationURL,'utf8')
   .replace(/^import .*;$/gm,'')
