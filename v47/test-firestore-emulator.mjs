@@ -45,7 +45,7 @@ try{
    await setDoc(doc(admin,'schools',sid,'attendance','2026-11-18_student_1'),{schoolId:sid,studentId:'student_1',class:'10',date:'2026-11-18',present:true});
    // CDC per-student evidence is read-only until its full V46 schema is reviewed.
    await setDoc(doc(admin,'schools',sid,'cdc_observations','obs_1'),{schoolId:sid,studentId:'student_1',className:'10',subjectId:'math',subject:'math',period:'final',level:'Achieved'});
-   await setDoc(doc(admin,'schools',sid,'teacher_assignments',sid+':teacher_'+sid+':10:math'),{schoolId:sid,uid:'teacher_'+sid,classId:'10',subjectId:'math',active:true});
+   await setDoc(doc(admin,'schools',sid,'teacher_assignments',sid+':teacher_'+sid+':10:math'),{schoolId:sid,uid:'teacher_'+sid,classId:'10',subjectId:'math',active:false});
   }
   await setDoc(doc(admin,'schools','11223344'),{id:'11223344',name:'Inactive School',iemisCode:'11223344',active:false});
   await setDoc(doc(admin,'schools','11223344','members','viewer_12345678'),{uid:'viewer_12345678',schoolId:'11223344',role:'viewer',active:true});
@@ -198,6 +198,7 @@ try{
  // even to School Admin until the assessment-write contract is reviewed.
  const ownCdc=doc(viewer,'schools','12345678','cdc_observations','obs_1');
  await assertSucceeds(getDoc(ownCdc));
+ await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(doc(ctx.firestore(),'schools','12345678','teacher_assignments','12345678:teacher_12345678:10:math'),{active:true});});
  await assertSucceeds(getDocs(query(collection(teacher,'schools','12345678','cdc_observations'),where('schoolId','==','12345678'))));
  await assertFails(getDoc(doc(viewer,'schools','87654321','cdc_observations','obs_1')));
  await assertFails(getDoc(doc(anon,'schools','12345678','cdc_observations','obs_1')));
