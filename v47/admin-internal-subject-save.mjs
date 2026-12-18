@@ -1,6 +1,6 @@
-// One authorized Admin Save action, using existing verified transactions.
-// Private draft, review and internal ledger commit remain separate transactions;
-// an interruption must never be described as a successful final Save.
+// Eligibility for the isolated direct Admin Main Marks Ledger Save candidate.
+// Legacy review helpers remain only for reading older records; the current
+// Mark Entry Save handler does not call a private Draft or Review transaction.
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
@@ -20,8 +20,8 @@ export async function verifyAdminInternalSaveEnabled({db,api,actor,context,loade
 
 export async function finalizeVerifiedAdminSubject({db,api,auth,actor,context,settings,studentIds,drafts,revision,check}){
  check();
- // Keep the independent, existing Admin review and reviewed-save
- // transactions. Never widen permissions or write an official pointer.
+ // Legacy compatibility helper only. The current Mark Entry Save path uses
+ // saveAdminMarksToMainLedger and does not call this review/finalize sequence.
  const id=completeClassDraftId(context),args={db,api,auth,actor,...context,assertCurrent:check};
  const snap=await api.getDocFromServer(api.doc(db,'schools',context.schoolId,'class_mark_drafts',id));check();
  if(!snap.exists())throw Error('Saved draft unavailable; reload');
