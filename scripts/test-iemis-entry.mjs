@@ -47,6 +47,7 @@ const normalized=normalizeIemisEntryScores(6,'annual','Mathematics',old.scores);
 assert.equal(iemisEntryDraft({scores:[{name:'Custom Exam',fullMarks:100,obtained:50}]},schema).incompatible,true);
 const root=()=>({innerHTML:'',addEventListener(){},removeEventListener(){},querySelectorAll(){return [];}});
 const makeGrid=onSave=>new IemisEntryGrid(root(),{classNo:1,term:'first',examId:'exam-test',subjects:['Nepali','English'],students:[{id:'student-test',studentName:'Synthetic Student',studentIemisNo:'TEST',symbolNo:'TEST01'}],records:[],canEdit:()=>true,onSave,message:()=>{}});
+
 // Existing First Term records with legitimate legacy full-mark values must remain editable using their stored assessment schema.
 const firstLegacy={id:'first-legacy',studentId:'legacy-student',examId:'first-exam',subject:'Mathematics',scores:[{name:'Participation',fullMarks:5,obtained:4},{name:'Practical/Project',fullMarks:30,obtained:22},{name:'First Term Examination',fullMarks:15,obtained:11}]};
 const legacyRoot=root();const legacyGrid=new IemisEntryGrid(legacyRoot,{classNo:6,term:'first',examId:'first-exam',subjects:['Mathematics'],students:[{id:'legacy-student',studentName:'Legacy Student'}],records:[firstLegacy],canEdit:()=>true,onSave:async entries=>({savedKeys:entries.map(e=>e.key)}),message:()=>{}});
@@ -56,7 +57,7 @@ const legacyDraft=legacyGrid.draft(0,0);assert.equal(legacyDraft.incompatible,fa
 const emptyRoot=root();const emptyGrid=new IemisEntryGrid(emptyRoot,{classNo:6,term:'first',examId:'empty-exam',subjects:['Mathematics'],students:[],records:[],canEdit:()=>true,onSave:async()=>true,message:()=>{}});
 assert.match(emptyRoot.innerHTML,/Mathematics/);emptyGrid.destroy();
 
-// Existing saved marks are explicitly locked until Edit is selected; Cancel restores the original values.
+// Existing saved marks are locked until Edit is selected; Cancel restores the original values.
 const existingRecord={id:'saved-mark',studentId:'student-test',examId:'exam-test',subject:'Nepali',scores:[{name:'No. of Learning Achievement',fullMarks:3,obtained:3},{name:'Full Marks',fullMarks:12,obtained:null},{name:'Obtained Learning Achievement',fullMarks:12,obtained:8}]};
 const editRoot=root();const editGrid=new IemisEntryGrid(editRoot,{classNo:1,term:'second',examId:'exam-test',subjects:['Nepali'],students:[{id:'student-test',studentName:'Synthetic Student'}],records:[existingRecord],canEdit:()=>true,onSave:async entries=>({savedKeys:entries.map(e=>e.key)}),message:()=>{}});
 const existingDraft=editGrid.draft(0,0);assert.equal(existingDraft.values.obtained,'8');assert.equal(existingDraft.editing,false);assert.equal(editGrid.pending().length,0);
@@ -77,20 +78,96 @@ assert.ok(start>0&&end>start);
 function persistence({failBatch=0,confirm=true,allowed=true,initial=new Map()}={}){
  const saved=new Map(initial);let batches=0,writes=0;
  const students=entries.map(e=>({...e.student,class:'1',section:'A'}));
- const dependencies={roleHas:()=>false,iemisEntryContext:()=> 'context',auth:{currentUser:{uid:'teacher-test'}},marksStudents:students,iemisEntryAllowed:()=>allowed,crypto:globalThis.crypto,TextEncoder,doc:(_db,_collection,id)=>({id}),db:null,currentSchoolSettings:{academicYear:'2083'},smssExamTermKey:()=> 'first',smssTermLabel:()=> 'First Term',window:{confirm:()=>confirm},iemisEntryBatches,runTransaction:async(_db,fn)=>{batches++;if(batches===failBatch)throw new Error('Synthetic transaction failure');const pending=[];await fn({get:async ref=>({exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),set:(ref,data)=>pending.push([ref.id,data]),update:(ref,data)=>pending.push([ref.id,{...saved.get(ref.id),...data}])});for(const [id,data] of pending){saved.set(id,data);writes++;}},serverTimestamp:()=>({seconds:1,nanoseconds:0}),getDoc:async ref=>({id:ref.id,exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),existingMarks:[],writeAuditLog:async()=>true,markVersion:r=>JSON.stringify(r?.scores),safeNoticeError:e=>e.message};
+ const dependencies={roleHas:()=>false,iemisEntryContext:()=> 'context',auth:{currentUser:{uid:'teacher-test'}},marksStudents:students,iemisEntryAllowed:()=>allowed,crypto:globalThis.crypto,TextEncoder,doc:(_db,_collection,id)=>({id}),db:null,currentSchoolSettings:{academicYear:'2083'},smssExamTermKey:()=> 'first',smssTermLabel:()=> 'First Term',window:{confirm:()=>confirm},iemisEntryBatches,runTransaction:async(_db,fn)=>{batches++;if(batches===failBatch)throw new Error('Synthetic transaction failure');const pending=[];await fn({get:async ref=>({exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),set:(ref,data)=>pending.push([ref.id,data]),update:(ref,data)=>pending.push([ref.id,{...saved.get(ref.id),...data}])});for(const [id,data] of pending){saved.set(id,data);writes++;}},serverTimestamp:()=>({seconds:1,nanoseconds:0}),getDocFromServer:async ref=>({id:ref.id,exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),existingMarks:[],writeAuditLog:async()=>true,markVersion:r=>JSON.stringify(r?.scores),safeNoticeError:e=>e.message};
  const save=new Function(...Object.keys(dependencies),html.slice(start,end)+';return saveIemisEntryRecords;')(...Object.values(dependencies));
  const plans=entries.map((entry,i)=>({key:entry.key,student:students[i],subject:'Nepali',old:null,data:iemisEntryValues(iemisEntrySchema(1,'first'),{values:{count:'3',obtained:'10'},isAbsent:false})}));
- return {save,plans,saved,counts:()=>({batches,writes})};
+ return {save,plans,saved,cache:dependencies.existingMarks,counts:()=>({batches,writes})};
 }
 const success=persistence();const result=await success.save(success.plans,'context',{id:'exam-test',academicYear:'2083'},'1','teacher-test');assert.equal(result.savedKeys.length,23);assert.equal(success.counts().batches,3);assert.equal(success.saved.size,23);
 const denied=persistence({allowed:false});await assert.rejects(()=>denied.save(denied.plans,'context',{id:'exam-test'},'1','teacher-test'),/अनुमति/);assert.equal(denied.counts().writes,0);
 const cancel=persistence({confirm:false});assert.equal(await cancel.save(cancel.plans,'context',{id:'exam-test'},'1','teacher-test'),false);assert.equal(cancel.counts().writes,0);
 const stale=persistence();await assert.rejects(()=>stale.save(stale.plans,'different-context',{id:'exam-test'},'1','teacher-test'),/परिवर्तन/);assert.equal(stale.counts().writes,0);
 const partial=persistence({failBatch:2});let failure;try{await partial.save(partial.plans,'context',{id:'exam-test'},'1','teacher-test');}catch(error){failure=error;}assert.equal(failure.savedKeys.length,10);assert.equal(partial.saved.size,10);assert.match(failure.message,/10\/23/);
+
+// Existing-record edit updates the same document rather than creating a duplicate.
 const existingScores=[{name:'No. of Learning Achievement',fullMarks:3,obtained:3},{name:'Full Marks',fullMarks:12,obtained:null},{name:'Obtained Learning Achievement',fullMarks:12,obtained:8}];
-const editPersistence=persistence({initial:new Map([['existing-first-term',{studentId:'student-test',examId:'exam-test',subject:'Nepali',section:'A',scores:existingScores} ]])});
+const editPersistence=persistence({initial:new Map([['existing-first-term',{studentId:'student-test',examId:'exam-test',subject:'Nepali',section:'A',scores:existingScores}]])});
 const editData=iemisEntryValues(iemisEntrySchema(1,'first'),{values:{count:'3',obtained:'10'},isAbsent:false});
 const editResult=await editPersistence.save([{key:'0:0',student:editPersistence.plans[0].student,subject:'Nepali',old:{id:'existing-first-term',section:'A',scores:existingScores},data:editData}],'context',{id:'exam-test',academicYear:'2083'},'1','teacher-test');
 assert.deepEqual(editResult.savedKeys,['0:0']);assert.equal(editPersistence.saved.size,1,'Editing must not create a duplicate mark document');assert.equal(editPersistence.saved.get('existing-first-term').scores[2].obtained,10,'First Term edit must update the existing Firestore document');
+
 const conflict=persistence({initial:new Map([['old-record',{scores:[{name:'changed',obtained:9}]}]])});conflict.plans[0].old={id:'old-record',section:'A',scores:[{name:'previous',obtained:8}]};await assert.rejects(()=>conflict.save([conflict.plans[0]],'context',{id:'exam-test'},'1','teacher-test'),/overwrite/);assert.equal(conflict.counts().writes,0);
 console.log('All 1–5/6–8/9–10 term schemas, editable grid plans, absence, learning totals, dirty-only saves, transactions, conflict and partial-save tests passed.');
+
+// New settings and template defaults must agree with the approved Computer grid.
+const computerSource=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const extractFunction=name=>{const start=computerSource.indexOf('function '+name+'(');assert.ok(start>=0);const end=computerSource.indexOf('\nfunction ',start+1);return computerSource.slice(start,end);};
+const defaultParts=new Function(extractFunction('isComputerSubject')+';'+extractFunction('defaultMarkParts')+';return defaultMarkParts;')();
+for(const subject of ['Computer Science','OPT.II COMPUTER SCIENCE (3031)','कम्प्युटर विज्ञान']){
+ assert.deepEqual(defaultParts('9-10',subject).map(c=>c.fullMarks),[4,36,10]);
+}
+assert.deepEqual(defaultParts('9-10','Mathematics').map(c=>c.fullMarks),[3,16,6]);
+const labelsStart=computerSource.indexOf('const ledgerComponentLabels = '),labelsEnd=computerSource.indexOf('\nfunction ledgerGroupForClass',labelsStart);
+const templateLabels=new Function(computerSource.slice(labelsStart,labelsEnd)+';return ledgerComponentLabels;')();
+assert.deepEqual(templateLabels['9-10'].slice(18,21),['Participation(4)','Practical/Project(36)','First Term Examination(10)']);
+for(const cl of [9,10])for(const term of ['first','second','annual']){
+ const schema=iemisEntrySchema(cl,term,'Computer Science');
+ const values=Object.fromEntries(schema.map(c=>[c.key,String(c.max)]));
+ for(const c of schema)assert.throws(()=>iemisEntryValues(schema,{values:{...values,[c.key]:String(c.max+1)},isAbsent:false}),/enter a mark/);
+ const historical={scores:schema.map((c,i)=>({name:c.name,fullMarks:[3,41,6,50][i],obtained:[3,40,6,45][i]}))};
+ const before=structuredClone(historical);
+ const draft=iemisEntryDraft(historical,schema);
+ assert.equal(draft.incompatible,true);
+ assert.throws(()=>iemisEntryValues(schema,draft),/custom assessment/);
+ assert.deepEqual(normalizeIemisEntryScores(cl,term,'Computer Science',historical.scores),before.scores);
+ assert.deepEqual(historical,before);
+}
+console.log('Computer defaults, Excel labels, all component bounds and historical-record preservation passed.');
+
+const historicalStart=computerSource.indexOf('function historicalComputerComponents(');
+const historicalEnd=computerSource.indexOf('function renderEntryStudents()',historicalStart);
+const readHistoricalComponents=new Function('isComputerSubject','iemisComponentKey',computerSource.slice(historicalStart,historicalEnd)+';return historicalComputerComponents;')(name=>/computer/i.test(name),name=>({'Participation':'participation','Practical/Project':'practical','First Term Examination':'term','Second Term Examination':'term','Total of Term':'term','TH (Theory)':'theory'}[name]));
+for(const term of ['first','second','annual']){
+ const subject='Computer Science';
+ const schema=iemisEntrySchema(9,term,subject);
+ const oldLimits=[3,41,6,50].slice(0,schema.length);
+ const scores=schema.map((c,i)=>({name:c.name,fullMarks:oldLimits[i],obtained:oldLimits[i]}));
+ const snapshot=structuredClone(scores);
+ assert.deepEqual(readHistoricalComponents({scores},'9-10',subject,term).map(c=>c.fullMarks),oldLimits);
+ assert.equal(readHistoricalComponents({scores},'6-8',subject,term),null);
+ assert.equal(readHistoricalComponents({scores},'9-10','Mathematics',term),null);
+ assert.equal(readHistoricalComponents({scores:scores.map((c,i)=>({...c,fullMarks:schema[i].max}))},'9-10',subject,term),null);
+ assert.deepEqual(scores,snapshot);
+}
+console.log('Single-subject editor recognizes original IX/X Computer assessment limits.');
+
+// Saved marks must remain editable without changing their original Firestore
+// identity, even when the displayed class uses a different spelling.
+const original={studentId:entries[0].student.id,examId:'exam-test',className:'कक्षा १',subject:'नेपाली',section:'A',academicYear:'2083',termKey:'first',termName:'First Terminal',createdAt:{seconds:0,nanoseconds:0},createdBy:'original-teacher',...iemisEntryValues(iemisEntrySchema(1,'first'),{values:{count:'3',obtained:'10'},isAbsent:false})};
+const repeat=persistence({initial:new Map([['old-existing',structuredClone(original)]])});
+const plan=repeat.plans[0];plan.old={id:'old-existing',...structuredClone(original)};
+plan.data=iemisEntryValues(iemisEntrySchema(1,'first'),{values:{count:'3',obtained:'11'},isAbsent:false});
+await repeat.save([plan],'context',{id:'exam-test',academicYear:'2083',termName:'First Term'},'Class 1','teacher-test');
+let edited=repeat.saved.get('old-existing');
+assert.equal(edited.totalObtained,11);
+for(const key of ['studentId','examId','className','subject','section','academicYear','termKey','termName','createdAt','createdBy','totalFullMarks'])assert.deepEqual(edited[key],original[key],'Preserve '+key);
+assert.equal(repeat.saved.size,1);
+assert.equal(repeat.cache[0].totalObtained,11,'Server refresh supplies the latest record for another edit');
+plan.old=repeat.cache[0];
+plan.data=iemisEntryValues(iemisEntrySchema(1,'first'),{values:{count:'3',obtained:'9'},isAbsent:false});
+await repeat.save([plan],'context',{id:'exam-test',academicYear:'2083'},'Class 1','teacher-test');
+assert.equal(repeat.saved.get('old-existing').totalObtained,9);
+assert.equal(repeat.saved.size,1);
+assert.equal(repeat.counts().writes,2);
+assert.equal(repeat.cache[0].totalObtained,9);
+const moved=persistence({initial:new Map([['old-existing',original]])});
+moved.plans[0].old={id:'old-existing',...original,section:'B'};
+await assert.rejects(()=>moved.save([moved.plans[0]],'context',{id:'exam-test'},'1','teacher-test'),/Section/);
+assert.equal(moved.counts().writes,0);
+const readDedup=html.match(/existingMarks=\[\.\.\.new Map\(st\.docs\.map\(d=>\[d\.id,\{\.\.\.d\.data\(\),id:d\.id\}\]\)\)\.values\(\)\];/);
+assert.ok(readDedup,'Deduplicate overlapping assignment queries by document ID');
+const dedup=new Function('st','let existingMarks;'+readDedup[0]+'return existingMarks;');
+const fakeDoc=id=>({id,data:()=>({...original})});
+assert.equal(dedup({docs:[fakeDoc('a'),fakeDoc('a'),fakeDoc('b')]}).length,2,'Actual duplicate documents are not silently merged');
+assert.ok(html.includes("batch.update(doc(db,'marks',old.id),{scores,totalFullMarks,totalObtained,assessmentType,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid})"),'Original single-subject editor also preserves identity');
+console.log('Saved marks re-edit twice, original identity/creator preservation, section protection, authoritative refresh and overlapping assignment document deduplication passed.');
