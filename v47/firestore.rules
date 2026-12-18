@@ -663,7 +663,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         }
       }
       // Complete-class DRAFT only. These rows are NOT official marks or grades.
-      // Security Rules cannot inspect all 1,500 component scores; independent
+      // Security Rules cannot inspect all 70 component scores; independent
       // authoritative review remains required before any future publication.
       match /class_mark_drafts/{id} {
         function validClassDraft() {
