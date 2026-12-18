@@ -164,6 +164,7 @@ assert.doesNotMatch(reviewBlock,/allow\s+(?:read|write)\s*:/);
   "memberRole(sid, 'teacher') && exists(assignmentPath)",
   "get(assignmentPath).data.get('active',false) == true",
   "get(studentPath).data.get('schoolId','') == sid",
+  "get(schoolPath(sid)).data.get('academicWriteFrozen',false) == false",
   "get(subjectPath).data.get('active',false) == true",
   "d.createdBy == request.auth.uid",
   "d.createdAt == request.time",
