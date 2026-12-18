@@ -25,16 +25,18 @@ for(const value of ['0','100','101','350','10.5','.5',' 20 ','00.50']){
  assert.equal(validated.count,2,'Valid decimal string should be accepted: '+value);
 }
 
-// Large-school boundary: validate all 1500 students without making any writes.
-const largeIds=Array.from({length:1500},(_,i)=>'student_'+String(i+1));
-const largeEntries=largeIds.map(id=>mark(id));
-const largeArgs={...args,expectedStudentIds:largeIds,entries:largeEntries};
-const largeResult=validateCompleteClassMarks(largeArgs);
-assert.equal(largeResult.count,1500);
-assert.equal(new Set(largeResult.entries.map(entry=>entry.studentId)).size,1500);
-assert.throws(()=>validateCompleteClassMarks({...largeArgs,entries:largeEntries.slice(0,-1)}),/Cannot save: 1 students/);
-assert.throws(()=>validateCompleteClassMarks({...largeArgs,entries:[...largeEntries.slice(0,-1),mark('student_1')]}),/Duplicate student/);
-assert.throws(()=>validateCompleteClassMarks({...largeArgs,entries:largeEntries.map((entry,i)=>i===1499?{...entry,theory:' '}:entry)}),/Marks must/);
+// Per-class operational boundary: exactly 70 students is accepted; 71 is rejected.
+const classIds=Array.from({length:70},(_,i)=>'student_'+String(i+1));
+const classEntries=classIds.map(id=>mark(id));
+const classArgs={...args,expectedStudentIds:classIds,entries:classEntries};
+const classResult=validateCompleteClassMarks(classArgs);
+assert.equal(classResult.count,70);
+assert.equal(new Set(classResult.entries.map(entry=>entry.studentId)).size,70);
+assert.throws(()=>validateCompleteClassMarks({...classArgs,expectedStudentIds:[...classIds,'student_71'],entries:[...classEntries,mark('student_71')]}),/Class roster required/);
+assert.throws(()=>validateCompleteClassMarks({...classArgs,entries:[...classEntries,mark('student_71')]}),/Mark entries required/);
+assert.throws(()=>validateCompleteClassMarks({...classArgs,entries:classEntries.slice(0,-1)}),/Cannot save: 1 students/);
+assert.throws(()=>validateCompleteClassMarks({...classArgs,entries:[...classEntries.slice(0,-1),mark('student_1')]}),/Duplicate student/);
+assert.throws(()=>validateCompleteClassMarks({...classArgs,entries:classEntries.map((entry,i)=>i===69?{...entry,theory:' '}:entry)}),/Marks must/);
 
 // Additional fail-closed regression matrix for full-class roster and mark identity.
 const invalidRosterIds=[
