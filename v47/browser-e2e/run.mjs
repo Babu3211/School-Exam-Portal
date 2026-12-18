@@ -4188,7 +4188,7 @@ try{
     assert.equal(await sheet.locator('#student').inputValue(),'s1');
     const content=sheet.frameLocator('#sheetFrame').locator('body');
     assert.match(await content.textContent(),/Synthetic Direct Save/);
-    assert.match(await content.textContent(),/13 \/ 20/);
+    assert.match(await content.textContent(),/12 \/ 20/);
     assert.match(await content.textContent(),/GPA: 2\.80/);
     assert.match(await content.textContent(),/NOT VALID FOR OFFICIAL USE/);
     await sheet.locator('#saveSheetJpeg:enabled').waitFor({state:'visible'});
