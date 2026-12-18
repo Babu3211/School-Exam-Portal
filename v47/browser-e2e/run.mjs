@@ -1018,6 +1018,8 @@ try{
    // Create school-defined settings in an unused term via the actual Admin UI.
    // This does not change the existing primary achievement settings in Final.
    const customSettingsPath=root+'/mark_settings/1_math_1st',customDraftPath=root+'/class_mark_drafts/1_math_1st';
+   const registryRef=db.doc(root),registryBeforeDirectSave=(await registryRef.get()).data();
+   await registryRef.update({sparkAdminDirectMainLedgerSaveEnabled:true,sparkReviewedClassSavesEnabled:true});
    const otherSettings='schools/'+schools[1].sid+'/mark_settings/1_math_1st';
    const otherDraft='schools/'+schools[1].sid+'/class_mark_drafts/1_math_1st';
    const extraTerms=['2nd','3rd','weekly','monthly'];
@@ -1342,6 +1344,7 @@ try{
     assert.equal(await assessment.inputValue(),'137.5');assert.equal(await project.inputValue(),'62.5');
     console.log('PASS Admin complete-class Save writes directly to shared Main Marks Ledger; reload restores saved values; no private Draft or Review record');
     await db.doc(customMainLedgerPath).delete();
+    await registryRef.set(registryBeforeDirectSave);
     assert.deepEqual((await db.doc(customSettingsPath).get()).data(),savedSettings);
     assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
     assert.equal((await db.doc(otherSettings).get()).exists,false);assert.equal((await db.doc(otherDraft).get()).exists,false);
