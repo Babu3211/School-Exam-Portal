@@ -854,7 +854,7 @@ try{
    record('marks/1st:sita:math',{studentId:'sita',class:classId,subjectId:'math',term:'1st',theory:20,practical:0}),
    record('attendance/2026-12-10_ram',{studentId,class:classId,date:'2026-12-10',present:true}),
    record('attendance/2026-12-10_sita',{studentId:'sita',class:classId,date:'2026-12-10',present:true}),
-   record('cdc_observations/ram_fixture',{studentId,level:'Achieved'}),
+   record('cdc_observations/ram_fixture',{studentId,className:classId,subjectId:'math',level:'Achieved'}),
    record('teacher_assessment_drafts/teacher_fixture/classes/5/subjects/oldmath/students/ram/themes/'+'a'.repeat(64),{studentId,teacherUid:'teacher_fixture',classId:'5',subjectId:'oldmath',themeId:'a'.repeat(64),format:'smss-v47-primary-math-draft-v1'}),
    record('teacher_assessment_drafts/teacher_fixture/classes/5/subjects/oldmath/students/sita/themes/'+'a'.repeat(64),{studentId:'sita',teacherUid:'teacher_fixture',classId:'5',subjectId:'oldmath',themeId:'a'.repeat(64),format:'smss-v47-primary-math-draft-v1'}),
    record('admin_assessment_drafts/'+uid+'/classes/5/subjects/oldmath/students/ram/themes/'+'b'.repeat(64),{studentId,teacherUid:uid,classId:'5',subjectId:'oldmath',themeId:'b'.repeat(64),format:'smss-v47-primary-math-draft-v1'}),
