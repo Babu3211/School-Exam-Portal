@@ -247,7 +247,7 @@ $('teacherSaveDraft').onclick=async()=>{
   $('teacherDraftSaveStatus').textContent='मुख्य मूल्याङ्कन अभिलेखमा सुरक्षित भयो। Admin समीक्षा र प्रकाशन स्वीकृति अलग छन्।';
   $('teacherSaveDraft').disabled=false;
  }catch(e){if(request===worksheetRequest){worksheetRevision=null;$('teacherDraftSaveStatus').textContent='मुख्य अभिलेख सुरक्षित भएको पुष्टि भएन। '+neError(e)}}
- finally{if(request===worksheetRequest){fields.forEach(el=>el.disabled=false);dates.forEach(el=>el.disabled=false);remarkFields.forEach(el=>el.disabled=worksheetRevision===null);$('teacherDate').disabled=false}}
+ finally{if(request===worksheetRequest){fields.forEach(el=>el.disabled=false);toolFields.forEach(el=>el.disabled=false);dates.forEach(el=>el.disabled=false);remarkFields.forEach(el=>el.disabled=worksheetRevision===null);$('teacherDate').disabled=false}}
 };
 const classEntry=createClassAssessmentEntry({document:root===document?document:{getElementById:$,createElement:tag=>document.createElement(tag)},verify,selection:worksheetSelection,feedback:neError,freshModel:args=>loadPrimaryEntryWorksheet({db,api,actor:args.actor,schoolId:args.model.schoolId,grade:args.model.grade,subjectId:args.model.subjectId,catalogue,assertCurrent:args.assertCurrent})});
 function allowClassEntryChange(){
