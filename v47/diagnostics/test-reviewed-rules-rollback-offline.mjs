@@ -104,7 +104,7 @@ if(hash(workingRules)!==newHash){
  assert.equal(rejected.exitCode,1);
  assert.deepEqual(rejected.mutations,[]);
  assert.equal(rejected.active,prior);
- assert.ok(rejected.errors.some(e=>e.includes('Target rules differ from reviewed source')));
+ assert.ok(rejected.errors.some(e=>e.includes('Target rules differ from reviewed source')), 'Unexpected fail-closed reason: '+rejected.errors.join('; '));
  console.log('PASS new candidate cannot use prior activation approval');
 }
 const ok=await scenario('normal');
