@@ -1,0 +1,48 @@
+// Convert the existing V47 worksheet values into the exact V46 append-only
+// CDC record shape. This module does not calculate grades or publish results.
+import {draftThemeSlots} from './primary-assessment-teacher-worksheet.mjs';
+import {validAssessmentDate2083} from './assessment-date-2083.mjs';
+
+const dateAt=(rowDates,index,date)=>rowDates?.slice(index*10,index*10+10)||date;
+const clean=(value,max=500)=>typeof value==='string'&&value.trim().length>0&&value.length<=max&&!/[\\u0000-\\u001f\\u007f]/.test(value);
+
+export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,rowDates,remarks}){
+ const slots=draftThemeSlots(model,themeIndex),theme=model.themes[themeIndex],binary=model.key==='serophero';
+ const width=binary?4:1,expected=slots.length*width;
+ if(typeof ratings!=='string'||ratings.length!==expected||
+    (binary?!/^[01_]+$/.test(ratings)||!/[01]/.test(ratings):!/^[1-4_]+$/.test(ratings)||!/[1-4]/.test(ratings))||
+    !validAssessmentDate2083(date)||
+    (rowDates!==undefined&&(typeof rowDates!=='string'||rowDates.length!==slots.length*10||
+      !Array.from({length:slots.length},(_,i)=>validAssessmentDate2083(dateAt(rowDates,i,date)))))||
+    (remarks!==undefined&&(!Array.isArray(remarks)||remarks.length!==slots.length||remarks.some(v=>typeof v!=='string'||v.length>200))))
+  throw Error('Invalid V46 assessment worksheet values');
+ if(binary&&!['regular','support'].includes(stage))throw Error('Serofero stage required');
+ if(stage!==undefined&&!['regular','support'].includes(stage))throw Error('Invalid assessment stage');
+ const records=[];
+ if(binary){
+  let offset=1;
+  for(let i=0;i<themeIndex;i++)offset+=Number(model.themes[i]?.scoreBlocks??0);
+  for(let i=0;i<slots.length;i++){
+   const values=ratings.slice(i*4,i*4+4);
+   if(!/[01]/.test(values))continue;
+   const source=slots[i].sourceText;
+   if(!Array.isArray(source?.indicators)||source.indicators.length!==4)throw Error('V46 Serofero source indicators unavailable');
+   records.push({kind:'indicator',unit:theme.theme,outcomeId:'cdc2076-g'+model.grade+'-'+(offset+i),
+    stage,date:dateAt(rowDates,i,date),indicators:[...values].map(v=>v==='1'),
+    usedTools:Array.isArray(source.tools)&&source.tools.length===4?source.tools.map(v=>String(v??'')):undefined});
+  }
+ }else{
+  for(let i=0;i<slots.length;i++){
+   const level=ratings[i];if(level==='_')continue;
+   const source=slots[i].sourceText;
+   if(!clean(source?.title)||!clean(theme.theme,160))throw Error('V46 learning outcome title unavailable');
+   const note=remarks?.[i]?.trim()??'';
+   records.push({kind:'observation',unit:theme.theme,unitEn:theme.en||undefined,
+    topic:source.title,topicAlt:source.titleEn||source.alt||undefined,
+    date:dateAt(rowDates,i,date),level:Number(level),method:'',evidence:'',feedback:note,
+    ...(stage===undefined?{}:{stage})});
+  }
+ }
+ if(!records.length)throw Error('At least one completed V46 assessment outcome is required');
+ return Object.freeze(records.map(record=>Object.freeze(record)));
+}
