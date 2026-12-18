@@ -16,6 +16,7 @@ assert.doesNotMatch(consoleSource,/saveMathAssessmentDraft\s*\(/,'Entry UI must 
 for(const token of ['readCanonicalCdcWorksheet','buildCanonicalCdcRecords','saveCanonicalCdcAssessment'])
  assert.ok(classSource.includes(token),'Class entry must use '+token);
 assert.doesNotMatch(classSource,/loadMathAssessmentDraft|saveMathAssessmentDraft/,'Class entry must not read/write assessment drafts');
+assert.match(classSource,/previousUsedTools:prior\?\.usedTools/,'Class-wide Save must preserve previously entered tools');
 assert.match(worksheet,/export async function loadPrimaryEntryWorksheet\(args\)/);
 assert.match(worksheet,/entryOwnerRole:'school_admin'/,'Admin worksheet must be explicitly scoped');
 assert.match(rules,/match \/cdc_observations\/\{id\}[\s\S]*?allow create: if validObservation\(\);[\s\S]*?allow update, delete: if false;/);
