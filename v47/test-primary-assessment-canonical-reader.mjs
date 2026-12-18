@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import {readCanonicalCdcWorksheet} from './primary-assessment-canonical-reader.mjs';
 
 const docs=new Map([
- ['schools/schoolA',{id:'schoolA',active:true}],
- ['schools/schoolA/members/teacherA',{uid:'teacherA',schoolId:'schoolA',role:'teacher',active:true}],
- ['schools/schoolA/subjects/math',{schoolId:'schoolA',name:'Mathematics',class:'4',active:true}],
- ['schools/schoolA/students/s1',{schoolId:'schoolA',class:'4',section:'A',active:true}],
- ['schools/schoolA/teacher_assignments/schoolA:teacherA:4:math',{schoolId:'schoolA',uid:'teacherA',classId:'4',subjectId:'math',active:true}],
+ ['schools/300160001',{id:'300160001',active:true}],
+ ['schools/300160001/members/teacherA',{uid:'teacherA',schoolId:'300160001',role:'teacher',active:true}],
+ ['schools/300160001/subjects/math',{schoolId:'300160001',name:'Mathematics',class:'4',active:true}],
+ ['schools/300160001/students/s1',{schoolId:'300160001',class:'4',section:'A',active:true}],
+ ['schools/300160001/teacher_assignments/300160001:teacherA:4:math',{schoolId:'300160001',uid:'teacherA',classId:'4',subjectId:'math',active:true}],
 ]);
 const results=new Map();
 const api={
@@ -20,14 +20,14 @@ const api={
 };
 const args={
  db:{},api,auth:{currentUser:{uid:'teacherA'}},
- actor:{uid:'teacherA',schoolId:'schoolA',role:'teacher',active:true},
- model:{schoolId:'schoolA',grade:'4',subjectId:'math',subjectName:'Mathematics',key:'mathematics',
+ actor:{uid:'teacherA',schoolId:'300160001',role:'teacher',active:true},
+ model:{schoolId:'300160001',grade:'4',subjectId:'math',subjectName:'Mathematics',key:'mathematics',
   writeAuthorized:false,officialAssessmentApproved:false,students:[{id:'s1'}],
   themes:[{theme:'Geometry',en:'Geometry',count:1,fullMarks:4,sourceRows:[{title:'Measure angles'}]}]},
  studentId:'s1',themeIndex:0,assertCurrent:()=>{}
 };
-results.set('schools/schoolA/cdc_observations',[{id:'obs1',data:()=>({
- schoolId:'schoolA',studentId:'s1',className:'4',section:'A',subjectId:'math',subject:'Mathematics',
+results.set('schools/300160001/cdc_observations',[{id:'obs1',data:()=>({
+ schoolId:'300160001',studentId:'s1',className:'4',section:'A',subjectId:'math',subject:'Mathematics',
  academicYear:'2083',unit:'Geometry',topic:'Measure angles',date:'2083-08-10',level:3,feedback:'Observed'
 })}]);
 const ordinary=await readCanonicalCdcWorksheet(args);
