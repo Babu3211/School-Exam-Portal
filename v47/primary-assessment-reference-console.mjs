@@ -209,7 +209,7 @@ async function renderTeacherDraft(){
   if(showRemarks){const notes=(remarksEditable?saved:other)?.remarks?.split('\n')??[];remarkCells.forEach((el,i)=>{if(remarksEditable)el.value=notes[i]??'';else el.textContent=notes[i]??''})}
   setDraftExportEnabled(false);setTeacherClassExportEnabled(false);
   worksheetRevision=saved?.revision??0;setRevisionAction($('teacherSaveDraft'),worksheetRevision,'Save');
-  if(saved){$('teacherDate').value=saved.date;fields.forEach((el,i)=>el.value=saved.ratings[i]==='_'?'':saved.ratings[i]);if(saved.rowDates)dates.forEach((el,i)=>el.value=saved.rowDates.slice(i*10,(i+1)*10));update()}
+  if(saved.hasCanonicalRecords){$('teacherDate').value=saved.date;fields.forEach((el,i)=>el.value=saved.ratings[i]==='_'?'':saved.ratings[i]);if(saved.rowDates)dates.forEach((el,i)=>el.value=saved.rowDates.slice(i*10,(i+1)*10));update()}
   $('teacherDraftSaveStatus').textContent=saved.hasCanonicalRecords?'मुख्य मूल्याङ्कन अभिलेख पुनः लोड भयो।':'नयाँ मूल्याङ्कन प्रविष्टि।';
   $('teacherSaveDraft').disabled=false;if(remarksEditable)remarkCells.forEach(el=>el.disabled=false);
  }catch(e){if(request===worksheetRequest)$('teacherDraftSaveStatus').textContent='मुख्य मूल्याङ्कन अभिलेख खोल्न सकिएन: '+neError(e)}
@@ -232,8 +232,8 @@ $('teacherSaveDraft').onclick=async()=>{
  $('teacherSaveDraft').disabled=true;fields.forEach(el=>el.disabled=true);dates.forEach(el=>el.disabled=true);remarkFields.forEach(el=>el.disabled=true);$('teacherDate').disabled=true;
  try{
   await verify();args.assertCurrent();
-  const current=worksheetCanonicalSaved,remarkValues=remarkFields.length?remarks.split('\\n'):undefined;
-  const previousRemarks=current?.remarks===undefined?undefined:current.remarks.split('\\n');
+  const current=worksheetCanonicalSaved,remarkValues=remarkFields.length?remarks.split('\n'):undefined;
+  const previousRemarks=current?.remarks===undefined?undefined:current.remarks.split('\n');
   const records=buildCanonicalCdcRecords({model:args.model,themeIndex:args.themeIndex,stage:args.stage,ratings,date,rowDates,
    remarks:remarkValues,previousRatings:current?.ratings,previousDate:current?.date,previousRowDates:current?.rowDates,previousRemarks});
   const student=args.model.students.find(v=>v.id===args.studentId);
