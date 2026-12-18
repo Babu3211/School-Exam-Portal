@@ -1078,9 +1078,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         }
         allow list, update, delete: if false;
       }
-      // Canonical CDC evidence is append-only. Teachers can read/write only
-      // students in an active class/subject assignment; Admin and Viewer retain
-      // school-scoped read access. No update or delete path exists.
+      // Canonical CDC evidence is append-only; teachers are restricted to active assignments.
       function cdcAssigned(d) {
         let assignmentId = sid + ':' + request.auth.uid + ':' + d.className + ':' + d.subjectId;
         let assignmentPath = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(assignmentId);
