@@ -122,7 +122,7 @@ try{
  await assert.rejects(readReviewedClass(admin));
  await assert.rejects(readReviewedClass(viewer));
  console.log('PASS actual V47 Rules candidate: real Admin draft/review writes, atomic 70-student Save, gated rollout, stale refresh, freeze and tenant/role guards');
- // Per-class cap: 70 is accepted above; the 71st student is rejected before any save.
+ // Per-class cap: shared configured-mark preflight accepts 70 and rejects 71 before any save.
  const overIds=Array.from({length:71},(_,i)=>'over_'+String(i+1).padStart(3,'0'));
  const overDrafts=overIds.map(studentId=>({studentId,values:{th:10,pr:5}}));
  assert.throws(()=>prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId:id},expectedStudentIds:overIds,drafts:overDrafts,expectedRevision:3}),/Class roster required/);
