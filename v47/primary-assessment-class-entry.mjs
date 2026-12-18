@@ -85,20 +85,34 @@ export function createClassAssessmentEntry({document,verify,selection,freshModel
   s.saving=true;lock(s,true);let confirmed=0;
   try{
    await verifyFresh(s);
-   for(const {studentId,stage,patch} of pending){
+   for(let start=0;start<pending.length;start+=6){
     check(s);
-    const prior=s.saved.get(key(studentId,stage)),student=s.args.model.students.find(v=>v.id===studentId);
-    if(!student)throw Error('Student left the verified roster');
-    const remarks=patch.remarks===undefined?undefined:patch.remarks.split('\n');
-    const previousRemarks=prior?.remarks===undefined?undefined:prior.remarks.split('\n');
-    const records=buildCanonicalCdcRecords({model:s.args.model,themeIndex:s.args.themeIndex,stage,
+    const batch=pending.slice(start,start+6);
+    const results=await Promise.allSettled(batch.map(async ({studentId,stage,patch})=>{
+     check(s);
+     const prior=s.saved.get(key(studentId,stage)),student=s.args.model.students.find(v=>v.id===studentId);
+     if(!student)throw Error('Student left the verified roster');
+     const remarks=patch.remarks===undefined?undefined:patch.remarks.split('\\n');
+     const previousRemarks=prior?.remarks===undefined?undefined:prior.remarks.split('\\n');
+     const records=buildCanonicalCdcRecords({model:s.args.model,themeIndex:s.args.themeIndex,stage,
       ratings:patch.ratings,date:patch.date,rowDates:patch.rowDates,remarks,
       previousRatings:prior?.ratings,previousDate:prior?.date,previousRowDates:prior?.rowDates,previousRemarks,previousUsedTools:prior?.usedTools});
-    await saveCanonicalCdcAssessment({...s.args,student:{...student,schoolId:s.args.model.schoolId,class:String(s.args.model.grade),active:true},
+     await saveCanonicalCdcAssessment({...s.args,student:{...student,schoolId:s.args.model.schoolId,class:String(s.args.model.grade),active:true},
       records,assertCurrent:()=>check(s)});
-    check(s);
-    const saved=await readCanonicalCdcWorksheet({...s.args,studentId,themeIndex:s.args.themeIndex,stage,assertCurrent:()=>check(s)});
-    check(s);s.saved.set(key(studentId,stage),saved);confirmed++;status(confirmed+' / '+pending.length+' विद्यार्थी/चरण सुरक्षित।')
+     check(s);
+     const saved=await readCanonicalCdcWorksheet({...s.args,studentId,themeIndex:s.args.themeIndex,stage,assertCurrent:()=>check(s)});
+     check(s);
+     return {studentId,stage,saved};
+    }));
+    let failure=null;
+    for(let i=0;i<results.length;i++){
+     const result=results[i];
+     if(result.status==='fulfilled'){
+      const v=result.value;s.saved.set(key(v.studentId,v.stage),v.saved);confirmed++;
+     }else if(!failure)failure=result.reason;
+    }
+    status(confirmed+' / '+pending.length+' विद्यार्थी/चरण मुख्य अभिलेख सुरक्षित।');
+    if(failure)throw failure;
    }
    show(s);status(confirmed+' विद्यार्थी/चरणको मूल्याङ्कन मुख्य अभिलेखमा सुरक्षित भयो। Admin समीक्षा र प्रकाशन स्वीकृति अलग छन्।');
   }catch(e){if(session===s){status(confirmed+' / '+pending.length+' मुख्य अभिलेख पुष्टि भयो। थप Save अघि पुनः खोल्नुहोस्; अन्तिम अनुरोधको अवस्था पुनः जाँच गर्नुहोस्। '+feedback(e));}}
