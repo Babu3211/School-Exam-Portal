@@ -5,6 +5,10 @@ on:
     branches: [smss-v47-multischool-work]
     paths:
       - '.github/workflows/v47-preview-hosting.yml'
+      - 'v47/marks-entry.html'
+      - 'v47/marks-entry-console.mjs'
+      - 'v47/v46-grid-workspace.mjs'
+      - 'v47/browser-e2e/run.mjs'
 permissions:
   contents: read
 concurrency:

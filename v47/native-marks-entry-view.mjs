@@ -92,7 +92,7 @@ function arrangeNativeEntryMode(root){
   all.disabled=!eligible;
   const useGrid=eligible&&gridPreferred;
   all.setAttribute('aria-pressed',String(useGrid));one.setAttribute('aria-pressed',String(!useGrid));
-  grid.hidden=!useGrid;single.hidden=useGrid;subject.hidden=useGrid;actions.hidden=useGrid;$('subjectScopeNotice').hidden=useGrid;
+  grid.hidden=!useGrid;single.hidden=useGrid;entry.hidden=useGrid;subject.hidden=useGrid;actions.hidden=useGrid;$('subjectScopeNotice').hidden=useGrid;
  };
  const change=()=>show();
  const selectAll=()=>{if(!all.disabled){gridPreferred=true;show();}};

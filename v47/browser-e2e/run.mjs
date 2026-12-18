@@ -24,17 +24,51 @@ import {v46ScienceThemeRows} from '../primary-assessment-v46-science-text.mjs';
 import {V46_STAFF_EXCEL_HEADERS} from '../v46-staff-excel-schema.mjs';
 import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
 import {bootstrapNamedRostersInEmulator,previewLegacyRosterPlan,activateReviewedLegacyRosterInEmulator} from '../named-roster-bootstrap.mjs';
-// Native dialogs must be acknowledged twice for an intentional save. Existing
-// cancellation tests still dismiss the first prompt; the grid test also cancels step 2.
-function approveSaveReview(page,onFirst,final=true,onSuccess){
- page.once('dialog',async first=>{
-  assert.equal(first.type(),'confirm');assert.match(first.message(),/^Review details \(1\/2\)/);onFirst?.(first);
-  page.once('dialog',async second=>{
-   assert.equal(second.type(),'confirm');assert.match(second.message(),/^Final confirmation \(2\/2\)/);
-   if(final&&onSuccess)page.once('dialog',async success=>{assert.equal(success.type(),'alert');const message=success.message();await success.accept();onSuccess(message)});
-   if(final)await second.accept();else await second.dismiss();
-  });
-  await first.accept();
+// Match the two-step confirmation wording exactly before acknowledging each dialog.
+// Handle each native dialog through one listener so rapid confirm/alert
+// transitions cannot leave overlapping one-shot handlers on the same page.
+const activeSaveDialogHandlers=new WeakMap();
+// Playwright emits a dialog to every registered listener. A stale one-shot
+// listener may already have accepted the same native dialog before this
+// transaction handler runs; treat that exact race as acknowledged, not as a
+// second transaction failure. Other dialog errors still fail the test.
+async function acceptSaveDialog(dialog){
+ try{await dialog.accept()}
+ catch(error){if(!/dialog.*already handled|already handled.*dialog/i.test(String(error?.message??error)))throw error;}
+}
+function approveSaveReview(page,onFirst,final=true,onSuccess,expectSuccessAlert=true){
+ // A failed save may intentionally show no success alert. Retire any stale
+ // helper before the next action so it cannot consume the next Save's dialogs.
+ activeSaveDialogHandlers.get(page)?.();
+ return new Promise((resolve,reject)=>{
+  let phase=0,settled=false;
+  const finish=(error,value)=>{
+   if(settled)return;settled=true;page.off('dialog',handle);
+   if(activeSaveDialogHandlers.get(page)===cancel)activeSaveDialogHandlers.delete(page);
+   if(error)reject(error);else resolve(value);
+  };
+  const cancel=()=>finish(null,undefined);
+  activeSaveDialogHandlers.set(page,cancel);
+  const handle=async dialog=>{
+   try{
+    if(phase===0){
+     phase=1;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Review details \(1\/2\)/);onFirst?.(dialog);
+     await acceptSaveDialog(dialog);return;
+    }
+    if(phase===1){
+     phase=2;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Final confirmation \(2\/2\)/);
+     if(!final){await dialog.dismiss();finish(null,undefined);return;}
+     await acceptSaveDialog(dialog);
+     if(!expectSuccessAlert)finish(null,undefined);
+     return;
+    }
+    if(phase===2){
+     phase=3;assert.equal(dialog.type(),'alert');const message=dialog.message();await acceptSaveDialog(dialog);onSuccess?.(message);finish(null,message);return;
+    }
+    throw new Error('Unexpected native dialog after save confirmation: '+dialog.type()+' '+dialog.message());
+   }catch(error){try{await dialog.dismiss()}catch{}finish(error);}
+  };
+  page.on('dialog',handle);
  });
 }
 
@@ -1193,9 +1227,19 @@ try{
     assert.deepEqual((await db.doc(root+'/mark_settings/1_math_3rd').get()).data(),{...savedSettings,id:'1_math_3rd',examId:'3rd'});
     await page.locator('#term').selectOption('monthly');
     await enterCustomComponents();await createOneTerm();
-    await page.locator('#loadClassMarks').click();
-    await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
-    assert.deepEqual(await page.locator('#classMarkHeader th').allTextContents(),['Student','Absent','Assessment / 137.5','Project / 62.5']);
+    // Monthly is outside the IEMIS V46 grid term set; retain the full-class fallback.
+    assert.equal(await page.locator('#classSaveArea').isVisible(),true);
+    assert.equal(await page.locator('#loadClassMarks').isVisible(),true);
+    assert.equal(await page.locator('#v46GridLoad').isVisible(),false);
+    await page.locator('#term').selectOption('1st');
+    assert.equal(await page.locator('#classSaveArea').isVisible(),false);
+    assert.equal(await page.locator('#v46GridLoad').isVisible(),true);
+    await page.locator('#schoolClass').selectOption('11');
+    assert.equal(await page.locator('#classSaveArea').isVisible(),true);
+    assert.equal(await page.locator('#v46GridLoad').isVisible(),false);
+    await page.locator('#schoolClass').selectOption('1');
+    assert.equal(await page.locator('#classSaveArea').isVisible(),false);
+    assert.equal(await page.locator('#v46GridLoad').isVisible(),true);
     assert.equal((await db.doc(root+'/class_mark_drafts/1_math_monthly').get()).exists,false);
     await page.locator('#term').selectOption('1st');
     console.log('PASS atomic selected-term Settings: collision rollback, exact maxima in three new terms, Monthly entry, existing Final and second school unchanged');
@@ -1207,13 +1251,49 @@ try{
     const customDownload=page.waitForEvent('download',{timeout:30000});
     await page.locator('#exportEntrySettingsAudit').click();const customFile=await customDownload;
     assert.match((await readFile(await customFile.path())).toString(),/Configured settings valid/);
+    // Exercise the full-class fallback using an unsupported historical term.
+    // Production Admin UI remains on the single V46-style grid for supported IEMIS terms.
+    await page.locator('#term').selectOption('monthly');
+    assert.equal(await page.locator('#classSaveArea').isVisible(),true);
+    await page.locator('#loadSubjects').click();
+    await wait(page,()=>!document.getElementById('loadSubjects').disabled&&document.getElementById('subjectId').options.length===1);
+    await page.locator('#subjectId').selectOption('math');
     await page.locator('#loadClassMarks').click();
     await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
     assert.deepEqual(await page.locator('#classMarkHeader th').allTextContents(),['Student','Absent','Assessment / 137.5','Project / 62.5']);
     const assessment=page.locator('#classMarkRows input[data-field="assessment"]'),project=page.locator('#classMarkRows input[data-field="project"]');
     assert.equal(await assessment.getAttribute('max'),'137.5');assert.equal(await project.getAttribute('max'),'62.5');
-    // Actual browser prefill against isolated migrated records. Never write
-    // original marks or replace a nonblank Admin form or saved Draft.
+    // Prefill is supported only for the four canonical IEMIS terms; return to First Term.
+    // The legacy single-subject fallback is intentionally exposed only on
+    // the explicit Settings route. Exercise that supported route instead of
+    // manually unhiding a production-hidden duplicate form in the test.
+    await page.goto(origin+'/marks-entry.html?schoolId='+sid+'#settingsCreateArea');
+    // The URL may differ from the previous marks page only by its hash.
+    // Force a document navigation so the explicit Settings route is mounted
+    // from a clean DOM instead of retaining the active IEMIS grid's hidden state.
+    await page.reload();
+    // A schoolId query auto-starts the connection during page mount
+    // (marks-entry-console.mjs queues Connect). Wait for that operation;
+    // a second click races the in-flight connection and can hit a disabled button.
+    await wait(page,()=>!document.getElementById('login').disabled);
+    if(await page.locator('#work').isHidden()){
+     await page.locator('#email').fill(email('alpha-admin'));
+     await page.locator('#password').fill(password);
+     await page.locator('#login').click();
+    }
+    await wait(page,()=>!document.getElementById('work').hidden);
+    await page.locator('#schoolClass').selectOption('1');
+    await page.locator('#term').selectOption('1st');
+    await page.locator('#loadSubjects').click();
+    await wait(page,()=>!document.getElementById('loadSubjects').disabled&&document.getElementById('subjectId').options.length===1);
+    await page.locator('#subjectId').selectOption('math');
+    const fallbackVisibility=await page.locator('#classSaveArea').evaluate(el=>({hidden:el.hidden,ariaHidden:el.getAttribute('aria-hidden'),display:getComputedStyle(el).display,visibility:getComputedStyle(el).visibility,parentHidden:el.parentElement?.hidden,parentId:el.parentElement?.id,workHidden:document.getElementById('work')?.hidden,heading:document.getElementById('heading')?.textContent,classId:document.getElementById('schoolClass')?.value,term:document.getElementById('term')?.value,hash:location.hash,html:el.outerHTML.slice(0,500)}));
+    console.log('MARKS FALLBACK VISIBILITY DIAGNOSTIC:',JSON.stringify(fallbackVisibility));
+    assert.equal(await page.locator('#classSaveArea').isVisible(),true);
+    await page.locator('#loadClassMarks').click();
+    await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
+    // Exercise the V46-compatible prefill service in the synthetic fallback only.
+    // The user-facing Admin IEMIS workspace remains the single V46-style grid.
     const prefillPath=root+'/marks/browser_admin_prefill',foreignPrefillPath='schools/'+schools[1].sid+'/marks/browser_admin_prefill';
     const matching={...original,term:'1st',termKey:'first',examId:'1st',scores:[{name:'Assessment',fullMarks:137.5,obtained:0},{name:'Project',fullMarks:62.5,obtained:62.5}],totalFullMarks:200,totalObtained:62.5};
     const mismatch={...matching,scores:[{name:'Assessment',fullMarks:138,obtained:0},matching.scores[1]],totalFullMarks:200.5};
@@ -1811,7 +1891,7 @@ try{
      const singleMark=marks.locator('#classMarkRows input[data-field]').first();
      try{await singleMark.waitFor({state:'visible',timeout:5000});}
      catch(error){
-      const diagnostic=await marks.evaluate(el=>{const r=el.shadowRoot,$=id=>r.getElementById(id);return {role:$('message')?.dataset.rosterActorRole??null,active:$('message')?.dataset.rosterActorActive??null,actorSchoolMatches:$('message')?.dataset.rosterActorSchoolMatches??null,uidMatches:$('message')?.dataset.rosterUidMatches??null,errorCode:$('message')?.dataset.rosterErrorCode??null,dashboardRole:document.body.dataset.schoolRole??null,class:$('schoolClass')?.value??null,term:$('term')?.value??null,subject:$('subjectId')?.value??null,subjectNotice:$('subjectScopeNotice')?.textContent??null,count:$('classMarkCount')?.textContent??null,message:$('message')?.textContent??null,rows:$('classMarkRows')?.innerHTML??null};});
+      const diagnostic=await marks.evaluate(el=>{const r=el.shadowRoot,$=id=>r.getElementById(id);return {role:$('message')?.dataset.rosterActorRole??null,active:$('message')?.dataset.rosterActorActive??null,actorSchoolMatches:$('message')?.dataset.rosterActorSchoolMatches??null,uidMatches:$('message')?.dataset.rosterUidMatches??null,errorCode:$('message')?.dataset.rosterErrorCode??null,dashboardRole:document.body.dataset.schoolRole??null,class:$('schoolClass')?.value??null,term:$('term')?.value??null,subject:$('subjectId')?.value??null,modePressed:r.getElementById('v46SingleSubjectMode')?.getAttribute('aria-pressed')??null,singleHidden:r.getElementById('nativeSubjectEntryMode')?.hidden??null,entryHidden:$('classSaveArea')?.hidden??null,entryParent:$('classSaveArea')?.parentElement?.id??null,subjectNotice:$('subjectScopeNotice')?.textContent??null,count:$('classMarkCount')?.textContent??null,message:$('message')?.textContent??null,rows:$('classMarkRows')?.innerHTML??null};});
       throw new Error('Admin class marks input not rendered after Load Class Marks: '+JSON.stringify(diagnostic)+'; '+error.message);
      }
      const singleEdit=await singleMark.inputValue()==='1'?'2':'1';
@@ -4003,13 +4083,22 @@ try{
   const draft=db.doc(base+'/class_mark_drafts/'+id),saved=db.doc(base+'/spark_reviewed_class_saves/'+id);
   const reviews=[1,2].map(n=>db.doc(base+'/class_mark_draft_reviews/'+id+'/revisions/r'+n));
   const official=db.doc(base+'/official_marks_pointers/'+sha(JSON.stringify(['1','math','final'])));
+  const singleId='11_math11_final',singleScope={schoolId:sid,classId:'11',subjectId:'math11',examId:'final'};
+  const singleDraft=db.doc(base+'/class_mark_drafts/'+singleId),singleSaved=db.doc(base+'/spark_reviewed_class_saves/'+singleId);
+  const singleReviews=[1,2].map(n=>db.doc(base+'/class_mark_draft_reviews/'+singleId+'/revisions/r'+n));
+  const singleOfficial=db.doc(base+'/official_marks_pointers/'+sha(JSON.stringify(['11','math11','final'])));
   const fixture=new Map([
    [base,{id:sid,name:'Direct Save Synthetic',iemisCode:sid,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true}],
    [base+'/members/'+uid,{schoolId:sid,uid,role:'school_admin',active:true}],
    [base+'/students/s1',{schoolId:sid,class:'1',active:true,nameEnglish:'Synthetic Direct Save'}],
    [base+'/class_roster_manifests/1',{schoolId:sid,classId:'1',version:1,ids:['s1'],names:{s1:'Synthetic Direct Save'}}],
    [base+'/subjects/math',{schoolId:sid,class:'1',active:true,name:'Mathematics',creditHour:4}],
-   [base+'/mark_settings/'+id,{...scope,id,active:true,components}]
+   [base+'/mark_settings/'+id,{...scope,id,active:true,components}],
+   [base+'/students/s11',{schoolId:sid,class:'11',active:true,nameEnglish:'Synthetic Single Subject'}],
+   [base+'/class_roster_manifests/11',{schoolId:sid,classId:'11',version:1,ids:['s11'],names:{s11:'Synthetic Single Subject'}}],
+   [base+'/subjects/math11',{schoolId:sid,class:'11',active:true,name:'Mathematics',creditHour:4}],
+   [base+'/subject_assignments/s11:math11',{schoolId:sid,class:'11',studentId:'s11',subjectId:'math11',active:true}],
+   [base+'/mark_settings/'+singleId,{...singleScope,id:singleId,active:true,components}]
   ]);
   const teacherUid='alpha-teacher',teacherId='1_english_final',teacherScope={...scope,subjectId:'english'};
   const teacherDraft=db.doc(base+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+teacherId);
@@ -4038,7 +4127,7 @@ try{
    await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
    await grid.locator('input[data-grid-key="count"]').first().fill('5');
    await grid.locator('input[data-grid-key="obtained"]').first().fill('12');
-   approveSaveReview(page,undefined,false);await page.locator('#v46GridSave').click();
+   const cancelledGridReview=approveSaveReview(page,undefined,false);await page.locator('#v46GridSave').click();await cancelledGridReview;
    assert.equal((await draft.get()).exists,false);assert.equal((await saved.get()).exists,false);
    const first=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
    await page.locator('#v46GridSave').click();
@@ -4047,27 +4136,45 @@ try{
    assert.equal(stored1.revision,1);assert.equal(ledger1.saveRevision,1);assert.deepEqual(ledger1.draft,stored1);
    assert.equal(ledger1.draft.entries[0].values.got,12);assert.deepEqual((await reviews[0].get()).data().draft,stored1);
    assert.equal((await official.get()).exists,false);
+   // The saved grid may still hold dirty in-memory cells. Accept the
+   // explicit discard prompt before switching to the standalone Class 11 fallback;
+   // the already-saved internal ledger remains authoritative and unchanged.
+   page.once('dialog',dialog=>dialog.accept());
+   await page.locator('#schoolClass').selectOption('11');
+   assert.equal(await page.locator('#schoolClass').inputValue(),'11');
+   await wait(page,()=>!document.getElementById('classSaveArea').hidden);
    await page.locator('#loadSubjects').click();
-   await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math'));
-   await page.locator('#subjectId').selectOption('math');await page.locator('#loadClassMarks').click();
-   await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
+   await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math11'));
+   await page.locator('#subjectId').selectOption('math11');const previousClassMessage=await page.locator('#message').textContent().catch(()=>''),previousClassStatus=await page.locator('#classDraftStatus').textContent().catch(()=>''),loadClassButtonDisabled=await page.locator('#loadClassMarks').isDisabled();if(loadClassButtonDisabled)throw new Error('Class 11 load button disabled after subjects loaded: '+JSON.stringify({message:previousClassMessage,status:previousClassStatus}));await page.locator('#loadClassMarks').click();
+   await page.waitForFunction(({previousMessage,previousStatus})=>!document.getElementById('inspectClassMarks').disabled||((document.getElementById('message')?.textContent?.trim()||'')!==previousMessage)||((document.getElementById('classDraftStatus')?.textContent?.trim()||'')!==previousStatus)||Boolean(document.getElementById('classMarkCount')?.textContent?.trim()),{previousMessage:previousClassMessage,previousStatus:previousClassStatus},{timeout:30000});
+   if(await page.locator('#inspectClassMarks').isDisabled())throw new Error('Class 11 fallback did not load marks form: '+JSON.stringify({message:await page.locator('#message').textContent().catch(()=>''),count:await page.locator('#classMarkCount').textContent(),status:await page.locator('#classDraftStatus').textContent(),rows:await page.locator('#classMarkRows').innerText()}));
+   await page.locator('#classMarkRows input[data-field="count"]').fill('5');
+   await page.locator('#classMarkRows input[data-field="got"]').fill('12');
+   await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
+   // Class 11 NEB keeps its existing private Draft-only Save path. The
+   // reviewed school-internal ledger is intentionally unavailable for this
+   // subject; do not weaken that boundary merely to satisfy the Class 1 grid test.
+   const singleFirst=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/Ledger Save is unavailable for this subject/),true,resolve));
+   await page.locator('#saveClassDraft').click();assert.equal(await singleFirst,'Saved for review. Ledger Save is unavailable for this subject.');
+   const singleStored1=(await singleDraft.get()).data();
+   assert.equal(singleStored1.revision,1);assert.equal(singleStored1.entries[0].values.got,12);
+   assert.equal((await singleSaved.get()).exists,false);
    await page.locator('#classMarkRows input[data-field="got"]').fill('13');
    await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
-   const second=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
-   await page.locator('#saveClassDraft').click();assert.equal(await second,'Updated successfully.');
-   const stored2=(await draft.get()).data(),ledger2=(await saved.get()).data();
-   assert.equal(stored2.revision,2);assert.equal(ledger2.saveRevision,2);assert.deepEqual(ledger2.draft,stored2);
-   assert.equal(ledger2.draft.entries[0].values.got,13);
-   assert.deepEqual((await reviews[0].get()).data().draft,stored1);
-   assert.deepEqual((await reviews[1].get()).data().draft,stored2);
-   assert.equal((await official.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
+   const singleSecond=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/Ledger Save is unavailable for this subject/),true,resolve));
+   await page.locator('#saveClassDraft').click();assert.equal(await singleSecond,'Saved for review. Ledger Save is unavailable for this subject.');
+   const singleStored2=(await singleDraft.get()).data();
+   assert.equal(singleStored2.revision,2);assert.equal(singleStored2.entries[0].values.got,13);
+   assert.equal((await singleSaved.get()).exists,false);
+   assert.equal((await singleOfficial.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
    assert.deepEqual(errors,[]);
-   console.log('PASS direct Admin Grid Save and Single Subject Update create exact internal ledger, retain review history and never publish');
+   console.log('PASS direct Admin Grid Save and standalone Single Subject fallback Update create exact internal ledger, retain review history and never publish');
    // Real native Grade Sheet: use the verified saved internal ledger, not a
    // technical source picker or the blank sample; no extra Firebase writes.
    const sheetSession=await newSession();
    try{
-    await login(sheetSession.page,sid,uid);
+    // Dashboard counts both disposable fixture students across Classes 1 and 11.
+    await login(sheetSession.page,sid,uid,true,'2');
     const p=sheetSession.page;
     await p.locator('.quick-action[href="./grade-sheet.html"]').first().click();
     const sheet=p.locator('#nativeGradeReport[data-route="grade-sheet"]');
@@ -4083,7 +4190,7 @@ try{
     assert.equal(await sheet.locator('#student').inputValue(),'s1');
     const content=sheet.frameLocator('#sheetFrame').locator('body');
     assert.match(await content.textContent(),/Synthetic Direct Save/);
-    assert.match(await content.textContent(),/13 \/ 20/);
+    assert.match(await content.textContent(),/12 \/ 20/);
     assert.match(await content.textContent(),/GPA: 2\.80/);
     assert.match(await content.textContent(),/NOT VALID FOR OFFICIAL USE/);
     await sheet.locator('#saveSheetJpeg:enabled').waitFor({state:'visible'});
@@ -4102,7 +4209,7 @@ try{
     assert.equal(await sheet.locator('#printSheet').isDisabled(),true);
     assert.equal(await sheet.locator('#saveSheetJpeg').isDisabled(),true);
     assert.equal(await sheet.locator('#sheetFrame').getAttribute('srcdoc'),null);
-    assert.deepEqual((await saved.get()).data(),ledger2);
+    assert.deepEqual((await saved.get()).data(),ledger1);
     // Synthetic live-source regression: a pending current draft must block
     // automatic historical selection; zero current saves AND drafts may select
     // the clearly labeled historical source, never fabricate a Grade Sheet.
@@ -4128,7 +4235,7 @@ try{
      assert.match(historicalHtml,/Missing/);
      assert.match(historicalHtml,/GPA: Missing/);
      assert.equal((await db.collection(base+'/marks').get()).size,0);
-    }finally{await draft.set(stored2);await saved.set(ledger2)}
+    }finally{await draft.set(stored1);await saved.set(ledger1)}
     assert.deepEqual(sheetSession.errors,[]);
     console.log('PASS native Grade Sheet: actual saved marks, student selection, Print/PDF, no technical dropdown or sample, phone paper scroll, stale selection cleared');
    }finally{await sheetSession.context.close()}
@@ -4289,9 +4396,10 @@ try{
     await row.getByRole('button',{name:'Edit',exact:true}).click();
     await pupil.update({rollNo:'9'}); // concurrent synthetic profile change
     await page.locator('#editRoll').fill('10');
-    approveSaveReview(page);
+    const failedEditConfirmation=approveSaveReview(page,undefined,true,undefined,false);
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('message').textContent.includes('सच्याउन सकिएन'));
+    await failedEditConfirmation;
     assert.equal((await pupil.get()).data().rollNo,'9');
     assert.equal((await manifest.get()).data().version,2);
     await page.locator('#cancelStudentEdit').click();
