@@ -39,6 +39,13 @@ const retainedTools=buildCanonicalCdcRecords({model:lower,themeIndex:1,stage:'su
  rowDates:'2083-08-122083-08-13',previousRatings:'10_1____',previousDate:'2083-08-12',
  previousRowDates:'2083-08-122083-08-13',previousUsedTools:['saved 1','','saved 3','','','','','']});
 assert.deepEqual(retainedTools[0].usedTools,['saved 1','','saved 3','']);
+const toolOnlyChange=buildCanonicalCdcRecords({model:lower,themeIndex:1,stage:'support',ratings:'10_1____',date:'2083-08-12',
+ rowDates:'2083-08-122083-08-13',previousRatings:'10_1____',previousDate:'2083-08-12',
+ previousRowDates:'2083-08-122083-08-13',previousUsedTools:['saved 1','','saved 3','','','','',''],
+ usedTools:['changed tool','','saved 3','','','','','']});
+assert.equal(toolOnlyChange.length,1,'Tool-only edits must create a canonical correction');
+assert.equal(toolOnlyChange[0].usedTools[0],'changed tool');
+
 assert.throws(()=>buildCanonicalCdcRecords({model:lower,themeIndex:1,stage:'support',ratings:'11_1____',date:'2083-08-12',
  usedTools:['x'.repeat(201),'','','','','','','']}),/Invalid V46 assessment worksheet values/);
 
