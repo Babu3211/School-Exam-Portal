@@ -106,11 +106,11 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
  if(saved?.format!==ledgerData.format||saved.saveRevision!==ledgerData.saveRevision||saved.savedBy!==uid||
     saved.rosterVersion!==ro.version||!same(saved.draft,ledgerDraft)||!same(saved.components,config.components))
   throw Error('Main Ledger Save read-back mismatch; reload before retrying');
- if(freshRoster.version!==ro.version||!same([...freshRoster.studentIds].sort(),[...ro.studentIds].sort())||
+ if(freshRoster.version!==ro.version||!same([...freshRoster.studentIds].sort(),[...roster.studentIds].sort())||
     freshRoster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Class roster changed after Save; reload and inspect saved revision');
  const verified=verifyStoredCompleteClassDraft({...scope,settings:{...config,settingsId:id},
-  expectedStudentIds:ro.studentIds,stored:toVerifiedDraft(saved.draft)});
- if(verified.rosterCount!==ro.studentIds.length||verified.revision!==ledgerDraft.revision)
+  expectedStudentIds:roster.studentIds,stored:toVerifiedDraft(saved.draft)});
+ if(verified.rosterCount!==roster.studentIds.length||verified.revision!==ledgerDraft.revision)
   throw Error('Main Ledger verification incomplete');
  return Object.freeze({mainLedgerSaved:true,saveRevision:saved.saveRevision,revision:verified.revision,
   rosterCount:verified.rosterCount,publicationAllowed:false,official:false});
