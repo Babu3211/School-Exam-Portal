@@ -83,7 +83,7 @@ export class IemisEntryGrid {
     }
     return saved;
   }
-  allowed(si,sj){  allowed(si,sj){return this.options.canEdit(this.options.students[si],this.options.subjects[sj]);}
+  allowed(si,sj){return this.options.canEdit(this.options.students[si],this.options.subjects[sj]);}
   visible(si,sj){return this.options.canView?this.options.canView(this.options.students[si],this.options.subjects[sj]):this.allowed(si,sj);}
   message(text,bad=false){this.options.message?.(text,bad);}
   render(){
