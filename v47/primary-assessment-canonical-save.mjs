@@ -34,12 +34,10 @@ function observationPayload({schoolId,grade,model,student,actor,record}){
    throw Error('Invalid V46 ordinary observation');
  return {
   schoolId,studentId:student.id,className:grade,section:String(student.section??''),subjectId:model.subjectId,
-  subject:model.subjectName,academicYear:'2083',unit:record.unit,
-  ...(record.unitEn?{unitEn:record.unitEn}:{}),topic:record.topic,
-  ...(record.topicAlt?{topicAlt:record.topicAlt}:{}),date:record.date,level:record.level,
-  ...(record.method?{method:record.method}:{}),evidence:record.evidence??'',
-  ...(record.feedback?{feedback:record.feedback}:{}),...(record.stage?{stage:record.stage}:{}),
-  createdBy:actor.uid
+  subject:model.subjectName,academicYear:'2083',unit:record.unit,unitEn:record.unitEn??'',
+  topic:record.topic,topicAlt:record.topicAlt??'',date:record.date,level:record.level,
+  method:record.method??'',evidence:record.evidence??'',feedback:record.feedback??'',
+  ...(record.stage?{stage:record.stage}:{}),createdBy:actor.uid
  };
 }
 function indicatorPayload({schoolId,grade,model,student,actor,record}){
