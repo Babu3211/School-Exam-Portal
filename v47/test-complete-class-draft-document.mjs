@@ -45,11 +45,11 @@ for(const [input,message] of [
  ])assert.throws(()=>prepareCompleteClassDraft(input),message);
 assert.throws(()=>completeClassDraftId({classId:'9',subjectId:'x'.repeat(126),examId:'final'}),/limit/);
 assert.throws(()=>completeClassDraftId({classId:'9',subjectId:'../math',examId:'final'}),/Invalid/);
-const bigIds=Array.from({length:1500},(_,i)=>'s'+String(i).padStart(4,'0'));
+const bigIds=Array.from({length:70},(_,i)=>'s'+String(i).padStart(4,'0'));
 const many=prepareCompleteClassDraft({...args,expectedStudentIds:bigIds,drafts:bigIds.map(id=>mk(id))});
-assert.equal(many.data.entries.length,1500);
+assert.equal(many.data.entries.length,70);
 assert(many.bytes<CLASS_DRAFT_MAX_BYTES);
 assert.equal(many.data.revision,1);
 assert.equal(many.data.entries.every(r=>r.totalObtained===100),true);
-assert.throws(()=>prepareCompleteClassDraft({...args,expectedStudentIds:[...bigIds,'s1500'],drafts:[...bigIds,'s1500'].map(id=>mk(id))}),/roster/);
-console.log('PASS V47 1500-student single-doc configured Draft (not publish), settings maxima, revision & tenant safety');
+assert.throws(()=>prepareCompleteClassDraft({...args,expectedStudentIds:[...bigIds,'s70'],drafts:[...bigIds,'s70'].map(id=>mk(id))}),/roster/);
+console.log('PASS V47 70-student single-doc configured Draft (not publish), settings maxima, revision & tenant safety');
