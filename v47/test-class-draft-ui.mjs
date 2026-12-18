@@ -14,7 +14,11 @@ assert.match(source,/import \{saveAdminMarksToMainLedger\} from '\.\/admin-direc
 assert.doesNotMatch(source,/import \{saveVerifiedCompleteClassDraft\}/,'Mark Entry Save must not call the private Draft writer');
 assert.match(source,/enforceSchoolIdle\(/);
 assert.match(source,/classDraftRevision=priorDraft\?\(restoredDraft\?\.revision\?\?0\):0/);
-assert.match(source,/verifyStoredCompleteClassDraft\(/,'Existing Draft/Main Ledger data remains safely readable for migration');
+assert.match(source,/verifyReviewedClassSnapshot\(/,'Mark Entry restores verified Main Ledger data');
+const loadStart=source.indexOf("$('loadClassMarks').onclick=async()=>{");
+const loadEnd=source.indexOf("$('prefillAdminLegacy').onclick=async()=>{",loadStart);
+assert(loadStart>=0&&loadEnd>loadStart);
+assert.doesNotMatch(source.slice(loadStart,loadEnd),/class_mark_drafts/,'Mark Entry loader must not read private class Drafts');
 assert.match(source,/restoredById\.get\(student\.id\)/);
 assert.match(source,/const \[draftSnap,ledgerSnap\]=await Promise\.all\(/);
 assert.match(source,/actor\?\.role!=='school_admin'/);
