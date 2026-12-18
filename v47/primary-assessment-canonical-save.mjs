@@ -13,14 +13,14 @@ const stable=async value=>{
 };
 
 function scope(args){
- const {actor,model,student,assertCurrent}=args;
+ const {actor,model,student,auth,assertCurrent}=args;
  const schoolId=validateSchoolId(model?.schoolId);
- if(actor?.schoolId!==schoolId||actor.active!==true||!['teacher','school_admin'].includes(actor.role)||
+ if(actor?.schoolId!==schoolId||actor.active!==true||!['teacher','school_admin'].includes(actor.role)||auth?.currentUser?.uid!==actor.uid||
     !idPattern.test(actor.uid??'')||!['1','2','3','4','5'].includes(String(model.grade))||
     !idPattern.test(model.subjectId??'')||!idPattern.test(student?.id??'')||
     student.schoolId!==schoolId||String(student.class)!==String(model.grade)||student.active===false||
     typeof assertCurrent!=='function'||!text(model.subjectName,160))throw Error('Verified CDC assessment scope required');
- const check=()=>{assertCurrent();if(actor.schoolId!==schoolId||actor.active!==true||!['teacher','school_admin'].includes(actor.role))throw Error('CDC assessment session changed')};
+ const check=()=>{assertCurrent();if(auth?.currentUser?.uid!==actor.uid||actor.schoolId!==schoolId||actor.active!==true||!['teacher','school_admin'].includes(actor.role))throw Error('CDC assessment session changed')};
  check();
  return {schoolId,grade:String(model.grade),check};
 }
