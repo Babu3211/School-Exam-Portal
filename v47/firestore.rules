@@ -397,8 +397,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && displayRename(cls,resource.data,request.resource.data,request.resource.data.lastRenamed)));
         allow list,create,delete: if false;
       }
-      match /students/{id} {
-        function validStudent() {
+      match /students/{id} {        function validStudent() {
           let d=request.resource.data;
           return id.matches('^[A-Za-z0-9_-]{1,128}$')
             && d.keys().hasOnly(['name','class','rollNo','schoolId','studentIemisId','admissionNo','studentNameNepali','gender','fatherName','motherName','section','permanentAddress','temporaryAddress','dob','dobAD','motherTongue','disabilityType','guardianName','phone','symbolNo','birthRegistrationNo','nebRegNo','sourceYear','iemisCode','school','sourceClass','sourceSerialNo','age','isTransferred','optionalSubject1','optionalSubject2','active'])
@@ -497,7 +496,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         let subjectPath = /databases/$(database)/documents/schools/$(sid)/subjects/$(mark.subjectId);
         let assignment = get(assignmentPath).data;
         let student = get(studentPath).data;
-        let subjectAssignment = get(subjectAssignmentPath).data;        let subject = get(subjectPath).data;
+        let subjectAssignment = get(subjectAssignmentPath).data;
+        let subject = get(subjectPath).data;
         return memberRole(sid, 'teacher')
           && validRawMark(sid, id)
           && assignment.get('active', false) == true
@@ -796,8 +796,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && request.resource.data.present is bool
           && id == request.resource.data.date + '_' + request.resource.data.studentId
           && exists(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + request.resource.data.class + ':attendance'))
-          && get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + request.resource.data.class + ':attendance')).data.get('active', false) == true
-          && get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + request.resource.data.class + ':attendance')).data.get('schoolId', '') == sid
+          && get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + request.resource.data.class + ':attendance')).data.get('active', false) == true          && get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + request.resource.data.class + ':attendance')).data.get('schoolId', '') == sid
           && get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + request.resource.data.class + ':attendance')).data.get('uid', '') == request.auth.uid
           && get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + request.resource.data.class + ':attendance')).data.get('classId', '') == request.resource.data.class
           && get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + request.resource.data.class + ':attendance')).data.get('subjectId', '') == 'attendance'
@@ -996,7 +995,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow update: if worksheetScope() && validWorksheet()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ratings','date','rowDates','remarks','revision','updatedAt'])
           && (!('rowDates' in resource.data) || 'rowDates' in request.resource.data)
-          && (!('remarks' in resource.data) || 'remarks' in request.resource.data)          && request.resource.data.ratings.size() == resource.data.ratings.size()
+          && (!('remarks' in resource.data) || 'remarks' in request.resource.data)
+          && request.resource.data.ratings.size() == resource.data.ratings.size()
           && request.resource.data.revision == resource.data.revision + 1;
         allow list, delete: if false;
       }
@@ -1199,8 +1199,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow read, write: if false;
       }
       match /official_marks_audit/{id} {
-        allow read, write: if false;
-      }
+        allow read, write: if false;      }
       // Trusted-server-only publication staging: no client (including Super
       // Admin) can read, list, alter, or publish partial staged marks. The
       // Firebase Admin SDK may write via its separately protected credentials.
@@ -1366,8 +1365,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow read, write: if false;
       }
       match /official_marks_audit/{id} {
-        allow read, write: if false;
-      }
+        allow read, write: if false;      }
       // Trusted-server-only publication staging: no client (including Super
       // Admin) can read, list, alter, or publish partial staged marks. The
       // Firebase Admin SDK may write via its separately protected credentials.
@@ -1533,8 +1531,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow read, write: if false;
       }
       match /official_marks_audit/{id} {
-        allow read, write: if false;
-      }
+        allow read, write: if false;      }
       // Trusted-server-only publication staging: no client (including Super
       // Admin) can read, list, alter, or publish partial staged marks. The
       // Firebase Admin SDK may write via its separately protected credentials.
@@ -1705,8 +1702,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow read, write: if false;
       }
       match /official_marks_audit/{id} {
-        allow read, write: if false;
-      }
+        allow read, write: if false;      }
       // Trusted-server-only publication staging: no client (including Super
       // Admin) can read, list, alter, or publish partial staged marks. The
       // Firebase Admin SDK may write via its separately protected credentials.
@@ -1880,8 +1876,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow read, write: if false;
       }
       match /official_marks_audit/{id} {
-        allow read, write: if false;
-      }
+        allow read, write: if false;      }
       // Trusted-server-only publication staging: no client (including Super
       // Admin) can read, list, alter, or publish partial staged marks. The
       // Firebase Admin SDK may write via its separately protected credentials.
@@ -2082,8 +2077,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow read, write: if false;
       }
       match /official_marks_audit/{id} {
-        allow read, write: if false;
-      }
+        allow read, write: if false;      }
       // Trusted-server-only publication staging: no client (including Super
       // Admin) can read, list, alter, or publish partial staged marks. The
       // Firebase Admin SDK may write via its separately protected credentials.
@@ -2261,8 +2255,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow read, write: if false;
       }
       match /official_marks_audit/{id} {
-        allow read, write: if false;
-      }
+        allow read, write: if false;      }
       // Trusted-server-only publication staging: no client (including Super
       // Admin) can read, list, alter, or publish partial staged marks. The
       // Firebase Admin SDK may write via its separately protected credentials.
