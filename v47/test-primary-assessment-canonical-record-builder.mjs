@@ -32,6 +32,16 @@ assert.deepEqual(binary[0].indicators,[true,false,false,true]);
 assert.equal(binary[0].stage,'support');
 assert.throws(()=>buildCanonicalCdcRecords({model:lower,themeIndex:1,stage:'support',ratings:'10_1____',date:'2083-08-12',previousRatings:'1101____',previousDate:'2083-08-12'}),/cannot be erased/);
 assert.deepEqual(binary[0].usedTools,['1','2','3','4']);
+const editedTools=buildCanonicalCdcRecords({model:lower,themeIndex:1,stage:'support',ratings:'11_1____',date:'2083-08-12',
+ rowDates:'2083-08-122083-08-13',usedTools:['custom 1','','custom 3','']});
+assert.deepEqual(editedTools[0].usedTools,['custom 1','','custom 3','']);
+const retainedTools=buildCanonicalCdcRecords({model:lower,themeIndex:1,stage:'support',ratings:'11_1____',date:'2083-08-12',
+ rowDates:'2083-08-122083-08-13',previousRatings:'10_1____',previousDate:'2083-08-12',
+ previousRowDates:'2083-08-122083-08-13',previousUsedTools:['saved 1','','saved 3','']});
+assert.deepEqual(retainedTools[0].usedTools,['saved 1','','saved 3','']);
+assert.throws(()=>buildCanonicalCdcRecords({model:lower,themeIndex:1,stage:'support',ratings:'11_1____',date:'2083-08-12',
+ usedTools:['x'.repeat(201),'','','']}),/Invalid V46 assessment worksheet values/);
+
 assert.throws(()=>buildCanonicalCdcRecords({model:lower,themeIndex:1,stage:undefined,ratings:'10_1____',date:'2083-08-12'}),/Serofero stage required/);
 assert.throws(()=>buildCanonicalCdcRecords({model:base,themeIndex:0,ratings:'__',date:'2083-08-10'}),/Invalid V46 assessment worksheet values/);
 console.log('PASS canonical CDC record builder: V46 ordinary fields, row dates, remarks, four-indicator mapping and outcome IDs');
