@@ -26,7 +26,7 @@ const tampered=JSON.parse(JSON.stringify(stagedBatches));
 tampered[0].entries[0].values.written=71;
 assert.throws(()=>verifyPublicationTransition({...base,stagedBatches:tampered}),/altered/);
 const duplicate=JSON.parse(JSON.stringify(stagedBatches));
-duplicate[1].entries[0].studentId=duplicate[0].entries[0].studentId;
+duplicate[0].entries[1].studentId=duplicate[0].entries[0].studentId;
 assert.throws(()=>verifyPublicationTransition({...base,stagedBatches:duplicate}),/duplicated or altered/);
 assert.throws(()=>verifyPublicationTransition({...base,authoritativeInput:{...input,schoolId:'67890'}}),/Verified school admin/);
 assert.throws(()=>verifyPublicationTransition({...base,authoritativeInput:{...input,rosterRevision:'r2'}}),/stale or altered/);
@@ -34,7 +34,7 @@ const old={...scope,publicationId:'pub_00000000',digest:'a'.repeat(64),rosterCou
 assert.throws(()=>verifyPublicationTransition({...base,currentPointer:old}),/Concurrent publication/);
 assert.equal(verifyPublicationTransition({...base,currentPointer:old,expectedPreviousId:old.publicationId}).previousPublicationId,old.publicationId);
 
-// Boundary coverage: one-student and 500-student classes use the same
+// Boundary coverage: one-student and 35-student classes use the same
 // complete review, staged verification and compare-and-swap preflight.
 for(const size of [1,35]){
  const ids=expectedStudentIds.slice(0,size);
