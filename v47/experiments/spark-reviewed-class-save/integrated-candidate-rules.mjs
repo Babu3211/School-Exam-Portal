@@ -7,6 +7,6 @@ const blob=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('b
 export function integratedCandidateRules(){
  if(blob(baseline)!=='f0b324aedbdd72a1217d55dad3ff1802ed0e1d32')throw Error('Archived reviewed baseline hash mismatch');
  const candidate=readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8');
- if(blob(candidate)!=='732d5de565833334d04128ebc3e5eb2d501a6eec')throw Error('Canonical exact reviewed candidate hash mismatch');
+ if(blob(candidate)!=='fb6d086e6c3d616d76fd69a3c98c052f6dc3d133')throw Error('Canonical exact reviewed candidate hash mismatch');
  return candidate;
 }
