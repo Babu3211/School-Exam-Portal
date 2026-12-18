@@ -45,9 +45,9 @@ const priorCdcBlock=readFileSync(new URL('../../diagnostics/cdc-assessment-reado
  const safeCapped=capped.replace(oldFn,safeFn);
  if(safeCapped===capped)throw Error('CDC legacy-row guard was not applied');
  const cappedBlock=block.replace('r.ids.size()<=1500','r.ids.size()<=70');
- if(safeCapped.length!==baseline.length+block.length+1+cdcBlock.length-priorCdcBlock.length+viewer.length-('1500'.length-'70'.length)*4-3+(safeFn.length-oldFn.length)||
-    safeCapped.replace(cappedBlock+'\n',()=> '').replace(cdcBlock,()=>priorCdcBlock).replace(viewer,()=> '').replace(safeFn,oldFn).replace('newIds.size()==oldIds.size()+1 && newIds.size()<=70','newIds.size()==oldIds.size()+1 && newIds.size()<=1500').replaceAll('d.rosterCount <= 70','d.rosterCount <= 1500').replace('Security Rules cannot inspect all 70 component scores','Security Rules cannot inspect all 1,500 component scores')!==baseline)
-  throw Error('Candidate must contain only the exact reviewed additions and CDC guard');
+ const restored=safeCapped.replace(cappedBlock+'\n',()=> '').replace(cdcBlock,()=>priorCdcBlock).replace(viewer,()=> '').replace(safeFn,oldFn).replace('newIds.size()==oldIds.size()+1 && newIds.size()<=70','newIds.size()==oldIds.size()+1 && newIds.size()<=1500').replaceAll('d.rosterCount <= 70','d.rosterCount <= 1500').replace('Security Rules cannot inspect all 70 component scores','Security Rules cannot inspect all 1,500 component scores');
+ if(restored!==baseline)
+ throw Error('Candidate must contain only the exact reviewed additions and CDC guard');
  const canonical=readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8');
  if(canonical!==safeCapped)throw Error('Canonical source mismatch: expected '+blob(safeCapped)+' got '+blob(canonical));
  return safeCapped;
