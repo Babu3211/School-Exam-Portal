@@ -27,7 +27,7 @@ import {bootstrapNamedRostersInEmulator,previewLegacyRosterPlan,activateReviewed
 // Match the two-step confirmation wording exactly before acknowledging each dialog.
 // Handle each native dialog through one listener so rapid confirm/alert
 // transitions cannot leave overlapping one-shot handlers on the same page.
-function approveSaveReview(page,onFirst,final=true,onSuccess){
+function approveSaveReview(page,onFirst,final=true,onSuccess,expectSuccessAlert=true){
  return new Promise((resolve,reject)=>{
   let phase=0,settled=false;
   const finish=(error,value)=>{
@@ -43,7 +43,9 @@ function approveSaveReview(page,onFirst,final=true,onSuccess){
     if(phase===1){
      phase=2;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Final confirmation \(2\/2\)/);
      if(!final){await dialog.dismiss();finish(null,undefined);return;}
-     await dialog.accept();return;
+     await dialog.accept();
+     if(!expectSuccessAlert)finish(null,undefined);
+     return;
     }
     if(phase===2){
      phase=3;assert.equal(dialog.type(),'alert');const message=dialog.message();await dialog.accept();onSuccess?.(message);finish(null,message);return;
@@ -4376,9 +4378,10 @@ try{
     await row.getByRole('button',{name:'Edit',exact:true}).click();
     await pupil.update({rollNo:'9'}); // concurrent synthetic profile change
     await page.locator('#editRoll').fill('10');
-    approveSaveReview(page);
+    const failedEditConfirmation=approveSaveReview(page,undefined,true,undefined,false);
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('message').textContent.includes('सच्याउन सकिएन'));
+    await failedEditConfirmation;
     assert.equal((await pupil.get()).data().rollNo,'9');
     assert.equal((await manifest.get()).data().version,2);
     await page.locator('#cancelStudentEdit').click();
