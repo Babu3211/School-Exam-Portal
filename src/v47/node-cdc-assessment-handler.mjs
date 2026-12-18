@@ -12,7 +12,7 @@ const ID=/^[A-Za-z0-9_-]{1,128}$/;
 const CLASS=/^(ECD|LKG|UKG|[1-9]|1[0-2])$/;
 const DATE=/^2083-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[0-2])$/;
 const text=(v,max)=>typeof v==="string"&&v.length<=max;
-const classOf=value=>String(value??"").trim().replace(/[०-९]/g,d=>String("०१२३४५६७८९".indexOf(d))).replace(/^(?:class|कक्षा)\\s*/i,"");
+const classOf=value=>String(value??"").trim().replace(/[०-९]/g,d=>String("०१२३४५६७८९".indexOf(d))).replace(/^(?:class|कक्षा)\s*/i,"");
 export function validateV46CdcRecord(body,uid,student,subject){
  if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["schoolId","requestId","record"].includes(k)))throw Error("Invalid request");
  assertSchoolId(body.schoolId);
