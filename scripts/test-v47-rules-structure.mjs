@@ -23,7 +23,8 @@ const viewer="\n        // Candidate read-only viewer roster, only in an explici
 assert.equal(canonical.split(viewer).length,2);
 const priorCdcBlock=readFileSync(new URL('../v47/diagnostics/cdc-assessment-readonly.rules.fragment',import.meta.url),'utf8');
 const currentCdcBlock=readFileSync(new URL('../v47/cdc-assessment.rules.fragment',import.meta.url),'utf8');
-assert.equal(canonical.replace(saved,'').replace(viewer,'').replace(currentCdcBlock,priorCdcBlock),rules,'No other academic permissions may change');
+const cappedBase=rules.replace('newIds.size()==oldIds.size()+1 && newIds.size()<=1500','newIds.size()==oldIds.size()+1 && newIds.size()<=70').replaceAll('d.rosterCount <= 1500','d.rosterCount <= 70');
+assert.equal(canonical.replace(saved,'').replace(viewer,'').replace(currentCdcBlock,priorCdcBlock),cappedBase,'Only the reviewed Save, Viewer get, CDC block and 70-student cap may change');
 console.log('PASS exact activated Save Rules, opt-in Viewer get and preserved prior academic rules');
 assert.match(rules,/^rules_version = '2';/);
 assert.equal(rules.split("rules_version = '2';").length-1,1);
