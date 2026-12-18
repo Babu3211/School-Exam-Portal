@@ -23,7 +23,7 @@ export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,ro
   let offset=1;
   for(let i=0;i<themeIndex;i++)offset+=Number(model.themes[i]?.scoreBlocks??0);
   for(let i=0;i<slots.length;i++){
-   const values=ratings.slice(i*4,i*4+4);
+   const values=ratings.slice(i*4,i*4+4),prior=previousRatings?.slice(i*4,i*4+4);\n   if(prior&&[...prior].some((v,j)=>v!=='_'&&values[j]==='_'))throw Error('Canonical CDC indicators cannot be erased; enter a corrected assessment instead');
    if(!/[01]/.test(values))continue;
    const selectedDate=dateAt(rowDates,i,date),oldDate=dateAt(previousRowDates,i,previousDate||'');
    if(previousRatings?.slice(i*4,i*4+4)===values&&oldDate===selectedDate)continue;
@@ -35,7 +35,7 @@ export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,ro
   }
  }else{
   for(let i=0;i<slots.length;i++){
-   const level=ratings[i];if(level==='_')continue;
+   const level=ratings[i];if(previousRatings?.[i]&&previousRatings[i]!=='_'&&level==='_')throw Error('Canonical CDC observations cannot be erased; enter a corrected assessment instead');if(level==='_')continue;
    const selectedDate=dateAt(rowDates,i,date),oldDate=dateAt(previousRowDates,i,previousDate||'');
    const oldNote=previousRemarks?.[i]?.trim()??'',note=remarks?.[i]?.trim()??oldNote;
    if(previousRatings?.[i]===level&&oldDate===selectedDate&&oldNote===note)continue;
