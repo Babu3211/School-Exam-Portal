@@ -46,7 +46,7 @@ verifyTermGuards(rules);
 // Mutation checks prove the guard rejects both a missing built-in term and an
 // accidental broadening/narrowing of one dependent draft path.
 assert.throws(
-  ()=>verifyTermGuards(rules.replace("data.term in ['weekly','monthly','1st','2nd','3rd','final']","data.term in ['1st','2nd','final']")),
+  ()=>verifyTermGuards(rules.replace("d.examId in ['weekly','monthly','1st','2nd','3rd','final']","d.examId in ['1st','2nd','final']")),
   /Only the frozen reviewed-save path/
 );
 assert.throws(
