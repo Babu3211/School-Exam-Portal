@@ -158,7 +158,7 @@ function clearLegacyClass(){legacyClassPreview=null;$('legacyClassRows').replace
 function selectedLegacyRows(){return [...$('legacyClassRows').querySelectorAll('input:checked')].map(node=>legacyClassPreview?.find(r=>r.subjectId===node.value&&r.status==='Ready')).filter(Boolean)}
 function clearLegacySettingsEditor(){$('savedSettingsSummary').textContent='';if(legacySettingsLoaded||primaryShortcutLoaded)$('newSettingsComponents').value='';legacySettingsLoaded=false;primaryShortcutLoaded=false;$('legacySettingsStatus').textContent='';$('legacyTermCoverage').textContent='';}
 function clearSubjectSettingsEditor(){$('primaryAchievementCount').value='';clearLegacySettingsEditor();$('newSettingsComponents').value='';clearLegacyClass();$('laterTermSettingsNotice').textContent='';$('settingsCreateResult').textContent='';}
-let classMarkRoster=[],classMarkContext=null,classMarkSettings=null,rosterRequest=0,optionRequest=0,reviewPackage=null,classDraftRevision=null;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');
+let classMarkRoster=[],classMarkContext=null,classMarkSettings=null,rosterRequest=0,optionRequest=0,reviewPackage=null,classDraftRevision=null;setRevisionAction($('saveClassDraft'),classDraftRevision,'Main Marks Ledger');
 let savedFormSnapshot=null;
 const hasLocalMarkEdits=()=>!!classMarkContext&&savedFormSnapshot!==null&&marksInputSnapshot($('classMarkRows'))!==savedFormSnapshot;
 const canDiscardLocalMarks=()=>!busy&&(!hasLocalMarkEdits()||window.confirm('असुरक्षित अङ्क हटाएर छनोट परिवर्तन वा Reload गर्ने?'));
@@ -481,7 +481,7 @@ $('loadClassMarks').onclick=async()=>{
   const loadedContext=subjectDraftLoadedContext(roster,settings);
   const internalSaveEnabled=schoolSnapshot.exists()&&canFinalizeAdminSubject({school:schoolSnapshot.data(),actor,classId,examId:term,loadedContext});
   classMarkContext={classId,term,subjectId,loadedContext,internalSaveEnabled,restoredFromMainLedger:!priorDraft&&!!restoredDraft&&!!ledgerSnap?.exists()};
-  if(internalSaveEnabled)setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject (school internal)');
+  if(internalSaveEnabled)setRevisionAction($('saveClassDraft'),classDraftRevision,'Main Marks Ledger');
   const body=$('classMarkRows'),fragment=document.createDocumentFragment();
   for(const student of classMarkRoster){
    const row=document.createElement('tr');row.dataset.studentId=student.id;
@@ -642,7 +642,7 @@ $('inspectClassMarks').onclick=async()=>{
    reviewPackage=buildClassMarksReviewPackage({actor,schoolId,classId,subjectId,examId:term,settings:classMarkSettings,expectedStudentIds,drafts});
    $('downloadClassReview').disabled=false;$('downloadClassReviewExcel').disabled=false;
    $('reviewFile').disabled=false;$('verifyClassReview').disabled=false;
-   $('saveClassDraft').disabled=classDraftRevision===null;
+   $('saveClassDraft').disabled=classDraftRevision===null||!classMarkContext?.internalSaveEnabled;
    $('classDraftStatus').textContent='Complete roster validated. Save the marks. Official publication is unavailable.';
   }
   status(result.complete?'सबै विद्यार्थीका अंक जाँचिए। मुख्य Marks Ledger मा Save गर्न तयार।':'अंक अपूर्ण वा अमान्य छन्। Save गरिएको छैन।');
