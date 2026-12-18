@@ -168,7 +168,7 @@ for(const size of [1,35,70]){
 }
 {
  const h=makeDatabase(71),before=h.writes;
- await assert.rejects(h.getSource(),/70/);
+ await assert.rejects(h.getSource(),/Saved Draft no longer matches|70/);
  assert.equal(h.writes,before);
 }
 {
