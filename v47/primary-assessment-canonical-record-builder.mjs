@@ -6,7 +6,7 @@ import {validAssessmentDate2083} from './assessment-date-2083.mjs';
 const dateAt=(rowDates,index,date)=>rowDates?.slice(index*10,index*10+10)||date;
 const clean=(value,max=500)=>typeof value==='string'&&value.trim().length>0&&value.length<=max&&!Array.from(value).some(ch=>ch.charCodeAt(0)<32||ch.charCodeAt(0)===127);
 
-export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,rowDates,remarks,previousRatings,previousDate,previousRowDates,previousRemarks,usedTools,previousUsedTools}){
+export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,rowDates,remarks,previousRatings,previousDate,previousRowDates,previousRemarks,methods,previousMethods,usedTools,previousUsedTools}){
  const slots=draftThemeSlots(model,themeIndex),theme=model.themes[themeIndex],binary=model.key==='serophero';
  const width=binary?4:1,expected=slots.length*width;
  if(typeof ratings!=='string'||ratings.length!==expected||
@@ -14,7 +14,7 @@ export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,ro
     !validAssessmentDate2083(date)||
     (rowDates!==undefined&&(typeof rowDates!=='string'||rowDates.length!==slots.length*10||
       !Array.from({length:slots.length},(_,i)=>validAssessmentDate2083(dateAt(rowDates,i,date)))))||
-    (remarks!==undefined&&(!Array.isArray(remarks)||remarks.length!==slots.length||remarks.some(v=>typeof v!=='string'||v.length>200)))||
+    (remarks!==undefined&&(!Array.isArray(remarks)||remarks.length!==slots.length||remarks.some(v=>typeof v!=='string'||v.length>200)))||\n    (methods!==undefined&&(!Array.isArray(methods)||methods.length!==slots.length||methods.some(v=>typeof v!=='string'||v.length>180)))||\n    (previousMethods!==undefined&&(!Array.isArray(previousMethods)||previousMethods.length!==slots.length||previousMethods.some(v=>typeof v!=='string'||v.length>180)))||
     (usedTools!==undefined&&(!binary||!Array.isArray(usedTools)||usedTools.length!==expected||usedTools.some(v=>typeof v!=='string'||v.length>200)))||
     (previousUsedTools!==undefined&&(!binary||!Array.isArray(previousUsedTools)||previousUsedTools.length!==expected||previousUsedTools.some(v=>typeof v!=='string'||v.length>200))))
   throw Error('Invalid V46 assessment worksheet values');
@@ -44,12 +44,13 @@ export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,ro
    const level=ratings[i];if(previousRatings?.[i]&&previousRatings[i]!=='_'&&level==='_')throw Error('Canonical CDC observations cannot be erased; enter a corrected assessment instead');if(level==='_')continue;
    const selectedDate=dateAt(rowDates,i,date),oldDate=dateAt(previousRowDates,i,previousDate||'');
    const oldNote=previousRemarks?.[i]?.trim()??'',note=remarks?.[i]?.trim()??oldNote;
-   if(previousRatings?.[i]===level&&oldDate===selectedDate&&oldNote===note)continue;
+   const oldMethod=previousMethods?.[i]?.trim()??'',method=methods?.[i]?.trim()??oldMethod;
+   if(previousRatings?.[i]===level&&oldDate===selectedDate&&oldNote===note&&oldMethod===method)continue;
    const source=slots[i].sourceText;
    if(!clean(source?.title)||!clean(theme.theme,160))throw Error('V46 learning outcome title unavailable');
    records.push({kind:'observation',unit:theme.theme,unitEn:theme.en||undefined,
     topic:source.title,topicAlt:source.titleEn||source.alt||undefined,
-    date:selectedDate,level:Number(level),method:'',evidence:'',feedback:note,
+    date:selectedDate,level:Number(level),method,evidence:'',feedback:note,
     ...(stage===undefined?{}:{stage})});
   }
  }
