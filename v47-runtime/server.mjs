@@ -19,7 +19,7 @@ const deleteReviewEnabled=process.env.V47_DELETE_REVIEW_ENABLED==='true';
 const deleteBackupKey=process.env.V47_DELETE_BACKUP_KEY;
 const deleteExecutionEnabled=deleteReviewEnabled&&process.env.V47_DELETE_EXECUTION_ENABLED==='true'&&process.env.V47_DELETE_RULES_FREEZE_VERIFIED==='true'&&typeof deleteBackupKey==='string'&&/^[a-f0-9]{64}$/i.test(deleteBackupKey);
 const departedWorkEnabled=process.env.V47_DEPARTED_WORK_READ_ENABLED==='true';
-const server=createV47ApiServer({auth:getAuth(app),firestore:getFirestore(app),staticHandler,deleteReviewEnabled,deleteExecutionEnabled,deleteBackupKey,departedWorkEnabled});
+const server=createV47ApiServer({auth:getAuth(app),firestore:getFirestore(app),staticHandler,deleteReviewEnabled,deleteExecutionEnabled,deleteBackupKey,departedWorkEnabled,cdcAssessmentWriteEnabled});
 const host=process.env.HOST ?? "127.0.0.1";
 if(!["127.0.0.1","::1","localhost"].includes(host))throw Error("V47 runtime must bind to loopback; an independently secured HTTPS reverse proxy is required for remote access");
 server.listen(port,host,()=>{
