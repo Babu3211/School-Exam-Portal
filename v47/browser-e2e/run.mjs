@@ -22,20 +22,29 @@ import {v46ScienceThemeRows} from '../primary-assessment-v46-science-text.mjs';
 import {V46_STAFF_EXCEL_HEADERS} from '../v46-staff-excel-schema.mjs';
 import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
 import {bootstrapNamedRostersInEmulator,previewLegacyRosterPlan,activateReviewedLegacyRosterInEmulator} from '../named-roster-bootstrap.mjs';
-// Native dialogs must be acknowledged twice for an intentional save. Existing
-// cancellation tests still dismiss the first prompt; the grid test also cancels step 2.
+// Serialize all dialogs for one save. The success alert is emitted after the
+// second confirmation; a persistent listener avoids a once-listener race.
 function approveSaveReview(page,onFirst,final=true,onSuccess){
- page.once('dialog',async first=>{
-  assert.equal(first.type(),'confirm');assert.match(first.message(),/^Review details \(1\/2\)/);onFirst?.(first);
-  page.once('dialog',async second=>{
-   assert.equal(second.type(),'confirm');assert.match(second.message(),/^Final confirmation \(2\/2\)/);
-   if(final&&onSuccess)page.once('dialog',async success=>{assert.equal(success.type(),'alert');const message=success.message();await success.accept();onSuccess(message)});
-   if(final)await second.accept();else await second.dismiss();
-  });
-  await first.accept();
- });
+ let phase=0;
+ const handler=async dialog=>{
+  if(phase===0){
+   assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Review details \\(1\\/2\\)/);
+   phase=1;onFirst?.(dialog);await dialog.accept();return;
+  }
+  if(phase===1){
+   assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Final confirmation \\(2\\/2\\)/);
+   phase=final?2:3;
+   if(final)await dialog.accept();else await dialog.dismiss();
+   return;
+  }
+  if(phase===2){
+   assert.equal(dialog.type(),'alert');
+   const message=dialog.message();phase=3;await dialog.accept();onSuccess?.(message);page.off('dialog',handler);return;
+  }
+  throw new Error('Unexpected native dialog after save flow: '+dialog.type()+' '+dialog.message());
+ };
+ page.on('dialog',handler);
 }
-
 
 const projectId='demo-smss-v47-browser';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')
