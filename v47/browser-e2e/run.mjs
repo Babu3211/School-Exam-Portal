@@ -27,14 +27,23 @@ import {bootstrapNamedRostersInEmulator,previewLegacyRosterPlan,activateReviewed
 // Native dialogs must be acknowledged twice for an intentional save. Existing
 // cancellation tests still dismiss the first prompt; the grid test also cancels step 2.
 function approveSaveReview(page,onFirst,final=true,onSuccess){
- page.once('dialog',async first=>{
-  assert.equal(first.type(),'confirm');assert.match(first.message(),/^Review details \(1\/2\)/);onFirst?.(first);
-  page.once('dialog',async second=>{
-   assert.equal(second.type(),'confirm');assert.match(second.message(),/^Final confirmation \(2\/2\)/);
-   if(final&&onSuccess)page.once('dialog',async success=>{assert.equal(success.type(),'alert');const message=success.message();await success.accept();onSuccess(message)});
-   if(final)await second.accept();else await second.dismiss();
+ return new Promise((resolve,reject)=>{
+  page.once('dialog',async first=>{
+   try{
+    assert.equal(first.type(),'confirm');assert.match(first.message(),/^Review details \(1\/2\)/);onFirst?.(first);
+    page.once('dialog',async second=>{
+     try{
+      assert.equal(second.type(),'confirm');assert.match(second.message(),/^Final confirmation \(2\/2\)/);
+      if(final&&onSuccess)page.once('dialog',async success=>{
+       try{assert.equal(success.type(),'alert');const message=success.message();await success.accept();onSuccess(message);resolve(message)}
+       catch(error){reject(error)}
+      });
+      if(final)await second.accept();else{await second.dismiss();resolve(undefined)}
+     }catch(error){reject(error)}
+    });
+    await first.accept();
+   }catch(error){reject(error)}
   });
-  await first.accept();
  });
 }
 
@@ -4091,7 +4100,7 @@ try{
    await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
    await grid.locator('input[data-grid-key="count"]').first().fill('5');
    await grid.locator('input[data-grid-key="obtained"]').first().fill('12');
-   approveSaveReview(page,undefined,false);await page.locator('#v46GridSave').click();
+   const cancelledGridReview=approveSaveReview(page,undefined,false);await page.locator('#v46GridSave').click();await cancelledGridReview;
    assert.equal((await draft.get()).exists,false);assert.equal((await saved.get()).exists,false);
    const first=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
    await page.locator('#v46GridSave').click();
