@@ -21,7 +21,7 @@ const record=(revision,roster=ids)=>({
 try{
  await env.withSecurityRulesDisabled(async c=>{
   const db=c.firestore();
-  await fs.setDoc(path(db),{id:sid,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,academicWriteFrozen:false});
+  await fs.setDoc(path(db),{id:sid,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,sparkAdminDirectMainLedgerSaveEnabled:true,academicWriteFrozen:false});
   for(const [uid,role] of [['admin','school_admin'],['teacher','teacher'],['viewer','viewer']])
    await fs.setDoc(path(db,'members',uid),{uid,schoolId:sid,role,active:true});
   await fs.setDoc(path(db,'class_roster_manifests',cls),{schoolId:sid,classId:cls,version:1,ids});
