@@ -69,5 +69,18 @@ try{
   const reviews=await fs.getDocs(fs.collection(db,'schools',sid,'class_mark_draft_reviews'));
   assert.equal(reviews.size,0);
  });
- console.log('PASS Admin direct Main Ledger candidate Rules: full-roster create/update; teacher/viewer denied; incomplete roster, frozen school, 71 students and raw marks denied; no Draft/Review docs');
+ // Minimum-size complete-class Save is also accepted by the exact canonical Rules.
+ const oneClass='8',oneSubject='science',oneTerm='2nd',oneId='8_science_2nd',oneStudent='solo';
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore();
+  await fs.setDoc(path(db,'class_roster_manifests',oneClass),{schoolId:sid,classId:oneClass,version:1,ids:[oneStudent]});
+  await fs.setDoc(path(db,'subjects',oneSubject),{schoolId:sid,class:oneClass,active:true,name:'Science'});
+  await fs.setDoc(path(db,'mark_settings',oneId),{id:oneId,schoolId:sid,classId:oneClass,subjectId:oneSubject,examId:oneTerm,active:true,components});
+ });
+ const oneArgs={...saveArgs,classId:oneClass,subjectId:oneSubject,examId:oneTerm,loadedContext:{rosterVersion:1},drafts:[{studentId:oneStudent,values:{theory:35,practical:15}}]};
+ const oneSaved=await saveAdminMarksToMainLedger(oneArgs);
+ assert.equal(oneSaved.mainLedgerSaved,true);assert.equal(oneSaved.rosterCount,1);assert.equal(oneSaved.revision,1);
+ const oneRecord=(await fs.getDoc(path(admin,'spark_reviewed_class_saves',oneId))).data();
+ assert.equal(oneRecord.draft.entries[oneStudent].values.theory,35);
+ console.log('PASS Admin direct Main Ledger candidate Rules: 1- and 70-student complete-class create/update; teacher/viewer denied; incomplete roster, frozen school, 71 students and raw marks denied; no Draft/Review docs');
 }finally{await env.cleanup()}
