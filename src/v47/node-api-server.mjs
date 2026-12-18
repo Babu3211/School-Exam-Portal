@@ -14,12 +14,14 @@ import {createV47NodePublicationStageHandler} from "./node-publication-stage-han
 import {createV47NodePublicationCommitHandler} from "./node-publication-commit-handler.mjs";
 import {createV47NodeAtomicAttendanceHandler} from "./node-atomic-attendance-handler.mjs";
 import {createV47NodeStudentImportHandler} from "./node-student-import-handler.mjs";
-export function createV47ApiServer({auth,firestore,publicationEnabled=false,atomicAttendanceEnabled=false,deleteReviewEnabled=false,deleteExecutionEnabled=false,deleteBackupKey=process.env.V47_DELETE_BACKUP_KEY,departedWorkEnabled=false,studentImportEnabled=false,staticHandler=null}) {
+import {createV47NodeCdcAssessmentHandler} from "./node-cdc-assessment-handler.mjs";
+export function createV47ApiServer({auth,firestore,publicationEnabled=false,atomicAttendanceEnabled=false,deleteReviewEnabled=false,deleteExecutionEnabled=false,deleteBackupKey=process.env.V47_DELETE_BACKUP_KEY,departedWorkEnabled=false,studentImportEnabled=false,cdcAssessmentWriteEnabled=false,staticHandler=null}) {
  const deleteReview=createV47NodeDeleteReviewHandler({auth,firestore,deleteReviewEnabled,deleteExecutionEnabled});
  const deleteExecute=createV47NodeDeleteExecuteHandler({auth,firestore,deleteExecutionEnabled,backupKey:deleteBackupKey});
  const departedWork=createV47NodeDepartedWorkHandler({auth,firestore,departedWorkEnabled});
  const atomicAttendance=createV47NodeAtomicAttendanceHandler({auth,firestore,atomicAttendanceEnabled});
  const studentImport=createV47NodeStudentImportHandler({auth,firestore,studentImportEnabled});
+ const cdcAssessment=createV47NodeCdcAssessmentHandler({auth,firestore,enabled:cdcAssessmentWriteEnabled});
  const read=createV47NodeReadHandler({auth,firestore});
  const write=createV47NodeStudentWriteHandler({auth,firestore});
  const onboard=createV47NodeOnboardingHandler({auth,firestore});
@@ -75,6 +77,8 @@ export function createV47ApiServer({auth,firestore,publicationEnabled=false,atom
    ? stage(request,response)
    : request.url==="/api/v47/teachers/assign"
    ? assignTeacher(request,response)
+   : request.url==="/api/v47/assessment/cdc/save"
+   ? cdcAssessment(request,response)
    : request.url==="/api/v47/students/import"
    ? studentImport(request,response)
    : request.url==="/api/v47/students/write"
