@@ -30,7 +30,7 @@ assert.throws(()=>check(valid,{settings:{...settings,schoolId:'999999999'}}),/Ve
 assert.throws(()=>check(valid,{settings:{...settings,components:[settings.components[0],settings.components[0]]}}),/duplicate/);
 const largeRoster=Array.from({length:70},(_,i)=>'student_'+String(i+1));
 const largeDrafts=largeRoster.map(studentId=>({studentId,values:{project:1,theory:2,practical:3,viva:4}}));
-const large=check(largeDrafts,{expectedStudentIds:largeRoster});
+const large=inspectConfiguredClassMarks({...context,settings,expectedStudentIds:largeRoster,drafts:largeDrafts});
 assert.equal(large.complete,true,'A 70-student roster must be supported for preflight');
 assert.equal(large.ready.length,70);
 assert.throws(()=>check([...largeDrafts,draft('student_71',{project:1,theory:2,practical:3,viva:4})],{expectedStudentIds:[...largeRoster,'student_71']}),/Complete authoritative class roster required/);
