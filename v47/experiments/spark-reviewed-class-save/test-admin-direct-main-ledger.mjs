@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import * as fs from 'firebase/firestore';
 import {saveAdminMarksToMainLedger} from '../../admin-direct-main-ledger-save.mjs';
-const rules=readFileSync(new URL('./admin-main-ledger-candidate.rules',import.meta.url),'utf8');
+const rules=readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8');
 const host=process.env.FIRESTORE_EMULATOR_HOST||'127.0.0.1:8190';
 const [hostname,portText]=host.split(':');
 const env=await initializeTestEnvironment({projectId:'demo-v47-admin-main-ledger',firestore:{rules,host:hostname,port:Number(portText)}});
