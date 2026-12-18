@@ -25,6 +25,8 @@ try{
   await db.doc('schools/300160001/students/s4').set({name:'Second Student',class:'1',schoolId:'300160001'});
   for(let i=0;i<10;i++)await db.doc('schools/300160001/students/batch'+i).set({name:'Batch Student '+i,class:'1',schoolId:'300160001'});
   await db.doc('schools/300160001/subjects/math').set({name:'Mathematics',class:'1',active:true,schoolId:'300160001'});
+  await db.doc('schools/300160001/subjects/science').set({name:'Science',class:'1',active:true,schoolId:'300160001'});
+  await db.doc('schools/300160001/subjects/sero').set({name:'Our Surroundings',class:'1',active:true,schoolId:'300160001'});
   await db.doc('schools/300160001/subjects/inactive').set({name:'Inactive Subject',class:'1',active:false});
   await db.doc('schools/300160001/subjects/wrongclass').set({name:'Other Class Subject',class:'9',active:true});
   await db.doc('schools/300160002/subjects/other_school').set({name:'Other school subject'});
@@ -276,6 +278,53 @@ try{
  await assertSucceeds(admin.doc(teacherSubject).set(mathGrant));
  await assertSucceeds(admin.doc(teacherClass).update({active:true}));
  await assertSucceeds(admin.doc(teacherSubject).update({active:true}));
+ // Canonical CDC evidence: Admin/assigned teacher create; Viewer/unassigned teacher denied; immutable after create.
+ await assertSucceeds(admin.doc('schools/300160001/cdc_observations/admin-observation').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
+  subject:'Mathematics',academicYear:'2083',unit:'Numbers',unitEn:'Numbers',
+  topic:'Count objects',topicAlt:'Count objects',date:'2083-08-10',level:3,
+  method:'',evidence:'',feedback:'Observed',stage:'regular',createdBy:'adminA',
+  createdAt:firestoreApi.serverTimestamp()
+ }));
+ await assertSucceeds(teacher.doc('schools/300160001/cdc_observations/teacher-observation').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
+  subject:'Mathematics',academicYear:'2083',unit:'Numbers',topic:'Write numbers',
+  date:'2083-08-11',level:4,evidence:'',createdBy:'teacherA',
+  createdAt:firestoreApi.serverTimestamp()
+ }));
+ await assertSucceeds(viewer.doc('schools/300160001/cdc_observations/teacher-observation').get());
+ await assertFails(viewer.doc('schools/300160001/cdc_observations/viewer-write').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
+  subject:'Mathematics',academicYear:'2083',unit:'Numbers',topic:'No write',
+  date:'2083-08-11',level:4,evidence:'',createdBy:'viewerA',
+  createdAt:firestoreApi.serverTimestamp()
+ }));
+ await assertFails(teacher.doc('schools/300160001/cdc_observations/unassigned-subject').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'science',
+  subject:'Science',academicYear:'2083',unit:'Numbers',topic:'No assignment',
+  date:'2083-08-11',level:4,evidence:'',createdBy:'teacherA',
+  createdAt:firestoreApi.serverTimestamp()
+ }));
+ await assertFails(teacher.doc('schools/300160001/cdc_observations/teacher-observation').update({level:1}));
+ await assertFails(admin.doc('schools/300160001/cdc_observations/admin-observation').delete());
+ await assertFails(teacher.doc('schools/300160002/cdc_observations/foreign').get());
+ const teacherSero='schools/300160001/teacher_assignments/300160001:teacherA:1:sero';
+ await assertSucceeds(admin.doc(teacherSero).set({schoolId:'300160001',uid:'teacherA',classId:'1',subjectId:'sero',active:true}));
+ await assertSucceeds(teacher.doc('schools/300160001/cdc_serofero_indicators/teacher-indicator').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'sero',
+  subject:'Our Surroundings',academicYear:'2083',unit:'Family',
+  outcomeId:'cdc2076-g1-1',stage:'regular',date:'2083-08-10',
+  indicators:[true,false,true,false],usedTools:['a','b','c','d'],
+  createdBy:'teacherA',createdAt:firestoreApi.serverTimestamp()
+ }));
+ await assertFails(teacher.doc('schools/300160001/cdc_serofero_indicators/invalid-indicator').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'sero',
+  subject:'Our Surroundings',academicYear:'2083',unit:'Family',
+  outcomeId:'cdc2076-g1-2',stage:'regular',date:'2083-08-10',
+  indicators:[true,false,true],createdBy:'teacherA',createdAt:firestoreApi.serverTimestamp()
+ }));
+ await assertFails(teacher.doc('schools/300160001/cdc_serofero_indicators/teacher-indicator').update({indicators:[false,false,false,false]}));
+
  await assertFails(teacher.doc('schools/300160001/attendance/2026-11-23_s1').set({date:'2026-11-23',studentId:'s1',class:'9',schoolId:'300160001',present:true}));
  await assertSucceeds(teacher.doc('schools/300160001/attendance/2026-11-23_s1').set({date:'2026-11-23',studentId:'s1',class:'1',schoolId:'300160001',present:true}));
  await assertSucceeds(teacher.doc('schools/300160001/attendance/2026-11-23_s1').update({present:false}));
