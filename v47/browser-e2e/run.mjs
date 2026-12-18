@@ -1234,7 +1234,10 @@ try{
     // the explicit Settings route. Exercise that supported route instead of
     // manually unhiding a production-hidden duplicate form in the test.
     await page.goto(origin+'/marks-entry.html?schoolId='+sid+'#settingsCreateArea');
-    await page.locator('#connect').click();
+    // Navigation may retain an already-connected Firebase workspace. Only
+    // initiate Connect when it is still available; otherwise wait for the
+    // existing authenticated connection instead of clicking a disabled control.
+    if(!await page.locator('#connect').isDisabled())await page.locator('#connect').click();
     await wait(page,()=>!document.getElementById('login').disabled);
     if(await page.locator('#work').isHidden()){
      await page.locator('#email').fill(email('alpha-admin'));
