@@ -36,9 +36,9 @@ const options=(dbStore=goodStore,overrides={})=>({
 await stageTrustedClassMarks(options(goodStore));
 const count=goodStore.docs.size;
 const checked=await loadTrustedPublicationPreflight(options());
-assert.equal(count,4,'School snapshot plus two staged batch documents and one manifest');
+assert.equal(count,3,'School snapshot plus one staged batch document and one manifest');
 assert.equal(checked.valid,true);
-assert.equal(checked.rosterCount,70);assert.equal(checked.batchCount,2);
+assert.equal(checked.rosterCount,70);assert.equal(checked.batchCount,1);
 assert.equal(checked.digest,approval.digest);
 assert.equal(checked.publicationAllowed,false);assert.equal(checked.writeAuthorized,false);
 assert.equal(goodStore.docs.size,count,'Preflight must not modify Firestore');
@@ -67,7 +67,7 @@ for(const [label,mutator,error] of [
  const bad=mutatedStore(mutator);
  await assert.rejects(loadTrustedPublicationPreflight(options(bad)),error,label);
 }
-const oldPointer={...scope,publicationId:'pub_previous01',digest:'b'.repeat(64),rosterCount:101};
+const oldPointer={...scope,publicationId:'pub_previous01',digest:'b'.repeat(64),rosterCount:70};
 const withPointer=mutatedStore(d=>d.set(pointer,oldPointer));
 await assert.rejects(loadTrustedPublicationPreflight(options(withPointer)),/Concurrent publication/);
 const changed=await loadTrustedPublicationPreflight(options(withPointer,{expectedPreviousId:'pub_previous01'}));
