@@ -28,12 +28,13 @@ const args={
 };
 results.set('schools/300160001/cdc_observations',[{id:'obs1',data:()=>({
  schoolId:'300160001',studentId:'s1',className:'4',section:'A',subjectId:'math',subject:'Mathematics',
- academicYear:'2083',unit:'Geometry',topic:'Measure angles',date:'2083-08-10',level:3,feedback:'Observed'
+ academicYear:'2083',unit:'Geometry',topic:'Measure angles',date:'2083-08-10',level:3,method:'Observation tool',feedback:'Observed'
 })}]);
 const ordinary=await readCanonicalCdcWorksheet(args);
 assert.equal(ordinary.ratings,'3');
 assert.equal(ordinary.date,'2083-08-10');
 assert.equal(ordinary.remarks,'Observed');
+assert.deepEqual(ordinary.methods,['Observation tool']);
 assert.equal(ordinary.hasCanonicalRecords,true);
 assert.equal(api.query({path:'x'}).path,'x');
 await assert.rejects(()=>readCanonicalCdcWorksheet({...args,actor:{...args.actor,role:'viewer'}}),/scope required/);
