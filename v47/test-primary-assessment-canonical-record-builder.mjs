@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {buildCanonicalCdcRecords} from './primary-assessment-canonical-record-builder.mjs';
 
-const base={schoolId:'schoolA',grade:'4',subjectId:'math',subjectName:'Mathematics',key:'mathematics',
+const base={schoolId:'300160001',grade:'4',subjectId:'math',subjectName:'Mathematics',key:'mathematics',
  writeAuthorized:false,officialAssessmentApproved:false,students:[{id:'s1'}],
  themes:[{theme:'Geometry',en:'Geometry',count:2,fullMarks:8,sourceRows:[
   {title:'Measure angles',titleEn:'Measure angles'},
