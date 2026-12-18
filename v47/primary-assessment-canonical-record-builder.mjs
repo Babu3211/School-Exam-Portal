@@ -29,11 +29,12 @@ export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,ro
    if(prior&&[...prior].some((v,j)=>v!=='_'&&values[j]==='_'))throw Error('Canonical CDC indicators cannot be erased; enter a corrected assessment instead');
    if(!/[01]/.test(values))continue;
    const selectedDate=dateAt(rowDates,i,date),oldDate=dateAt(previousRowDates,i,previousDate||'');
-   if(previousRatings?.slice(i*4,i*4+4)===values&&oldDate===selectedDate)continue;
    const source=slots[i].sourceText;
    if(!Array.isArray(source?.indicators)||source.indicators.length!==4)throw Error('V46 Serofero source indicators unavailable');
    const tools=usedTools?.slice(i*4,i*4+4)??previousUsedTools?.slice(i*4,i*4+4)??['','','',''];
    if(!Array.isArray(tools)||tools.length!==4||tools.some(v=>typeof v!=='string'||v.length>200))throw Error('Invalid V46 assessment tools');
+   const priorTools=previousUsedTools?.slice(i*4,i*4+4)??['','','',''];
+   if(previousRatings?.slice(i*4,i*4+4)===values&&oldDate===selectedDate&&priorTools.every((v,j)=>v===tools[j]))continue;
    records.push({kind:'indicator',unit:theme.theme,outcomeId:'cdc2076-g'+model.grade+'-'+(offset+i),
     stage,date:selectedDate,indicators:[...values].map(v=>v==='1'),
     ...(tools.some(Boolean)?{usedTools:[...tools]}:{})});
