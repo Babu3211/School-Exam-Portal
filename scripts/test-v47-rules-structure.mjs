@@ -151,6 +151,30 @@ for(const guard of [
 ])assert.ok(reviewBlock.includes(guard),'Private review guard missing '+guard);
 assert.equal((reviewBlock.match(/allow\s+/g)||[]).length,3,'Unexpected private review permissions');
 assert.doesNotMatch(reviewBlock,/allow\s+(?:read|write)\s*:/);
+ // Canonical CDC records are a separately bounded, append-only allowance.
+ const cdcStart=rules.indexOf('      // Canonical CDC evidence: tenant-scoped, assignment-checked, append-only.');
+ const cdcEnd=rules.indexOf('      // Fail closed: individual mark writes bypass complete-class validation.',cdcStart);
+ assert.ok(cdcStart>=0&&cdcEnd>cdcStart,'Dedicated canonical CDC rule block required');
+ const cdcBlock=rules.slice(cdcStart,cdcEnd);
+ assert.ok(cdcBlock.length<7000,'Unexpected canonical CDC rule expansion');
+ assert.equal(rules.split('match /cdc_observations/{id}').length-1,1);
+ assert.equal(rules.split('match /cdc_serofero_indicators/{id}').length-1,1);
+ for(const guard of [
+  "memberRole(sid, 'teacher') && exists(assignmentPath)",
+  "get(assignmentPath).data.get('active',false) == true",
+  "get(studentPath).data.get('schoolId','') == sid",
+  "get(subjectPath).data.get('active',false) == true",
+  "d.createdBy == request.auth.uid",
+  "d.createdAt == request.time",
+  "d.level is int && d.level >= 1 && d.level <= 4",
+  "d.indicators.size() == 4",
+  "allow create: if validObservation();",
+  "allow create: if validIndicator();",
+  "allow update, delete: if false;"
+ ])assert.ok(cdcBlock.includes(guard),'Canonical CDC guard missing '+guard);
+ assert.equal((cdcBlock.match(/allow\s+/g)||[]).length,6);
+ assert.doesNotMatch(cdcBlock,/allow\s+(?:read|write)\s*:/);
+
 // Bound and inspect the compact-roster addition separately; the original
 // global allowance remains unchanged. Preserve the legacy student validator.
 const rosterStart=rules.indexOf('      // Privileged bootstrap state');
@@ -230,7 +254,7 @@ const reviewedSubjectEditBlock="      match /subjects/{id} {\n        function v
 assert.equal(subjectEditBlock,reviewedSubjectEditBlock,'Unexpected subject permissions');
 assert.equal((subjectEditBlock.match(/allow\s+/g)||[]).length,4);
 assert.ok(subjectEditBlock.length-priorSubjectBlock.length<450);
-const normalizedRules=rules.replace(adminBlock,'').replace(subjectEditBlock,priorSubjectBlock).replace(subjectAttendanceBlock,'').replace(rosterBlock,'').replace(rosterStudentBlock,'        allow create: if canAdmin(sid) && validStudent();\n        allow update: if canAdmin(sid) && validStudent() && immutableSchool(sid)\n          && request.resource.data.class == resource.data.class;\n        allow delete: if false;\n      }\n').replace(missingBlock,'').replace('teacherMayReadMissingDraft() || ','').replace(worksheetBlock,'').replace(reviewBlock,'');
+const normalizedRules=rules.replace(adminBlock,'').replace(subjectEditBlock,priorSubjectBlock).replace(subjectAttendanceBlock,'').replace(rosterBlock,'').replace(rosterStudentBlock,'        allow create: if canAdmin(sid) && validStudent();\n        allow update: if canAdmin(sid) && validStudent() && immutableSchool(sid)\n          && request.resource.data.class == resource.data.class;\n        allow delete: if false;\n      }\n').replace(missingBlock,'').replace('teacherMayReadMissingDraft() || ','').replace(worksheetBlock,'').replace(reviewBlock,'').replace(cdcBlock,'');
 assert.ok(normalizedRules.length-activity.length-viewBlock.length-staff.length<40000,'Unexpected Firestore rules expansion outside bounded additions');
 for(const guard of ["activeMember(sid) && request.auth.uid == uid","d.keys().hasOnly(['schoolId','uid','lastSeen'])","d.schoolId == sid && d.uid == uid && d.lastSeen == request.time","allow list: if canAdmin(sid);","request.time >= resource.data.lastSeen + duration.value(15,'m')","allow delete: if false;"])
  assert.ok(activity.includes(guard),'Activity guard missing: '+guard);
