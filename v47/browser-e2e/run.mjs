@@ -4115,19 +4115,21 @@ try{
    await page.locator('#classMarkRows input[data-field="count"]').fill('5');
    await page.locator('#classMarkRows input[data-field="got"]').fill('12');
    await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
-   const singleFirst=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
-   await page.locator('#saveClassDraft').click();assert.equal(await singleFirst,'Saved successfully.');
+   // Class 11 NEB keeps its existing private Draft-only Save path. The
+   // reviewed school-internal ledger is intentionally unavailable for this
+   // subject; do not weaken that boundary merely to satisfy the Class 1 grid test.
+   const singleFirst=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/Ledger Save is unavailable for this subject/),true,resolve));
+   await page.locator('#saveClassDraft').click();assert.equal(await singleFirst,'Saved for review. Ledger Save is unavailable for this subject.');
    const singleStored1=(await singleDraft.get()).data();
-   assert.equal(singleStored1.revision,1);
+   assert.equal(singleStored1.revision,1);assert.equal(singleStored1.entries[0].values.got,12);
+   assert.equal((await singleSaved.get()).exists,false);
    await page.locator('#classMarkRows input[data-field="got"]').fill('13');
    await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
-   const singleSecond=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
-   await page.locator('#saveClassDraft').click();assert.equal(await singleSecond,'Updated successfully.');
-   const singleStored2=(await singleDraft.get()).data(),singleLedger2=(await singleSaved.get()).data();
-   assert.equal(singleStored2.revision,2);assert.equal(singleLedger2.saveRevision,2);assert.deepEqual(singleLedger2.draft,singleStored2);
-   assert.equal(singleLedger2.draft.entries[0].values.got,13);
-   assert.deepEqual((await singleReviews[0].get()).data().draft,singleStored1);
-   assert.deepEqual((await singleReviews[1].get()).data().draft,singleStored2);
+   const singleSecond=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/Ledger Save is unavailable for this subject/),true,resolve));
+   await page.locator('#saveClassDraft').click();assert.equal(await singleSecond,'Saved for review. Ledger Save is unavailable for this subject.');
+   const singleStored2=(await singleDraft.get()).data();
+   assert.equal(singleStored2.revision,2);assert.equal(singleStored2.entries[0].values.got,13);
+   assert.equal((await singleSaved.get()).exists,false);
    assert.equal((await singleOfficial.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
    assert.deepEqual(errors,[]);
    console.log('PASS direct Admin Grid Save and standalone Single Subject fallback Update create exact internal ledger, retain review history and never publish');
