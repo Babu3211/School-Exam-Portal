@@ -57,6 +57,18 @@ export function createV47ApiServer({auth,firestore,publicationEnabled=false,atom
    studentImportEnabled:studentImportEnabled===true,productionReady:false,cdcGradeApproved:false}));
  };
  return createServer((request,response)=>{
+  // Render terminates TLS at its managed HTTPS proxy. Never accept destructive
+  // Delete review/execute requests forwarded over plain HTTP.
+  if(process.env.V47_TRUSTED_HTTPS_PROXY==="render"&&
+    ["/api/v47/delete/review","/api/v47/delete/execute"].includes(request.url)&&
+    request.headers?.["x-forwarded-proto"]!=="https"){
+   response.statusCode=400;
+   response.setHeader("Content-Type","application/json; charset=utf-8");
+   response.setHeader("Cache-Control","no-store");
+   response.setHeader("X-Content-Type-Options","nosniff");
+   response.end(JSON.stringify({error:"HTTPS required"}));
+   return;
+  }
   if(request.url==="/api/v47/runtime-status")return status(request,response);
   const task=typeof staticHandler==='function'&&typeof request.url==='string'&&
     !request.url.startsWith('/api/')&&request.url!=='/api'

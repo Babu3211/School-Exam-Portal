@@ -26,6 +26,29 @@ if(packageBaseline){
  }
 }
 assert.ok(changed.length>0,"No V47 changes found");
+// Root-level Render Blueprint is allowed only as one tightly constrained V47
+// free preview service. Validate its complete security/deployment boundary here.
+let renderBlueprintSafe=false;
+if(changed.includes("render.yaml")){
+ const blueprint=readFileSync("render.yaml","utf8");
+ const serviceCount=(blueprint.match(/^  - type: web$/gm)||[]).length;
+ renderBlueprintSafe=serviceCount===1 &&
+  blueprint.includes("name: smss-v47-free-runtime") &&
+  blueprint.includes("runtime: node") &&
+  blueprint.includes("plan: free") &&
+  blueprint.includes("branch: feat/v47-free-https-delete-runtime-20261218") &&
+  blueprint.includes("autoDeployTrigger: off") &&
+  blueprint.includes("value: smss-exam-portal-v47") &&
+  blueprint.includes("value: render") &&
+  blueprint.includes("value: /etc/secrets/v47-service-account.json") &&
+  blueprint.includes("value: \"false\"") &&
+  blueprint.includes("key: V47_DELETE_EXECUTION_ENABLED") &&
+  blueprint.includes("key: V47_DELETE_RULES_FREEZE_VERIFIED") &&
+  !/V47_DELETE_EXECUTION_ENABLED\s+value:\s*["']?true/i.test(blueprint) &&
+  !/V47_DELETE_RULES_FREEZE_VERIFIED\s+value:\s*["']?true/i.test(blueprint) &&
+  !/V47_DELETE_BACKUP_KEY|BEGIN PRIVATE KEY|private_key\s*:/i.test(blueprint);
+ assert.ok(renderBlueprintSafe,"Root render.yaml must remain one V47-only Free service with Delete execution disabled and no credentials");
+}
 const allowed=path=>
  path.startsWith("src/v47/") ||
  path.startsWith("v47/") ||
@@ -41,6 +64,7 @@ const allowed=path=>
  path==="v47-runtime/finance-salary-command.mjs" ||
  path==="v47-runtime/finance-salary-receipt-check.mjs" ||
  path==="v47-runtime/SPARK-LOCAL-OPTION.md" ||
+ path==="render.yaml" && renderBlueprintSafe ||
  path.startsWith("scripts/test-v47-") ||
  path==="scripts/build-v47-spark-staging.mjs" ||
  path==="scripts/audit-v46-tenant-migration.mjs" ||
