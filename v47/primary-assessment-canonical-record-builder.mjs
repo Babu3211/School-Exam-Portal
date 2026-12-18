@@ -4,7 +4,7 @@ import {draftThemeSlots} from './primary-assessment-teacher-worksheet.mjs';
 import {validAssessmentDate2083} from './assessment-date-2083.mjs';
 
 const dateAt=(rowDates,index,date)=>rowDates?.slice(index*10,index*10+10)||date;
-const clean=(value,max=500)=>typeof value==='string'&&value.trim().length>0&&value.length<=max&&!/[\\x00-\\x1f\\x7f]/.test(value);
+const clean=(value,max=500)=>typeof value==='string'&&value.trim().length>0&&value.length<=max&&!Array.from(value).some(ch=>ch.charCodeAt(0)<32||ch.charCodeAt(0)===127);
 
 export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,rowDates,remarks,previousRatings,previousDate,previousRowDates,previousRemarks}){
  const slots=draftThemeSlots(model,themeIndex),theme=model.themes[themeIndex],binary=model.key==='serophero';
