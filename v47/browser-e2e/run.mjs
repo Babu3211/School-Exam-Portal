@@ -1346,7 +1346,7 @@ try{
     assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
     assert.equal((await db.doc(otherSettings).get()).exists,false);assert.equal((await db.doc(otherDraft).get()).exists,false);
     assert.equal((await db.doc(root+'/official_marks_pointers/'+sha(JSON.stringify(['1','math','1st']))).get()).exists,false);
-    console.log('PASS configured custom primary maxima: Admin settings, audit, class entry, over-maximum rejection, Excel, saved draft reload and school isolation');
+    console.log('PASS configured custom primary maxima: Admin settings, audit, direct Main Ledger entry, Excel, Main Ledger reload and school isolation');
     // The configured ledger is a distinct read-only source; no IEMIS maxima
     // are substituted and no GPA or official grade sheet is rendered.
     const review=await newSession(),viewer=await newSession();
