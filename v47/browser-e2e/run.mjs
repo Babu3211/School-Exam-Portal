@@ -4109,8 +4109,8 @@ try{
    await wait(page,()=>!document.getElementById('classSaveArea').hidden);
    await page.locator('#loadSubjects').click();
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math11'));
-   await page.locator('#subjectId').selectOption('math11');await page.locator('#loadClassMarks').click();
-   await page.waitForFunction(()=>!document.getElementById('inspectClassMarks').disabled||Boolean(document.getElementById('message')?.textContent?.trim())||Boolean(document.getElementById('classMarkCount')?.textContent?.trim()),null,{timeout:30000});
+   await page.locator('#subjectId').selectOption('math11');const previousClassMessage=await page.locator('#message').textContent().catch(()=>''),previousClassStatus=await page.locator('#classDraftStatus').textContent().catch(()=>''),loadClassButtonDisabled=await page.locator('#loadClassMarks').isDisabled();if(loadClassButtonDisabled)throw new Error('Class 11 load button disabled after subjects loaded: '+JSON.stringify({message:previousClassMessage,status:previousClassStatus}));await page.locator('#loadClassMarks').click();
+   await page.waitForFunction(({previousMessage,previousStatus})=>!document.getElementById('inspectClassMarks').disabled||((document.getElementById('message')?.textContent?.trim()||'')!==previousMessage)||((document.getElementById('classDraftStatus')?.textContent?.trim()||'')!==previousStatus)||Boolean(document.getElementById('classMarkCount')?.textContent?.trim()),{previousMessage:previousClassMessage,previousStatus:previousClassStatus},{timeout:30000});
    if(await page.locator('#inspectClassMarks').isDisabled())throw new Error('Class 11 fallback did not load marks form: '+JSON.stringify({message:await page.locator('#message').textContent().catch(()=>''),count:await page.locator('#classMarkCount').textContent(),status:await page.locator('#classDraftStatus').textContent(),rows:await page.locator('#classMarkRows').innerText()}));
    await page.locator('#classMarkRows input[data-field="count"]').fill('5');
    await page.locator('#classMarkRows input[data-field="got"]').fill('12');
