@@ -1324,61 +1324,24 @@ try{
     }finally{await Promise.all([prefillPath,foreignPrefillPath].map(p=>db.doc(p).delete()))}
     const sampleDownload=page.waitForEvent('download',{timeout:30000});await page.locator('#downloadClassTemplateExcel').click();const sample=await sampleDownload;
     const sampleBytes=(await readFile(await sample.path())).toString();assert.match(sampleBytes,/137.5/);assert.match(sampleBytes,/62.5/);
-    await assessment.fill('138');await project.fill('62.5');await page.locator('#inspectClassMarks').click();
-    await wait(page,()=>document.getElementById('draftCheckResult').textContent.includes('Class marks incomplete.'));
-    assert.equal(await page.locator('#saveClassDraft').isDisabled(),true);
+    // Save the complete class directly to the shared Main Marks Ledger.
+    // No hidden validation button, private Draft, or Review approval is part of this workflow.
+    const customMainLedgerPath=root+'/spark_reviewed_class_saves/1_math_1st';
+    await assessment.fill('137.5');await project.fill('62.5');
+    await page.locator('#saveClassDraft').click();
+    await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('मुख्य Marks Ledger मा Save/Update सफल'));
+    const mainLedger=(await db.doc(customMainLedgerPath).get()).data();
+    assert.equal(mainLedger.saveRevision,1);
+    const savedEntry=Object.values(mainLedger.draft.entries)[0];
+    assert.deepEqual(savedEntry.values,{assessment:137.5,project:62.5});
+    assert.equal(savedEntry.totalObtained,200);
     assert.equal((await db.doc(customDraftPath).get()).exists,false);
-    // Both required components must be entered for every student.
-    await assessment.fill('0');await project.fill('');await page.locator('#inspectClassMarks').click();
-    assert.equal(await page.locator('#saveClassDraft').isDisabled(),true);
-    assert.equal((await db.doc(customDraftPath).get()).exists,false);
-    await project.fill('62.5');await page.locator('#inspectClassMarks').click();
-    await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
-    await project.fill('');assert.equal(await page.locator('#saveClassDraft').isDisabled(),true);
-    assert.equal((await db.doc(customDraftPath).get()).exists,false);
-    await project.fill('62.5');await assessment.fill('137.5');await page.locator('#inspectClassMarks').click();
-    await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
-    const reviewDownload=page.waitForEvent('download',{timeout:30000});await page.locator('#downloadClassReviewExcel').click();const reviewFile=await reviewDownload;
-    const reviewBytes=(await readFile(await reviewFile.path())).toString();assert.match(reviewBytes,/137.5/);assert.match(reviewBytes,/62.5/);
-    approveSaveReview(page);await page.locator('#saveClassDraft').click();
-    await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Save सफल।'));
-    const draft=(await db.doc(customDraftPath).get()).data();
-    assert.equal(draft.revision,1);assert.deepEqual(draft.entries[0].values,{assessment:137.5,project:62.5});assert.equal(draft.entries[0].totalObtained,200);
-    await page.locator('#loadClassMarks').click();await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 restored'));
+    assert.equal((await db.doc(privateReviewPath).get()).exists,false);
+    await page.locator('#loadClassMarks').click();
+    await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 restored'));
     assert.equal(await assessment.inputValue(),'137.5');assert.equal(await project.inputValue(),'62.5');
-    try{
-     assert.equal((await db.doc(privateReviewPath).get()).exists,true,'Internal Admin Save must create its private review before Main Ledger commit');
-     const beforeReview=(await db.doc(privateReviewPath).get()).data();
-     assert.deepEqual(beforeReview.draft,draft);
-     await assessment.fill('12');
-     page.once('dialog',d=>d.dismiss());await page.locator('#privateClassReview').click();
-     assert.deepEqual((await db.doc(privateReviewPath).get()).data(),beforeReview,'Cancel must not change the saved private review');
-     page.once('dialog',d=>d.accept());await page.locator('#privateClassReview').click();
-     await wait(page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
-     const snapshot=(await db.doc(privateReviewPath).get()).data();
-     assert.deepEqual(snapshot,beforeReview,'Repeated review must be idempotent');
-     assert.deepEqual(snapshot.draft,draft);
-     assert.deepEqual(snapshot.components,savedSettings.components);
-     assert.equal(await assessment.inputValue(),'12');
-     page.once('dialog',d=>d.accept());await page.locator('#privateClassReview').click();
-     await wait(page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
-     assert.deepEqual((await db.doc(privateReviewPath).get()).data(),snapshot);
-     assert.deepEqual((await db.doc(customDraftPath).get()).data(),draft);
-     // Emulator Admin deliberately simulates a conflicting imported snapshot
-     // with identical marks and revision but a different source timestamp.
-     // A retry must reject it rather than attest that it is the exact Draft.
-     const conflicting={...snapshot,draft:{...snapshot.draft,updatedAt:new Date(0)}};
-     await db.doc(privateReviewPath).set(conflicting);
-     page.once('dialog',d=>d.accept());await page.locator('#privateClassReview').click();
-     await wait(page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भएन'));
-     assert.deepEqual((await db.doc(customDraftPath).get()).data(),draft);
-     assert.equal((await db.doc(privateReviewPath).get()).data().draft.updatedAt.toMillis(),0);
-     await db.doc(privateReviewPath).set(snapshot);
-
-     await page.locator('#loadClassMarks').click();await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 restored'));
-     assert.equal(await assessment.inputValue(),'137.5');
-     console.log('PASS browser Firebase-only private review: cancel, saved revision not unsaved inputs, retry, immutable copy, reload');
-    }finally{await db.doc(privateReviewPath).delete()}
+    console.log('PASS Admin complete-class Save writes directly to shared Main Marks Ledger; reload restores saved values; no private Draft or Review record');
+    await db.doc(customMainLedgerPath).delete();
     assert.deepEqual((await db.doc(customSettingsPath).get()).data(),savedSettings);
     assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
     assert.equal((await db.doc(otherSettings).get()).exists,false);assert.equal((await db.doc(otherDraft).get()).exists,false);
