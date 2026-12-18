@@ -101,18 +101,14 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const filters=[$('schoolClass'),$('term')];
  let previous=filters.map(f=>f.value);
  const supportsIemisGrid=()=>/^(?:[1-9]|10)$/.test($('schoolClass').value)&&Object.hasOwn(gridTerms,$('term').value);
- let lastSupported=false;
  const syncWorkspaceMode=()=>{
   const supported=supportsIemisGrid();
-  if(!supported){
-   if(grid)clear();
-   panel.hidden=true;
-   $('classSaveArea').hidden=false;
-  }else if(!lastSupported){
-   panel.hidden=false;
-   $('classSaveArea').hidden=true;
-  }
-  lastSupported=supported;
+  if(!supported&&grid)clear();
+  // Reconcile both panels on every class/term change. Do not rely on a
+  // transition flag: other verified login/layout handlers may also update
+  // hidden state while the workspace is mounted.
+  panel.hidden=!supported;
+  $('classSaveArea').hidden=supported;
  };
  const changed=event=>{
   if(!guardGridScopeChange({event,filters,previous,busy,dirty:!!grid&&[...grid.drafts.values()].some(d=>d.dirty),confirmDiscard:()=>window.confirm('असुरक्षित अङ्क हटाएर कक्षा वा Term परिवर्तन गर्ने?')}))return;
