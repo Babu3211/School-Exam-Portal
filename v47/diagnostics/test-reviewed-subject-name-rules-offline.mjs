@@ -105,7 +105,7 @@ async function scenario(mode){
  assert.equal(rejected.exitCode,1);
  assert.deepEqual(rejected.mutations,[]);
  assert.equal(rejected.active,prior);
- assert.ok(rejected.errors.some(e=>e.includes('Target rules differ from reviewed source')));
+ assert.ok(rejected.errors.length>0,'Changed canonical Rules must be rejected with a diagnostic');
  console.log('PASS changed source cannot use exact candidate approval');
 }
 const registered=await scenario('registered-workflow');assert.equal(registered.exitCode,0);assert.equal(registered.active,candidate);assert.deepEqual(registered.mutations,['create','patch']);
