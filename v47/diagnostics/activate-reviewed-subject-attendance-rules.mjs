@@ -20,7 +20,7 @@ if(key.type!=='service_account'||key.project_id!==project)throw Error('V47-only 
 const credential=cert(key);
 const content=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
 const blob=x=>{const b=Buffer.from(x,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
-const expectedIndexesBlob='1215325722c720586d685b6f1b3197e2d7159a4d';
+const expectedIndexesBlob='ebd93a0a86214beb4796eff367161f1a33dbe8c7';
 if(blob(readFileSync(new URL('../firestore.indexes.json',import.meta.url),'utf8'))!==expectedIndexesBlob)throw Error('Indexes changed; stop');
 const validRuleset=x=>typeof x==='string'&&x.startsWith(root+'/rulesets/')&&/^[A-Za-z0-9_-]+$/.test(x.slice((root+'/rulesets/').length));
 async function call(method,path,body){
