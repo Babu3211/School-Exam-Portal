@@ -36,11 +36,11 @@ function approveSaveReview(page,onFirst,final=true,onSuccess){
   const handle=async dialog=>{
    try{
     if(phase===0){
-     phase=1;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Review details \\(1\\/2\\)/);onFirst?.(dialog);
+     phase=1;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Review details \(1\/2\\)/);onFirst?.(dialog);
      await dialog.accept();return;
     }
     if(phase===1){
-     phase=2;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Final confirmation \\(2\\/2\\)/);
+     phase=2;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Final confirmation \(2\/2\\)/);
      if(!final){await dialog.dismiss();finish(null,undefined);return;}
      await dialog.accept();return;
     }
