@@ -78,8 +78,7 @@ export function verifyReviewedClassSnapshot({manifest,settings,saved,...input}){
  if(teacherSaved)verified=verifyStoredTeacherMainLedgerDraft({...s,actor:{uid:saved.savedBy,schoolId:s.schoolId,role:'teacher',active:true},settings:{...settings,settingsId:s.id},expectedStudentIds:eligibleRoster(manifest,s),stored:saved.draft});
  else if(adminDirectSaved){
   const rows=Object.entries(saved.draft.entries??{}).map(([studentId,row])=>({studentId,...row}));
-  const {updatedAt,...draft}=saved.draft;
-  const normalized={...draft,format:'smss-v47-complete-class-draft-v1',state:'draft',entries:rows};
+  const normalized={...saved.draft,format:'smss-v47-complete-class-draft-v1',state:'draft',entries:rows};
   verified=verifyStoredCompleteClassDraft({...s,settings:{...settings,settingsId:s.id},expectedStudentIds:eligibleRoster(manifest,s),stored:normalized});
  }else verified=validateData({s,manifest,settings,stored:saved.draft});
  return {...verified,saveRevision:saved.saveRevision,adminReviewed:!teacherSaved&&!adminDirectSaved,adminDirectSaved,schoolInternal:true,official:false,publicationAllowed:false};
