@@ -19,7 +19,47 @@ assert.deepEqual(indicators.indicators,[true,false,true,false]);assert.equal(ind
 assert.throws(()=>validateV46CdcRecord({...base,record:{...base.record,period:"First Term"}},"teacher1",student,subject));
 assert.throws(()=>validateV46CdcRecord({...base,record:{...base.record,date:"2083-13-40"}},"teacher1",student,subject));
 assert.throws(()=>validateV46CdcRecord({...base,record:{...base.record,classId:"2"}},"teacher1",student,subject));
-console.log("PASS CDC API fail-closed behavior and V46 ordinary/four-indicator record mapping.");
+
+function fakeFirestore({role="teacher",assignmentActive=true,schoolActive=true}={}){
+ const docs=new Map([
+  ["schools/300160003",{id:"300160003",active:schoolActive}],
+  ["schools/300160003/members/teacher1",{uid:"teacher1",schoolId:"300160003",role,active:true}],
+  ["schools/300160003/students/student1",{class:"1",section:"A",active:true}],
+  ["schools/300160003/subjects/subject1",{schoolId:"300160003",class:"1",name:"Nepali",active:true}],
+  ["schools/300160003/teacher_assignments/300160003:teacher1:1:subject1",{schoolId:"300160003",uid:"teacher1",classId:"1",subjectId:"subject1",active:assignmentActive}]
+ ]);
+ const ref=path=>({path,get:async()=>({exists:docs.has(path),data:()=>docs.get(path)})});
+ const firestore={doc:ref,docs,async runTransaction(callback){
+  const tx={async get(r){return {exists:docs.has(r.path),data:()=>docs.get(r.path)};},create(r,value){if(docs.has(r.path))throw Error("already exists");docs.set(r.path,value);}};
+  return callback(tx);
+ }};
+ return firestore;
+}
+const enabledAuth={verifyIdToken:async()=>({uid:"teacher1",firebase:{sign_in_provider:"password"}})};
+const validBody={schoolId:"300160003",requestId:"cdc_request_001",record:{kind:"observation",studentId:"student1",classId:"1",subjectId:"subject1",academicYear:"2083",period:"Annual",unit:"Listening",unitEn:"Listening",stage:"regular",date:"2083-02-15",topic:"Listen and respond",topicAlt:"",level:3,method:"",evidence:"",feedback:""}};
+async function callEnabled(body,firestore){
+ const h=createV47NodeCdcAssessmentHandler({auth:enabledAuth,firestore,enabled:true}),r=response();
+ await h(request({headers:{authorization:"Bearer signed-token","content-type":"application/json"},body:JSON.stringify(body)}),r);
+ return r;
+}
+const liveDb=fakeFirestore();
+res=await callEnabled(validBody,liveDb);
+assert.equal(res.statusCode,200);
+assert.equal(JSON.parse(res.body).status,"saved");
+const saved=liveDb.docs.get("schools/300160003/cdc_observations/cdc_request_001");
+assert.equal(saved.className,"1");assert.equal(saved.subject,"Nepali");assert.equal(saved.section,"A");assert.equal(saved.createdBy,"teacher1");
+res=await callEnabled(validBody,liveDb);
+assert.equal(res.statusCode,200);assert.equal(JSON.parse(res.body).status,"already_saved");
+const deniedDb=fakeFirestore({assignmentActive:false});
+res=await callEnabled({...validBody,requestId:"cdc_request_002"},deniedDb);
+assert.equal(res.statusCode,403);assert.equal(deniedDb.docs.has("schools/300160003/cdc_observations/cdc_request_002"),false);
+const viewerDb=fakeFirestore({role:"viewer"});
+res=await callEnabled({...validBody,requestId:"cdc_request_003"},viewerDb);
+assert.equal(res.statusCode,403);assert.equal(viewerDb.docs.has("schools/300160003/cdc_observations/cdc_request_003"),false);
+const frozenDb=fakeFirestore({schoolActive:false});
+res=await callEnabled({...validBody,requestId:"cdc_request_004"},frozenDb);
+assert.equal(res.statusCode,403);assert.equal(frozenDb.docs.has("schools/300160003/cdc_observations/cdc_request_004"),false);
+\nconsole.log("PASS CDC API fail-closed behavior, V46 record mapping, tenant membership, assignment, school status, and idempotent save.");
 
 
 // Authenticated transaction coverage: only the selected tenant, active member,
