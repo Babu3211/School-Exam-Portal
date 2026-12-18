@@ -47,7 +47,7 @@ export async function readCanonicalCdcWorksheet(args){
  const ordinary=binary?[]:await readCollection('cdc_observations');
  const indicators=binary?await readCollection('cdc_serofero_indicators'):[];
  await verify();check();
- const ratings=Array(binary?slots.length*4:slots.length).fill('_'),dates=Array(slots.length).fill(''),notes=Array(slots.length).fill(''),usedTools=binary?Array(slots.length*4).fill(''):undefined;
+ const ratings=Array(binary?slots.length*4:slots.length).fill('_'),dates=Array(slots.length).fill(''),notes=Array(slots.length).fill(''),methods=binary?undefined:Array(slots.length).fill(''),usedTools=binary?Array(slots.length*4).fill(''):undefined;
  if(binary){
   let offset=1;for(let i=0;i<themeIndex;i++)offset+=Number(model.themes[i]?.scoreBlocks??0);
   const byOutcome=new Map();
@@ -65,11 +65,11 @@ export async function readCanonicalCdcWorksheet(args){
   }
   for(let i=0;i<slots.length;i++){
    const d=byTopic.get(slots[i].sourceText?.title);
-   if(d){ratings[i]=String(d.level);dates[i]=d.date??'';notes[i]=String(d.feedback??'');}
+   if(d){ratings[i]=String(d.level);dates[i]=d.date??'';notes[i]=String(d.feedback??'');methods[i]=String(d.method??'');}
   }
  }
  const populated=dates.some(Boolean);
  const firstDate=dates.find(Boolean)||todayAssessmentDate2083();
  return Object.freeze({ratings:ratings.join(''),date:firstDate,rowDates:populated?dates.map(d=>d||firstDate).join(''):undefined,
-  remarks:binary?undefined:notes.join('\n'),usedTools,revision:populated?1:0,hasCanonicalRecords:populated});
+  remarks:binary?undefined:notes.join('\n'),methods,usedTools,revision:populated?1:0,hasCanonicalRecords:populated});
 }
