@@ -40,7 +40,7 @@ try{
   await set(['mark_settings',id],settings);
  });
  // Use actual canonical Admin draft and immutable private review write rules.
- // Actual assigned Teacher ready-mode edit path: 150 rows, a single
+ // Actual assigned Teacher ready-mode edit path: 70 rows, a single
  // deterministic draft document, 7 precommit + 7 postcommit SDK reads.
  await env.withSecurityRulesDisabled(c=>api.setDoc(path(c.firestore(),'teacher_assignments',schoolId+':teacher:'+classId+':'+subjectId),{schoolId,uid:'teacher',classId,subjectId,active:true}));
  let teacherReads=0,teacherWrites=0,teacherAttempts=0;
