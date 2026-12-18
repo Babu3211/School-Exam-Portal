@@ -56,7 +56,19 @@ export function teacherInternalCandidateRules(){
     }
 `;
  if(baseline.split(readBefore).length!==2||baseline.split(writeBefore).length!==2)throw Error('Unexpected canonical ledger Rules anchors');
- const candidate=baseline.replace(readBefore,()=>addition+readAfter).replace(writeBefore,()=>writeAfter);
- if(candidate.replace(writeAfter,()=>writeBefore).replace(readAfter,()=>readBefore).replace(addition,()=> '')!==baseline)throw Error('Exact reversible Teacher candidate required');
+ const rosterPath="get(/databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(d.classId)).data";
+ const settingsPath="get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data";
+ const guardedOriginal=`      && d.draft.entries.keys().hasAll(${rosterPath}.ids)
+      && d.draft.entries.keys().hasOnly(${rosterPath}.ids)
+      && d.components==${settingsPath}.components`;
+ const guardedSafe=`      && ${rosterPath} != null
+      && ${settingsPath} != null
+      && d.draft.entries.keys().hasAll(${rosterPath}.ids)
+      && d.draft.entries.keys().hasOnly(${rosterPath}.ids)
+      && d.components==${settingsPath}.components`;
+ const safeBaseline=baseline.replace(guardedOriginal,guardedSafe);
+ if(safeBaseline===baseline)throw Error('Admin Rules null-safe guard anchor missing');
+ const candidate=safeBaseline.replace(readBefore,()=>addition+readAfter).replace(writeBefore,()=>writeAfter);
+ if(candidate.replace(writeAfter,()=>writeBefore).replace(readAfter,()=>readBefore).replace(addition,()=> '').replace(guardedSafe,guardedOriginal)!==baseline)throw Error('Exact reversible Teacher candidate required');
  return candidate;
 }
