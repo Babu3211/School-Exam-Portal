@@ -32,7 +32,7 @@ export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,ro
    if(previousRatings?.slice(i*4,i*4+4)===values&&oldDate===selectedDate)continue;
    const source=slots[i].sourceText;
    if(!Array.isArray(source?.indicators)||source.indicators.length!==4)throw Error('V46 Serofero source indicators unavailable');
-   const tools=usedTools?.slice(i*4,i*4+4)??previousUsedTools?.slice(i*4,i*4+4)??source.tools;
+   const tools=usedTools?.slice(i*4,i*4+4)??previousUsedTools?.slice(i*4,i*4+4)??['','','',''];
    if(!Array.isArray(tools)||tools.length!==4||tools.some(v=>typeof v!=='string'||v.length>200))throw Error('Invalid V46 assessment tools');
    records.push({kind:'indicator',unit:theme.theme,outcomeId:'cdc2076-g'+model.grade+'-'+(offset+i),
     stage,date:selectedDate,indicators:[...values].map(v=>v==='1'),
