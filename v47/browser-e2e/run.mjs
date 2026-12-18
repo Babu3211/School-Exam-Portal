@@ -45,8 +45,8 @@ function approveSaveReview(page,onFirst,final=true,onSuccess){
      if(!final){await dialog.dismiss();finish(null,undefined);return;}
      await dialog.accept();return;
     }
-    if(phase===2&&onSuccess){
-     phase=3;assert.equal(dialog.type(),'alert');const message=dialog.message();await dialog.accept();onSuccess(message);finish(null,message);return;
+    if(phase===2){
+     phase=3;assert.equal(dialog.type(),'alert');const message=dialog.message();await dialog.accept();onSuccess?.(message);finish(null,message);return;
     }
     throw new Error('Unexpected native dialog after save confirmation: '+dialog.type()+' '+dialog.message());
    }catch(error){try{await dialog.dismiss()}catch{}finish(error);}
