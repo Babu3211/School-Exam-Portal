@@ -14,7 +14,9 @@ export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,ro
     !validAssessmentDate2083(date)||
     (rowDates!==undefined&&(typeof rowDates!=='string'||rowDates.length!==slots.length*10||
       !Array.from({length:slots.length},(_,i)=>validAssessmentDate2083(dateAt(rowDates,i,date)))))||
-    (remarks!==undefined&&(!Array.isArray(remarks)||remarks.length!==slots.length||remarks.some(v=>typeof v!=='string'||v.length>200)))||\n    (methods!==undefined&&(!Array.isArray(methods)||methods.length!==slots.length||methods.some(v=>typeof v!=='string'||v.length>180)))||\n    (previousMethods!==undefined&&(!Array.isArray(previousMethods)||previousMethods.length!==slots.length||previousMethods.some(v=>typeof v!=='string'||v.length>180)))||
+    (remarks!==undefined&&(!Array.isArray(remarks)||remarks.length!==slots.length||remarks.some(v=>typeof v!=='string'||v.length>200)))||
+    (methods!==undefined&&(!Array.isArray(methods)||methods.length!==slots.length||methods.some(v=>typeof v!=='string'||v.length>180)))||
+    (previousMethods!==undefined&&(!Array.isArray(previousMethods)||previousMethods.length!==slots.length||previousMethods.some(v=>typeof v!=='string'||v.length>180)))||
     (usedTools!==undefined&&(!binary||!Array.isArray(usedTools)||usedTools.length!==expected||usedTools.some(v=>typeof v!=='string'||v.length>200)))||
     (previousUsedTools!==undefined&&(!binary||!Array.isArray(previousUsedTools)||previousUsedTools.length!==expected||previousUsedTools.some(v=>typeof v!=='string'||v.length>200))))
   throw Error('Invalid V46 assessment worksheet values');
