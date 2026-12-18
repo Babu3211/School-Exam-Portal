@@ -159,7 +159,7 @@ assert.doesNotMatch(reviewBlock,/allow\s+(?:read|write)\s*:/);
  // The CDC fragment is placed after the reviewed-save block in the canonical
  // school rules. Bound it by the next sibling match, not the earlier mark-save
  // fail-closed comment (which intentionally precedes this fragment).
- const cdcEnd=activatedRules.indexOf('\n      match /',cdcStart);
+ const cdcEnd=activatedRules.indexOf('\n      match /[^ ]',cdcStart);
  assert.ok(cdcStart>=0&&cdcEnd>cdcStart,'Dedicated canonical CDC rule block required');
  const cdcBlock=activatedRules.slice(cdcStart,cdcEnd);
  assert.ok(cdcBlock.length<8000,'Unexpected canonical CDC rule expansion');
