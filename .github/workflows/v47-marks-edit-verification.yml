@@ -1,0 +1,37 @@
+name: V47 marks edit verification
+
+on:
+  push:
+    branches:
+      - smss-v47-marks-edit-integration
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  marks-edit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install project test dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Check edited marks module syntax
+        run: |
+          node --check iemis-entry.js
+          node --check iemis-ledger.js
+          node --check scripts/test-iemis-entry.mjs
+      - name: Run IEMIS marks edit and ledger tests
+        run: npm run test:iemis
+      - name: Run V47 marks save and UI regression tests
+        run: |
+          npm run test:v47:marks-save
+          npm run test:v47:class-mark-ui
+          npm run test:v47:mark-draft
+          npm run test:v47:mark-parser
+          npm run test:v47:subject-mark-limits
+          npm run test:v47:mark-create-auth
+          npm run test:v47:verified-class-marks
