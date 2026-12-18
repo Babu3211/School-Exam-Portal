@@ -13,6 +13,7 @@ assert.equal(ordinary.length,1);
 assert.throws(()=>buildCanonicalCdcRecords({model:base,themeIndex:0,ratings:'3_',date:'2083-08-10',
  rowDates:'2083-08-102083-08-11',stage:'regular',remarks:['Observed',''],
  previousRatings:'3_',previousDate:'2083-08-10',previousRowDates:'2083-08-102083-08-11',previousRemarks:['Observed','']}),/No changed assessment outcomes/);
+assert.throws(()=>buildCanonicalCdcRecords({model:base,themeIndex:0,ratings:'_3',date:'2083-08-10',previousRatings:'33',previousDate:'2083-08-10'}),/cannot be erased/);
 assert.deepEqual(ordinary[0],{kind:'observation',unit:'Geometry',unitEn:'Geometry',
  topic:'Measure angles',topicAlt:'Measure angles',date:'2083-08-10',level:3,
  method:'',evidence:'',feedback:'Observed',stage:'regular'});
@@ -29,6 +30,7 @@ assert.equal(binary.length,1);
 assert.equal(binary[0].outcomeId,'cdc2076-g2-2');
 assert.deepEqual(binary[0].indicators,[true,false,false,true]);
 assert.equal(binary[0].stage,'support');
+assert.throws(()=>buildCanonicalCdcRecords({model:lower,themeIndex:1,stage:'support',ratings:'10_1____',date:'2083-08-12',previousRatings:'1101____',previousDate:'2083-08-12'}),/cannot be erased/);
 assert.deepEqual(binary[0].usedTools,['1','2','3','4']);
 assert.throws(()=>buildCanonicalCdcRecords({model:lower,themeIndex:1,stage:undefined,ratings:'10_1____',date:'2083-08-12'}),/Serofero stage required/);
 assert.throws(()=>buildCanonicalCdcRecords({model:base,themeIndex:0,ratings:'__',date:'2083-08-10'}),/Invalid V46 assessment worksheet values/);
