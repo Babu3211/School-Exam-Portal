@@ -782,8 +782,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       // Reads remain available to existing school members.
       match /marks/{id} {
         allow get, list: if canRead(sid);
-        // Legacy per-student path stays denied; this unreachable branch keeps its helper compile-checked.
-        allow create: if false && teacherMarkAllowed(sid, id);
+        // Legacy per-student path stays denied; unreachable read branch keeps its helper compile-checked.
+        allow get: if false && teacherMarkAllowed(sid, id);
         allow create, update, delete: if false;
       }
       function teacherAttendanceAllowed(sid, id) {
