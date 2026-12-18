@@ -9,7 +9,6 @@ for(const token of [
  "if(!['school_admin','teacher'].includes(actor?.role))",
  "if(canSelectRoster()){const select=document.createElement('select')",
  "teacherDuty.classId===$('schoolClass').value",
- "await saveTeacherClassAttendance({db,api,actor:selected,schoolId:sid,entries",
  "if(actor?.role!=='school_admin')throw new Error('School Admin required')"
 ])assert.ok(js.includes(token),'Missing teacher attendance UI contract: '+token);
 assert.ok(js.includes("Present/Absent मात्र सच्याउन मिल्छ"),'Teacher correction confirmation missing');
@@ -24,7 +23,10 @@ assert.ok(js.includes("$('bulkArea').hidden=!['school_admin','teacher'].includes
 assert.ok(js.includes("$('atomicSave').disabled=!['school_admin','teacher'].includes(actor?.role)"),'Atomic Save must be available to assigned teachers and admins');
 assert.ok(js.includes("!['school_admin','teacher'].includes(actor?.role)||$('schoolClass').value!==classId"),'Atomic server path must accept teacher sessions; server validates class assignment');
 assert.ok(html.includes('५०० भन्दा बढी विद्यार्थी भए Save रोकिन्छ'),'Large classes must fail closed rather than partially save');
-assert.ok(html.includes('id="teacherBulkSave" hidden'),'Legacy partial teacher Save must not be exposed');
+assert.ok(html.includes('id="teacherBulkSave" hidden'),'Legacy partial teacher Save control must remain hidden');
+assert.ok(!js.includes('saveTeacherClassAttendance'),'Legacy five-row partial teacher Save service must not be imported or used');
+assert.ok(!js.includes("$('teacherBulkSave').onclick"),'Legacy partial teacher Save handler must be removed');
+assert.ok(js.includes("$('teacherBulkSave').hidden=true;"),'Legacy partial teacher Save control must remain hidden after reset');
 assert.ok(html.includes('माथिको Review &amp; Save complete class atomically बटन प्रयोग गर्नुहोस्'),'Teacher must be directed to the full-class atomic action');
 assert.ok(html.includes('१० जनाभन्दा बढी विद्यार्थीका लागि यी दुवै बटनको बचत एकमुष्ट वा सबै सफल हुने सुनिश्चितता भएको प्रक्रिया होइन'),'Do not misrepresent large-class atomicity');
 assert.ok(js.includes("rosterSelections.clear();renderRoster();reset()"),'Date change must discard previous day selections');
