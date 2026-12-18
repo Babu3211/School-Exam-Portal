@@ -12,7 +12,7 @@ function mode(snapshot,schoolId){
 }
 export function compactDraftRoster(snapshot,schoolId,classId){
  const d=snapshot?.data?.();
- if(!snapshot?.exists?.()||d?.schoolId!==schoolId||d.classId!==classId||!Number.isSafeInteger(d.version)||d.version<1||!Array.isArray(d.ids)||d.ids.length<1||d.ids.length>1500||d.ids.some(id=>!idOK(id))||new Set(d.ids).size!==d.ids.length)throw Error('Verified roster manifest missing or invalid');
+ if(!snapshot?.exists?.()||d?.schoolId!==schoolId||d.classId!==classId||!Number.isSafeInteger(d.version)||d.version<1||!Array.isArray(d.ids)||d.ids.length<1||d.ids.length>70||d.ids.some(id=>!idOK(id))||new Set(d.ids).size!==d.ids.length)throw Error('Verified roster manifest missing or invalid');
  const studentIds=[...d.ids].sort();
  return {mode:'ready',version:d.version,studentIds,students:studentIds.map(id=>({id,schoolId,class:classId,active:true})),count:studentIds.length};
 }
