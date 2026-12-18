@@ -87,25 +87,3 @@
         allow create: if validIndicator();
         allow update, delete: if false;
       }
-      function cdcValidBase(d) {
-        let studentPath = /databases/$(database)/documents/schools/$(sid)/students/$(d.studentId);
-        let subjectPath = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
-        return activeSchool(sid) && d.schoolId == sid
-          && d.studentId is string && d.studentId.matches('^[A-Za-z0-9_-]{1,128}$')
-          && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-          && exists(studentPath) && get(studentPath).data.get('schoolId','') == sid
-          && get(studentPath).data.get('active',true) == true
-          && get(studentPath).data.get('class','') == d.className
-          && get(studentPath).data.get('section','') == d.section
-          && exists(subjectPath) && get(subjectPath).data.get('schoolId','') == sid
-          && get(subjectPath).data.get('active',false) == true
-          && get(subjectPath).data.get('class','') == d.className
-          && get(subjectPath).data.get('name','') == d.subject
-          && d.subject is string && d.subject.size() >= 2 && d.subject.size() <= 160
-          && d.className in ['1','2','3','4','5'] && d.section is string
-          && d.academicYear == '2083' && d.createdBy == request.auth.uid
-          && d.createdAt == request.time;
-      }
-      function cdcCanCreate(d) {
-        return cdcValidBase(d) && (memberRole(sid, 'school_admin') || cdcAssigned(d));
-      }
