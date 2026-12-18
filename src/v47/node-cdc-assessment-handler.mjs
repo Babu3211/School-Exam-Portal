@@ -1,0 +1,87 @@
+/**
+ * V47 trusted CDC assessment writer.
+ * Writes the V46 CDC record shapes only inside the selected school tenant.
+ * Disabled by default at the API router; requires explicit runtime opt-in.
+ */
+import {loadVerifiedSchoolSession} from "./verified-school-session.mjs";
+import {createV47SchoolWriteFreezeFirestore} from "./school-write-freeze-guard.mjs";
+import {assignmentKey} from "../../v47/teacher-assignment.mjs";
+import {assertSchoolId} from "./tenant-domain.mjs";
+
+const ID=/^[A-Za-z0-9_-]{1,128}$/;
+const CLASS=/^(ECD|LKG|UKG|[1-9]|1[0-2])$/;
+const DATE=/^20[0-9]{2}-(0[1-9]|1[0-2])-([0-2][0-9]|3[01])$/;
+const PERIOD=/^(Annual|First|Second|Final|first|second|final|1st|2nd)$/;
+const text=(v,max)=>typeof v==="string"&&v.length<=max;
+function validate(body,uid){
+ if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["schoolId","requestId","record"].includes(k)))throw Error("Invalid request");
+ assertSchoolId(body.schoolId);
+ if(!ID.test(body.requestId||""))throw Error("Invalid request ID");
+ const r=body.record;
+ if(!r||typeof r!=="object"||Array.isArray(r)||Object.keys(r).some(k=>!["kind","studentId","classId","subjectId","academicYear","period","unit","unitEn","outcomeId","stage","date","topic","topicAlt","level","method","evidence","feedback","indicators","usedTools"].includes(k)))throw Error("Invalid CDC record");
+ for(const k of ["studentId","subjectId"])if(!ID.test(r[k]||""))throw Error("Invalid document ID");
+ if(!CLASS.test(r.classId||"")||!/^20[0-9]{2}$/.test(String(r.academicYear))||!PERIOD.test(r.period||"")||!DATE.test(r.date||""))throw Error("Invalid academic scope or date");
+ if(!text(r.unit,240)||!text(r.unitEn||"",240)||!["regular","support"].includes(r.stage))throw Error("Invalid CDC unit or stage");
+ if(r.kind==="observation"){
+  if(!text(r.topic,500)||!text(r.topicAlt||"",500)||!Number.isInteger(r.level)||r.level<1||r.level>4||!text(r.method||"",200)||!text(r.evidence||"",1000)||!text(r.feedback||"",2000))throw Error("Invalid observation");
+  return {...r,createdBy:uid};
+ }
+ if(r.kind==="indicator"){
+  if(!ID.test(r.outcomeId||"")||!Array.isArray(r.indicators)||r.indicators.length!==4||r.indicators.some(v=>typeof v!=="boolean")||
+    (r.usedTools!==undefined&&(!Array.isArray(r.usedTools)||r.usedTools.length!==4||r.usedTools.some(v=>!text(v,200)))))throw Error("Invalid indicator record");
+  return {...r,createdBy:uid};
+ }
+ throw Error("Unsupported CDC record kind");
+}
+export function createV47NodeCdcAssessmentHandler({auth,firestore,enabled=false}){
+ if(typeof auth?.verifyIdToken!=="function"||typeof firestore?.runTransaction!=="function"||typeof firestore?.doc!=="function")throw new TypeError("Firebase Admin SDK required");
+ return async function handle(req,res){
+  const respond=(status,body)=>{if(res.writableEnded)return;res.statusCode=status;res.setHeader("Content-Type","application/json; charset=utf-8");res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.end(JSON.stringify(body));};
+  if(req.url!=="/api/v47/assessment/cdc/save")return respond(404,{error:"Not found"});
+  if(req.method!=="POST")return respond(405,{error:"Method not allowed"});
+  if(!enabled)return respond(503,{error:"CDC trusted writes are disabled"});
+  const token=/^Bearer ([^\\s]+)$/.exec(String(req.headers?.authorization||""));
+  if(!token)return respond(401,{error:"Authentication required"});
+  if(!/^application\\/json(?:\\s*;|$)/i.test(String(req.headers?.["content-type"]||"")))return respond(415,{error:"JSON required"});
+  const chunks=[];let size=0;
+  try{
+   for await(const chunk of req){size+=Buffer.byteLength(chunk);if(size>16384)return respond(413,{error:"Request too large"});chunks.push(Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk));}
+   const body=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+   const session=await loadVerifiedSchoolSession({idToken:token[1],schoolId:body?.schoolId,auth,firestore});
+   if(!session.roles.includes("school_admin")&&!session.roles.includes("teacher"))return respond(403,{error:"Assessment role required"});
+   const record=validate(body,session.uid);
+   const db=createV47SchoolWriteFreezeFirestore(firestore,session.schoolId);
+   const schoolRef=db.doc(`schools/${session.schoolId}`);
+   const memberRef=db.doc(`schools/${session.schoolId}/members/${session.uid}`);
+   const studentRef=db.doc(`schools/${session.schoolId}/students/${record.studentId}`);
+   const subjectRef=db.doc(`schools/${session.schoolId}/subjects/${record.subjectId}`);
+   const assignmentRef=db.doc(`schools/${session.schoolId}/teacher_assignments/${assignmentKey({schoolId:session.schoolId,uid:session.uid,classId:record.classId,subjectId:record.subjectId})}`);
+   const targetRef=db.doc(`schools/${session.schoolId}/${record.kind==="observation"?"cdc_observations":"cdc_serofero_indicators"}/${body.requestId}`);
+   const result=await db.runTransaction(async tx=>{
+    const refs=[schoolRef,memberRef,studentRef,subjectRef,...(session.roles.includes("school_admin")?[]:[assignmentRef]),targetRef];
+    const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
+    const [school,member,student,subject]=snaps;
+    if(!school.exists||school.data()?.active!==true||school.data()?.id!==session.schoolId)throw Error("School unavailable");
+    if(!member.exists||member.data()?.active!==true||member.data()?.schoolId!==session.schoolId)throw Error("Membership inactive");
+    const m=member.data();
+    if(session.roles.includes("school_admin")?m.role!=="school_admin":m.role!=="teacher")throw Error("Role changed");
+    if(!student.exists||student.data()?.active===false||String(student.data()?.class??student.data()?.className)!==record.classId)throw Error("Student scope mismatch");
+    if(!subject.exists||subject.data()?.active!==true||subject.data()?.schoolId!==session.schoolId||String(subject.data()?.class)!==record.classId)throw Error("Subject scope mismatch");
+    if(!session.roles.includes("school_admin")){
+     const assignment=snaps[4];
+     if(!assignment.exists||assignment.data()?.active!==true||assignment.data()?.uid!==session.uid||assignment.data()?.schoolId!==session.schoolId||assignment.data()?.classId!==record.classId||assignment.data()?.subjectId!==record.subjectId)throw Error("Teacher subject assignment required");
+    }
+    const existing=snaps[snaps.length-1];
+    const value={...record,schoolId:session.schoolId,createdAt:new Date()};
+    if(existing.exists){
+     const old=existing.data();
+     if(old?.schoolId!==session.schoolId||old?.createdBy!==session.uid||JSON.stringify({...old,createdAt:null})!==JSON.stringify({...value,createdAt:null}))throw Error("Request ID already used");
+     return "already_saved";
+    }
+    tx.create(targetRef,value);
+    return "saved";
+   });
+   return respond(200,{status:result,recordKind:record.kind});
+  }catch(error){return respond(403,{error:error instanceof SyntaxError?"Invalid JSON":"Access denied or invalid CDC assessment"});}
+ };
+}
