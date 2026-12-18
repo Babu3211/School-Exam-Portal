@@ -152,13 +152,14 @@ for(const guard of [
 assert.equal((reviewBlock.match(/allow\s+/g)||[]).length,3,'Unexpected private review permissions');
 assert.doesNotMatch(reviewBlock,/allow\s+(?:read|write)\s*:/);
  // Canonical CDC records are a separately bounded, append-only allowance.
- const cdcStart=rules.indexOf('      // Canonical CDC evidence: tenant-scoped, assignment-checked, append-only.');
- const cdcEnd=rules.indexOf('      // Fail closed: individual mark writes bypass complete-class validation.',cdcStart);
+ const activatedRules=integratedCandidateRules();
+ const cdcStart=activatedRules.indexOf('      // Canonical CDC evidence: tenant-scoped, assignment-checked, append-only.');
+ const cdcEnd=activatedRules.indexOf('      // Fail closed: individual mark writes bypass complete-class validation.',cdcStart);
  assert.ok(cdcStart>=0&&cdcEnd>cdcStart,'Dedicated canonical CDC rule block required');
- const cdcBlock=rules.slice(cdcStart,cdcEnd);
+ const cdcBlock=activatedRules.slice(cdcStart,cdcEnd);
  assert.ok(cdcBlock.length<8000,'Unexpected canonical CDC rule expansion');
- assert.equal(rules.split('match /cdc_observations/{id}').length-1,1);
- assert.equal(rules.split('match /cdc_serofero_indicators/{id}').length-1,1);
+ assert.equal(activatedRules.split('match /cdc_observations/{id}').length-1,1);
+ assert.equal(activatedRules.split('match /cdc_serofero_indicators/{id}').length-1,1);
  for(const guard of [
   "memberRole(sid, 'teacher') && exists(assignmentPath)",
   "get(assignmentPath).data.get('active',false) == true",
