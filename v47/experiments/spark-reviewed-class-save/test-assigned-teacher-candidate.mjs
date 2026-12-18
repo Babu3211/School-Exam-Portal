@@ -26,6 +26,8 @@ try{
   for(const [uid,role] of [['teacherA','teacher'],['other','teacher'],['admin','school_admin'],['viewer','viewer']])await set(['members',uid],{uid,schoolId,role,active:true});
   await set(['teacher_assignments',schoolId+':teacherA:'+classId+':'+subjectId],{schoolId,uid:'teacherA',classId,subjectId,active:true});
   await set(['subjects',subjectId],{schoolId,class:classId,name:'Nepali',active:true});
+  await set(['students','a'],{schoolId,class:'1',active:true});
+  await set(['students','b'],{schoolId,class:'1',active:true});
   await set(['class_roster_manifests',classId],{schoolId,classId,version:1,ids:['a','b']});
   await set(['mark_settings',id],settings);
  });
