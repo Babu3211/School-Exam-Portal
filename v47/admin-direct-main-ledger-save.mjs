@@ -27,7 +27,7 @@ function toVerifiedDraft(stored){
  if(stored?.format!==ADMIN_MAIN_LEDGER_DRAFT_FORMAT||stored.state!=='saved'||!stored.entries||typeof stored.entries!=='object'||Array.isArray(stored.entries))
   throw Error('Direct Admin Main Ledger record format mismatch');
  const entries=Object.entries(stored.entries).map(([studentId,row])=>({studentId,isAbsent:row?.isAbsent,values:row?.values,totalObtained:row?.totalObtained}));
- return {...stored,format:'smss-v47-complete-class-draft-v1',state:'draft',entries};
+ const {updatedAt,...base}=stored;\n return {...base,format:'smss-v47-complete-class-draft-v1',state:'draft',entries};
 }
 export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,classId,subjectId,examId,drafts,loadedContext,check=()=>{}}){
  validateSchoolId(schoolId);
@@ -74,7 +74,7 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
  if(!Number.isSafeInteger(existingDraftRevision)||existingDraftRevision<0)throw Error('Existing Main Ledger data is invalid');
  const planned=prepareCompleteClassDraft({actor,schoolId,classId,subjectId,examId,settings:{...config,settingsId:id},
   expectedStudentIds:roster.studentIds,drafts,expectedRevision:existingDraftRevision});
- const ledgerDraft=toLedgerDraft(planned,uid);
+ const ledgerDraft={...toLedgerDraft(planned,uid),updatedAt:api.serverTimestamp()};
  const ledgerData={format:'smss-v47-spark-reviewed-class-save-v1',schoolId,classId,subjectId,examId,
   rosterVersion:ro.version,saveRevision:priorRevision+1,savedBy:uid,savedAt:api.serverTimestamp(),
   draft:ledgerDraft,components:config.components};
