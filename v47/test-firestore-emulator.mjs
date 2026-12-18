@@ -197,7 +197,8 @@ try{
  // even to School Admin until the assessment-write contract is reviewed.
  const ownCdc=doc(viewer,'schools','12345678','cdc_observations','obs_1');
  await assertSucceeds(getDoc(ownCdc));
- await assertSucceeds(getDocs(collection(teacher,'schools','12345678','cdc_observations')));
+ // This legacy fixture has no class/subject assignment fields; a Teacher collection-wide read must fail closed.
+ await assertFails(getDocs(collection(teacher,'schools','12345678','cdc_observations')));
  await assertFails(getDoc(doc(viewer,'schools','87654321','cdc_observations','obs_1')));
  await assertFails(getDoc(doc(anon,'schools','12345678','cdc_observations','obs_1')));
  await assertFails(setDoc(doc(admin,'schools','12345678','cdc_observations','new_observation'),{schoolId:'12345678',studentId:'student_1'}));

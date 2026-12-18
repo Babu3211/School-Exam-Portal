@@ -156,7 +156,10 @@ assert.doesNotMatch(reviewBlock,/allow\s+(?:read|write)\s*:/);
  // Canonical CDC records are a separately bounded, append-only allowance.
  const activatedRules=integratedCandidateRules();
  const cdcStart=activatedRules.indexOf('      // Canonical CDC evidence: tenant-scoped, assignment-checked, append-only.');
- const cdcEnd=activatedRules.indexOf('      // Fail closed: individual mark writes bypass complete-class validation.',cdcStart);
+ // The CDC fragment is placed after the reviewed-save block in the canonical
+ // school rules. Bound it by the next sibling match, not the earlier mark-save
+ // fail-closed comment (which intentionally precedes this fragment).
+ const cdcEnd=activatedRules.indexOf('\n      match /certificates/{id}',cdcStart);
  assert.ok(cdcStart>=0&&cdcEnd>cdcStart,'Dedicated canonical CDC rule block required');
  const cdcBlock=activatedRules.slice(cdcStart,cdcEnd);
  assert.ok(cdcBlock.length<8000,'Unexpected canonical CDC rule expansion');
