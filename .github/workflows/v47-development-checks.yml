@@ -42,6 +42,8 @@ jobs:
           java-version: '21'
       - name: Install development test dependencies
         run: npm install --no-package-lock --no-audit --no-fund
+      - name: Test school-scoped CDC assessment API
+        run: node src/v47/node-cdc-assessment-handler.test.mjs
       - name: Ensure this V47 change leaves V46 production files unchanged
         env:
           V47_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^1' }}
