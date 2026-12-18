@@ -10,6 +10,8 @@ const rules=read('../v47/firestore.rules');
 for(const token of ['readCanonicalCdcWorksheet','buildCanonicalCdcRecords','saveCanonicalCdcAssessment'])
  assert.ok(consoleSource.includes(token),'Individual/Admin entry must use '+token);
 assert.match(consoleSource,/\$\('teacherSaveDraft'\)\.onclick=async\(\)=>[\s\S]*?saveCanonicalCdcAssessment/);
+assert.match(consoleSource,/assessment-tool-input/,'Serofero used-tool entry must remain editable');
+assert.match(consoleSource,/usedTools,previousRatings/,'Individual Save must persist entered tools');
 assert.doesNotMatch(consoleSource,/saveMathAssessmentDraft\s*\(/,'Entry UI must not write personal assessment drafts');
 for(const token of ['readCanonicalCdcWorksheet','buildCanonicalCdcRecords','saveCanonicalCdcAssessment'])
  assert.ok(classSource.includes(token),'Class entry must use '+token);
