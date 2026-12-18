@@ -40,9 +40,9 @@ export function createV47NodeCdcAssessmentHandler({auth,firestore,enabled=false}
   if(req.url!=="/api/v47/assessment/cdc/save")return respond(404,{error:"Not found"});
   if(req.method!=="POST")return respond(405,{error:"Method not allowed"});
   if(!enabled)return respond(503,{error:"CDC trusted writes are disabled"});
-  const token=/^Bearer ([^\\s]+)$/.exec(String(req.headers?.authorization||""));
+  const token=/^Bearer ([^\s]+)$/.exec(String(req.headers?.authorization||""));
   if(!token)return respond(401,{error:"Authentication required"});
-  if(!/^application\\/json(?:\\s*;|$)/i.test(String(req.headers?.["content-type"]||"")))return respond(415,{error:"JSON required"});
+  if(!/^application\/json(?:\s*;|$)/i.test(String(req.headers?.["content-type"]||"")))return respond(415,{error:"JSON required"});
   const chunks=[];let size=0;
   try{
    for await(const chunk of req){size+=Buffer.byteLength(chunk);if(size>16384)return respond(413,{error:"Request too large"});chunks.push(Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk));}
