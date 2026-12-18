@@ -1234,10 +1234,11 @@ try{
     // the explicit Settings route. Exercise that supported route instead of
     // manually unhiding a production-hidden duplicate form in the test.
     await page.goto(origin+'/marks-entry.html?schoolId='+sid+'#settingsCreateArea');
-    // Navigation may retain an already-connected Firebase workspace. Only
-    // initiate Connect when it is still available; otherwise wait for the
-    // existing authenticated connection instead of clicking a disabled control.
-    if(!await page.locator('#connect').isDisabled())await page.locator('#connect').click();
+    // The URL may differ from the previous marks page only by its hash.
+    // Force a document navigation so the explicit Settings route is mounted
+    // from a clean DOM instead of retaining the active IEMIS grid's hidden state.
+    await page.reload();
+    await page.locator('#connect').click();
     await wait(page,()=>!document.getElementById('login').disabled);
     if(await page.locator('#work').isHidden()){
      await page.locator('#email').fill(email('alpha-admin'));
