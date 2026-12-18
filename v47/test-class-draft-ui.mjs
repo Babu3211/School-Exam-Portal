@@ -63,9 +63,10 @@ assert.match(saveRules,/entries\.keys\(\)\.hasAll/,'Rules bind the saved map to 
 assert.match(saveRules,/entries\.keys\(\)\.hasOnly/);
 assert.match(saveRules,/sparkAdminDirectMainLedgerSaveEnabled/,'Candidate Rules require explicit school rollout opt-in');
 assert.match(safety,/match \/spark_reviewed_class_saves\/\{id\}/,'Canonical rules remain present and unchanged for active deployment');
-assert.doesNotMatch(safety,/smss-v47-admin-main-ledger-v1/,'Direct Admin candidate must not be active in canonical Rules before activation approval');
+assert.match(safety,/smss-v47-admin-main-ledger-v1/,'Canonical Rules must authorize the direct Admin Main Ledger record');
+assert.match(safety,/sparkAdminDirectMainLedgerSaveEnabled/,'Canonical direct Save Rules require an explicit school opt-in');
 const config=JSON.parse(readFileSync(new URL('./firebase.admin-main-ledger-test.json',import.meta.url),'utf8'));
-assert.equal(config.firestore.rules,'experiments/spark-reviewed-class-save/admin-main-ledger-candidate.rules');
+assert.equal(config.firestore.rules,'firestore.rules','Direct Main Ledger emulator must use exact canonical Rules');
 for(const name of ['marks','component_marks']){
  const start=safety.indexOf('match /'+name+'/{id}');
  assert(start>=0);
