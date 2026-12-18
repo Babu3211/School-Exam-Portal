@@ -1332,7 +1332,9 @@ try{
     const customMainLedgerPath=root+'/spark_reviewed_class_saves/1_math_1st';
     await assessment.fill('137.5');await project.fill('62.5');
     await page.locator('#saveClassDraft').click();
-    await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('मुख्य Marks Ledger मा Save/Update सफल'));
+    await wait(page,()=>{const s=document.getElementById('classDraftStatus').textContent;return s.includes('मुख्य Marks Ledger मा Save/Update सफल')||s.includes('मुख्य Ledger Save पुष्टि भएन')||s.includes('Save रोकियो:')});
+    const directSaveStatus=await page.locator('#classDraftStatus').textContent();
+    assert.match(directSaveStatus,/मुख्य Marks Ledger मा Save\/Update सफल/,`Direct Main Ledger Save failed: ${directSaveStatus}`);
     const mainLedger=(await db.doc(customMainLedgerPath).get()).data();
     assert.equal(mainLedger.saveRevision,1);
     const savedEntry=Object.values(mainLedger.draft.entries)[0];
