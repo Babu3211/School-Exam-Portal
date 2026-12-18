@@ -23,7 +23,6 @@ import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {saveAdminMarksToMainLedger} from './admin-direct-main-ledger-save.mjs';
 import {canFinalizeAdminSubject} from './admin-internal-subject-save.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
-import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
