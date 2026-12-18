@@ -12,7 +12,7 @@ function verifyTermGuards(source){
   // repeated regex. A forgotten teacher/admin draft guard can otherwise drift.
   const termLists=[...source.matchAll(/(?:data|d|c)\.(?:term|examId)\s+in\s+(\[[^\]]+\])/g)]
     .map(match=>parseTerms(match[1]));
-  assert.equal(termLists.length,6,'Unexpected number of term/examId guards');
+  assert.equal(termLists.length,5,'Unexpected number of term/examId guards'); // Five active Rules paths; the obsolete individual-mark helper is fail-closed and removed.
   const restricted=termLists.filter(list=>JSON.stringify(list)===JSON.stringify(['1st','2nd','final']));
   assert.equal(restricted.length,1,'Only the frozen reviewed-save path may use the three-term allowlist');
   for(const list of termLists){
@@ -46,7 +46,7 @@ verifyTermGuards(rules);
 // Mutation checks prove the guard rejects both a missing built-in term and an
 // accidental broadening/narrowing of one dependent draft path.
 assert.throws(
-  ()=>verifyTermGuards(rules.replace("data.term in ['weekly','monthly','1st','2nd','3rd','final']","data.term in ['1st','2nd','final']")),
+  ()=>verifyTermGuards(rules.replace("d.examId in ['weekly','monthly','1st','2nd','3rd','final']","d.examId in ['1st','2nd','final']")),
   /Only the frozen reviewed-save path/
 );
 assert.throws(

@@ -489,68 +489,6 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             || (rosterMode()=='ready' && resource.data.get('active',true)==true && readyStudentDisplayMatches()));
         allow delete: if false;
       }
-      function teacherMarkAllowed(sid, id) {
-        let mark = request.resource.data;
-        let assignmentPath = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + mark.class + ':' + mark.subjectId);
-        let studentPath = /databases/$(database)/documents/schools/$(sid)/students/$(mark.studentId);
-        let subjectAssignmentPath = /databases/$(database)/documents/schools/$(sid)/subject_assignments/$(mark.studentId + ':' + mark.subjectId);
-        let subjectPath = /databases/$(database)/documents/schools/$(sid)/subjects/$(mark.subjectId);
-        let assignment = get(assignmentPath).data;
-        let student = get(studentPath).data;
-        let subjectAssignment = get(subjectAssignmentPath).data;
-        let subject = get(subjectPath).data;
-        return memberRole(sid, 'teacher')
-          && validRawMark(sid, id)
-          && assignment.get('active', false) == true
-          && assignment.get('schoolId', '') == sid
-          && assignment.get('uid', '') == request.auth.uid
-          && assignment.get('classId', '') == mark.class
-          && assignment.get('subjectId', '') == mark.subjectId
-          && student.get('schoolId', '') == sid
-          && student.get('class', '') == mark.class
-          && subjectAssignment.get('schoolId', '') == sid
-          && subjectAssignment.get('studentId', '') == mark.studentId
-          && subjectAssignment.get('subjectId', '') == mark.subjectId
-          && subjectAssignment.get('class', '') == mark.class
-          && subjectAssignment.get('active', true) == true
-          && subject.get('active', false) == true
-          && subject.get('schoolId', '') == sid
-          && subject.get('class', '') == mark.class;
-      }
-      function validRawMark(sid, id) {
-        let data = request.resource.data;
-        let studentPath = /databases/$(database)/documents/schools/$(sid)/students/$(data.studentId);
-        let subjectPath = /databases/$(database)/documents/schools/$(sid)/subjects/$(data.subjectId);
-        let assignmentPath = /databases/$(database)/documents/schools/$(sid)/subject_assignments/$(data.studentId + ':' + data.subjectId);
-        let student = get(studentPath).data;
-        let subject = get(subjectPath).data;
-        let assignment = get(assignmentPath).data;
-        return data.keys().hasOnly(['schoolId','studentId','subjectId','class','term','theory','practical'])
-          && data.keys().hasAll(['schoolId','studentId','subjectId','class','term','theory','practical'])
-          && data.schoolId == sid
-          && data.studentId is string
-          && data.studentId.matches('^[A-Za-z0-9_-]{1,128}$')
-          && data.subjectId is string
-          && data.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-          && data.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
-          && data.term in ['weekly','monthly','1st','2nd','3rd','final']
-          && data.theory is number
-          && data.practical is number
-          && data.theory >= 0
-          && data.theory <= 100
-          && data.practical >= 0
-          && data.practical <= 100
-          && id == data.term + ':' + data.studentId + ':' + data.subjectId
-          && student.get('schoolId','') == sid && subject.get('schoolId','') == sid && assignment.get('schoolId','') == sid
-          && student.get('class','') == data.class
-          && subject.get('class','') == data.class
-          && subject.get('active',false) == true
-          && !(data.class in ['9','10'] && subject.get('name','') == 'Computer')
-          && assignment.get('class','') == data.class
-          && assignment.get('studentId','') == data.studentId
-          && assignment.get('subjectId','') == data.subjectId
-          && assignment.get('active',true) == true;
-      }
       // Teacher marks are unapproved DRAFTS in an isolated per-teacher path.
       // A Teacher can modify ONLY their own assigned class/subject/term and
       // never official marks, an admin draft, or another teacher's draft.
@@ -1168,28 +1106,6 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && (!memberRole(sid,'teacher') || cdcAssigned(resource.data));
         allow create: if validIndicator();
         allow update, delete: if false;
-      }
-      function cdcValidBase(d) {
-        let studentPath = /databases/$(database)/documents/schools/$(sid)/students/$(d.studentId);
-        let subjectPath = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
-        return activeSchool(sid) && d.schoolId == sid
-          && d.studentId is string && d.studentId.matches('^[A-Za-z0-9_-]{1,128}$')
-          && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-          && exists(studentPath) && get(studentPath).data.get('schoolId','') == sid
-          && get(studentPath).data.get('active',true) == true
-          && get(studentPath).data.get('class','') == d.className
-          && get(studentPath).data.get('section','') == d.section
-          && exists(subjectPath) && get(subjectPath).data.get('schoolId','') == sid
-          && get(subjectPath).data.get('active',false) == true
-          && get(subjectPath).data.get('class','') == d.className
-          && get(subjectPath).data.get('name','') == d.subject
-          && d.subject is string && d.subject.size() >= 2 && d.subject.size() <= 160
-          && d.className in ['1','2','3','4','5'] && d.section is string
-          && d.academicYear == '2083' && d.createdBy == request.auth.uid
-          && d.createdAt == request.time;
-      }
-      function cdcCanCreate(d) {
-        return cdcValidBase(d) && (memberRole(sid, 'school_admin') || cdcAssigned(d));
       }
       match /certificates/{id} {
         allow get, list: if canRead(sid);

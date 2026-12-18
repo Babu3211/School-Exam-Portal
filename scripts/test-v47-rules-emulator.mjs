@@ -377,7 +377,8 @@ try{
  });
 
  const teacherSero='schools/300160001/teacher_assignments/300160001:teacherA:1:sero';
- await assertSucceeds(admin.doc(teacherSero).set({schoolId:'300160001',uid:'teacherA',classId:'1',subjectId:'sero',active:true}));
+ await assertSucceeds(admin.doc(teacherSero).set({schoolId:'300160001',uid:'teacherA',classId:'1',subjectId:'sero',active:false}));
+  await assertSucceeds(admin.doc(teacherSero).update({active:true}));
  await assertSucceeds(teacher.doc('schools/300160001/cdc_serofero_indicators/teacher-indicator').set({
   schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'sero',
   subject:'Our Surroundings',academicYear:'2083',unit:'Family',

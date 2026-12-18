@@ -11,7 +11,6 @@ for(const name of ['students','marks','attendance','exams','teacher_assignments'
 for(const token of [
  'function activeMember(sid)','function memberRole(sid, role)',
  'function immutableSchool(sid)','function validStudent()',
- 'function teacherMarkAllowed(sid, id)','function validRawMark(sid, id)',
  'function teacherAttendanceAllowed(sid, id)',
  'match /{document=**} { allow read, write: if false; }',
  "request.resource.data.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')",

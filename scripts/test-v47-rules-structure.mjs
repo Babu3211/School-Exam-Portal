@@ -28,7 +28,7 @@ console.log('PASS exact activated Save Rules, opt-in Viewer get and preserved pr
 assert.match(rules,/^rules_version = '2';/);
 assert.equal(rules.split("rules_version = '2';").length-1,1);
 assert.match(rules,/match \/schools\/\{sid\}/);
-for(const fn of ['superAdmin()','activeSchool(sid)','activeMember(sid)','memberRole(sid, role)','canRead(sid)','canAdmin(sid)','immutableSchool(sid)','validRawMark(sid, id)','teacherMarkAllowed(sid, id)','teacherAttendanceAllowed(sid, id)']){
+for(const fn of ['superAdmin()','activeSchool(sid)','activeMember(sid)','memberRole(sid, role)','canRead(sid)','canAdmin(sid)','immutableSchool(sid)','teacherAttendanceAllowed(sid, id)']){
  assert.equal(rules.split('function '+fn).length-1,1,'Missing or duplicate '+fn);
 }
 for(const name of ['students','marks','attendance','exams','teacher_assignments']){
@@ -42,7 +42,7 @@ assert.match(rules,/get\(memberPath\(sid\)\)\.data\.get\('active', false\) == tr
 assert.match(rules,/request\.resource\.data\.schoolId == sid/);
 assert.match(rules,/data\.theory <= 100/);
 assert.match(rules,/data\.practical <= 100/);
-assert.match(rules,/teacherMarkAllowed\(sid, id\)/);
+assert.match(rules,/match \/marks\/\{id\} \{\s*allow get, list: if canRead\(sid\);\s*allow create, update, delete: if false;/);
 assert.match(rules,/teacherAttendanceAllowed\(sid, id\)/);
 assert.match(rules,/allow delete: if false;/);
 // Added one small, explicit teacher-only draft collection. Keep a strict size
@@ -156,7 +156,7 @@ assert.doesNotMatch(reviewBlock,/allow\s+(?:read|write)\s*:/);
  // Canonical CDC records are a separately bounded, append-only allowance.
  const activatedRules=integratedCandidateRules();
  const cdcStart=activatedRules.indexOf('      // Canonical CDC evidence: tenant-scoped, assignment-checked, append-only.');
- const cdcEnd=activatedRules.indexOf('      // Fail closed: individual mark writes bypass complete-class validation.',cdcStart);
+ const cdcEnd=activatedRules.indexOf('      match /certificates/{id} {',cdcStart);
  assert.ok(cdcStart>=0&&cdcEnd>cdcStart,'Dedicated canonical CDC rule block required');
  const cdcBlock=activatedRules.slice(cdcStart,cdcEnd);
  assert.ok(cdcBlock.length<8000,'Unexpected canonical CDC rule expansion');
@@ -207,7 +207,7 @@ for(const guard of [
 assert.equal((rosterBlock.match(/allow\s+/g)||[]).length,3);
 assert.doesNotMatch(rosterBlock,/allow\s+(?:read|write)\s*:/);
 const rosterStudentStart=rules.indexOf('        function readyStudentAppend()',rosterEnd);
-const rosterStudentEnd=rules.indexOf('      function teacherMarkAllowed',rosterStudentStart);
+const rosterStudentEnd=rules.indexOf('      // Teacher marks are unapproved DRAFTS',rosterStudentStart);
 assert.ok(rosterStudentStart>=0&&rosterStudentEnd>rosterStudentStart);
 const rosterStudentBlock=rules.slice(rosterStudentStart,rosterStudentEnd);
 assert.ok(rosterStudentBlock.length<1500);
