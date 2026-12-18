@@ -1236,6 +1236,7 @@ try{
     await page.locator('#subjectId').selectOption('math');
     // Exercise the hidden single-subject fallback controller in the synthetic test only.
     await page.evaluate(()=>{document.getElementById('classSaveArea').hidden=false});
+    console.log('ADMIN PREFILL VISIBILITY DIAGNOSTIC',await page.evaluate(()=>{const e=document.getElementById('loadClassMarks');const chain=[];for(let n=e;n;n=n.parentElement)chain.push({id:n.id,tag:n.tagName,hidden:n.hidden,display:getComputedStyle(n).display,visibility:getComputedStyle(n).visibility});return {chain,button:e.outerHTML,term:document.getElementById('term').value,classId:document.getElementById('schoolClass').value}}));
     await page.locator('#loadClassMarks').click();
     await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
     // Exercise the V46-compatible prefill service in the synthetic fallback only.
