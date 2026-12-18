@@ -16,6 +16,7 @@ const priorCdcBlock=readFileSync(new URL('../../diagnostics/cdc-assessment-reado
  // Function replacements preserve literal Firestore regex dollar anchors.
  const candidate=baseline.replace(anchor,()=>block+'\n'+anchor).replace(priorCdcBlock,()=>cdcBlock).replace(roster,()=>roster+viewer);
  const capped=candidate.replace('newIds.size()==oldIds.size()+1 && newIds.size()<=1500','newIds.size()==oldIds.size()+1 && newIds.size()<=70').replaceAll('d.rosterCount <= 1500','d.rosterCount <= 70').replace('r.ids.size()<=1500','r.ids.size()<=70');
+ const cappedBlock=block.replace('r.ids.size()<=1500','r.ids.size()<=70');
  if(capped.length!==baseline.length+block.length+1+cdcBlock.length-priorCdcBlock.length+viewer.length-('1500'.length-'70'.length)*4||
     capped.replace(block+'\n',()=> '').replace(cdcBlock,()=>priorCdcBlock).replace(viewer,()=> '').replace('newIds.size()==oldIds.size()+1 && newIds.size()<=70','newIds.size()==oldIds.size()+1 && newIds.size()<=1500').replaceAll('d.rosterCount <= 70','d.rosterCount <= 1500').replace('r.ids.size()<=70','r.ids.size()<=1500')!==baseline)
   throw Error('Candidate must contain only the two exact additions');
