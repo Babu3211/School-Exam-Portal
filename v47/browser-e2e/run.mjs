@@ -24,26 +24,33 @@ import {v46ScienceThemeRows} from '../primary-assessment-v46-science-text.mjs';
 import {V46_STAFF_EXCEL_HEADERS} from '../v46-staff-excel-schema.mjs';
 import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
 import {bootstrapNamedRostersInEmulator,previewLegacyRosterPlan,activateReviewedLegacyRosterInEmulator} from '../named-roster-bootstrap.mjs';
-// Native dialogs must be acknowledged twice for an intentional save. Existing
-// cancellation tests still dismiss the first prompt; the grid test also cancels step 2.
+// Handle each native dialog through one listener so rapid confirm/alert
+// transitions cannot leave overlapping one-shot handlers on the same page.
 function approveSaveReview(page,onFirst,final=true,onSuccess){
  return new Promise((resolve,reject)=>{
-  page.once('dialog',async first=>{
+  let phase=0,settled=false;
+  const finish=(error,value)=>{
+   if(settled)return;settled=true;page.off('dialog',handle);
+   if(error)reject(error);else resolve(value);
+  };
+  const handle=async dialog=>{
    try{
-    assert.equal(first.type(),'confirm');assert.match(first.message(),/^Review details \(1\/2\)/);onFirst?.(first);
-    page.once('dialog',async second=>{
-     try{
-      assert.equal(second.type(),'confirm');assert.match(second.message(),/^Final confirmation \(2\/2\)/);
-      if(final&&onSuccess)page.once('dialog',async success=>{
-       try{assert.equal(success.type(),'alert');const message=success.message();await success.accept();onSuccess(message);resolve(message)}
-       catch(error){reject(error)}
-      });
-      if(final)await second.accept();else{await second.dismiss();resolve(undefined)}
-     }catch(error){reject(error)}
-    });
-    await first.accept();
-   }catch(error){reject(error)}
-  });
+    if(phase===0){
+     phase=1;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Review details \\(1\\/2\\)/);onFirst?.(dialog);
+     await dialog.accept();return;
+    }
+    if(phase===1){
+     phase=2;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Final confirmation \\(2\\/2\\)/);
+     if(!final){await dialog.dismiss();finish(null,undefined);return;}
+     await dialog.accept();return;
+    }
+    if(phase===2&&onSuccess){
+     phase=3;assert.equal(dialog.type(),'alert');const message=dialog.message();await dialog.accept();onSuccess(message);finish(null,message);return;
+    }
+    throw new Error('Unexpected native dialog after save confirmation: '+dialog.type()+' '+dialog.message());
+   }catch(error){try{await dialog.dismiss()}catch{}finish(error);}
+  };
+  page.on('dialog',handle);
  });
 }
 
