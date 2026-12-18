@@ -36,7 +36,7 @@ assert.throws(()=>buildClassMarksReviewPackage({...base,expectedStudentIds:[...l
 assert.throws(()=>verify(' '.repeat(900001)),/too large/);
 console.log('V47 review import revalidation checks complete class, tenant, component limits and tampering; no writes');
 
-// At the 1500-student boundary, a changed mark, roster identity, or approval flag must fail closed.
+// At the 70-student class boundary, a changed mark, roster identity, or approval flag must fail closed.
 const largeVerify=json=>verifyClassMarksReviewPackage({...base,expectedStudentIds:largeIds,json});
 for(const mutate of [
  obj=>obj.entries[69].values.theory=54,
