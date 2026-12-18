@@ -216,3 +216,5 @@ for(const field of ['studentId','subjectId'])
 assert.ok(rules.trimEnd().endsWith('}'));
 assert.ok(!rules.includes('}\\n})'),'Malformed duplicate tail');
 console.log('V47 structural school isolation checks passed; emulator tests still required');
+await import('../v47/test-primary-assessment-canonical-save.mjs');
+await import('../v47/test-primary-assessment-canonical-record-builder.mjs');
