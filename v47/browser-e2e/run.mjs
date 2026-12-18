@@ -27,13 +27,20 @@ import {bootstrapNamedRostersInEmulator,previewLegacyRosterPlan,activateReviewed
 // Match the two-step confirmation wording exactly before acknowledging each dialog.
 // Handle each native dialog through one listener so rapid confirm/alert
 // transitions cannot leave overlapping one-shot handlers on the same page.
+const activeSaveDialogHandlers=new WeakMap();
 function approveSaveReview(page,onFirst,final=true,onSuccess,expectSuccessAlert=true){
+ // A failed save may intentionally show no success alert. Retire any stale
+ // helper before the next action so it cannot consume the next Save's dialogs.
+ activeSaveDialogHandlers.get(page)?.();
  return new Promise((resolve,reject)=>{
   let phase=0,settled=false;
   const finish=(error,value)=>{
    if(settled)return;settled=true;page.off('dialog',handle);
+   if(activeSaveDialogHandlers.get(page)===cancel)activeSaveDialogHandlers.delete(page);
    if(error)reject(error);else resolve(value);
   };
+  const cancel=()=>finish(null,undefined);
+  activeSaveDialogHandlers.set(page,cancel);
   const handle=async dialog=>{
    try{
     if(phase===0){
