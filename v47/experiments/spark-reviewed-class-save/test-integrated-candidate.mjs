@@ -125,7 +125,7 @@ try{
  // Per-class cap: shared configured-mark preflight accepts 70 and rejects 71 before any save.
  const overIds=Array.from({length:71},(_,i)=>'over_'+String(i+1).padStart(3,'0'));
  const overDrafts=overIds.map(studentId=>({studentId,values:{th:10,pr:5}}));
- assert.throws(()=>prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId:id},expectedStudentIds:overIds,drafts:overDrafts,expectedRevision:3}),/Class roster required/);
+ assert.throws(()=>prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId:id},expectedStudentIds:overIds,drafts:overDrafts,expectedRevision:3}),/Complete authoritative class roster required/);
  await env.withSecurityRulesDisabled(async c=>{
   const db=c.firestore();
   await api.updateDoc(path(db),{sparkReviewedClassSavesEnabled:true});
