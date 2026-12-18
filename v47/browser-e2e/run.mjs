@@ -4171,7 +4171,8 @@ try{
    // technical source picker or the blank sample; no extra Firebase writes.
    const sheetSession=await newSession();
    try{
-    await login(sheetSession.page,sid,uid);
+    // Dashboard counts both disposable fixture students across Classes 1 and 11.
+    await login(sheetSession.page,sid,uid,true,'2');
     const p=sheetSession.page;
     await p.locator('.quick-action[href="./grade-sheet.html"]').first().click();
     const sheet=p.locator('#nativeGradeReport[data-route="grade-sheet"]');
