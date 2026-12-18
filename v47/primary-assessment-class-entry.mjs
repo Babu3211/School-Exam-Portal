@@ -92,8 +92,8 @@ export function createClassAssessmentEntry({document,verify,selection,freshModel
      check(s);
      const prior=s.saved.get(key(studentId,stage)),student=s.args.model.students.find(v=>v.id===studentId);
      if(!student)throw Error('Student left the verified roster');
-     const remarks=patch.remarks===undefined?undefined:patch.remarks.split('\\n');
-     const previousRemarks=prior?.remarks===undefined?undefined:prior.remarks.split('\\n');
+     const remarks=patch.remarks===undefined?undefined:patch.remarks.split('\n');
+     const previousRemarks=prior?.remarks===undefined?undefined:prior.remarks.split('\n');
      const records=buildCanonicalCdcRecords({model:s.args.model,themeIndex:s.args.themeIndex,stage,
       ratings:patch.ratings,date:patch.date,rowDates:patch.rowDates,remarks,
       previousRatings:prior?.ratings,previousDate:prior?.date,previousRowDates:prior?.rowDates,previousRemarks,previousUsedTools:prior?.usedTools});
