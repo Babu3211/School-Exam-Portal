@@ -1,7 +1,7 @@
 // Candidate only. Never replace or mutate the activated canonical Rules here.
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\\0').update(b).digest('hex')};
+const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 export const baselineBlob='fb6d086e6c3d616d76fd69a3c98c052f6dc3d133';
 export function teacherInternalCandidateRules(){
  const baseline=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
