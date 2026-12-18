@@ -738,7 +738,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
    match /spark_reviewed_class_saves/{id}{
     function enabled(){
      let school=get(schoolPath(sid)).data;
-     return school.id==sid && school.active==true && school.get('rosterManifestMode','legacy')=='ready' && school.get('sparkReviewedClassSavesEnabled',false)==true && school.get('sparkAdminDirectMainLedgerSaveEnabled',false)==true;
+     return school.id==sid && school.get('rosterManifestMode','legacy')=='ready' && school.get('sparkReviewedClassSavesEnabled',false)==true;
     }
     function current(d){
      let r=get(/databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(d.classId)).data;
@@ -756,23 +756,17 @@ match /accounting_salary_full_profile_review_notes/{pid} {
        && c.active==true && d.components==c.components;
     }
     function valid(d){
+     let source=get(/databases/$(database)/documents/schools/$(sid)/class_mark_drafts/$(id)).data;
+     let rev='r'+string(d.draft.revision);
+     let review=get(/databases/$(database)/documents/schools/$(sid)/class_mark_draft_reviews/$(id)/revisions/$(rev)).data;
      return d.keys().hasAll(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
       && d.keys().hasOnly(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
-      && d.format=='smss-v47-spark-reviewed-class-save-v1'
-      && d.savedBy==request.auth.uid && d.savedAt==request.time
+      && d.format=='smss-v47-spark-reviewed-class-save-v1' && d.savedBy==request.auth.uid && d.savedAt==request.time
       && d.saveRevision is int && d.saveRevision>=1 && d.saveRevision<=1000000000
-      && d.draft.keys().hasAll(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
-      && d.draft.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
-      && d.draft.format=='smss-v47-admin-main-ledger-v1' && d.draft.state=='saved'
-      && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId
-      && d.draft.examId==d.examId && d.draft.settingsId==id
-      && d.draft.updatedBy==request.auth.uid && d.draft.updatedAt==request.time
-      && d.draft.revision is int && d.draft.revision>0 && d.draft.revision<=1000000000
-      && d.draft.rosterCount is int && d.draft.rosterCount>0 && d.draft.rosterCount<=70
-      && d.draft.entries is map && d.draft.entries.size()==d.draft.rosterCount
-      && d.draft.entries.keys().hasAll(get(/databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(d.classId)).data.ids)
-      && d.draft.entries.keys().hasOnly(get(/databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(d.classId)).data.ids)
-      && d.components==get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data.components
+      && d.draft.format=='smss-v47-complete-class-draft-v1' && d.draft.state=='draft'
+      && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId && d.draft.examId==d.examId && d.draft.settingsId==id
+      && d.draft==source && review.format=='smss-v47-private-class-review-v1' && review.schoolId==sid && review.draftId==id
+      && review.reviewedBy==request.auth.uid && review.draft==source && review.components==d.components
       && current(d);
     }
     // Admin may get the prior revision even if roster/settings changed. Supported reader still validates.
