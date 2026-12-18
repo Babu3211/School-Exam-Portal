@@ -34,7 +34,8 @@ const retry=await saveCanonicalCdcAssessment({...args,records:[ordinary]});
 assert.equal(retry.saved[0].alreadySaved,true);
 assert.equal(store.size,1);
 await assert.rejects(()=>saveCanonicalCdcAssessment({...args,records:[{...ordinary,date:'2083-13-01'}]}),/Invalid V46 ordinary observation/);
-await assert.rejects(()=>saveCanonicalCdcAssessment({...args,actor:{...args.actor,role:'viewer'},records:[ordinary]}),/Verified CDC assessment scope/);\nawait assert.rejects(()=>saveCanonicalCdcAssessment({...args,auth:{currentUser:{uid:'otherUser'}},records:[ordinary]}),/Verified CDC assessment scope/);
+await assert.rejects(()=>saveCanonicalCdcAssessment({...args,actor:{...args.actor,role:'viewer'},records:[ordinary]}),/Verified CDC assessment scope/);
+await assert.rejects(()=>saveCanonicalCdcAssessment({...args,auth:{currentUser:{uid:'otherUser'}},records:[ordinary]}),/Verified CDC assessment scope/);
 
 const lower={...args,model:{...args.model,grade:'2',subjectId:'sero',subjectName:'Our Surroundings'},student:{...args.student,class:'2'}};
 const indicator={kind:'indicator',unit:'Our community',outcomeId:'cdc2076-g2-7',stage:'regular',date:'2083-08-11',indicators:[true,false,true,false],usedTools:['a','','b','']};
