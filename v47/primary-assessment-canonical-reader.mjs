@@ -38,7 +38,7 @@ export async function readCanonicalCdcWorksheet(args){
  if(!binary&&stage!==undefined&&!stages.includes(stage))throw Error('Invalid assessment stage');
  const readCollection=async name=>{
   const q=api.query(api.collection(db,'schools',schoolId,name),
-   api.where('schoolId','==',schoolId),api.where('schoolId','==',schoolId),api.where('studentId','==',studentId),api.where('academicYear','==','2083'),
+   api.where('schoolId','==',schoolId),api.where('studentId','==',studentId),api.where('academicYear','==','2083'),
    api.where('subjectId','==',model.subjectId),api.where('className','==',grade),api.where('section','==',String(student.section??'')),api.limit(2001));
   check();const snap=await api.getDocsFromServer(q);check();
   if(snap.docs.length>2000)throw Error('CDC worksheet history exceeds safe read limit');
