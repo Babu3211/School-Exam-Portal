@@ -371,7 +371,7 @@ async function adminDraftOutput(kind){
   const h=$('adminDraftHead'),b=$('adminDraftRows');h.replaceChildren();b.replaceChildren();
   const header=document.createElement('tr');for(const label of ['Stage','Learning outcome / Indicator','Date (BS)','Saved value','Remarks / Tools']){const th=document.createElement('th');th.textContent=label;header.append(th)}h.append(header);
   for(let si=0;si<stages.length;si++){
-   const stage=stages[si]??'assessment',record=saved[si],notes=record.remarks?.split('\\n')??[];
+   const stage=stages[si]??'assessment',record=saved[si],notes=record.remarks?.split('\n')??[];
    for(let i=0;i<slots.length;i++){
     const tr=document.createElement('tr'),date=record.rowDates?.slice(i*10,(i+1)*10)||record.date||'—';
     const value=model.key==='serophero'?record.ratings.slice(i*4,i*4+4).split('').map(v=>v==='1'?'✓':v==='0'?'✗':'—').join(' '):(record.ratings[i]==='_'?'—':record.ratings[i]);
@@ -384,7 +384,7 @@ async function adminDraftOutput(kind){
  }else if(kind==='print'){
   const report=await readSavedAssessmentDraftReport(args);await verify();args.assertCurrent();renderSavedPrintModel(report);
  }else{const file=await exportSavedAssessmentDraft(args,kind);await verify();args.assertCurrent();const url=URL.createObjectURL(file.blob),a=document.createElement('a');a.href=url;a.download=file.filename;try{document.body.append(a);a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}}
- $('adminDraftStatus').textContent='सुरक्षित Draft मात्र — आधिकारिक मूल्याङ्कन होइन।';
+ if(kind!=='view')$('adminDraftStatus').textContent='सुरक्षित Draft मात्र — आधिकारिक मूल्याङ्कन होइन।';
  }catch(e){if(request===adminReviewEpoch){$('adminDraftRows').replaceChildren();$('adminDraftHead').replaceChildren();$('adminDraftStatus').textContent='Draft तयार भएन: '+neError(e)}}
 }
 function adminClassOutput(kind){const selection=adminDraftSelection(),model=adminReviewModel,themeIndex=Number($('adminDraftTheme').value);return classDraftOutput({...selection,model,themeIndex,reviewTeacherUid:selection.teacherUid,assertCurrent:()=>{selection.assertCurrent();if(model!==adminReviewModel||themeIndex!==Number($('adminDraftTheme').value))throw Error('Review theme changed')}},kind,'adminDraftStatus')}
