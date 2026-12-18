@@ -61,7 +61,7 @@
             && (!('feedback' in d) || (d.feedback is string && d.feedback.size() <= 500))
             && (!('stage' in d) || d.stage in ['regular','support']);
         }
-        allow get, list: if canRead(sid) && resource.data.schoolId == sid
+        allow get, list: if canRead(sid) && resource.data.get('schoolId','') == sid
           && (!memberRole(sid,'teacher') || cdcAssigned(resource.data));
         allow create: if validObservation();
         allow update, delete: if false;
@@ -82,7 +82,7 @@
               && d.usedTools[0] is string && d.usedTools[1] is string
               && d.usedTools[2] is string && d.usedTools[3] is string));
         }
-        allow get, list: if canRead(sid) && resource.data.schoolId == sid
+        allow get, list: if canRead(sid) && resource.data.get('schoolId','') == sid
           && (!memberRole(sid,'teacher') || cdcAssigned(resource.data));
         allow create: if validIndicator();
         allow update, delete: if false;
