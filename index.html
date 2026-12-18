@@ -2257,9 +2257,7 @@ async function loadMarksEntry(){
     getDocs(query(collection(db,'students'),where('class','==',selectedClassForLoad))),
     getDocs(query(collection(db,'exams'),where('className','==',selectedClassForLoad))),
     getDocs(collection(db,'mark_settings')),
-    selectedExamForLoad
-     ?getDocs(query(collection(db,'marks'),where('className','==',selectedClassForLoad),where('examId','==',selectedExamForLoad)))
-     :Promise.resolve({docs:[]}),
+    Promise.resolve({docs:[]}),
     getDocs(collection(db,'classes'))
    ]);
    // Use class registry plus built-in classes; student records are now class-scoped.
@@ -2278,18 +2276,13 @@ async function loadMarksEntry(){
    // Start all assignment-scoped reads together; do not broaden Firestore access.
    const studentSnapsPromise=Promise.all(assignedQueryNames.map(cl=>getDocs(query(collection(db,'students'),where('class','==',cl))).catch(e=>{throw new Error('students / '+classEnglishLabel(cl)+': '+safeNoticeError(e));})));
    const examSnapsPromise=Promise.all(assignedQueryNames.map(cl=>getDocs(query(collection(db,'exams'),where('className','==',cl))).catch(e=>{throw new Error('exams / '+classEnglishLabel(cl)+': '+safeNoticeError(e));})));
-   const selectedExamForLoad=document.getElementById('entryExam')?.value||'';
-   const markSnapsPromise=selectedExamForLoad
-    ?Promise.all(pairs.map(x=>getDocs(query(collection(db,'marks'),where('className','==',x.className),where('subject','==',x.subject),where('examId','==',selectedExamForLoad),...(String(x.section||'').trim()?[where('section','==',String(x.section).trim())]:[]))).catch(e=>{throw new Error('marks / '+classEnglishLabel(x.className)+' / '+subjectEnglishLabel(x.subject)+': '+safeNoticeError(e));})))
-    :Promise.resolve([]);
-   // Fetch settings concurrently with assignment-scoped mark queries; keep Firestore permissions unchanged.
+   // Assessment settings are small and are fetched alongside assignment-scoped rosters/exams.
    const settingsPromise=getDocs(collection(db,'mark_settings'));
-   // Keep all four scoped reads concurrent and preserve the established release contract.
-   const [studentSnaps,examSnaps,markSnaps,settingsSnap]=await Promise.all([studentSnapsPromise,examSnapsPromise,markSnapsPromise,settingsPromise]);
+   const [studentSnaps,examSnaps,settingsSnap]=await Promise.all([studentSnapsPromise,examSnapsPromise,settingsPromise]);
    ms=settingsSnap;
    ss={docs:studentSnaps.flatMap(x=>x.docs)};
    es={docs:examSnaps.flatMap(x=>x.docs)};
-   st={docs:markSnaps.flatMap(x=>x.docs)};
+   st={docs:[]};
    entryClassNames=assignedNames;
   }
   marksStudents=ss.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.active!==false);
@@ -2305,6 +2298,21 @@ async function loadMarksEntry(){
   classSel.disabled=false;
   refreshEntryExamOptions();
   fillEntrySubjects();
+  // Read only marks for the resolved class + exam after the exam selector has settled.
+  // This also handles the initial auto-selected exam without downloading all class history.
+  const selectedExamAfterOptions=document.getElementById('entryExam')?.value||'';
+  if(selectedExamAfterOptions){
+   let scopedMarkDocs=[];
+   if(isAdmin()||roleHas('viewer')){
+    const markSnap=await getDocs(query(collection(db,'marks'),where('className','==',classSel.value||selectedClassForLoad),where('examId','==',selectedExamAfterOptions)));
+    scopedMarkDocs=markSnap.docs;
+   }else{
+    const pairs=(currentUserRole?.subjectAssignments||[]).filter(x=>canonicalStudentClass(x.className)===canonicalStudentClass(classSel.value));
+    const markSnaps=await Promise.all(pairs.map(x=>getDocs(query(collection(db,'marks'),where('className','==',x.className),where('subject','==',x.subject),where('examId','==',selectedExamAfterOptions),...(String(x.section||'').trim()?[where('section','==',String(x.section).trim())]:[])))));
+    scopedMarkDocs=markSnaps.flatMap(x=>x.docs);
+   }
+   existingMarks=[...new Map(scopedMarkDocs.map(d=>[d.id,{...d.data(),id:d.id}])).values()];
+  }else existingMarks=[];
   marksEntryDataReady=true;
   entryMsg(`विद्यार्थी ${marksStudents.length}, कक्षा ${entryClassNames.length}, परीक्षा ${marksExams.length}, सेटिङ ${marksSettings.length} र पुराना Marks ${existingMarks.length} लोड भए।`);
   if(document.getElementById("entryExam")?.value){if(document.getElementById("useIemisEntryGrid")?.checked)mountIemisEntryGrid();else if(document.getElementById("entrySubject")?.value)renderEntryStudents();}
