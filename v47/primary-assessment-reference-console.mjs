@@ -199,8 +199,8 @@ async function renderTeacherDraft(){
  update();
  if(!['mathematics','science','socialstudies','nepali','english','healthphysicalcreativeart','serophero','hamrodhunibeshi'].includes(worksheet.key)||(Number(worksheet.grade)<=3&&!['mathematics','hamrodhunibeshi'].includes(worksheet.key)&&!usesLanguageStages(worksheet))||!slots.every(s=>s.sourceText))return;
  const args=worksheetSelection(),request=worksheetRequest;
- const fields=[...$('teacherDraftRows').querySelectorAll('select')],dates=[...$('teacherDraftRows').querySelectorAll('.assessment-row-date')];
- fields.forEach(el=>el.disabled=true);dates.forEach(el=>el.disabled=true);$('teacherDate').disabled=true;
+ const fields=[...$('teacherDraftRows').querySelectorAll('select')],toolFields=[...$('teacherDraftRows').querySelectorAll('.assessment-tool-input')],dates=[...$('teacherDraftRows').querySelectorAll('.assessment-row-date')];
+ fields.forEach(el=>el.disabled=true);toolFields.forEach(el=>el.disabled=true);dates.forEach(el=>el.disabled=true);$('teacherDate').disabled=true;
  $('teacherDraftSaveStatus').textContent='मुख्य मूल्याङ्कन अभिलेख जाँच हुँदैछ…';
  try{
   await verify();args.assertCurrent();
@@ -213,7 +213,7 @@ async function renderTeacherDraft(){
   $('teacherDraftSaveStatus').textContent=saved.hasCanonicalRecords?'मुख्य मूल्याङ्कन अभिलेख पुनः लोड भयो।':'नयाँ मूल्याङ्कन प्रविष्टि।';
   $('teacherSaveDraft').disabled=false;if(remarksEditable)remarkCells.forEach(el=>el.disabled=false);
  }catch(e){if(request===worksheetRequest)$('teacherDraftSaveStatus').textContent='मुख्य मूल्याङ्कन अभिलेख खोल्न सकिएन: '+neError(e)}
- finally{if(request===worksheetRequest){fields.forEach(el=>el.disabled=classMode);dates.forEach(el=>el.disabled=classMode);$('teacherDate').disabled=classMode}}
+ finally{if(request===worksheetRequest){fields.forEach(el=>el.disabled=classMode);toolFields.forEach(el=>el.disabled=classMode);dates.forEach(el=>el.disabled=classMode);$('teacherDate').disabled=classMode}}
  if(classMode&&request===worksheetRequest&&worksheetRevision!==null){$('teacherSaveDraft').disabled=true;void classEntry.open().catch(e=>{$('teacherMatrixStatus').textContent=neError(e)});}
 }
 function worksheetSelection(){
