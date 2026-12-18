@@ -15,7 +15,10 @@ for(const fragment of [
 for(const fragment of ['match /schools/{sid}','match /students/{id}','match /{document=**}','service cloud.firestore']) {
  assert.equal(rules.split(fragment).length-1,1,'Duplicated '+fragment);
 }
-assert.equal((rules.match(/\{/g)||[]).length,(rules.match(/\}/g)||[]).length,'Unbalanced braces');
+// Count Firestore language braces only; regex quantifiers inside quoted strings
+// (for example {5,20}) are not syntax blocks.
+const rulesSyntax=rules.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/[^\n]*/g,'').replace(/'(?:\\\\.|[^'\\\\])*'|"(?:\\\\.|[^"\\\\])*"/g,'');
+assert.equal((rulesSyntax.match(/\{/g)||[]).length,(rulesSyntax.match(/\}/g)||[]).length,'Unbalanced Firestore syntax braces');
 assert.ok(rules.trimEnd().endsWith('}'),'Unexpected trailing rules');
 assert.ok(!rules.includes('allow read, write: if true'),'Public access forbidden');
 assert.ok(!rules.includes("matches('^[0-9]{5,20}\n"),'Truncated IEMIS validation');
