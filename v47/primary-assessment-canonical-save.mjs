@@ -5,8 +5,8 @@ import {validAssessmentDate2083} from './assessment-date-2083.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
 
 const idPattern=/^[A-Za-z0-9_-]{1,128}$/;
-const text=(v,max=500)=>typeof v==='string'&&v.trim().length>0&&v.length<=max&&!/[\\u0000-\\u001f\\u007f]/.test(v);
-const optionalText=(v,max=500)=>v===undefined||typeof v==='string'&&v.length<=max&&!/[\\u0000-\\u001f\\u007f]/.test(v);
+const text=(v,max=500)=>typeof v==='string'&&v.trim().length>0&&v.length<=max&&!/[\u0000-\u001f\u007f]/.test(v);
+const optionalText=(v,max=500)=>v===undefined||typeof v==='string'&&v.length<=max&&!/[\u0000-\u001f\u007f]/.test(v);
 const stable=async value=>{
  const bytes=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)));
  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
