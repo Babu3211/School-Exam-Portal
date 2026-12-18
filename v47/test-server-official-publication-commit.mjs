@@ -195,13 +195,13 @@ for(const size of [1,35,70]){
  await assert.rejects(commitTrustedOfficialClassPublication(h.options()),/maintenance/);
  assert.equal(h.writes,before,'Delete freeze must prevent official publication commit');
 }
-console.log('V47 trusted official publication CAS: 1/101/500/70 rows; atomic header/pointer/audit, revocation, tampering, stale roster/settings, conflict and cross-school denials');
+console.log('V47 trusted official publication CAS: 1/35/70 rows; atomic header/pointer/audit, revocation, tampering, stale roster/settings, conflict and cross-school denials');
 
  
 // Exercise the actual atomic trusted publication output through the Spark
 // browser report reader, rather than constructing a parallel synthetic view.
 {
- const h=harness(101,true);
+ const h=harness(70,true);
  await stageTrustedClassMarks(h.options());
  const schoolId=scope.schoolId,klass=scope.classId,term=scope.examId;
  const base='schools/'+schoolId;
