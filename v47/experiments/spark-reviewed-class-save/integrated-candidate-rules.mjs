@@ -29,7 +29,7 @@ export function integratedCandidateRules(){
  if(candidate.length!==baseline.length+block.length+1+cdcBlock.length+viewer.length||
     candidate.replace(block+'\n',()=> '').replace(cdcBlock,()=> '').replace(viewer,()=> '')!==baseline)
   throw Error('Candidate must contain only the two exact additions');
- if(blob(candidate)!=='PENDING'||readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8')!==candidate)throw Error('Canonical source must match exact activated Rules');
+ if(blob(candidate)!=='e7b1eb18e9cd0287c54f01cc785167b5ca3ae9a6'||readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8')!==candidate)throw Error('Canonical source must match exact activated Rules');
  return candidate;
 }
 )
