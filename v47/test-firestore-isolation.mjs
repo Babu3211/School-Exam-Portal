@@ -95,7 +95,8 @@ try {
    await assertFails(updateDoc(doc(db(uid),indicatorPath),{indicators:[true,true,true,true]}));
    await assertFails(deleteDoc(doc(db(uid),indicatorPath)));
   }
-  for(const uid of ['teacherA','adminB','unknownA','root'])await assertFails(getDoc(doc(db(uid),indicatorPath)));
+  for(const uid of ['teacherA','adminB','unknownA'])await assertFails(getDoc(doc(db(uid),indicatorPath)));
+  await assertSucceeds(getDoc(doc(db('root'),indicatorPath))); // Active Super Admin has global read access.
   await assertFails(getDoc(doc(anon,indicatorPath)));
   // Ten production-critical isolation and lifecycle assertions.
   await assertFails(getDoc(doc(anon,school('12345678')))); // 1
