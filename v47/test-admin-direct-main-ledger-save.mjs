@@ -26,7 +26,7 @@ function fixture(n=3,{prior=null,change=null}={}){
  const api={
   doc:(_db,...parts)=>parts.join('/'),
   getDocFromServer:async key=>snap(key),
-  serverTimestamp:()=>({server:true}),
+  serverTimestamp:()=>new Date(0),
   runTransaction:async(_db,fn)=>{
    const pending=[],tx={get:async key=>snap(key),set:(key,value)=>pending.push([key,structuredClone(value)])};
    if(change)change(store);
