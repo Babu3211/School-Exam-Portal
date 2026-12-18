@@ -293,6 +293,28 @@ try{
   createdAt:firestoreApi.serverTimestamp()
  }));
  await assertSucceeds(viewer.doc('schools/300160001/cdc_observations/teacher-observation').get());
+ await assertSucceeds(admin.doc('schools/300160001/cdc_serofero_indicators/indicator-admin').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
+  subject:'Mathematics',academicYear:'2083',unit:'Family',outcomeId:'cdc2076-g1-1',
+  stage:'regular',date:'2083-08-10',indicators:[true,false,true,false],
+  usedTools:['tool 1','','tool 3',''],createdBy:'adminA',createdAt:firestoreApi.serverTimestamp()
+ }));
+ await assertSucceeds(teacher.doc('schools/300160001/cdc_serofero_indicators/indicator-teacher').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
+  subject:'Mathematics',academicYear:'2083',unit:'Family',outcomeId:'cdc2076-g1-1',
+  stage:'support',date:'2083-08-11',indicators:[false,true,false,true],
+  createdBy:'teacherA',createdAt:firestoreApi.serverTimestamp()
+ }));
+ await assertFails(teacher.doc('schools/300160001/cdc_serofero_indicators/indicator-teacher').update({stage:'regular'}));
+ await assertFails(admin.doc('schools/300160001/cdc_serofero_indicators/indicator-admin').delete());
+ await assertFails(teacher.doc('schools/300160001/cdc_serofero_indicators/bad-indicator').set({
+  schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
+  subject:'Mathematics',academicYear:'2083',unit:'Family',outcomeId:'cdc2076-g1-1',
+  stage:'regular',date:'2083-08-10',indicators:[true,false,true],
+  createdBy:'teacherA',createdAt:firestoreApi.serverTimestamp()
+ }));
+ await assertFails(teacher.doc('schools/300160001/cdc_observations/unassigned-subject').get());
+
  await assertFails(viewer.doc('schools/300160001/cdc_observations/viewer-write').set({
   schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
   subject:'Mathematics',academicYear:'2083',unit:'Numbers',topic:'No write',
