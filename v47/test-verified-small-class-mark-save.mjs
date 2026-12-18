@@ -42,7 +42,7 @@ for(const [ids,entries,pattern] of [
  let transactions=0;
  const original=api.runTransaction;
  api.runTransaction=async(...params)=>{transactions++;return original(...params)};
- await assert.rejects(saveVerifiedSmallClassMarks({...base,api,entries:ids.map(entry)}),/above 3/);
+ await assert.rejects(saveVerifiedSmallClassMarks({...base,api,entries:ids.map(entry)}),/exceeds 70/);
  assert.equal(writes.length,0);
  assert.equal(transactions,0,'Large class must never enter a mark-writing transaction');
 }
