@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {saveAdminMarksToMainLedger,ADMIN_MAIN_LEDGER_DRAFT_FORMAT} from './admin-direct-main-ledger-save.mjs';
+import {canFinalizeAdminSubject} from './admin-internal-subject-save.mjs';
 const schoolId='12345678',classId='9',subjectId='computer',examId='final',uid='adminA';
 const actor={uid,active:true,role:'school_admin',schoolId};
 const settings={id:'9_computer_final',schoolId,classId,subjectId,examId,active:true,components:[
@@ -35,6 +36,13 @@ function fixture(n=3,{prior=null,change=null}={}){
  };
  return {ids,store,writes,api};
 }
+const eligibleSchool={id:schoolId,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,
+ sparkAdminDirectMainLedgerSaveEnabled:true,academicWriteFrozen:false};
+const eligibleContext={rosterVersion:4};
+assert.equal(canFinalizeAdminSubject({school:eligibleSchool,actor,classId,examId,loadedContext:eligibleContext}),true);
+assert.equal(canFinalizeAdminSubject({school:{...eligibleSchool,sparkAdminDirectMainLedgerSaveEnabled:false},actor,classId,examId,loadedContext:eligibleContext}),false);
+assert.equal(canFinalizeAdminSubject({school:{...eligibleSchool,academicWriteFrozen:true},actor,classId,examId,loadedContext:eligibleContext}),false);
+assert.equal(canFinalizeAdminSubject({school:eligibleSchool,actor,classId,examId,loadedContext:{...eligibleContext,electiveStudentIds:['s1']}}),false);
 const args=(f)=>({db:{},api:f.api,auth:{currentUser:{uid}},actor,schoolId,classId,subjectId,examId,
  drafts:drafts(f.ids),loadedContext:{rosterVersion:4}});
 {
