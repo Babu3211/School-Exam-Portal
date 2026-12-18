@@ -47,7 +47,7 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
  assert();
  const [school,member,manifest,subject,settings,priorSnap]=await Promise.all([
   refs.school,refs.member,refs.manifest,refs.subject,refs.settings,refs.saved
- ].map(api.getDocFromServer));
+ ].map(ref=>api.getDocFromServer(ref)));
  assert();
  const data=s=>s.exists()?s.data():null;
  const [sc,mem,ro,sub,config,prior]=[school,member,manifest,subject,settings,priorSnap].map(data);
