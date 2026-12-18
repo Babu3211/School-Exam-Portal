@@ -53,7 +53,7 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
  assert();
  const data=s=>s.exists()?s.data():null;
  const [sc,mem,ro,sub,config,prior]=[school,member,manifest,subject,settings,priorSnap].map(data);
- if(sc?.id!==schoolId||sc.active!==true||sc.rosterManifestMode!=='ready'||sc.sparkReviewedClassSavesEnabled!==true||
+ if(sc?.id!==schoolId||sc.active!==true||sc.rosterManifestMode!=='ready'||sc.sparkReviewedClassSavesEnabled!==true||sc.sparkAdminDirectMainLedgerSaveEnabled!==true||
     sc.academicWriteFrozen===true)throw Error('School Main Ledger Save is not enabled or is frozen');
  if(mem?.uid!==uid||mem.schoolId!==schoolId||mem.role!=='school_admin'||mem.active!==true)throw Error('Active School Admin membership required');
  if(ro?.schoolId!==schoolId||ro.classId!==classId||ro.version!==loadedContext.rosterVersion||
@@ -85,7 +85,7 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
   assert();
   const [s,m,r,subj,c,old]=await Promise.all([refs.school,refs.member,refs.manifest,refs.subject,refs.settings,refs.saved].map(x=>read(tx,x)));
   assert();
-  if(s?.id!==schoolId||s.active!==true||s.rosterManifestMode!=='ready'||s.sparkReviewedClassSavesEnabled!==true||s.academicWriteFrozen===true)
+  if(s?.id!==schoolId||s.active!==true||s.rosterManifestMode!=='ready'||s.sparkReviewedClassSavesEnabled!==true||s.sparkAdminDirectMainLedgerSaveEnabled!==true||s.academicWriteFrozen===true)
    throw Error('School Save permission changed');
   if(m?.uid!==uid||m.schoolId!==schoolId||m.role!=='school_admin'||m.active!==true)throw Error('School Admin membership changed');
   if(r?.schoolId!==schoolId||r.classId!==classId||r.version!==ro.version||!same(r.ids,ro.ids))throw Error('Class roster changed during Save');
