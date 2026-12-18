@@ -10,6 +10,9 @@ const base={schoolId:'schoolA',grade:'4',subjectId:'math',subjectName:'Mathemati
 const ordinary=buildCanonicalCdcRecords({model:base,themeIndex:0,ratings:'3_',date:'2083-08-10',
  rowDates:'2083-08-102083-08-11',stage:'regular',remarks:['Observed','']});
 assert.equal(ordinary.length,1);
+assert.throws(()=>buildCanonicalCdcRecords({model:base,themeIndex:0,ratings:'3_',date:'2083-08-10',
+ rowDates:'2083-08-102083-08-11',stage:'regular',remarks:['Observed',''],
+ previousRatings:'3_',previousDate:'2083-08-10',previousRowDates:'2083-08-102083-08-11',previousRemarks:['Observed','']}),/No changed assessment outcomes/);
 assert.deepEqual(ordinary[0],{kind:'observation',unit:'Geometry',unitEn:'Geometry',
  topic:'Measure angles',topicAlt:'Measure angles',date:'2083-08-10',level:3,
  method:'',evidence:'',feedback:'Observed',stage:'regular'});
