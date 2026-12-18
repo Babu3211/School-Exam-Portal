@@ -4109,7 +4109,8 @@ try{
    await page.locator('#loadSubjects').click();
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math11'));
    await page.locator('#subjectId').selectOption('math11');await page.locator('#loadClassMarks').click();
-   await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
+   await page.waitForFunction(()=>!document.getElementById('inspectClassMarks').disabled||Boolean(document.getElementById('message')?.textContent?.trim())||Boolean(document.getElementById('classMarkCount')?.textContent?.trim()),null,{timeout:30000});
+   if(await page.locator('#inspectClassMarks').isDisabled())throw new Error('Class 11 fallback did not load marks form: '+JSON.stringify({message:await page.locator('#message').textContent().catch(()=>''),count:await page.locator('#classMarkCount').textContent(),status:await page.locator('#classDraftStatus').textContent(),rows:await page.locator('#classMarkRows').innerText()}));
    await page.locator('#classMarkRows input[data-field="count"]').fill('5');
    await page.locator('#classMarkRows input[data-field="got"]').fill('12');
    await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
