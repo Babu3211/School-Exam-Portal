@@ -53,3 +53,19 @@ for(const path of ['node-student-write-handler.mjs','node-student-import-handler
  assert.ok(source.includes('createV47SchoolWriteFreezeFirestore'),path+' must enforce the trusted Delete write freeze');
 }
 console.log('PASS V47 trusted Admin SDK write freeze: transaction lock read, frozen denial, no batch bypass and all write routes guarded');
+
+const priorProxy=process.env.V47_TRUSTED_HTTPS_PROXY;
+process.env.V47_TRUSTED_HTTPS_PROXY='render';
+try{
+ await withServer({auth,firestore},async base=>{
+  const plain=await fetch(base+'/api/v47/delete/execute',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  assert.equal(plain.status,400,'Render Delete requests must be HTTPS-forwarded');
+  const secure=await fetch(base+'/api/v47/delete/execute',{method:'POST',headers:{'content-type':'application/json','x-forwarded-proto':'https'},body:JSON.stringify(body)});
+  assert.equal(secure.status,503,'HTTPS forwarding does not bypass the default-disabled execution gate');
+  assert.equal(writes,0,'HTTPS gate tests must not write');
+ });
+}finally{
+ if(priorProxy===undefined)delete process.env.V47_TRUSTED_HTTPS_PROXY;
+ else process.env.V47_TRUSTED_HTTPS_PROXY=priorProxy;
+}
+console.log('PASS V47 trusted Render HTTPS proxy: plain HTTP Delete denied and HTTPS still respects disabled execution');
