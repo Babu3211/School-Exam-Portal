@@ -12,7 +12,7 @@ const ID=/^[A-Za-z0-9_-]{1,128}$/;
 const CLASS=/^(ECD|LKG|UKG|[1-9]|1[0-2])$/;
 const DATE=/^2083-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[0-2])$/;
 const text=(v,max)=>typeof v==="string"&&v.length<=max;
-function validate(body,uid,student,subject){
+export function validateV46CdcRecord(body,uid,student,subject){
  if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["schoolId","requestId","record"].includes(k)))throw Error("Invalid request");
  assertSchoolId(body.schoolId);
  if(!ID.test(body.requestId||""))throw Error("Invalid request ID");
@@ -60,13 +60,13 @@ export function createV47NodeCdcAssessmentHandler({auth,firestore,enabled=false}
    const memberRef=db.doc(`schools/${session.schoolId}/members/${session.uid}`);
    const studentRef=db.doc(`schools/${session.schoolId}/students/${requested.studentId}`);
    const subjectRef=db.doc(`schools/${session.schoolId}/subjects/${requested.subjectId}`);
-   const assignmentRef=db.doc(`schools/${session.schoolId}/teacher_assignments/${assignmentKey({schoolId:session.schoolId,uid:session.uid,classId:requested.classId,subjectId:record.subjectId})}`);
+   const assignmentRef=db.doc(`schools/${session.schoolId}/teacher_assignments/${assignmentKey({schoolId:session.schoolId,uid:session.uid,classId:requested.classId,subjectId:requested.subjectId})}`);
    const targetRef=db.doc(`schools/${session.schoolId}/${requested.kind==="observation"?"cdc_observations":"cdc_serofero_indicators"}/${body.requestId}`);
    const result=await db.runTransaction(async tx=>{
     const refs=[schoolRef,memberRef,studentRef,subjectRef,...(session.roles.includes("school_admin")?[]:[assignmentRef]),targetRef];
     const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
     const [school,member,student,subject]=snaps;
-    const record=validate(body,session.uid,student.data(),subject.data());
+    const record=validateV46CdcRecord(body,session.uid,student.data(),subject.data());
     if(!school.exists||school.data()?.active!==true||school.data()?.id!==session.schoolId)throw Error("School unavailable");
     if(!member.exists||member.data()?.active!==true||member.data()?.schoolId!==session.schoolId)throw Error("Membership inactive");
     const m=member.data();
