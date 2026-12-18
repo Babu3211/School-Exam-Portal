@@ -6,7 +6,7 @@ This optional Render Web Service is a **free preview/rehearsal host**, not a pro
 
 - Firebase project is pinned to smss-exam-portal-v47; the runtime's existing project guard continues to reject V46.
 - Render terminates HTTPS. The Node process accepts non-loopback binding only when the explicit Render proxy flag is present and Render advertises an HTTPS external URL. Delete review/execute requests without x-forwarded-proto: https are rejected.
-- Delete impact review is enabled for testing. **Delete execution remains disabled** in the Blueprint. It must not be enabled until the separately reviewed school write-freeze Rules are deployed and verified, the runtime credentials and backup key are secured, and the complete release gate passes.
+- Both Delete review and Delete execution remain disabled by default. Review reads private school inventory, so enable it only after explicitly approving this external host and its V47-only credentials. **Delete execution remains disabled** in the Blueprint. It must not be enabled until the separately reviewed school write-freeze Rules are deployed and verified, the runtime credentials and backup key are secured, and the complete release gate passes.
 - No Firebase billing change, V46 deployment, Rules deployment, real-school deletion, or marks publication is performed by this configuration.
 
 ## One-time Render setup
@@ -14,7 +14,7 @@ This optional Render Web Service is a **free preview/rehearsal host**, not a pro
 1. In Render, create a Blueprint from this repository and select render.yaml. Keep the service on the **Free** plan. Do not upgrade compute.
 2. In the service's Environment → Secret Files, add v47-service-account.json containing a service-account key from **only** the V47 Firebase project. Grant only the Firestore permissions required by this isolated V47 service; never use V46 credentials. The application uses GOOGLE_APPLICATION_CREDENTIALS=/etc/secrets/v47-service-account.json.
 3. Deploy the Blueprint manually. Automatic deploy is off. Wait for /api/v47/runtime-status to return JSON with version: V47 and productionReady: false.
-4. Add the assigned *.onrender.com hostname to Firebase Authentication → Authorized domains for the V47 project. Then test login, school isolation and read-only Delete impact review using synthetic/staging records only.
+4. Add the assigned *.onrender.com hostname to Firebase Authentication → Authorized domains for the V47 project. Test login and school isolation. Only after approving Render to process V47 school data, set V47_DELETE_REVIEW_ENABLED=true and test impact review against synthetic/staging records only.
 5. Keep V47_DELETE_EXECUTION_ENABLED=false and V47_DELETE_RULES_FREEZE_VERIFIED=false. A successful runtime health check is not authorization to delete real school data.
 
 ## What remains before real Delete can be enabled
