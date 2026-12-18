@@ -12,7 +12,7 @@ function verifyTermGuards(source){
   // repeated regex. A forgotten teacher/admin draft guard can otherwise drift.
   const termLists=[...source.matchAll(/(?:data|d|c)\.(?:term|examId)\s+in\s+(\[[^\]]+\])/g)]
     .map(match=>parseTerms(match[1]));
-  assert.equal(termLists.length,6,'Unexpected number of term/examId guards');
+  assert.equal(termLists.length,5,'Unexpected number of term/examId guards'); // Five active Rules paths; the obsolete individual-mark helper is fail-closed and removed.
   const restricted=termLists.filter(list=>JSON.stringify(list)===JSON.stringify(['1st','2nd','final']));
   assert.equal(restricted.length,1,'Only the frozen reviewed-save path may use the three-term allowlist');
   for(const list of termLists){
