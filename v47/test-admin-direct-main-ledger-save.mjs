@@ -64,6 +64,11 @@ const args=(f)=>({db:{},api:f.api,auth:{currentUser:{uid}},actor,schoolId,classI
  assert.equal(saved.rosterCount,70);assert.equal(saved.revision,1);
 }
 {
+ const f=fixture(2);delete f.store.get('schools/'+schoolId).sparkAdminDirectMainLedgerSaveEnabled;
+ await assert.rejects(saveAdminMarksToMainLedger(args(f)),/not enabled or is frozen/);
+ assert.equal(f.writes.length,0,'No school can use candidate Rules until explicitly opted in');
+}
+{
  const f=fixture(71);
  await assert.rejects(saveAdminMarksToMainLedger(args(f)),/Verified class roster|Roster/i);
  assert.equal(f.writes.length,0);
