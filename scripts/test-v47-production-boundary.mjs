@@ -36,7 +36,7 @@ if(changed.includes("render.yaml")){
   blueprint.includes("name: smss-v47-free-runtime") &&
   blueprint.includes("runtime: node") &&
   blueprint.includes("plan: free") &&
-  blueprint.includes("branch: smss-v47-multischool-work") &&
+  blueprint.includes("branch: feat/v47-free-https-delete-runtime-20261218") &&
   blueprint.includes("autoDeployTrigger: off") &&
   blueprint.includes("value: smss-exam-portal-v47") &&
   blueprint.includes("value: render") &&
