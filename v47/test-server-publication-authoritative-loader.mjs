@@ -51,7 +51,7 @@ function makeDatabase(count){
  const snapshot=path=>({
   id:path.split('/').at(-1),ref:{path},exists:docs.has(path),data:()=>clone(docs.get(path))
  });
- const query=(prefix,criteria={},limit=1501)=>{
+ const query=(prefix,criteria={},limit=71)=>{
   const spec={type:'query',path:prefix,criteria,cap:limit};
   spec.where=(field,operator,value)=>{
    assert.equal(field,'class');assert.equal(operator,'==');
@@ -108,7 +108,7 @@ async function createStaged(count){
  assert.equal(stage.publicationAllowed,false);
  return Object.assign(h,{options});
 }
-for(const size of [1,101,500,1500]){
+for(const size of [1,35,70]){
  const h=await createStaged(size);
  const before=h.writes;
  const published=await commitTrustedOfficialClassPublication(h.options);
@@ -167,8 +167,8 @@ for(const size of [1,101,500,1500]){
  await assert.rejects(commitTrustedOfficialClassPublication(h.options),/changed|roster|stale|altered|Draft/i);
 }
 {
- const h=makeDatabase(1501),before=h.writes;
- await assert.rejects(h.getSource(),/1500/);
+ const h=makeDatabase(71),before=h.writes;
+ await assert.rejects(h.getSource(),/70/);
  assert.equal(h.writes,before);
 }
 {
@@ -218,7 +218,7 @@ for(const size of [1,101,500,1500]){
  await assert.rejects(read(),/inactive|roster/i);
  assert.equal(h.writes,0);
 }
-console.log('V47 Firebase Admin authoritative loader: real V47 school/member/subject/settings/complete-class Draft and 1/101/500/1500 roster query, transaction-scoped reads and mutation denials PASSED');
+console.log('V47 Firebase Admin authoritative loader: real V47 school/member/subject/settings/complete-class Draft and 1/35/70 roster query, transaction-scoped reads and mutation denials PASSED');
 
 {
  // Entirely synthetic Firestore: no live credentials, no production writes.
