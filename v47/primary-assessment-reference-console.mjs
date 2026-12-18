@@ -12,6 +12,9 @@ import {loadPrimaryEntrySubjects,loadPrimaryEntryWorksheet,loadAdminAssessmentWo
 import {assessmentStagePercentage,formatAssessmentStagePercentage,reviewCombinedAchievement,formatCombinedAchievement,formatAnnualAchievement} from './primary-assessment-percentage.mjs';
 import {scoreSeroferoDraft,v46SeroferoPrintedNumber} from './primary-assessment-v46-serofero-text.mjs';
 import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
+import {readCanonicalCdcWorksheet} from './primary-assessment-canonical-reader.mjs';
+import {buildCanonicalCdcRecords} from './primary-assessment-canonical-record-builder.mjs';
+import {saveCanonicalCdcAssessment} from './primary-assessment-canonical-save.mjs';
 import {loadMathAssessmentDraft,saveMathAssessmentDraft,validateMathDraftValues,hasAssessmentStages} from './primary-assessment-math-draft.mjs';
 import {readAnnualReview,annualReviewHeaders,exportUpperAnnualReview,annualAnnexPrintModel} from './primary-assessment-annual-review.mjs';
 import {readSubjectProgressReport,exportSubjectProgressReport} from './primary-assessment-progress-report.mjs';
@@ -80,13 +83,13 @@ async function fill(){
  }catch(e){if(request===epoch&&actor===member)$('summary').textContent='विषय सूची उपलब्ध भएन: '+neError(e)}
 }
 $('grade').onchange=()=>void fill();$('subject').onchange=()=>void render();
-let teacherEpoch=0,worksheet=null,worksheetRequest=0,worksheetRevision=null;
+let teacherEpoch=0,worksheet=null,worksheetRequest=0,worksheetRevision=null,worksheetCanonicalSaved=null;
 const usesLanguageStages=hasAssessmentStages;
 function setDraftExportEnabled(enabled){for(const id of ['teacherDraftPrint','teacherDraftWord','teacherDraftExcel'])$(id).disabled=!enabled}
 function setTeacherClassExportEnabled(enabled){for(const id of ['teacherClassPrint','teacherClassWord','teacherClassExcel'])$(id).disabled=!enabled}
 function clearDraft(){
  classEntry.reset();
- setTeacherClassExportEnabled(false);setDraftExportEnabled(false);worksheetRequest++;worksheetRevision=null;setRevisionAction($('teacherSaveDraft'),0,'Assessment Draft');$('teacherSaveDraft').disabled=true;$('teacherDraftSaveStatus').textContent='';
+ setTeacherClassExportEnabled(false);setDraftExportEnabled(false);worksheetRequest++;worksheetRevision=null;worksheetCanonicalSaved=null;setRevisionAction($('teacherSaveDraft'),0,'Save');$('teacherSaveDraft').disabled=true;$('teacherDraftSaveStatus').textContent='';
  $('teacherDraftRows').replaceChildren();$('teacherDraftHead').replaceChildren();$('teacherDate').value='';$('teacherDraftTotal').textContent='';for(const id of ['teacherThemeSource','teacherAlternateSource']){$(id).hidden=true;$(id).removeAttribute('href')} $('teacherSourceNote').textContent='';$('teacherSourceNote').hidden=true;
 }
 function resetTeacherWorksheet(){
@@ -198,18 +201,18 @@ async function renderTeacherDraft(){
  const args=worksheetSelection(),request=worksheetRequest;
  const fields=[...$('teacherDraftRows').querySelectorAll('select')],dates=[...$('teacherDraftRows').querySelectorAll('.assessment-row-date')];
  fields.forEach(el=>el.disabled=true);dates.forEach(el=>el.disabled=true);$('teacherDate').disabled=true;
- $('teacherDraftSaveStatus').textContent='सुरक्षित Draft जाँच हुँदैछ…';
+ $('teacherDraftSaveStatus').textContent='मुख्य मूल्याङ्कन अभिलेख जाँच हुँदैछ…';
  try{
   await verify();args.assertCurrent();
-  const [saved,other]=await Promise.all([loadMathAssessmentDraft(args),staged?loadMathAssessmentDraft({...args,stage:peerStage}):Promise.resolve(null)]);args.assertCurrent();
+  const [saved,other]=await Promise.all([readCanonicalCdcWorksheet(args),staged?readCanonicalCdcWorksheet({...args,stage:peerStage}):Promise.resolve(null)]);args.assertCurrent();worksheetCanonicalSaved=saved;
   if(staged){showPeer(other);update();}
   if(showRemarks){const notes=(remarksEditable?saved:other)?.remarks?.split('\n')??[];remarkCells.forEach((el,i)=>{if(remarksEditable)el.value=notes[i]??'';else el.textContent=notes[i]??''})}
-  setDraftExportEnabled(!!saved||!!other);setTeacherClassExportEnabled(true);
-  worksheetRevision=saved?.revision??0;setRevisionAction($('teacherSaveDraft'),worksheetRevision,'Assessment Draft');
+  setDraftExportEnabled(false);setTeacherClassExportEnabled(false);
+  worksheetRevision=saved?.revision??0;setRevisionAction($('teacherSaveDraft'),worksheetRevision,'Save');
   if(saved){$('teacherDate').value=saved.date;fields.forEach((el,i)=>el.value=saved.ratings[i]==='_'?'':saved.ratings[i]);if(saved.rowDates)dates.forEach((el,i)=>el.value=saved.rowDates.slice(i*10,(i+1)*10));update()}
-  $('teacherDraftSaveStatus').textContent=saved?'Draft Revision '+saved.revision+' पुनः लोड भयो।':'नयाँ निजी Draft।';
+  $('teacherDraftSaveStatus').textContent=saved.hasCanonicalRecords?'मुख्य मूल्याङ्कन अभिलेख पुनः लोड भयो।':'नयाँ मूल्याङ्कन प्रविष्टि।';
   $('teacherSaveDraft').disabled=false;if(remarksEditable)remarkCells.forEach(el=>el.disabled=false);
- }catch(e){if(request===worksheetRequest)$('teacherDraftSaveStatus').textContent='Draft खोल्न सकिएन: '+neError(e)}
+ }catch(e){if(request===worksheetRequest)$('teacherDraftSaveStatus').textContent='मुख्य मूल्याङ्कन अभिलेख खोल्न सकिएन: '+neError(e)}
  finally{if(request===worksheetRequest){fields.forEach(el=>el.disabled=classMode);dates.forEach(el=>el.disabled=classMode);$('teacherDate').disabled=classMode}}
  if(classMode&&request===worksheetRequest&&worksheetRevision!==null){$('teacherSaveDraft').disabled=true;void classEntry.open().catch(e=>{$('teacherMatrixStatus').textContent=neError(e)});}
 }
@@ -229,10 +232,20 @@ $('teacherSaveDraft').onclick=async()=>{
  $('teacherSaveDraft').disabled=true;fields.forEach(el=>el.disabled=true);dates.forEach(el=>el.disabled=true);remarkFields.forEach(el=>el.disabled=true);$('teacherDate').disabled=true;
  try{
   await verify();args.assertCurrent();
-  const saved=await saveMathAssessmentDraft({...args,ratings,date,rowDates,remarks,expectedRevision});args.assertCurrent();
-  worksheetRevision=saved.revision;setRevisionAction($('teacherSaveDraft'),worksheetRevision,'Assessment Draft');setDraftExportEnabled(true);dates.forEach((el,i)=>el.value=saved.rowDates.slice(i*10,(i+1)*10));$('teacherDraftSaveStatus').textContent='Draft Revision '+saved.revision+' सुरक्षित भयो। यो आधिकारिक मूल्याङ्कन होइन।';
+  const current=worksheetCanonicalSaved,remarkValues=remarkFields.length?remarks.split('\\n'):undefined;
+  const previousRemarks=current?.remarks===undefined?undefined:current.remarks.split('\\n');
+  const records=buildCanonicalCdcRecords({model:args.model,themeIndex:args.themeIndex,stage:args.stage,ratings,date,rowDates,
+   remarks:remarkValues,previousRatings:current?.ratings,previousDate:current?.date,previousRowDates:current?.rowDates,previousRemarks});
+  const student=args.model.students.find(v=>v.id===args.studentId);
+  if(!student)throw Error('Student left the verified roster');
+  await saveCanonicalCdcAssessment({...args,student:{...student,schoolId:args.model.schoolId,class:String(args.model.grade),active:true},records});
+  args.assertCurrent();
+  const saved=await readCanonicalCdcWorksheet(args);args.assertCurrent();worksheetCanonicalSaved=saved;
+  worksheetRevision=saved.revision;setRevisionAction($('teacherSaveDraft'),worksheetRevision,'Save');setDraftExportEnabled(false);
+  dates.forEach((el,i)=>{if(saved.rowDates)el.value=saved.rowDates.slice(i*10,(i+1)*10)});
+  $('teacherDraftSaveStatus').textContent='मुख्य मूल्याङ्कन अभिलेखमा सुरक्षित भयो। Admin समीक्षा र प्रकाशन स्वीकृति अलग छन्।';
   $('teacherSaveDraft').disabled=false;
- }catch(e){if(request===worksheetRequest){worksheetRevision=null;$('teacherDraftSaveStatus').textContent='Draft सुरक्षित भएको पुष्टि भएन। मिति र अङ्क जाँच्नुहोस्; विद्यार्थी वा थिम पुनः खोलेर सुरक्षित Revision जाँच्नुहोस्। '+neError(e)}}
+ }catch(e){if(request===worksheetRequest){worksheetRevision=null;$('teacherDraftSaveStatus').textContent='मुख्य अभिलेख सुरक्षित भएको पुष्टि भएन। '+neError(e)}}
  finally{if(request===worksheetRequest){fields.forEach(el=>el.disabled=false);dates.forEach(el=>el.disabled=false);remarkFields.forEach(el=>el.disabled=worksheetRevision===null);$('teacherDate').disabled=false}}
 };
 const classEntry=createClassAssessmentEntry({document:root===document?document:{getElementById:$,createElement:tag=>document.createElement(tag)},verify,selection:worksheetSelection,feedback:neError,freshModel:args=>loadPrimaryEntryWorksheet({db,api,actor:args.actor,schoolId:args.model.schoolId,grade:args.model.grade,subjectId:args.model.subjectId,catalogue,assertCurrent:args.assertCurrent})});
