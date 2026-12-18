@@ -46,7 +46,7 @@ try{
  await assertFails(fs.updateDoc(ref,{...record(3),savedAt:fs.serverTimestamp()}));
  await env.withSecurityRulesDisabled(async c=>{
   const db=c.firestore();
-  await fs.updateDoc(path(db,'schools',sid),{academicWriteFrozen:false});
+  await fs.updateDoc(path(db),{academicWriteFrozen:false});
   const over=Array.from({length:71},(_,i)=>'x'+i);
   await fs.updateDoc(path(db,'class_roster_manifests',cls),{version:2,ids:over});
  });
