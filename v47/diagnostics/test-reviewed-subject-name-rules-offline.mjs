@@ -121,5 +121,3 @@ for(const mode of ['registered-workflow','normal','already','wrong-workflow','mi
  console.log('PASS stale reviewed Indexes block activation: '+mode);
 }
 console.log('PASS exact-source activation remains blocked until Indexes receive fresh explicit approval. No live Rules mutation.');
-}
-console.log('PASS reviewed activation and simulated prior Rules restoration. No real rollback or deployment certified.');
