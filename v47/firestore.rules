@@ -1109,7 +1109,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       function cdcValidBase(d) {
         let studentPath = /databases/$(database)/documents/schools/$(sid)/students/$(d.studentId);
         let subjectPath = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
-        return activeSchool(sid) && d.schoolId == sid
+        return activeSchool(sid) && get(schoolPath(sid)).data.get('academicWriteFrozen',false) == false && d.schoolId == sid
           && d.studentId is string && d.studentId.matches('^[A-Za-z0-9_-]{1,128}$')
           && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
           && exists(studentPath) && get(studentPath).data.get('schoolId','') == sid
