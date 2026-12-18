@@ -208,7 +208,7 @@ async function renderTeacherDraft(){
   if(staged){showPeer(other);update();}
   if(showRemarks){const notes=(remarksEditable?saved:other)?.remarks?.split('\n')??[];remarkCells.forEach((el,i)=>{if(remarksEditable)el.value=notes[i]??'';else el.textContent=notes[i]??''})}
   setDraftExportEnabled(false);setTeacherClassExportEnabled(false);
-  worksheetRevision=saved?.revision??0;setRevisionAction($('teacherSaveDraft'),worksheetRevision,'Save');
+  worksheetRevision=saved?.revision??0;setRevisionAction($('teacherSaveDraft'),0,'Save');
   if(saved.hasCanonicalRecords){$('teacherDate').value=saved.date;fields.forEach((el,i)=>el.value=saved.ratings[i]==='_'?'':saved.ratings[i]);if(saved.rowDates)dates.forEach((el,i)=>el.value=saved.rowDates.slice(i*10,(i+1)*10));update()}
   $('teacherDraftSaveStatus').textContent=saved.hasCanonicalRecords?'मुख्य मूल्याङ्कन अभिलेख पुनः लोड भयो।':'नयाँ मूल्याङ्कन प्रविष्टि।';
   $('teacherSaveDraft').disabled=false;if(remarksEditable)remarkCells.forEach(el=>el.disabled=false);
@@ -241,7 +241,7 @@ $('teacherSaveDraft').onclick=async()=>{
   await saveCanonicalCdcAssessment({...args,student:{...student,schoolId:args.model.schoolId,class:String(args.model.grade),active:true},records});
   args.assertCurrent();
   const saved=await readCanonicalCdcWorksheet(args);args.assertCurrent();worksheetCanonicalSaved=saved;
-  worksheetRevision=saved.revision;setRevisionAction($('teacherSaveDraft'),worksheetRevision,'Save');setDraftExportEnabled(false);
+  worksheetRevision=saved.revision;setRevisionAction($('teacherSaveDraft'),0,'Save');setDraftExportEnabled(false);
   dates.forEach((el,i)=>{if(saved.rowDates)el.value=saved.rowDates.slice(i*10,(i+1)*10)});
   $('teacherDraftSaveStatus').textContent='मुख्य मूल्याङ्कन अभिलेखमा सुरक्षित भयो। Admin समीक्षा र प्रकाशन स्वीकृति अलग छन्।';
   $('teacherSaveDraft').disabled=false;
