@@ -51,7 +51,7 @@ function makeDatabase(count){
  const snapshot=path=>({
   id:path.split('/').at(-1),ref:{path},exists:docs.has(path),data:()=>clone(docs.get(path))
  });
- const query=(prefix,criteria={},limit=1501)=>{
+ const query=(prefix,criteria={},limit=71)=>{
   const spec={type:'query',path:prefix,criteria,cap:limit};
   spec.where=(field,operator,value)=>{
    assert.equal(field,'class');assert.equal(operator,'==');
@@ -167,7 +167,7 @@ for(const size of [1,70]){
  await assert.rejects(commitTrustedOfficialClassPublication(h.options),/changed|roster|stale|altered|Draft/i);
 }
 {
- const h=makeDatabase(1501),before=h.writes;
+ const h=makeDatabase(71),before=h.writes;
  await assert.rejects(h.getSource(),/170/);
  assert.equal(h.writes,before);
 }
