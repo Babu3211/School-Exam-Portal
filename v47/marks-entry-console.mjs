@@ -442,27 +442,14 @@ $('loadClassMarks').onclick=async()=>{
   }
   roster=selectSubjectDraftRoster(roster,elective);
   const draftDocId=completeClassDraftId({classId,subjectId,examId:term});
-  // The shared Main Mark Ledger is opt-in. Its Firestore Rules intentionally
-  // deny even a get() of a missing ledger document while the school has not
-  // enabled the reviewed-ledger feature. Read the school control first and
-  // only request that path for an enabled school; otherwise preserve the
-  // existing Admin Draft-only workflow without triggering permission-denied.
+  // Main Ledger is read only after the school has explicitly enabled its
+  // existing ledger access. Private class Drafts are never loaded into the
+  // Mark Entry workspace; the direct Save path has no Draft/Review dependency.
   const schoolSnapshot=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId));await checkSelection();
   const ledgerReadable=schoolSnapshot.exists()&&schoolSnapshot.data()?.sparkReviewedClassSavesEnabled===true;
-  const [draftSnap,ledgerSnap]=await Promise.all([
-   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'class_mark_drafts',draftDocId)),
-   ledgerReadable?api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'spark_reviewed_class_saves',draftDocId)):Promise.resolve(null)
-  ]);
-  const rawPriorDraft=draftSnap.exists()?draftSnap.data():null;
+  const ledgerSnap=ledgerReadable?await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'spark_reviewed_class_saves',draftDocId)):null;
   const directAdminLedger=!!ledgerSnap?.exists()&&ledgerSnap.data()?.draft?.format==='smss-v47-admin-main-ledger-v1';
-  // A newly direct-saved Admin Main Ledger record is authoritative over any
-  // abandoned legacy private Draft. Never reload older Draft marks over the
-  // most recent main saved values.
-  const priorDraft=directAdminLedger?null:rawPriorDraft;
-  const restoredDraft=priorDraft?verifyStoredCompleteClassDraft({
-   schoolId:selectedSchoolId,classId,subjectId,examId:term,settings,
-   expectedStudentIds:roster.studentIds,stored:priorDraft
-  }):ledgerSnap?.exists()?verifyReviewedClassSnapshot({
+  const restoredDraft=ledgerSnap?.exists()?verifyReviewedClassSnapshot({
    schoolId:selectedSchoolId,classId,subjectId,examId:term,
    manifest:{schoolId:selectedSchoolId,classId,version:roster.version,ids:roster.studentIds},
    settings:{...settings,id:draftDocId},saved:ledgerSnap.data()
@@ -472,15 +459,15 @@ $('loadClassMarks').onclick=async()=>{
   if(request!==rosterRequest||attempt!==epoch||classId!==$('schoolClass').value||term!==$('term').value||subjectId!==$('subjectId').value)return;
   if(auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==selectedSchoolId||actor?.schoolId!==selectedSchoolId)throw new Error('Authentication or school changed during roster load');
   // Display alphabetically without changing the authoritative roster IDs used for completeness checks.
-  classDraftRevision=directAdminLedger?(restoredDraft?.revision??0):priorDraft?(restoredDraft?.revision??0):0;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');
-  $('classDraftStatus').textContent=directAdminLedger?'Previously saved Main Marks Ledger Revision '+classDraftRevision+' restored. Check all marks before updating.':priorDraft?'Older private record found. Direct Save writes the current complete class to Main Ledger.':restoredDraft?'Main Marks Ledger values loaded for Admin correction. Inspect before saving.':'No prior Main Ledger record. Inspect all marks before saving.';
+  classDraftRevision=ledgerSnap?.exists()?(restoredDraft?.revision??0):0;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');
+  $('classDraftStatus').textContent=directAdminLedger?'Previously saved Main Marks Ledger Revision '+classDraftRevision+' restored. Check all marks before updating.':restoredDraft?'Existing Main Marks Ledger values loaded. Inspect before saving.':'No prior Main Ledger record. Inspect all marks before saving.';
   classMarkSettings=settings;
   const header=$('classMarkHeader');header.replaceChildren();for(const label of ['Student','Absent',...settings.components.map(entryComponentLabel)]){const th=document.createElement('th');th.textContent=label;header.append(th)}
   classMarkRoster=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id));
   const restoredById=new Map(restoredDraft?.entries.map(entry=>[entry.studentId,entry])??[]);
   const loadedContext=subjectDraftLoadedContext(roster,settings);
   const internalSaveEnabled=schoolSnapshot.exists()&&canFinalizeAdminSubject({school:schoolSnapshot.data(),actor,classId,examId:term,loadedContext});
-  classMarkContext={classId,term,subjectId,loadedContext,internalSaveEnabled,restoredFromMainLedger:!priorDraft&&!!restoredDraft&&!!ledgerSnap?.exists()};
+  classMarkContext={classId,term,subjectId,loadedContext,internalSaveEnabled,restoredFromMainLedger:!!restoredDraft&&!!ledgerSnap?.exists()};
   if(internalSaveEnabled)setRevisionAction($('saveClassDraft'),classDraftRevision,'Main Marks Ledger');
   const body=$('classMarkRows'),fragment=document.createDocumentFragment();
   for(const student of classMarkRoster){
