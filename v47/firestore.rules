@@ -1169,9 +1169,6 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow create: if validIndicator();
         allow update, delete: if false;
       }
-)
-          || date.matches('^2083-03-(0[1-9]|[12][0-9]|3[0-2])
-      }
       function cdcValidBase(d) {
         let studentPath = /databases/$(database)/documents/schools/$(sid)/students/$(d.studentId);
         let subjectPath = /databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId);
