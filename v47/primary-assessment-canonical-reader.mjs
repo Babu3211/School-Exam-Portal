@@ -35,7 +35,7 @@ export async function readCanonicalCdcWorksheet(args){
  const readCollection=async name=>{
   const q=api.query(api.collection(db,'schools',schoolId,name),
    api.where('studentId','==',studentId),api.where('academicYear','==','2083'),
-   api.where('subjectId','==',model.subjectId),api.limit(2001));
+   api.where('subjectId','==',model.subjectId),api.where('className','==',grade),api.limit(2001));
   check();const snap=await api.getDocsFromServer(q);check();
   if(snap.docs.length>2000)throw Error('CDC worksheet history exceeds safe read limit');
   return snap.docs.map(doc=>({id:doc.id,...doc.data()}));
