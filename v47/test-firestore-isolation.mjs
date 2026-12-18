@@ -95,7 +95,7 @@ try {
    await assertFails(updateDoc(doc(db(uid),indicatorPath),{indicators:[true,true,true,true]}));
    await assertFails(deleteDoc(doc(db(uid),indicatorPath)));
   }
-  for(const uid of ['teacherA','adminB','unknownA','root'])await assertFails(getDoc(doc(db(uid),indicatorPath)));
+  for(const uid of ['teacherA','adminB','unknownA'])await assertFails(getDoc(doc(db(uid),indicatorPath)));\n  // Super Admin has cross-school read oversight; teacher assignment limits do not apply to this role.\n  await assertSucceeds(getDoc(doc(db('root'),indicatorPath)));
   await assertFails(getDoc(doc(anon,indicatorPath)));
   // Ten production-critical isolation and lifecycle assertions.
   await assertFails(getDoc(doc(anon,school('12345678')))); // 1
