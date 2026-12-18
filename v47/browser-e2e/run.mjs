@@ -28,6 +28,14 @@ import {bootstrapNamedRostersInEmulator,previewLegacyRosterPlan,activateReviewed
 // Handle each native dialog through one listener so rapid confirm/alert
 // transitions cannot leave overlapping one-shot handlers on the same page.
 const activeSaveDialogHandlers=new WeakMap();
+// Playwright emits a dialog to every registered listener. A stale one-shot
+// listener may already have accepted the same native dialog before this
+// transaction handler runs; treat that exact race as acknowledged, not as a
+// second transaction failure. Other dialog errors still fail the test.
+async function acceptSaveDialog(dialog){
+ try{await dialog.accept()}
+ catch(error){if(!/dialog.*already handled|already handled.*dialog/i.test(String(error?.message??error)))throw error;}
+}
 function approveSaveReview(page,onFirst,final=true,onSuccess,expectSuccessAlert=true){
  // A failed save may intentionally show no success alert. Retire any stale
  // helper before the next action so it cannot consume the next Save's dialogs.
@@ -45,17 +53,17 @@ function approveSaveReview(page,onFirst,final=true,onSuccess,expectSuccessAlert=
    try{
     if(phase===0){
      phase=1;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Review details \(1\/2\)/);onFirst?.(dialog);
-     await dialog.accept();return;
+     await acceptSaveDialog(dialog);return;
     }
     if(phase===1){
      phase=2;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Final confirmation \(2\/2\)/);
      if(!final){await dialog.dismiss();finish(null,undefined);return;}
-     await dialog.accept();
+     await acceptSaveDialog(dialog);
      if(!expectSuccessAlert)finish(null,undefined);
      return;
     }
     if(phase===2){
-     phase=3;assert.equal(dialog.type(),'alert');const message=dialog.message();await dialog.accept();onSuccess?.(message);finish(null,message);return;
+     phase=3;assert.equal(dialog.type(),'alert');const message=dialog.message();await acceptSaveDialog(dialog);onSuccess?.(message);finish(null,message);return;
     }
     throw new Error('Unexpected native dialog after save confirmation: '+dialog.type()+' '+dialog.message());
    }catch(error){try{await dialog.dismiss()}catch{}finish(error);}
