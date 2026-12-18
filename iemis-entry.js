@@ -63,7 +63,8 @@ export class IemisEntryGrid {
   }
   destroy(){this.root.removeEventListener('input',this.onInput);this.root.removeEventListener('change',this.onChange);this.root.removeEventListener('click',this.onClick);this.root.innerHTML='';}
   toggleEdit(si,sj){const key=this.key(si,sj),record=this.record(si,sj);if(!record||!this.allowed(si,sj))return;const draft=this.draft(si,sj);if(draft.editing){this.drafts.set(key,iemisEntryDraft(record,this.schema(sj,si)));this.message('Edit रद्द भयो। पुरानो सुरक्षित अङ्क यथावत् छ।');}else{draft.editing=true;this.selectedSubjects.add(sj);this.selectedStudents.add(this.options.students[si].id);this.message('Edit mode खुल्यो। अङ्क सच्याएर Save All Marks थिच्नुहोस्।');}this.render();}
-  key(si,sj){  record(si,sj){const st=this.options.students[si],sub=this.options.subjects[sj];const matches=this.options.records.filter(r=>r.studentId===st.id&&r.examId===this.options.examId&&iemisSubjectKey(r.subject)===iemisSubjectKey(sub));if(matches.length>1)throw new Error('Duplicate marks records. Refresh and resolve the duplicate before editing.');return matches[0]||null;}
+  key(si,sj){return si+':'+sj;}
+  record(si,sj){const st=this.options.students[si],sub=this.options.subjects[sj];const matches=this.options.records.filter(r=>r.studentId===st.id&&r.examId===this.options.examId&&iemisSubjectKey(r.subject)===iemisSubjectKey(sub));if(matches.length>1)throw new Error('Duplicate marks records. Refresh and resolve the duplicate before editing.');return matches[0]||null;}
   draft(si,sj){const key=this.key(si,sj);if(!this.drafts.has(key))this.drafts.set(key,iemisEntryDraft(this.record(si,sj),this.schema(sj,si)));return this.drafts.get(key);}
   schema(sj,si=null){
     const standard=iemisEntrySchema(this.options.classNo,this.options.term,this.options.subjects[sj]);
