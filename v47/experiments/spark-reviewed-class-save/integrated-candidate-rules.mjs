@@ -27,7 +27,8 @@ const priorCdcBlock=readFileSync(new URL('../../diagnostics/cdc-assessment-reado
           && get(assignmentPath).data.get('active',false) == true;
       }`;
  const safeFn=`      function cdcAssigned(d) {
-        // Legacy/incomplete CDC rows are safely denied for teachers.
+        // Legacy/incomplete CDC rows must be safely denied, not make teacher
+        // collection queries fail while evaluating a missing map property.
         let className = d.get('className', '');
         let subjectId = d.get('subjectId', '');
         let assignmentId = sid + ':' + request.auth.uid + ':' + className + ':' + subjectId;
