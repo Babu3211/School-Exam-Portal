@@ -1,4 +1,4 @@
-import {iemisEscape as esc,iemisSubjectKey,iemisComponentKey} from './iemis-ledger.js?v=20261109-legacy2';
+import {iemisEscape as esc,iemisSubjectKey,iemisComponentKey} from './iemis-ledger.js?v=20261115-class6-ledger';
 
 export function iemisEntrySchema(classNo,term,subject='') {
   const n=Number(String(classNo).replace(/[^0-9]/g,''));
@@ -84,6 +84,7 @@ export class IemisEntryGrid {
     return saved;
   }
   allowed(si,sj){return this.options.canEdit(this.options.students[si],this.options.subjects[sj]);}
+  visible(si,sj){return this.options.canView?this.options.canView(this.options.students[si],this.options.subjects[sj]):this.allowed(si,sj);}
   message(text,bad=false){this.options.message?.(text,bad);}
   render(){
     const {subjects,students}=this.options,label=s=>this.options.subjectLabel?this.options.subjectLabel(s):s,selected=[...this.selectedSubjects].sort((a,b)=>a-b);
@@ -93,13 +94,14 @@ export class IemisEntryGrid {
     const body=students.map((st,i)=>{
       const identity=[i+1,st.studentNameEnglish||st.nameEnglish||st.studentName||st.name||'',st.studentIemisNo||st.iemisStudentNo||st.registrationNo||st.iemisNumber||'',st.symbolNo||st.symbolNumber||st.examSymbolNo||''];
       return `<tr data-grid-row="${i}"><td><input aria-label="Select ${esc(identity[1])}" type="checkbox" data-grid-student="${i}" ${this.selectedStudents.has(st.id)?'checked':''}></td>`+identity.map(v=>'<td>'+esc(v)+'</td>').join('')+selected.map(j=>{
-        const schema=this.schema(j,i);if(!this.allowed(i,j))return `<td colspan="${schema.length+2}">N/A</td>`;
+        const schema=this.schema(j,i);if(!this.visible(i,j))return `<td colspan="${schema.length+2}">N/A</td>`;
+        const readOnly=!this.allowed(i,j);
         const d=this.draft(i,j);if(d.incompatible)return `<td colspan="${schema.length+2}">Custom assessment — use single-subject view</td>`;
         const data=`data-grid-si="${i}" data-grid-sj="${j}"`;
-        return `<td>${this.record(i,j)?`<button type="button" class="btn alt" data-grid-edit ${data}>${d.editing?'Cancel':'Edit'}</button>`:'New'}</td><td><input aria-label="${esc(identity[1])} ${esc(label(subjects[j]))} IsAbsent" type="checkbox" data-grid-absent ${data} ${d.isAbsent?'checked':''} ${d.editing?'':'disabled'}></td>`+schema.map(c=>{
+        return `<td>${this.record(i,j)?(readOnly?'View only':`<button type="button" class="btn alt" data-grid-edit ${data}>${d.editing?'Cancel':'Edit'}</button>`):'New'}</td><td><input aria-label="${esc(identity[1])} ${esc(label(subjects[j]))} IsAbsent" type="checkbox" data-grid-absent ${data} ${d.isAbsent?'checked':''} ${readOnly||!d.editing?'disabled':''}></td>`+schema.map(c=>{
           if(c.readonly)return `<td><span data-grid-full ${data}>${Math.max(0,Number(d.values.count)||0)*4}</span></td>`;
           const max=c.key==='obtained'?Math.max(0,Number(d.values.count)||0)*4:c.max;
-          return `<td><input aria-label="${esc(identity[1])} ${esc(label(subjects[j]))} ${esc(c.label)}" type="number" min="0" ${max!==undefined?`max="${max}"`:''} step="${schema[0].key==='count'?'1':'any'}" placeholder="0" data-grid-key="${c.key}" ${data} value="${esc(d.values[c.key])}" ${d.isAbsent||!d.editing?'disabled':''} style="width:90px;min-width:75px"></td>`;
+          return `<td><input aria-label="${esc(identity[1])} ${esc(label(subjects[j]))} ${esc(c.label)}" type="number" min="0" ${max!==undefined?`max="${max}"`:''} step="${schema[0].key==='count'?'1':'any'}" placeholder="0" data-grid-key="${c.key}" ${data} value="${esc(d.values[c.key])}" ${d.isAbsent||readOnly||!d.editing?'disabled':''} style="width:90px;min-width:75px"></td>`;
         }).join('');
       }).join('')+'</tr>';
     }).join('');
