@@ -198,7 +198,7 @@ try{
  // even to School Admin until the assessment-write contract is reviewed.
  const ownCdc=doc(viewer,'schools','12345678','cdc_observations','obs_1');
  await assertSucceeds(getDoc(ownCdc));
- await env.withSecurityRulesDisabled(async ctx=>{await updateDoc(doc(ctx.firestore(),'schools','12345678','teacher_assignments','12345678:teacher_12345678:10:math'),{active:true});});
+ await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),'schools','12345678','teacher_assignments','12345678:teacher_12345678:10:math'),{schoolId:'12345678',uid:'teacher_12345678',classId:'10',subjectId:'math',active:true});});
  await assertSucceeds(getDocs(query(collection(teacher,'schools','12345678','cdc_observations'),where('schoolId','==','12345678'))));
  await assertFails(getDoc(doc(viewer,'schools','87654321','cdc_observations','obs_1')));
  await assertFails(getDoc(doc(anon,'schools','12345678','cdc_observations','obs_1')));
