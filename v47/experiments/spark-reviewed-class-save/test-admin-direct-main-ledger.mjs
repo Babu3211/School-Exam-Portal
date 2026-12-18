@@ -39,13 +39,13 @@ try{
 
  const first=(await fs.getDoc(ref)).data();
  assert.equal(first.draft.format,'smss-v47-admin-main-ledger-v1');
- assert.equal(first.draft.entries.s1.values.theory,70);
+ assert.equal(first.draft.entries[ids[0]].values.theory,70);
  const secondSaved=await saveAdminMarksToMainLedger({...saveArgs,drafts:ids.map((studentId,i)=>({studentId,values:{theory:i===0?65:55,practical:20}}))});
  assert.equal(secondSaved.rosterCount,70);assert.equal(secondSaved.saveRevision,2);assert.equal(secondSaved.revision,2);
  assert.equal((await fs.getDoc(ref)).data().saveRevision,2);
  await assertFails(fs.setDoc(path(teacher,'spark_reviewed_class_saves',id),record(1)));
  await assertFails(fs.setDoc(path(env.authenticatedContext('viewer').firestore(),'spark_reviewed_class_saves',id),record(1)));
- const incomplete={...record(3),draft:{...record(3).draft,entries:{s1:record(3).draft.entries.s1}}};
+ const incomplete={...record(3),draft:{...record(3).draft,entries:{[ids[0]]:record(3).draft.entries[ids[0]]}}};
  await assertFails(fs.updateDoc(ref,incomplete));
  await env.withSecurityRulesDisabled(async c=>{
   const db=c.firestore();
