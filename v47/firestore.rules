@@ -782,8 +782,9 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       // Reads remain available to existing school members.
       match /marks/{id} {
         allow get, list: if canRead(sid);
-        // Retain the legacy helper for the structural gate, but keep all individual writes denied.
-        allow create, update, delete: if false || (false && teacherMarkAllowed(sid, id));
+        // Legacy per-student path stays denied; this unreachable branch keeps its helper compile-checked.
+        allow create: if false && teacherMarkAllowed(sid, id);
+        allow create, update, delete: if false;
       }
       function teacherAttendanceAllowed(sid, id) {
         return memberRole(sid, 'teacher')
