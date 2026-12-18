@@ -87,7 +87,8 @@ assert.ok(js.includes("for(const component of classMarkSettings.components)"),'C
 assert.ok(js.includes('saveAdminMarksToMainLedger('),'Mark Entry Save must write directly to the Main Ledger');
 assert.ok(js.includes('saved.mainLedgerSaved!==true'),'UI must require verified Main Ledger read-back');
 assert.ok(js.includes('classMarkContext?.internalSaveEnabled'),'Direct Save must remain gated by the explicit school rollout flag');
-assert.ok(html.includes('Check all students (up to 70)'),'Mark Entry UI must show the approved 70-student cap');
+assert.ok(html.includes('Validate all marks (up to 70)'),'The hidden validation control must retain the 70-student cap');
+assert.ok(html.includes('id="inspectClassMarks" disabled hidden'),'No separate inspection stage is visible before Save');
 assert.ok(!html.includes('up to 1500'),'Old 1500-student UI cap must be removed');
 assert.ok(js.includes("classDraftRevision=null;"),'Unknown Draft state must disable a blind retry');
 assert.ok(html.includes('पुनः प्रयास गर्नुअघि कक्षा लोड गरी सुरक्षित संस्करण जाँच्नुहोस्।'),'Draft post-save instructions missing');
