@@ -65,7 +65,39 @@ export class IemisEntryGrid {
   key(si,sj){return si+':'+sj;}
   record(si,sj){const st=this.options.students[si],sub=this.options.subjects[sj];const matches=this.options.records.filter(r=>r.studentId===st.id&&r.examId===this.options.examId&&iemisSubjectKey(r.subject)===iemisSubjectKey(sub));if(matches.length>1)throw new Error('Duplicate marks records. Refresh and resolve the duplicate before editing.');return matches[0]||null;}
   draft(si,sj){const key=this.key(si,sj);if(!this.drafts.has(key))this.drafts.set(key,iemisEntryDraft(this.record(si,sj),this.schema(sj)));return this.drafts.get(key);}
-  schema(sj){return iemisEntrySchema(this.options.classNo,this.options.term,this.options.subjects[sj]);}
+  schema(sj){
+    const base=iemisEntrySchema(this.options.classNo,this.options.term,this.options.subjects[sj]);
+    // V46 edit compatibility: older First/Second Term marks may use a
+    // school-approved full-mark split different from the current defaults.
+    // Reuse the saved component limits only when every existing record for
+    // this subject/exam has the exact same recognized component set.
+    if(base[0]?.key==='count')return base;
+    const subject=this.options.subjects[sj],key=iemisSubjectKey(subject);
+    const records=this.options.records.filter(r=>r.examId===this.options.examId&&iemisSubjectKey(r.subject)===key&&Array.isArray(r.scores)&&r.scores.length);
+    if(!records.length)return base;
+    const baseKeys=base.map(c=>c.key).sort();
+    let legacyLimits=null;
+    for(const record of records){
+      const byKey=new Map();
+      for(const score of record.scores){
+        const component=iemisScoreKey(score.name);
+        if(!component||byKey.has(component)||typeof score.fullMarks!=='number'||!Number.isFinite(score.fullMarks)||score.fullMarks<0)return base;
+        byKey.set(component,score.fullMarks);
+      }
+      if(byKey.size!==baseKeys.length||[...byKey.keys()].sort().some((k,i)=>k!==baseKeys[i]))return base;
+      const limits=base.map(c=>byKey.get(c.key));
+      if(legacyLimits&&limits.some((n,i)=>n!==legacyLimits[i]))return base;
+      legacyLimits=limits;
+    }
+    if(!legacyLimits)return base;
+    return base.map((component,i)=>({
+      ...component,
+      max:legacyLimits[i],
+      label:component.key==='term'
+        ? `${component.name}(${legacyLimits[i]})`
+        : `${component.name}(${legacyLimits[i]})`
+    }));
+  }
   allowed(si,sj){return this.options.canEdit(this.options.students[si],this.options.subjects[sj]);}
   visible(si,sj){return this.options.canView?this.options.canView(this.options.students[si],this.options.subjects[sj]):this.allowed(si,sj);}
   message(text,bad=false){this.options.message?.(text,bad);}
