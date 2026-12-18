@@ -168,7 +168,7 @@ for(const size of [1,70]){
 }
 {
  const h=makeDatabase(71),before=h.writes;
- await assert.rejects(h.getSource(),/Complete authoritative class roster required/);
+ await assert.rejects(h.getSource(),/Saved Draft no longer matches the full class roster/);
  assert.equal(h.writes,before);
 }
 {
