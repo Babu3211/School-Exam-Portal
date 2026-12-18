@@ -43,6 +43,7 @@ try{
  const secondSaved=await saveAdminMarksToMainLedger({...saveArgs,drafts:ids.map((studentId,i)=>({studentId,values:{theory:i===0?65:55,practical:20}}))});
  assert.equal(secondSaved.rosterCount,70);assert.equal(secondSaved.saveRevision,2);assert.equal(secondSaved.revision,2);
  assert.equal((await fs.getDoc(ref)).data().saveRevision,2);
+ await assertFails(fs.updateDoc(path(admin),{sparkAdminDirectMainLedgerSaveEnabled:false}));
  await assertFails(fs.setDoc(path(teacher,'spark_reviewed_class_saves',id),record(1)));
  await assertFails(fs.setDoc(path(env.authenticatedContext('viewer').firestore(),'spark_reviewed_class_saves',id),record(1)));
  const incomplete={...record(3),draft:{...record(3).draft,entries:{[ids[0]]:record(3).draft.entries[ids[0]]}}};
