@@ -91,7 +91,7 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
   if(r?.schoolId!==schoolId||r.classId!==classId||r.version!==ro.version||!same(r.ids,ro.ids))throw Error('Class roster changed during Save');
   if(subj?.schoolId!==schoolId||subj.class!==classId||subj.active!==true||subj.name!==sub.name||
     ['9','10'].includes(classId)&&electiveSlotForSubject(subj.name))throw Error('Subject changed during Save');
-  if(c?.id!==id||c.active!==true||!same(c.components,config.components))throw Error('Examination Settings changed during Save');
+  if(c?.id!==id||c.schoolId!==schoolId||c.classId!==classId||c.subjectId!==subjectId||c.examId!==examId||c.active!==true||!same(c.components,config.components))throw Error('Examination Settings changed during Save');
   if((old?.saveRevision??0)!==priorRevision||!same(old,prior))throw Error('Main Ledger changed in another session; reload');
   await recheckDraftRosterTransaction({tx,api,db,school:{exists:()=>true,data:()=>s},schoolId,classId,roster});
   assert();
