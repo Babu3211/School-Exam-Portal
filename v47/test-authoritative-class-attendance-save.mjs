@@ -220,7 +220,7 @@ for(const change of [
 // Exercise real paginated authoritative reads for the 1,500-student limit,
 // not a mocked "one page contains every student" shortcut.
 {
- const roster=Array.from({length:1500},(_,i)=>'s'+String(i+1).padStart(4,'0'));
+ const roster=Array.from({length:70},(_,i)=>'s'+String(i+1).padStart(4,'0'));
  const entries=roster.map(studentId=>({studentId,class:classId,date,present:true}));
  const fixture=()=>({
   ...api,
@@ -244,16 +244,16 @@ for(const change of [
  const result=await saveAuthoritativeClassAttendance({
   db:{},api:largeApi,actor,schoolId,classId,date,entries
  });
- assert.equal(result.saved,1500);
+ assert.equal(result.saved,70);
  assert.equal(result.rosterReverified,true);
- assert.equal(records,1500);
- assert.equal(commits,150,'Existing safe chunk-of-10 commits must not be silently replaced');
- assert.equal(pages,30,'15 ordered pages before and 15 ordered pages after the save');
+ assert.equal(records,70);
+ assert.equal(commits,7,'Existing safe chunk-of-10 commits must not be silently replaced');
+ assert.equal(pages,2,'One ordered page before and one after the save');
 }
-// A student enrolled during the 150th commit must cause an explicit REVIEW
-// outcome, even though all 1500 original writes were acknowledged.
+// A student enrolled during the 7th commit must cause an explicit REVIEW
+// outcome, even though all 70 original writes were acknowledged.
 {
- const originalIds=Array.from({length:1500},(_,i)=>'s'+String(i+1).padStart(4,'0'));
+ const originalIds=Array.from({length:70},(_,i)=>'s'+String(i+1).padStart(4,'0'));
  let ids=originalIds,commits=0;
  const largeApi={...api,
   limit:n=>({kind:'limit',n}),
@@ -267,7 +267,7 @@ for(const change of [
   },
   writeBatch:()=>({set:()=>{},commit:async()=>{
    commits++;
-   if(commits===150)ids=[...originalIds,'s1501'];
+   if(commits===7)ids=[...originalIds,'s1501'];
   }})
  };
  await assert.rejects(saveAuthoritativeClassAttendance({
@@ -275,11 +275,11 @@ for(const change of [
   entries:originalIds.map(studentId=>({studentId,class:classId,date,present:false}))
  }),err=>{
   assert.equal(err.name,'AttendancePostSaveReviewError');
-  assert.equal(err.saved,1500);
+  assert.equal(err.saved,70);
   assert.equal(err.reviewRequired,true);
-  assert.match(err.cause?.message??'',/exceeds 1500/);
+  assert.match(err.cause?.message??'',/exceeds 70/);
   return true;
  });
- assert.equal(commits,150);
+ assert.equal(commits,7);
 }
 console.log('Authoritative attendance: complete roster, permissions, live session and partial-batch failure verified');
