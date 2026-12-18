@@ -102,8 +102,12 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
  assert();
  if(!savedSnap.exists())throw Error('Main Ledger Save read-back missing');
  const saved=savedSnap.data();
+ const {updatedAt:savedUpdatedAt,...savedDraftFields}=saved?.draft??{};
+ const {updatedAt:pendingUpdatedAt,...expectedDraftFields}=ledgerDraft;
  if(saved?.format!==ledgerData.format||saved.saveRevision!==ledgerData.saveRevision||saved.savedBy!==uid||
-    saved.rosterVersion!==ro.version||!same(saved.draft,ledgerDraft)||!same(saved.components,config.components))
+    saved.rosterVersion!==ro.version||typeof saved.savedAt?.toMillis!=='function'||
+    typeof savedUpdatedAt?.toMillis!=='function'||!same(savedDraftFields,expectedDraftFields)||
+    !same(saved.components,config.components))
   throw Error('Main Ledger Save read-back mismatch; reload before retrying');
  if(freshRoster.version!==ro.version||!same([...freshRoster.studentIds].sort(),[...roster.studentIds].sort())||
     freshRoster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Class roster changed after Save; reload and inspect saved revision');
