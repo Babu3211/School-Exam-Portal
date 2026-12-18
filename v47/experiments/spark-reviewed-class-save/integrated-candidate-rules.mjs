@@ -16,7 +16,32 @@ const priorCdcBlock=readFileSync(new URL('../../diagnostics/cdc-assessment-reado
  // Function replacements preserve literal Firestore regex dollar anchors.
  const candidate=baseline.replace(anchor,()=>block+'\n'+anchor).replace(priorCdcBlock,()=>cdcBlock).replace(roster,()=>roster+viewer);
  const capped=candidate.replace('newIds.size()==oldIds.size()+1 && newIds.size()<=1500','newIds.size()==oldIds.size()+1 && newIds.size()<=70').replaceAll('d.rosterCount <= 1500','d.rosterCount <= 70').replace('r.ids.size()<=1500','r.ids.size()<=70').replace('Security Rules cannot inspect all 1,500 component scores','Security Rules cannot inspect all 70 component scores');
- const safeCapped=capped.replace("      function cdcAssigned(d) {\n        let assignmentId = sid + ':' + request.auth.uid + ':' + d.className + ':' + d.subjectId;\n        let assignmentPath = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(assignmentId);\n        return memberRole(sid, 'teacher') && exists(assignmentPath)\n          && get(assignmentPath).data.get('schoolId','') == sid\n          && get(assignmentPath).data.get('uid','') == request.auth.uid\n          && get(assignmentPath).data.get('classId','') == d.className\n          && get(assignmentPath).data.get('subjectId','') == d.subjectId\n          && get(assignmentPath).data.get('active',false) == true;\n      }","      function cdcAssigned(d) {\n        // Legacy/incomplete CDC rows are safely denied for teachers.\n        let className = d.get('className', '');\n        let subjectId = d.get('subjectId', '');\n        let assignmentId = sid + ':' + request.auth.uid + ':' + className + ':' + subjectId;\n        let assignmentPath = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(assignmentId);\n        return className is string && className.size() > 0\n          && subjectId is string && subjectId.size() > 0\n          && memberRole(sid, 'teacher') && exists(assignmentPath)\n          && get(assignmentPath).data.get('schoolId','') == sid\n          && get(assignmentPath).data.get('uid','') == request.auth.uid\n          && get(assignmentPath).data.get('classId','') == className\n          && get(assignmentPath).data.get('subjectId','') == subjectId\n          && get(assignmentPath).data.get('active',false) == true;\n      }");
+ const oldFn=`      function cdcAssigned(d) {
+        let assignmentId = sid + ':' + request.auth.uid + ':' + d.className + ':' + d.subjectId;
+        let assignmentPath = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(assignmentId);
+        return memberRole(sid, 'teacher') && exists(assignmentPath)
+          && get(assignmentPath).data.get('schoolId','') == sid
+          && get(assignmentPath).data.get('uid','') == request.auth.uid
+          && get(assignmentPath).data.get('classId','') == d.className
+          && get(assignmentPath).data.get('subjectId','') == d.subjectId
+          && get(assignmentPath).data.get('active',false) == true;
+      }`;
+ const safeFn=`      function cdcAssigned(d) {
+        // Legacy/incomplete CDC rows are safely denied for teachers.
+        let className = d.get('className', '');
+        let subjectId = d.get('subjectId', '');
+        let assignmentId = sid + ':' + request.auth.uid + ':' + className + ':' + subjectId;
+        let assignmentPath = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(assignmentId);
+        return className is string && className.size() > 0
+          && subjectId is string && subjectId.size() > 0
+          && memberRole(sid, 'teacher') && exists(assignmentPath)
+          && get(assignmentPath).data.get('schoolId','') == sid
+          && get(assignmentPath).data.get('uid','') == request.auth.uid
+          && get(assignmentPath).data.get('classId','') == className
+          && get(assignmentPath).data.get('subjectId','') == subjectId
+          && get(assignmentPath).data.get('active',false) == true;
+      }`;
+ const safeCapped=capped.replace(oldFn,safeFn);
  if(safeCapped===capped)throw Error('CDC legacy-row guard was not applied');
  const cappedBlock=block.replace('r.ids.size()<=1500','r.ids.size()<=70');
  if(safeCapped.length!==baseline.length+block.length+1+cdcBlock.length-priorCdcBlock.length+viewer.length-('1500'.length-'70'.length)*4-3+(safeFn.length-oldFn.length)||
