@@ -3,6 +3,7 @@
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {verifyTeacherSubjectAssignment} from './verified-teacher-subject-assignment.mjs';
 import {draftThemeSlots} from './primary-assessment-teacher-worksheet.mjs';
+import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
 
 const stages=['regular','support'];
 const millis=value=>typeof value?.toMillis==='function'?value.toMillis():Number(value?.seconds??0)*1000;
@@ -65,7 +66,7 @@ export async function readCanonicalCdcWorksheet(args){
   }
  }
  const populated=dates.some(Boolean);
- const firstDate=dates.find(Boolean)||'';
+ const firstDate=dates.find(Boolean)||todayAssessmentDate2083();
  return Object.freeze({ratings:ratings.join(''),date:firstDate,rowDates:populated?dates.map(d=>d||firstDate).join(''):undefined,
   remarks:binary?undefined:notes.join('\n'),revision:populated?1:0,hasCanonicalRecords:populated});
 }
