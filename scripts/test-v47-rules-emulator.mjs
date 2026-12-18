@@ -279,6 +279,7 @@ try{
  await assertSucceeds(admin.doc(teacherClass).update({active:true}));
  await assertSucceeds(admin.doc(teacherSubject).update({active:true}));
  // Canonical CDC evidence: Admin/assigned teacher create; Viewer/unassigned teacher denied; immutable after create.
+ // Tenant scope, student section, BS-2083 date and append-only checks are intentional.
  await assertSucceeds(admin.doc('schools/300160001/cdc_observations/admin-observation').set({
   schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
   subject:'Mathematics',academicYear:'2083',unit:'Numbers',unitEn:'Numbers',
