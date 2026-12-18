@@ -10,7 +10,7 @@ const env=await initializeTestEnvironment({projectId,firestore:{rules:readFileSy
 const path=(db,...p)=>api.doc(db,'schools',schoolId,...p);
 const actor={uid:'admin',role:'school_admin',active:true,schoolId};
 const scope={schoolId,classId,subjectId,examId},settings={...scope,id,active:true,components:[{key:'th',name:'Theory',fullMarks:75},{key:'pr',name:'Practical',fullMarks:25}]};
-const ids=Array.from({length:150},(_,i)=>'student_'+String(i).padStart(3,'0'));
+const ids=Array.from({length:70},(_,i)=>'student_'+String(i).padStart(3,'0'));
 const drafts=ids.map((studentId,i)=>i===2?{studentId,isAbsent:true}:{studentId,values:{th:i%76,pr:i%26}});
 let stored;
 try{
@@ -30,16 +30,23 @@ try{
   await assert.rejects(saveReviewedClass({...args,...invalid,expectedDraftRevision:1}),/three terms only/);
   await assert.rejects(readReviewedClass({...args,...invalid}),/three terms only/);
  }
+ // 71 students must be rejected before any reviewed class Save.
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore();
+  await api.setDoc(path(db,'class_roster_manifests',classId),{schoolId,classId,version:2,ids:[...ids,'student_070']});
+ });
+ await assert.rejects(saveReviewedClass({...args,expectedDraftRevision:1,expectedSaveRevision:1}),/Verified roster required/);
+ await env.withSecurityRulesDisabled(c=>api.setDoc(path(c.firestore(),'class_roster_manifests',classId),{schoolId,classId,version:1,ids}));
  await patchSchool({sparkReviewedClassSavesEnabled:false});
  await assert.rejects(saveReviewedClass({...args,expectedDraftRevision:1}),/not enabled/);
  await patchSchool({sparkReviewedClassSavesEnabled:true,academicWriteFrozen:true});
  await assert.rejects(saveReviewedClass({...args,expectedDraftRevision:1}),/writes frozen/);
  await patchSchool({academicWriteFrozen:false});
- const saved=await saveReviewedClass({...args,expectedDraftRevision:1});assert.equal(saved.saved,150);assert.equal(saved.official,false);
+ const saved=await saveReviewedClass({...args,expectedDraftRevision:1});assert.equal(saved.saved,70);assert.equal(saved.official,false);
  for(const role of ['school_admin','teacher','viewer']){
   const uid=role==='school_admin'?'admin':role;
   const a={...args,db:env.authenticatedContext(uid).firestore(),actor:{...actor,uid,role},auth:{currentUser:{uid}}};
-  const read=await readReviewedClass(a);assert.equal(read.entries.length,150);assert.equal(read.entries[0].totalObtained,0);assert.equal(read.entries[2].isAbsent,true);assert.equal(read.publicationAllowed,false);
+  const read=await readReviewedClass(a);assert.equal(read.entries.length,70);assert.equal(read.entries[0].totalObtained,0);assert.equal(read.entries[2].isAbsent,true);assert.equal(read.publicationAllowed,false);
   if(role!=='school_admin')await assert.rejects(saveReviewedClass({...a,expectedDraftRevision:1,expectedSaveRevision:1}));
  }
  await patchSchool({sparkReviewedClassSavesEnabled:false});
@@ -65,5 +72,5 @@ try{
   await api.setDoc(path(db,'class_roster_manifests',classId),{schoolId,classId,version:2,ids});
  });
  await assert.rejects(readReviewedClass(args));
- console.log('PASS 150-student single-write class Save, Admin/Teacher/Viewer read, stale and invalid row rejection; no official publication');
+ console.log('PASS 70-student single-write class Save, Admin/Teacher/Viewer read, stale and invalid row rejection; no official publication');
 }finally{await env.cleanup()}
