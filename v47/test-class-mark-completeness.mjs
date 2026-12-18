@@ -13,8 +13,8 @@ assert.throws(()=>validateCompleteClassMarks({...args,entries:[mark('student-1')
 assert.throws(()=>validateCompleteClassMarks({...args,expectedStudentIds:['student-1','student-1'],entries:[mark('student-1')]}),/duplicate roster/);
 assert.throws(()=>validateCompleteClassMarks({...args,expectedStudentIds:[],entries:[]}),/Class roster required/);
 assert.throws(()=>validateCompleteClassMarks({...args,schoolId:'../other',entries:[mark('student-1')]}),/School ID must be an IEMIS number string|Invalid school ID/);
-assert.throws(()=>validateCompleteClassMarks({...args,expectedStudentIds:Array.from({length:1501},(_,i)=>'s'+i),entries:[]}),/Class roster required/);
-assert.throws(()=>validateCompleteClassMarks({...args,entries:Array.from({length:1501},(_,i)=>mark('s'+i))}),/Mark entries required/);
+assert.throws(()=>validateCompleteClassMarks({...args,expectedStudentIds:Array.from({length:71},(_,i)=>'s'+i),entries:[]}),/Class roster required/);
+assert.throws(()=>validateCompleteClassMarks({...args,entries:Array.from({length:71},(_,i)=>mark('s'+i))}),/Mark entries required/);
 for(const invalid of ['   ',true,false,[],{},'0x10','1e2','Infinity','NaN','-1']){
  assert.throws(()=>validateCompleteClassMarks({...args,entries:[mark('student-1'),mark('student-2',{theory:invalid})]}),/Marks must/,'Invalid theory score: '+String(invalid));
  assert.throws(()=>validateCompleteClassMarks({...args,entries:[mark('student-1'),mark('student-2',{practical:invalid})]}),/Marks must/,'Invalid practical score: '+String(invalid));
