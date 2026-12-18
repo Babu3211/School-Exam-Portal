@@ -37,7 +37,7 @@ export function buildCanonicalCdcRecords({model,themeIndex,stage,ratings,date,ro
   for(let i=0;i<slots.length;i++){
    const level=ratings[i];if(level==='_')continue;
    const selectedDate=dateAt(rowDates,i,date),oldDate=dateAt(previousRowDates,i,previousDate||'');
-   const note=remarks?.[i]?.trim()??'',oldNote=previousRemarks?.[i]?.trim()??'';
+   const oldNote=previousRemarks?.[i]?.trim()??'',note=remarks?.[i]?.trim()??oldNote;
    if(previousRatings?.[i]===level&&oldDate===selectedDate&&oldNote===note)continue;
    const source=slots[i].sourceText;
    if(!clean(source?.title)||!clean(theme.theme,160))throw Error('V46 learning outcome title unavailable');
