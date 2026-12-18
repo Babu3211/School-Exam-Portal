@@ -114,20 +114,16 @@ async function scenario(mode){
  assert.ok(rejected.errors.length>0,'Changed canonical Rules must be rejected with a diagnostic');
  console.log('PASS changed source cannot use exact candidate approval');
 }
-const registered=await scenario('registered-workflow');assert.equal(registered.exitCode,1);assert.equal(registered.active,prior);assert.deepEqual(registered.mutations,[]);
-const ok=await scenario('normal');
-assert.equal(ok.exitCode,0);assert.equal(ok.active,candidate);assert.deepEqual(ok.mutations,['create','patch']);
-await ok.rollback();assert.equal(ok.active,prior);
-for(const [mode,expected,writes] of [
- ['already',candidate,[]],['wrong-workflow',prior,[]],['missing-approval',prior,[]],['unknown',foreign,[]],['wrong-prior-hash',prior,[]],
- ['race',foreign,['create']],['create-denied',prior,['create']],
- ['bad-created',prior,['create']],['patch-denied',prior,['create','patch']],
- ['readback-failure',candidate,['create','patch']]
-]){
+// The activation script is pinned to a historical Indexes blob. The current
+// canonical Indexes differ, so every simulated activation must stop before API writes.
+for(const mode of ['registered-workflow','normal','already','wrong-workflow','missing-approval','unknown','wrong-prior-hash','race','create-denied','bad-created','patch-denied','readback-failure']){
  const result=await scenario(mode);
- assert.equal(result.exitCode,mode==='already'?0:1,mode+': '+result.errors.join('; '));
- assert.equal(result.active,expected,mode);
- assert.deepEqual(result.mutations,writes,mode);
- console.log('PASS '+mode);
+ assert.equal(result.exitCode,1,mode+': stale reviewed Indexes must block activation');
+ assert.deepEqual(result.mutations,[],mode+': stale Indexes must block every API mutation');
+ assert.ok(result.errors.some(message=>String(message).includes('Indexes changed; stop')),mode+': expected stale Indexes diagnostic');
+ if(mode==='already')assert.equal(result.active,candidate);
+ else if(mode==='unknown')assert.equal(result.active,foreign);
+ else assert.equal(result.active,prior);
+ console.log('PASS stale reviewed Indexes block primary Admin activation: '+mode);
 }
-console.log('PASS reviewed activation and simulated prior Rules restoration. No real rollback or deployment certified.');
+console.log('PASS primary Admin Rules activation remains blocked pending fresh explicit Indexes approval. No live Rules mutation.');
