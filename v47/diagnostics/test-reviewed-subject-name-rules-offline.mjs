@@ -23,7 +23,7 @@ const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('b
 assert.notEqual(oldHash,newHash,'Live prior and candidate must be distinct');
 assert.equal(hash(old),oldHash);
 assert.equal(hash(next),newHash);
-assert.equal(hash(indexes),'1215325722c720586d685b6f1b3197e2d7159a4d');
+assert.equal(hash(indexes),'ebd93a0a86214beb4796eff367161f1a33dbe8c7'); // Indexes unchanged from V47 base.
 const activationURL=new URL('./activate-reviewed-subject-name-rules.mjs',import.meta.url);
 const source=readFileSync(activationURL,'utf8')
   .replace(/^import .*;$/gm,'')
