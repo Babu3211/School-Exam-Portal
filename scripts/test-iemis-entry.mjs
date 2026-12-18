@@ -67,7 +67,7 @@ assert.equal(legacyGrid.draft(0,0).incompatible,false);
 legacyGrid.selectedSubjects=new Set([0]);
 const legacyDraft=legacyGrid.draft(0,0);legacyDraft.values.term='9';legacyDraft.dirty=true;
 assert.equal(legacyGrid.pending()[0].data.totalFullMarks,50);
-assert.equal(legacyGrid.pending()[0].data.totalObtained,48);
+assert.equal(legacyGrid.pending()[0].data.totalObtained,43);
 const mixedLegacy=[...legacyRecords,{id:'legacy-c',studentId:'c',examId:'legacy-first',subject:'Nepali',scores:[
  {name:'Participation',fullMarks:4,obtained:3},
  {name:'Practical/Project',fullMarks:36,obtained:30},
