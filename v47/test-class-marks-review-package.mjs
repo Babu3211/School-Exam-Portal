@@ -13,7 +13,7 @@ assert.equal(a.rosterCount,70);
 const data=JSON.parse(a.json);
 assert.equal(data.entries.length,70);
 assert.equal(data.entries[0].studentId,'s0001');
-assert.equal(data.entries.at(-1).studentId,'s070');
+assert.equal(data.entries.at(-1).studentId,'s0070');
 assert.equal(data.writeAuthorized,false);
 assert.equal(data.publicationAllowed,false);
 assert.throws(()=>buildClassMarksReviewPackage({...base,expectedStudentIds:ids,drafts:drafts.slice(1)}),/complete/);
