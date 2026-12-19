@@ -2,12 +2,12 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
-export const baselineBlob='fb6d086e6c3d616d76fd69a3c98c052f6dc3d133';
+export const baselineBlob='3e76bcc85cc57efb8d89952e5c37fb1f2309b32a';
 export function teacherInternalCandidateRules(){
  const baseline=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
  if(hash(baseline)!==baselineBlob)throw Error('Exact canonical Rules required: '+hash(baseline)+' expected '+baselineBlob);
  const readBefore="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (activeMember(sid) && current(resource.data));";
- const readAfter="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (teacherAssigned() && resource.data != null && resource.data.schoolId==sid && resource.data.savedBy==request.auth.uid)\n      || (activeMember(sid) && resource.data != null && current(resource.data));";
+ const readAfter="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (teacherAssigned() && (!exists(/databases/$(database)/documents/schools/$(sid)/spark_reviewed_class_saves/$(id)) || (resource.data.schoolId==sid && resource.data.savedBy==request.auth.uid)))\n      || (activeMember(sid) && resource.data != null && current(resource.data));";
  const writeBefore="    allow create: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data) && request.resource.data.saveRevision==1;\n    allow update: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data)\n      && request.resource.data.saveRevision==resource.data.saveRevision+1\n      && request.resource.data.draft.revision>resource.data.draft.revision;";
  const teacherWrites="    allow create: if teacherAssigned() && writesOpen() && validTeacherDirect(request.resource.data) && request.resource.data.saveRevision==1;\n    allow update: if teacherAssigned() && writesOpen() && validTeacherDirect(request.resource.data) && resource.data.savedBy==request.auth.uid && resource.data.draft.updatedBy==request.auth.uid && request.resource.data.saveRevision==resource.data.saveRevision+1 && request.resource.data.draft.revision>resource.data.draft.revision;";
  const writeAfter=writeBefore+"\n"+teacherWrites;
