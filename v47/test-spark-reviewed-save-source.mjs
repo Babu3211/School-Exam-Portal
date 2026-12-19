@@ -20,9 +20,11 @@ assert.doesNotMatch(reader,/official_read_views|class_mark_drafts|\.setDoc\(|tx\
 console.log('PASS opt-in school reviewed Save source, disabled unsupported scope, no automatic historical fallback');
 
 const grid=readFileSync(new URL('./v46-grid-workspace.mjs',import.meta.url),'utf8');
-assert.ok(grid.includes('internalSave.hidden=!internalAvailable()'));
-assert.ok(grid.includes('internalSave.onclick=()=>reviewSelected(true)'));
-assert.ok(grid.includes('expectedDraftSnapshot:snapshot,assertCurrent:check'));
-assert.ok(grid.includes('आधिकारिक नतिजा प्रकाशित हुँदैन।'));
-assert.ok(grid.includes('विद्यालयभित्र Admin, Teacher र Viewer'));
-console.log('PASS reviewed Save UI gated and separately confirmed, current exact reviewed snapshot pinned');
+assert.ok(grid.includes('savedPanel.hidden=true'));
+assert.ok(grid.includes('review.disabled=true;internalSave.hidden=true;internalSave.disabled=true'));
+assert.ok(grid.includes('saveAdminMarksToMainLedger'));
+assert.ok(grid.includes('adminMainLedgerSaveUnavailableReason'));
+assert.ok(grid.includes('if(!finalize){status.textContent=adminMainLedgerSaveUnavailableReason'));
+assert.ok(grid.includes('result.mainLedgerSaved!==true||result.publicationAllowed!==false'));
+assert.doesNotMatch(grid,/saveVerifiedCompleteClassDraft\\s*\\(/);
+console.log('PASS Admin Grid is Main Ledger-only, blocks ineligible Save with exact reason, and has no Draft fallback');
