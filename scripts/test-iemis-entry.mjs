@@ -145,3 +145,26 @@ const fakeDoc=id=>({id,data:()=>({...original})});
 assert.equal(dedup({docs:[fakeDoc('a'),fakeDoc('a'),fakeDoc('b')]}).length,2,'Actual duplicate documents are not silently merged');
 assert.ok(html.includes("batch.update(doc(db,'marks',old.id),{scores,totalFullMarks,totalObtained,assessmentType,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid})"),'Original single-subject editor also preserves identity');
 console.log('Saved marks re-edit twice, original identity/creator preservation, section protection, authoritative refresh and overlapping assignment document deduplication passed.');
+
+// An existing mark correction must not depend on other students' missing marks.
+const rosterValidatorStart=html.indexOf('function validateCompleteIemisEntryBeforeSave(');
+assert.ok(rosterValidatorStart>=0&&rosterValidatorStart<start);
+const rosterExam={id:'exam-test'};
+const rosterSchema=iemisEntrySchema(6,'first','Nepali');
+const corrected={values:{participation:'0',practical:'12',term:'8'},isAbsent:false};
+const missing={values:{},isAbsent:false};
+const custom={values:{},isAbsent:false,incompatible:true};
+const roster={options:{examId:rosterExam.id,classNo:'6',subjects:['Nepali'],students:[{studentName:'Edited'},{studentName:'Unrelated blank'},{studentName:'Unrelated historical'}]},selectedSubjects:new Set([0]),schema:()=>rosterSchema,key:(si,sj)=>`${si}:${sj}`,allowed:()=>true,draft:si=>[corrected,missing,custom][si]};
+const validateRoster=new Function('iemisEntryGrid','canonicalStudentClass',html.slice(rosterValidatorStart,start)+';return validateCompleteIemisEntryBeforeSave;')(roster,String);
+const correction={key:'0:0',old:{id:'old-existing'}};
+const newMarks={key:'1:0',old:null};
+assert.doesNotThrow(()=>validateRoster(rosterExam,'6',[correction]));
+assert.throws(()=>validateRoster(rosterExam,'6',[newMarks]),/Unrelated blank/);
+assert.throws(()=>validateRoster(rosterExam,'6',[correction,newMarks]),/Unrelated blank/);
+assert.throws(()=>validateRoster({id:'other-exam'},'6',[correction]),/Refresh/);
+corrected.values.term='';
+assert.throws(()=>validateRoster(rosterExam,'6',[correction]),/Edited/);
+corrected.isAbsent=true;
+assert.doesNotThrow(()=>validateRoster(rosterExam,'6',[correction]));
+assert.ok(html.includes('validateCompleteIemisEntryBeforeSave(exam,cl,entries);return saveIemisEntryRecords(entries'));
+console.log('Saved-mark corrections ignore unrelated blank/custom rows and preserve the complete-roster gate for new marks.');
