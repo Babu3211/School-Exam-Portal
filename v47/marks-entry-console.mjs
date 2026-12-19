@@ -388,7 +388,7 @@ $('previewLegacyClass').onclick=async()=>{
 };
 $('createLegacyClass').onclick=async()=>{
  if(busy||actor?.role!=='school_admin')return;
- const rows=selectedLegacyRows();if(rows.length<1||rows.length>5)return;
+ const rows=selectedLegacyRows();if(rows.length<1||rows.length>200)return;
  const attempt=epoch,member=actor;
  const description=rows.map(r=>r.subject+' — '+r.settings.components.map(c=>c.name+' / '+c.fullMarks).join(' | ')).join('\n');
  if(!confirmSaveReview('विद्यालय '+schoolId+' / कक्षा '+$('schoolClass').value+' / Term '+$('term').value+' का छानिएका विषय सिर्जना गर्ने?\n'+description+'\nपुरानो Settings परिवर्तन हुँदैन।'))return;
