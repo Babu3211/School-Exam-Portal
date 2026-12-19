@@ -74,6 +74,11 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const panel=doc.createElement('section');
  panel.innerHTML='<h3>IEMIS Mark Entry (All Subjects in One Ledger)</h3><p>कक्षा र Term छान्नुहोस्। एक पटकमा एउटा पूरा विषयका अङ्क सुरक्षित गर्नुहोस्।</p><button type="button" id="v46GridLoad">Show Students — IEMIS Grid</button><label>Search Students <input type="search" id="v46GridSearch" placeholder="Name, roll or registration number (if available)"></label><div class="marks-actions"><button type="button" id="v46GridSample" disabled>Download Sample Excel</button><button type="button" id="v46GridExport" disabled>Export Excel</button><label>Import Excel <input id="v46GridFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label></div><p id="v46GridStatus" role="status" aria-live="polite"></p><p id="v46GridMissingSettings" role="status" hidden></p><section id="v46GridSavedSubjects" hidden aria-label="Saved subject drafts"><h4>Saved Subject Drafts</h4><p>समीक्षा गर्न सुरक्षित विषय छान्नुहोस्। यस सूचीले आधिकारिक प्रकाशन पुष्टि गर्दैन।</p><div id="v46GridSavedActions" class="marks-actions"></div></section><div id="v46GridBody"></div><button type="button" id="v46GridSave" disabled>Save Subject Draft (Not Published)</button> <button type="button" id="v46GridReview" disabled>Review Saved Subject (Private)</button><p id="v46GridReviewStatus" role="status" aria-live="polite"></p>';
  $('classSaveArea').before(panel);
+ // Keep the Admin workflow focused on the Main Marks Ledger; legacy Draft/Review controls stay hidden.
+ $('v46GridSave').textContent='Save to Main Marks Ledger';
+ $('v46GridReview').hidden=true;
+ $('v46GridReviewStatus').hidden=true;
+ $('v46GridSavedSubjects').hidden=true;
  const missing=$('v46GridMissingSettings');
  const body=$('v46GridBody'),load=$('v46GridLoad'),save=$('v46GridSave'),search=$('v46GridSearch'),status=$('v46GridStatus');
  let grid=null,seq=0,busy=false,disposed=false,reviewedSchool=null;
