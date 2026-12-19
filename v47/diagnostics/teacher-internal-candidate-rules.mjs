@@ -2,7 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
-export const baselineBlob='3e76bcc85cc57efb8d89952e5c37fb1f2309b32a';
+export const baselineBlob='fb6d086e6c3d616d76fd69a3c98c052f6dc3d133';
 export function teacherInternalCandidateRules(){
  const baseline=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
  if(hash(baseline)!==baselineBlob)throw Error('Exact canonical Rules required: '+hash(baseline)+' expected '+baselineBlob);
@@ -67,9 +67,13 @@ export function teacherInternalCandidateRules(){
       && d.draft.entries.keys().hasAll(${rosterPath}.ids)
       && d.draft.entries.keys().hasOnly(${rosterPath}.ids)
       && d.components==${settingsPath}.components`;
- const safeBaseline=baseline.replace(guardedOriginal,guardedSafe);
+ const freezeOriginal="    function writesOpen(){return get(schoolPath(sid)).data.get('academicWriteFrozen',false)==false;}";
+ const freezeSafe="    function writesOpen(){let school=get(schoolPath(sid)).data;return school!=null && school.get('academicWriteFrozen',false)==false;}";
+ let safeBaseline=baseline.replace(guardedOriginal,guardedSafe);
  if(safeBaseline===baseline)throw Error('Admin Rules null-safe guard anchor missing');
+ safeBaseline=safeBaseline.replace(freezeOriginal,freezeSafe);
+ if(safeBaseline===baseline.replace(guardedOriginal,guardedSafe))throw Error('Candidate freeze guard anchor missing');
  const candidate=safeBaseline.replace(readBefore,()=>addition+readAfter).replace(writeBefore,()=>writeAfter);
- if(candidate.replace(writeAfter,()=>writeBefore).replace(readAfter,()=>readBefore).replace(addition,()=> '').replace(guardedSafe,guardedOriginal)!==baseline)throw Error('Exact reversible Teacher candidate required');
+ if(candidate.replace(writeAfter,()=>writeBefore).replace(readAfter,()=>readBefore).replace(addition,()=> '').replace(guardedSafe,guardedOriginal).replace(freezeSafe,freezeOriginal)!==baseline)throw Error('Exact reversible Teacher candidate required');
  return candidate;
 }
