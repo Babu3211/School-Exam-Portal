@@ -24,10 +24,10 @@ export function canFinalizeAdminSubject({school,actor,classId,examId,loadedConte
  return adminMainLedgerSaveUnavailableReason({school,actor,classId,examId,loadedContext,rosterCount})==='';
 }
 
-export async function verifyAdminInternalSaveEnabled({db,api,actor,context,loadedContext,check}){
+export async function verifyAdminInternalSaveEnabled({db,api,actor,context,loadedContext,rosterCount,check}){
  check();
  const school=await api.getDocFromServer(api.doc(db,'schools',context.schoolId));check();
- if(!school.exists()||!canFinalizeAdminSubject({school:school.data(),actor,...context,loadedContext}))throw Error('School-internal Save eligibility changed; reload');
+ if(!school.exists()||!canFinalizeAdminSubject({school:school.data(),actor,...context,loadedContext,rosterCount}))throw Error('School-internal Save eligibility changed; reload');
 }
 
 export async function finalizeVerifiedAdminSubject({db,api,auth,actor,context,settings,studentIds,drafts,revision,check}){
