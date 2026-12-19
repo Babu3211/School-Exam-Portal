@@ -4199,7 +4199,7 @@ try{
     const committedLedger=(await teacherLedger.get()).data();
     assert.equal(committedLedger.saveRevision,1,'Admin approval must commit the reviewed NEB marks to Main Ledger');
     assert.equal(committedLedger.draft.state,'saved');
-    assert.equal(committedLedger.draft.entries[0].values.got,16);
+    assert.equal(committedLedger.draft.entries.s1.values.got,16);
     assert.equal(stored.format,'smss-v47-complete-class-draft-v1');assert.equal(stored.state,'draft');assert.equal(stored.updatedBy,uid);assert.equal(stored.revision,originalTeacher.revision);assert.equal(stored.rosterCount,originalTeacher.rosterCount);assert.deepEqual(stored.entries,originalTeacher.entries);
     assert.deepEqual(review.draft,stored);
     // Repeating the exact same explicit Admin review is idempotent: the private
