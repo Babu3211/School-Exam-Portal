@@ -3203,7 +3203,9 @@ try{
       await view.locator('#portfolioStudent').selectOption(ownStudentId);
       // Keep the annual report on its existing Teacher Draft source; canonical Admin CDC Save does not create a private Admin Draft.
       await view.locator('#annualReviewRead').click();
-      await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
+      await wait(page,()=>{const status=document.getElementById('nativePrimaryAssessment')?.shadowRoot?.getElementById('annualReviewStatus')?.textContent??'';return !!status&&!status.includes('वार्षिक समीक्षा तयार हुँदैछ')});
+      const annualStatus=await view.locator('#annualReviewStatus').textContent();
+      if(await view.locator('#annualReviewRows tr').count()===0)throw new Error('Annual review returned no rows: '+annualStatus);
       assert.match(await view.locator('#annualReviewStatus').textContent(),/^Teacher Draft/);
       const teacherRowsBefore=await view.locator('#annualReviewRows tr').allTextContents();
       await view.locator('#annualReviewRead').click();
