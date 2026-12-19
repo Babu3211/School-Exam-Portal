@@ -67,7 +67,7 @@ jobs:
         run: |
           set -o pipefail
           V47_TEACHER_INTERNAL_CANDIDATE=true npx firebase emulators:exec --project demo-smss-v47-browser --config v47/firebase.teacher-internal-browser-test.json --only auth,firestore "node v47/browser-e2e/run.mjs" 2>&1 | tee v47-pr-browser.log
-          grep -F 'PASS direct Admin Grid Save and standalone Single Subject fallback Update create exact internal ledger, retain review history and never publish' v47-pr-browser.log
+          grep -F 'PASS direct Admin Main Ledger Save and Update works for NEB Class 11; no private Draft/Review docs or official publication' v47-pr-browser.log
           grep -F 'PASS Direct Teacher Save remains shared Main Ledger only; legacy Private Draft Review stays separate and cannot copy/export a nonexistent private draft' v47-pr-browser.log
           grep -F 'PASS Teacher Save, explicit matching Admin approval, internal ledger and read-only repeated approval' v47-pr-browser.log
       - uses: actions/upload-artifact@v4
