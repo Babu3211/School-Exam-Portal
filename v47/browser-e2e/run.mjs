@@ -4036,10 +4036,9 @@ try{
    await page.locator('#subjectId').selectOption('math11');const previousClassMessage=await page.locator('#message').textContent().catch(()=>''),previousClassStatus=await page.locator('#classDraftStatus').textContent().catch(()=>''),loadClassButtonDisabled=await page.locator('#loadClassMarks').isDisabled();if(loadClassButtonDisabled)throw new Error('Class 11 load button disabled after subjects loaded: '+JSON.stringify({message:previousClassMessage,status:previousClassStatus}));await page.locator('#loadClassMarks').click();
    await page.locator('#classMarkRows tr[data-student-id="s11"]').waitFor({state:'visible'});
    console.log('INFO direct Admin Main Ledger acceptance: Class 11 roster and settings loaded');
-   assert.equal(await page.locator('#saveClassDraft').isDisabled(),true,'Class 11 Save must stay disabled until the complete class is validated');
+   assert.equal(await page.locator('#saveClassDraft').isDisabled(),true,'Class 11 Save must stay disabled before marks are entered');
    await page.locator('#classMarkRows input[data-field="count"]').fill('5');
    await page.locator('#classMarkRows input[data-field="got"]').fill('12');
-   await page.locator('#inspectClassMarks').click();
    await page.locator('#saveClassDraft:enabled').waitFor({state:'visible',timeout:15000});
    // NEB Class 11 now uses the same complete-class Main Ledger Save as IEMIS classes.
    const firstNebSave=approveSingleSave(page);
