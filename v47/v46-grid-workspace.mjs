@@ -13,7 +13,7 @@ import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
-import {canFinalizeAdminSubject,verifyAdminInternalSaveEnabled} from './admin-internal-subject-save.mjs';
+import {canFinalizeAdminSubject,adminMainLedgerSaveUnavailableReason,verifyAdminInternalSaveEnabled} from './admin-internal-subject-save.mjs';
 import {saveAdminMarksToMainLedger} from './admin-direct-main-ledger-save.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
@@ -257,7 +257,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   if(busy||!grid||disposed)return;const current=grid,n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);
   let plan;try{check();plan=grid.prepareSubject()}catch(e){status.textContent=neError(e);return}
   const finalize=canFinalize(plan.scope);
-  if(!finalize){status.textContent='यो विषयको Main Marks Ledger Save का आवश्यक सर्त पूरा भएको छैन। Draft वा Review मा स्वतः Save गरिँदैन। School Settings, verified roster (१–७०), subject settings र academic freeze जाँच्नुहोस्।';return;}
+  if(!finalize){status.textContent=adminMainLedgerSaveUnavailableReason({school:reviewedSchool,actor,...plan.scope.context,loadedContext:plan.scope.loadedContext,rosterCount:plan.scope.studentIds?.length})||'Main Marks Ledger Save उपलब्ध छैन। Draft वा Review मा स्वतः Save गरिँदैन।';return;}
   if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+'\nSave verified marks for school-internal ledgers (Main Marks Ledger only). No public result publication.',plan.scope.revision>0?'Update':'Save'))return;
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;let result;
