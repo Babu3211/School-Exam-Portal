@@ -16,7 +16,7 @@ export function adminMainLedgerSaveUnavailableReason({school,actor,classId,examI
  if(school.academicWriteFrozen===true)return 'Main Ledger Save: academic writes are frozen.';
  if(!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test(classId)||!['weekly','monthly','1st','2nd','3rd','final'].includes(examId))return 'Main Ledger Save: selected class or term is unsupported.';
  if(!Number.isSafeInteger(rosterCount)||rosterCount<1||rosterCount>70)return 'Main Ledger Save: class roster must contain 1–70 students.';
- if(loadedContext?.electiveStudentIds)return 'Main Ledger Save: elective-subject roster needs its separate verified route.';
+ if(loadedContext?.electiveStudentIds&&loadedContext?.nebAssignmentOnly!==true)return 'Main Ledger Save: elective-subject roster needs its separate verified route.';
  if(loadedContext?.nebAssignmentOnly===true){
   const assigned=loadedContext.nebAssignmentStudentIds,full=loadedContext.fullClassStudentIds;
   const validIds=values=>Array.isArray(values)&&values.length>0&&values.length<=70&&values.every(v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v))&&new Set(values).size===values.length;
