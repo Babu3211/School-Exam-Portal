@@ -3953,7 +3953,7 @@ try{
   const original=(await registry.get()).data(),id=klass+'_'+sub+'_final',scope={schoolId:sid,classId:klass,subjectId:sub,examId:'final'};
   const components=[{key:'theory',name:'Theory',fullMarks:75},{key:'internal',name:'Internal',fullMarks:25}];
   const aPath=base+'/subject_assignments/'+a+':'+sub,bPath=base+'/subject_assignments/'+b+':'+sub;
-  const teacherPath=base+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+id,adminPath=base+'/class_mark_drafts/'+id,reviewPath=base+'/class_mark_draft_reviews/'+id+'/revisions/r1';
+  const teacherPath=base+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+id,adminPath=base+'/class_mark_drafts/'+id,ledgerPath=base+'/spark_reviewed_class_saves/'+id,reviewPath=base+'/class_mark_draft_reviews/'+id+'/revisions/r1';
   const manifest=base+'/class_roster_manifests/'+klass;
   const fixture=new Map([
    [base+'/students/'+a,{schoolId:sid,class:klass,active:true,name:'NEB Sparse A'}],
@@ -3964,7 +3964,7 @@ try{
    [aPath,{schoolId:sid,class:klass,studentId:a,subjectId:sub}],
    [base+'/teacher_assignments/'+[sid,teacherUid,klass,sub].join(':'),{schoolId:sid,uid:teacherUid,classId:klass,subjectId:sub,active:true}]
   ]);
-  const extras=[bPath,teacherPath,adminPath,reviewPath];
+  const extras=[bPath,teacherPath,adminPath,ledgerPath,reviewPath];
   const t=await newSession(),ad=await newSession();
   const login=async(page,route,uid)=>{
    const [pageName,anchor]=route.split('#');
@@ -3994,31 +3994,27 @@ try{
    await ad.page.locator('#schoolClass').selectOption(klass);await ad.page.locator('#term').selectOption('final');
    await ad.page.locator('#loadSubjects').click();await wait(ad.page,subject=>Array.from(document.getElementById('subjectId').options).some(o=>o.value===subject),sub);
    await ad.page.locator('#subjectId').selectOption(sub);await ad.page.locator('#loadClassMarks').click();
-   await wait(ad.page,()=>!document.getElementById('inspectClassMarks').disabled);
+   await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
    assert.equal(await ad.page.locator('#classMarkRows tr').count(),1);assert.equal(await ad.page.locator('#classMarkRows tr').getAttribute('data-student-id'),a);
    await ad.page.locator('#classMarkRows input[data-field="theory"]').fill('60');
    await ad.page.locator('#classMarkRows input[data-field="internal"]').fill('20');
-   await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
    approveSaveReview(ad.page);await ad.page.locator('#saveClassDraft').click();
-   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Save सफल।'));
+   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('मुख्य Marks Ledger मा Save/Update सफल'));
    assert.equal(await ad.page.locator('#saveClassDraft').textContent(),'Update');
-   const savedAdmin=(await db.doc(adminPath).get()).data();
-   assert.equal(savedAdmin.rosterCount,1);assert.deepEqual(savedAdmin.entries,savedTeacher.entries);
-   ad.page.once('dialog',d=>d.accept());await ad.page.locator('#privateClassReview').click();
-   await wait(ad.page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
-   assert.deepEqual((await db.doc(reviewPath).get()).data().draft,savedAdmin);
+   const savedAdmin=(await db.doc(ledgerPath).get()).data();
+   assert.equal(savedAdmin.draft.rosterCount,1);assert.equal(savedAdmin.draft.entries[a].values.theory,60);assert.equal(savedAdmin.draft.entries[a].values.internal,20);
+   assert.equal((await db.doc(adminPath).get()).exists,false);assert.equal((await db.doc(reviewPath).get()).exists,false);
    // New assignment after the form was loaded invalidates the pinned roster.
    await ad.page.locator('#classMarkRows input[data-field="theory"]').fill('61');
-   await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
    await db.doc(bPath).set({schoolId:sid,class:klass,studentId:b,subjectId:sub});
    approveSaveReview(ad.page);await ad.page.locator('#saveClassDraft').click();
-   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Save को स्थिति पुष्टि भएन'));
-   assert.deepEqual((await db.doc(adminPath).get()).data(),savedAdmin);
+   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्'));
+   assert.deepEqual((await db.doc(ledgerPath).get()).data(),savedAdmin);
    await db.doc(bPath).delete();
    assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
    // This is an isolated synthetic fixture. Retire only its temporary direct
    // Admin Draft/review to independently exercise the create-only Teacher handoff.
-   await db.doc(reviewPath).delete();await db.doc(adminPath).delete();
+   await db.doc(reviewPath).delete();await db.doc(adminPath).delete();await db.doc(ledgerPath).delete();
    const rev=await newSession();
    try{
     const page=rev.page;page.on('console',msg=>console.log('NEB Admin review browser '+msg.type()+':',msg.text().slice(0,1800)));page.on('pageerror',error=>console.log('NEB Admin review browser error:',error.message));await page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
