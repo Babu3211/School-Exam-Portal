@@ -776,7 +776,10 @@ match /accounting_salary_full_profile_review_notes/{pid} {
     // Admin may get the prior revision even if roster/settings changed. Supported reader still validates.
     allow get: if memberRole(sid,'school_admin') && enabled()
       || (activeMember(sid) && current(resource.data));
-    function writesOpen(){return get(schoolPath(sid)).data.get('academicWriteFrozen',false)==false;}
+    function writesOpen(){
+      let school=get(schoolPath(sid)).data;
+      return school!=null && school.get('academicWriteFrozen',false)==false;
+    }
     allow create: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data) && request.resource.data.saveRevision==1;
     allow update: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data)
       && request.resource.data.saveRevision==resource.data.saveRevision+1
