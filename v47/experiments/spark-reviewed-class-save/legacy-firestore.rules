@@ -751,7 +751,11 @@ match /accounting_salary_full_profile_review_notes/{pid} {
        && d.examId in ['1st','2nd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
        && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
        && r.ids is list && r.ids.size()>0 && r.ids.size()<=70
-       && d.draft.rosterCount==r.ids.size() && d.draft.entries.size()==r.ids.size()
+       && d.draft.format=='smss-v47-admin-main-ledger-v1' && d.draft.state=='saved'
+        && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId && d.draft.examId==d.examId && d.draft.settingsId==id
+        && d.draft.updatedBy==d.savedBy && d.draft.updatedAt==d.savedAt
+        && d.draft.rosterCount==r.ids.size() && d.draft.entries is map && d.draft.entries.size()==r.ids.size()
+        && d.draft.entries.keys().hasAll(r.ids) && d.draft.entries.keys().hasOnly(r.ids)
        && c.schoolId==sid && c.id==id && c.classId==d.classId && c.subjectId==d.subjectId && c.examId==d.examId
        && c.active==true && d.components==c.components;
     }
