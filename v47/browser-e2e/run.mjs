@@ -3962,15 +3962,18 @@ try{
    [base+'/mark_settings/'+teacherId,{...teacherScope,id:teacherId,active:true,components}],
    [base+'/teacher_assignments/'+[sid,teacherUid,'1','english'].join(':'),{schoolId:sid,uid:teacherUid,classId:'1',subjectId:'english',active:true}]
   ]);
+  console.log('INFO direct Admin Main Ledger acceptance: start synthetic fixture');
   const {page,context,errors}=await newSession();
   try{
    for(const p of [...fixture.keys(),...teacherFixture.keys()])assert.equal((await db.doc(p).get()).exists,false,p+' collision');
    assert.equal((await draft.get()).exists,false);assert.equal((await saved.get()).exists,false);
    const batch=db.batch();for(const [p,v] of fixture)batch.set(db.doc(p),v);await batch.commit();
+   console.log('INFO direct Admin Main Ledger acceptance: fixture committed');
    await page.goto(origin+'/marks-entry.html?schoolId='+sid);
    await wait(page,()=>!document.getElementById('login').disabled);
    await page.locator('#email').fill(email(uid));await page.locator('#password').fill(password);
    await page.locator('#login').click();await wait(page,()=>!document.getElementById('work').hidden);
+   console.log('INFO direct Admin Main Ledger acceptance: synthetic Admin logged in');
    await page.locator('#schoolClass').selectOption('1');await page.locator('#term').selectOption('final');
    await page.locator('#v46GridLoad').click();
    const grid=page.locator('#v46GridBody');
@@ -3993,6 +3996,7 @@ try{
    const secondGridSave=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
    await page.locator('#v46GridSave').click();assert.equal(await secondGridSave,'Marks Ledger updated successfully.');
    const ledger2=(await saved.get()).data();assert.equal(ledger2.saveRevision,2);assert.equal(ledger2.draft.entries.s1.values.got,13);
+   console.log('INFO direct Admin Main Ledger acceptance: IEMIS Grid Save and Update verified');
    assert.equal((await draft.get()).exists,false);assert.equal((await reviews[1].get()).exists,false);
    // The saved grid may still hold dirty in-memory cells. Accept the
    // explicit discard prompt before switching to the standalone Class 11 fallback;
@@ -4001,11 +4005,13 @@ try{
    await page.locator('#schoolClass').selectOption('11');
    assert.equal(await page.locator('#schoolClass').inputValue(),'11');
    await wait(page,()=>!document.getElementById('classSaveArea').hidden);
+   console.log('INFO direct Admin Main Ledger acceptance: switched to Class 11 entry');
    await page.locator('#loadSubjects').click();
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math11'));
    await page.locator('#subjectId').selectOption('math11');const previousClassMessage=await page.locator('#message').textContent().catch(()=>''),previousClassStatus=await page.locator('#classDraftStatus').textContent().catch(()=>''),loadClassButtonDisabled=await page.locator('#loadClassMarks').isDisabled();if(loadClassButtonDisabled)throw new Error('Class 11 load button disabled after subjects loaded: '+JSON.stringify({message:previousClassMessage,status:previousClassStatus}));await page.locator('#loadClassMarks').click();
    await page.locator('#classMarkRows tr[data-student-id="s11"]').waitFor({state:'visible'});
    await page.locator('#saveClassDraft:enabled').waitFor({state:'visible'});
+   console.log('INFO direct Admin Main Ledger acceptance: Class 11 roster and settings loaded');
    assert.equal(await page.locator('#saveClassDraft').isDisabled(),false,'Class 11 Main Ledger Save must be enabled after a valid roster/settings load');
    await page.locator('#classMarkRows input[data-field="count"]').fill('5');
    await page.locator('#classMarkRows input[data-field="got"]').fill('12');
@@ -4014,6 +4020,7 @@ try{
    const firstNebSave=approveSaveReview(page);
    await page.locator('#saveClassDraft').click();await firstNebSave;
    await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('मुख्य Marks Ledger मा Save/Update सफल'));
+   console.log('INFO direct Admin Main Ledger acceptance: Class 11 first Save completed');
    const nebLedger1=(await singleSaved.get()).data();
    assert.equal(nebLedger1.saveRevision,1);assert.equal(nebLedger1.draft.entries.s11.values.got,12);
    assert.equal((await singleDraft.get()).exists,false);
@@ -4023,6 +4030,7 @@ try{
    const secondNebSave=approveSaveReview(page);
    await page.locator('#saveClassDraft').click();await secondNebSave;
    await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('मुख्य Marks Ledger मा Save/Update सफल'));
+   console.log('INFO direct Admin Main Ledger acceptance: Class 11 Update completed');
    const nebLedger2=(await singleSaved.get()).data();
    assert.equal(nebLedger2.saveRevision,2);assert.equal(nebLedger2.draft.entries.s11.values.got,13);
    assert.equal((await singleDraft.get()).exists,false);
