@@ -10,8 +10,8 @@ export const project='smss-exam-portal-v47',root='projects/'+project;
 export const release=root+'/releases/cloud.firestore';
 export const prior=root+'/rulesets/db1e01ee-c65a-4a91-9157-5e98e10e98c2';
 export const baselineBlob='f0b324aedbdd72a1217d55dad3ff1802ed0e1d32';
-export const candidateBlob='7233b17c6848e1623597db554a811f472835df99';
-const indexesBlob='1215325722c720586d685b6f1b3197e2d7159a4d';
+export const candidateBlob='54a239037d8821555f16cf17ded7110646edaa0c';
+const indexesBlob='ebd93a0a86214beb4796eff367161f1a33dbe8c7';
 export const blob=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 const valid=n=>typeof n==='string'&&n.startsWith(root+'/rulesets/')&&/^[A-Za-z0-9_-]+$/.test(n.slice((root+'/rulesets/').length));
 export function reviewedSources(){

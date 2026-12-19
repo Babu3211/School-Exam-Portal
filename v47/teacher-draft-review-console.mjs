@@ -291,24 +291,44 @@ $('approveMatchingDraft').onclick=async()=>{
   if(!approved){show('समीक्षा रद्द भयो। कुनै अङ्क प्रकाशन भएको छैन।');return}
   check();
   const args={db,api:serverApi,auth,actor:selected,...scope,expectedRevision,assertCurrent:check};
+  console.info('[V47 Admin approval stage] before private review transaction');
   const saved=await savePrivateClassReview({...args,confirmed:true,expectedDraftSnapshot,expectedTeacherReview:fresh});check();
+  console.info('[V47 Admin approval stage] private review transaction returned',saved.reviewReverified);
   if(saved.reviewReverified!==true)throw Error('Saved review requires reload and verification');
+  console.info('[V47 Admin approval stage] before private review readback');
   const verified=await loadCurrentPrivateClassReview(args);check();
+  console.info('[V47 Admin approval stage] private review readback complete');
   if(internal){
+   console.info('[V47 Admin approval stage] before existing Main Ledger read');
    const priorSnap=await api.getDocFromServer(api.doc(db,'schools',id,'spark_reviewed_class_saves',completeClassDraftId(scope)));check();
+   console.info('[V47 Admin approval stage] existing Main Ledger read complete',priorSnap.exists());
    const prior=priorSnap.exists()?priorSnap.data():null;
    // A prior exact ledger revision is a read-only retry, not another write.
-   const alreadySaved=prior?.draft?.revision===expectedRevision&&sameFirestoreRecord(prior.draft,expectedDraftSnapshot);
+   const expectedEntries=Object.fromEntries((expectedDraftSnapshot?.entries??[]).map(({studentId,...entry})=>[studentId,entry]));
+   const priorDraft=prior?.draft;
+   const alreadySaved=Number.isSafeInteger(prior?.saveRevision)&&prior.saveRevision>0
+    &&prior.schoolId===id&&prior.classId===scope.classId&&prior.subjectId===scope.subjectId&&prior.examId===scope.examId
+    &&prior.savedBy===selected.uid&&priorDraft?.format==='smss-v47-admin-main-ledger-v1'&&priorDraft.state==='saved'
+    &&priorDraft.schoolId===id&&priorDraft.classId===scope.classId&&priorDraft.subjectId===scope.subjectId&&priorDraft.examId===scope.examId
+    &&priorDraft.settingsId===completeClassDraftId(scope)&&priorDraft.revision===expectedRevision
+    &&priorDraft.rosterCount===expectedDraftSnapshot?.rosterCount&&priorDraft.updatedBy===selected.uid
+    &&sameFirestoreRecord(priorDraft.entries,expectedEntries)&&sameFirestoreRecord(prior.components,verified.components);
+   console.info('[V47 Admin approval stage] before Main Ledger transaction',alreadySaved);
    const saveRevision=alreadySaved?prior.saveRevision:(await saveReviewedClass({...args,expectedDraftRevision:expectedRevision,expectedSaveRevision:prior?.saveRevision??0,expectedDraftSnapshot})).saveRevision;
+   console.info('[V47 Admin approval stage] Main Ledger transaction returned',saveRevision);
    check();
+   console.info('[V47 Admin approval stage] before Main Ledger readback');
    const ledger=await readReviewedClass(args);check();
+   console.info('[V47 Admin approval stage] Main Ledger readback complete',ledger.saveRevision);
    if(ledger.revision!==expectedRevision||ledger.saveRevision!==saveRevision||ledger.rosterCount!==fresh.rosterCount||ledger.publicationAllowed!==false)throw Error('Ledger Save verification incomplete; reload');
    show(verified.rosterCount+' विद्यार्थी · Save सफल। Ledger मा हेर्न मिल्छ।');
+   console.info('[V47 Admin approval stage] before success alert');
    window.alert(alreadySaved?'Already saved.':'Saved successfully.');
+   console.info('[V47 Admin approval stage] success alert closed');
   }else{
    show('Revision '+verified.revision+' — '+verified.rosterCount+' विद्यार्थीको निजी समीक्षा पुष्टि भयो। आधिकारिक प्रकाशन बन्द छ।');
   }
- }catch(e){if(current===epoch&&request===requestId){matchingAdminRevision=null;show('निजी समीक्षा पुष्टि भएन वा Ledger Save पुष्टि भएन। सुरक्षित Revision पुनः जाँच्नुहोस्; तुरुन्त पुनः Save नगर्नुहोस्। '+neError(e));}}
+ }catch(e){console.error('[V47 Admin approval error]',e);if(current===epoch&&request===requestId){matchingAdminRevision=null;show('निजी समीक्षा पुष्टि भएन वा Ledger Save पुष्टि भएन। सुरक्षित Revision पुनः जाँच्नुहोस्; तुरुन्त पुनः Save नगर्नुहोस्। '+neError(e));}}
  finally{busy=false;$('review').disabled=!actor;$('exportDraft').disabled=!verifiedReview;$('approveMatchingDraft').disabled=!actor||matchingAdminRevision===null;}
 };
 if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});

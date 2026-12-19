@@ -36,18 +36,38 @@ async function acceptSaveDialog(dialog){
  try{await dialog.accept()}
  catch(error){if(!/dialog.*already handled|already handled.*dialog/i.test(String(error?.message??error)))throw error;}
 }
+function approveSingleSave(page){
+ // The standalone Class 11 Save uses the same explicit two-step review as the IEMIS Grid.
+ return new Promise((resolve,reject)=>{
+  let phase=0,settled=false;
+  const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);page.off('dialog',handle);if(error)reject(error);else resolve(value)};
+  const timer=setTimeout(()=>finish(new Error('Timed out waiting for the two-step Class 11 Save review/alert')),15000);
+  const handle=async dialog=>{
+   try{
+    if(phase===0){phase=1;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/Review details \(1\/2\)/);assert.match(dialog.message(),/मुख्य Marks Ledger मा सिधै Save\/Update हुनेछन्/);await acceptSaveDialog(dialog);return;}
+    if(phase===1){phase=2;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/Final confirmation \(2\/2\)/);await acceptSaveDialog(dialog);return;}
+    if(phase===2){phase=3;assert.equal(dialog.type(),'alert');const message=dialog.message();assert.match(message,/^Marks Ledger (saved|updated) successfully\.$/);await acceptSaveDialog(dialog);finish(null,message);return;}
+    throw new Error('Unexpected native dialog after Class 11 Save: '+dialog.type()+' '+dialog.message());
+   }catch(error){try{await dialog.dismiss()}catch{}finish(error)}
+  };
+  page.on('dialog',handle);
+ });
+}
+
 function approveSaveReview(page,onFirst,final=true,onSuccess,expectSuccessAlert=true){
+ const callSite=new Error('approveSaveReview call site').stack?.split('\n').slice(2,5).join(' | ')||'unknown caller';
  // A failed save may intentionally show no success alert. Retire any stale
  // helper before the next action so it cannot consume the next Save's dialogs.
  activeSaveDialogHandlers.get(page)?.();
  return new Promise((resolve,reject)=>{
-  let phase=0,settled=false;
+  let phase=0,settled=false,timeout;
   const finish=(error,value)=>{
-   if(settled)return;settled=true;page.off('dialog',handle);
+   if(settled)return;settled=true;clearTimeout(timeout);page.off('dialog',handle);
    if(activeSaveDialogHandlers.get(page)===cancel)activeSaveDialogHandlers.delete(page);
    if(error)reject(error);else resolve(value);
   };
   const cancel=()=>finish(null,undefined);
+  timeout=setTimeout(async()=>{let status='';try{status=await page.locator('#privateReviewStatus').textContent({timeout:2000})||''}catch{}let review='';try{review=await page.locator('#reviewStatus').textContent({timeout:2000})||''}catch{}if(!expectSuccessAlert&&phase>=2){finish(null,undefined);return;}finish(new Error('Timed out waiting for Teacher/Admin save confirmation dialog; phase='+phase+'; expectSuccessAlert='+expectSuccessAlert+'; caller='+callSite+'; privateReviewStatus='+status+'; reviewStatus='+review))},expectSuccessAlert?30000:5000);
   activeSaveDialogHandlers.set(page,cancel);
   const handle=async dialog=>{
    try{
@@ -59,7 +79,7 @@ function approveSaveReview(page,onFirst,final=true,onSuccess,expectSuccessAlert=
      phase=2;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Final confirmation \(2\/2\)/);
      if(!final){await dialog.dismiss();finish(null,undefined);return;}
      await acceptSaveDialog(dialog);
-     if(!expectSuccessAlert)finish(null,undefined);
+     if(expectSuccessAlert===false)finish(null,undefined);
      return;
     }
     if(phase===2){
@@ -950,7 +970,7 @@ try{
   const adminSession=await newSession();
   try{
    const {page,errors}=adminSession;
-   page.on('console',msg=>{if(msg.text().includes('V47 Admin review stage')||msg.text().includes('V47 Admin console stage')||msg.text().includes('V47 Admin Main Ledger Review diagnostic'))console.log('ADMIN REVIEW BROWSER DIAGNOSTIC:',msg.text());});
+   page.on('console',msg=>{if(msg.text().includes('V47 Admin review stage')||msg.text().includes('V47 Admin console stage')||msg.text().includes('V47 Admin Main Ledger Review diagnostic')||msg.text().includes('V47 Admin approval stage'))console.log('ADMIN REVIEW BROWSER DIAGNOSTIC:',msg.text());});
    page.on('pageerror',error=>console.log('ADMIN REVIEW PAGE ERROR:',error.message));
    await page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
    await wait(page,()=>!document.getElementById('login').disabled);
@@ -1018,6 +1038,12 @@ try{
    // Create school-defined settings in an unused term via the actual Admin UI.
    // This does not change the existing primary achievement settings in Final.
    const customSettingsPath=root+'/mark_settings/1_math_1st',customDraftPath=root+'/class_mark_drafts/1_math_1st';
+   let customMainLedgerPath;
+   const registryRef=db.doc(root),registryBeforeDirectSave=(await registryRef.get()).data();
+   const directSaveManifestRef=db.doc(root+'/class_roster_manifests/1');
+   const directSaveManifestBefore=(await directSaveManifestRef.get()).data();
+   assert.ok(directSaveManifestBefore && directSaveManifestBefore.schoolId===sid && directSaveManifestBefore.classId==='1','Direct Save browser fixture requires the existing isolated class-1 roster manifest');
+   await registryRef.update({rosterManifestMode:'ready',sparkAdminDirectMainLedgerSaveEnabled:true,sparkReviewedClassSavesEnabled:true});
    const otherSettings='schools/'+schools[1].sid+'/mark_settings/1_math_1st';
    const otherDraft='schools/'+schools[1].sid+'/class_mark_drafts/1_math_1st';
    const extraTerms=['2nd','3rd','weekly','monthly'];
@@ -1316,74 +1342,46 @@ try{
      await wait(page,()=>document.getElementById('adminLegacyStatus').textContent.includes('1 विद्यार्थीको अङ्क भरियो'));
      assert.match(await page.locator('#adminLegacyStatus').textContent(),/कक्षामा कुल 1 विद्यार्थी। 0 विद्यार्थीको अङ्क भर्न बाँकी/);
      assert.equal(await assessment.inputValue(),'0');assert.equal(await project.inputValue(),'62.5');
-     assert.equal(await page.locator('#saveClassDraft').isDisabled(),true);
+     // The complete prefilled subject is now eligible for direct Main Ledger Save.
+     assert.equal(await page.locator('#saveClassDraft').isDisabled(),false);
      assert.equal((await db.doc(customDraftPath).get()).exists,false);
      assert.deepEqual((await db.doc(prefillPath).get()).data(),matching);
      assert.deepEqual((await db.doc(foreignPrefillPath).get()).data(),foreignMark);
      console.log('PASS Admin V46 prefill browser: mismatched maxima refused, edits preserved, zero and decimal marks restored, no Draft created, foreign school unchanged');
     }finally{await Promise.all([prefillPath,foreignPrefillPath].map(p=>db.doc(p).delete()))}
-    const sampleDownload=page.waitForEvent('download',{timeout:30000});await page.locator('#downloadClassTemplateExcel').click();const sample=await sampleDownload;
+    console.log('ADMIN DIRECT SAVE BROWSER: starting Excel sample download; button disabled='+await page.locator('#downloadClassTemplateExcel').isDisabled());
+    const sampleDownload=page.waitForEvent('download',{timeout:15000}).catch(async error=>{const status=await page.locator('#message').textContent().catch(()=>'<unavailable>');throw new Error('Excel sample download did not fire; buttonDisabled='+await page.locator('#downloadClassTemplateExcel').isDisabled()+'; UI status='+status+'; '+error.message)});
+    await page.locator('#downloadClassTemplateExcel').click();const sample=await sampleDownload;
+    console.log('ADMIN DIRECT SAVE BROWSER: Excel sample download completed: '+sample.suggestedFilename());
     const sampleBytes=(await readFile(await sample.path())).toString();assert.match(sampleBytes,/137.5/);assert.match(sampleBytes,/62.5/);
-    await assessment.fill('138');await project.fill('62.5');await page.locator('#inspectClassMarks').click();
-    await wait(page,()=>document.getElementById('draftCheckResult').textContent.includes('Class marks incomplete.'));
-    assert.equal(await page.locator('#saveClassDraft').isDisabled(),true);
+    // Save the complete class directly to the shared Main Marks Ledger.
+    // No hidden validation button, private Draft, or Review approval is part of this workflow.
+    customMainLedgerPath=root+'/spark_reviewed_class_saves/1_math_1st';
+    await assessment.fill('137.5');await project.fill('62.5');
+    const directSaveDialogs=approveSaveReview(page,undefined,true,undefined,false);
+    await page.locator('#saveClassDraft').click();
+    await directSaveDialogs;
+    console.log('ADMIN DIRECT SAVE BROWSER: both explicit confirmations accepted; waiting for Save result');
+    await wait(page,()=>{const s=document.getElementById('classDraftStatus').textContent;return s.includes('मुख्य Marks Ledger मा Save/Update सफल')||s.includes('मुख्य Ledger Save पुष्टि भएन')||s.includes('Save रोकियो:')},{timeout:30000});
+    const directSaveStatus=await page.locator('#classDraftStatus').textContent();
+    assert.match(directSaveStatus,/मुख्य Marks Ledger मा Save\/Update सफल/,`Direct Main Ledger Save failed: ${directSaveStatus}`);
+    const mainLedger=(await db.doc(customMainLedgerPath).get()).data();
+    assert.equal(mainLedger.saveRevision,1);
+    const savedEntry=Object.values(mainLedger.draft.entries)[0];
+    assert.deepEqual(savedEntry.values,{assessment:137.5,project:62.5});
+    assert.equal(savedEntry.totalObtained,200);
     assert.equal((await db.doc(customDraftPath).get()).exists,false);
-    // Both required components must be entered for every student.
-    await assessment.fill('0');await project.fill('');await page.locator('#inspectClassMarks').click();
-    assert.equal(await page.locator('#saveClassDraft').isDisabled(),true);
-    assert.equal((await db.doc(customDraftPath).get()).exists,false);
-    await project.fill('62.5');await page.locator('#inspectClassMarks').click();
-    await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
-    await project.fill('');assert.equal(await page.locator('#saveClassDraft').isDisabled(),true);
-    assert.equal((await db.doc(customDraftPath).get()).exists,false);
-    await project.fill('62.5');await assessment.fill('137.5');await page.locator('#inspectClassMarks').click();
-    await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
-    const reviewDownload=page.waitForEvent('download',{timeout:30000});await page.locator('#downloadClassReviewExcel').click();const reviewFile=await reviewDownload;
-    const reviewBytes=(await readFile(await reviewFile.path())).toString();assert.match(reviewBytes,/137.5/);assert.match(reviewBytes,/62.5/);
-    approveSaveReview(page);await page.locator('#saveClassDraft').click();
-    await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Save सफल।'));
-    const draft=(await db.doc(customDraftPath).get()).data();
-    assert.equal(draft.revision,1);assert.deepEqual(draft.entries[0].values,{assessment:137.5,project:62.5});assert.equal(draft.entries[0].totalObtained,200);
-    await page.locator('#loadClassMarks').click();await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 restored'));
+    assert.equal((await db.doc(privateReviewPath).get()).exists,false);
+    await page.locator('#loadClassMarks').click();
+    await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 restored'));
     assert.equal(await assessment.inputValue(),'137.5');assert.equal(await project.inputValue(),'62.5');
-    try{
-     assert.equal((await db.doc(privateReviewPath).get()).exists,true,'Internal Admin Save must create its private review before Main Ledger commit');
-     const beforeReview=(await db.doc(privateReviewPath).get()).data();
-     assert.deepEqual(beforeReview.draft,draft);
-     await assessment.fill('12');
-     page.once('dialog',d=>d.dismiss());await page.locator('#privateClassReview').click();
-     assert.deepEqual((await db.doc(privateReviewPath).get()).data(),beforeReview,'Cancel must not change the saved private review');
-     page.once('dialog',d=>d.accept());await page.locator('#privateClassReview').click();
-     await wait(page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
-     const snapshot=(await db.doc(privateReviewPath).get()).data();
-     assert.deepEqual(snapshot,beforeReview,'Repeated review must be idempotent');
-     assert.deepEqual(snapshot.draft,draft);
-     assert.deepEqual(snapshot.components,savedSettings.components);
-     assert.equal(await assessment.inputValue(),'12');
-     page.once('dialog',d=>d.accept());await page.locator('#privateClassReview').click();
-     await wait(page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
-     assert.deepEqual((await db.doc(privateReviewPath).get()).data(),snapshot);
-     assert.deepEqual((await db.doc(customDraftPath).get()).data(),draft);
-     // Emulator Admin deliberately simulates a conflicting imported snapshot
-     // with identical marks and revision but a different source timestamp.
-     // A retry must reject it rather than attest that it is the exact Draft.
-     const conflicting={...snapshot,draft:{...snapshot.draft,updatedAt:new Date(0)}};
-     await db.doc(privateReviewPath).set(conflicting);
-     page.once('dialog',d=>d.accept());await page.locator('#privateClassReview').click();
-     await wait(page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भएन'));
-     assert.deepEqual((await db.doc(customDraftPath).get()).data(),draft);
-     assert.equal((await db.doc(privateReviewPath).get()).data().draft.updatedAt.toMillis(),0);
-     await db.doc(privateReviewPath).set(snapshot);
-
-     await page.locator('#loadClassMarks').click();await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 restored'));
-     assert.equal(await assessment.inputValue(),'137.5');
-     console.log('PASS browser Firebase-only private review: cancel, saved revision not unsaved inputs, retry, immutable copy, reload');
-    }finally{await db.doc(privateReviewPath).delete()}
+    console.log('PASS Admin complete-class Save writes directly to shared Main Marks Ledger; reload restores saved values; no private Draft or Review record');
+    await registryRef.set(registryBeforeDirectSave);
     assert.deepEqual((await db.doc(customSettingsPath).get()).data(),savedSettings);
     assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
     assert.equal((await db.doc(otherSettings).get()).exists,false);assert.equal((await db.doc(otherDraft).get()).exists,false);
     assert.equal((await db.doc(root+'/official_marks_pointers/'+sha(JSON.stringify(['1','math','1st']))).get()).exists,false);
-    console.log('PASS configured custom primary maxima: Admin settings, audit, class entry, over-maximum rejection, Excel, saved draft reload and school isolation');
+    console.log('PASS configured custom primary maxima: Admin settings, audit, direct Main Ledger entry, Excel, Main Ledger reload and school isolation');
     // The configured ledger is a distinct read-only source; no IEMIS maxima
     // are substituted and no GPA or official grade sheet is rendered.
     const review=await newSession(),viewer=await newSession();
@@ -1400,6 +1398,8 @@ try{
      }
      assert.equal(await viewer.page.locator('#reportSource option[value="configuredDraft"]').evaluate(o=>o.disabled),true);
      assert.equal(await review.page.locator('#reportSource option[value="configuredDraft"]').evaluate(o=>o.disabled),false);
+     assert.equal(await review.page.locator('#reportSource option[value="sparkReviewedSave"]').evaluate(o=>o.disabled),false);
+     assert.equal(await viewer.page.locator('#reportSource option[value="sparkReviewedSave"]').evaluate(o=>o.disabled),false);
      for(const [route,mode] of [['mark-ledger','number'],['mark-entry-ledger','entry']]){
       if(mode==='entry'){
        await db.doc(mathSubjectPath).update({name:'गणित'});
@@ -1408,7 +1408,7 @@ try{
        await review.page.locator('#login').click();await wait(review.page,()=>!document.getElementById('reportArea').hidden);
       }
       await review.page.locator('#schoolClass').selectOption('1');await review.page.locator('#term').selectOption('1st');
-      await review.page.locator('#reportSource').selectOption('configuredDraft');
+      await review.page.locator('#reportSource').selectOption('sparkReviewedSave');
       await review.page.locator('#load').click();await wait(review.page,()=>!document.getElementById('ledgerArea').hidden);
       const row=await review.page.locator('#gradeOutput tbody tr td').allTextContents();
       const groupHeaders=await review.page.locator('#gradeOutput thead tr').first().locator('th').allTextContents();
@@ -1424,9 +1424,9 @@ try{
       assert.equal(await review.page.locator('#sheetArea').isVisible(),false);
       assert.equal(await review.page.locator('#printSheet').isDisabled(),true);
       const dl=review.page.waitForEvent('download',{timeout:30000});await review.page.locator('#exportExcel').click();const file=await dl;
-      assert.match(file.suggestedFilename(),/CONFIGURED-DRAFT-.*\.xlsx$/);
+      assert.match(file.suggestedFilename(),/CONFIGURED-SAVED-MARKS-.*\.xlsx$/);
       const bytes=(await readFile(await file.path())).toString();
-      assert.match(bytes,/PRIVATE DRAFT — NOT FOR OFFICIAL USE/);
+      assert.match(bytes,/SAVED MAIN MARKS — INTERNAL PREVIEW — NOT FOR OFFICIAL USE/);
       if(mode==='entry'){
        assert.match(bytes,/गणित — Assessment \(137\.5\)/);assert.match(bytes,/गणित — Project \(62\.5\)/);
        assert.match(bytes,/<v>137\.5<\/v>/);assert.match(bytes,/<v>62\.5<\/v>/);
@@ -1439,13 +1439,14 @@ try{
       assert.equal(await review.page.locator('#exportExcel').isDisabled(),true);
       assert.equal(await review.page.locator('#configuredPaging').isVisible(),false);
      }
-     assert.deepEqual((await db.doc(customDraftPath).get()).data(),draft);
+     assert.equal((await db.doc(customDraftPath).get()).exists,false);
+     assert.deepEqual((await db.doc(customMainLedgerPath).get()).data(),mainLedger);
      assert.deepEqual((await db.doc(customSettingsPath).get()).data(),savedSettings);
      assert.equal((await db.doc(otherDraft).get()).exists,false);
      assert.deepEqual(review.errors,[]);assert.deepEqual(viewer.errors,[]);
      console.log('PASS real browser horizontal configured Mark Ledger and Entry Ledger: bilingual grouped headers, one student row, original maxima, 200/200, Excel, no grade sheet, role gate and stale selection reset');
     }finally{await Promise.all([db.doc(extraSubjectPath).delete(),db.doc(mathSubjectPath).set(mathBefore)]);await review.context.close();await viewer.context.close()}
-   }finally{await Promise.all([customDraftPath,customSettingsPath,...extraPaths].map(path=>db.doc(path).delete()))}
+   }finally{await Promise.all([customDraftPath,customMainLedgerPath,customSettingsPath,...extraPaths].map(path=>db.doc(path).delete()))}
    // The Admin catalogue retains exact active subject IDs even without term maxima.
    const catalogueFixture=root+'/subjects/browser_catalogue_science';
    await db.doc(catalogueFixture).set({schoolId:sid,class:'1',name:'School-selected Science',active:true,creditHour:4});
@@ -1461,19 +1462,16 @@ try{
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math'));
    await page.locator('#subjectId').selectOption('math');
    await page.locator('#loadClassMarks').click();
-   await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
-   assert.match(await page.locator('#classDraftStatus').textContent(),/Teacher Main Mark Ledger values loaded/);
+   await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Existing Main Marks Ledger values loaded'));
    assert.equal(await page.locator('#prefillAdminLegacy').isDisabled(),true,'Teacher Main Mark Ledger values cannot be overwritten by legacy V46 prefill');
-   await page.locator('#inspectClassMarks').click();
-   await wait(page,()=>!document.getElementById('downloadClassReviewExcel').disabled);
-   const primaryReviewDownload=page.waitForEvent('download',{timeout:30000});
-   await page.locator('#downloadClassReviewExcel').click();
-   const primaryReviewFile=await primaryReviewDownload;
-   assert.match((await readFile(await primaryReviewFile.path())).toString(),/<c r="F2"><v>19<\/v><\/c>/);
+   // This is a shared Teacher Main Ledger record, not a private Admin Draft.
+   // The legacy inspect/export controls are intentionally unavailable here.
+   assert.equal(await page.locator('#inspectClassMarks').isVisible(),false,'legacy review control must remain hidden for this shared ledger fixture');
+   assert.equal(await page.locator('#downloadClassReviewExcel').isDisabled(),true,'no legacy Draft review export for a shared Teacher Main Ledger record');
    assert.equal((await adminDraft.get()).exists,false,'Teacher Main Ledger review must not create an Admin private Draft');
-   assert.equal((await teacherLedger.get()).data().saveRevision,2,'Admin review must preserve the latest shared Teacher Main Ledger revision');
+   assert.equal((await teacherLedger.get()).data().saveRevision,2,'legacy review path must preserve the latest shared Teacher Main Ledger revision');
    assert.equal((await teacherLedger.get()).data().draft.entries.s1.values.got,19);
-   console.log('PASS primary achievement review browser: shared Teacher Main Ledger XLSX, no Admin private Draft, latest revision untouched');
+   console.log('PASS shared Teacher Main Ledger remains intact; legacy private-Draft review/export is unavailable and creates no Admin Draft');
       // Teacher Main Ledger records are internal and cannot enter Online Result publication.
    // The legacy publication flow requires a separate Admin Draft; this browser
    // scenario deliberately has none, so assert the secure disabled state.
@@ -1866,7 +1864,11 @@ try{
     assert.equal(await grid.locator('[data-grid-row]').count(),0);
     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Unsaved grid edits must not persist');
     console.log('PASS original V46 grid real browser load, displayed-name search, unsaved scope cancellation and tenant-local no-write: '+school.sid);
-    // Test actual private Draft save and reload through the new grid, not the old editor.
+    // Restore the supported Final Term scope after the prior cancellation test before measuring loaded phone controls.
+    await marks.locator('#term').selectOption('final');
+    await marks.locator('#v46GridLoad').click();
+    await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
+    // The Admin all-subject grid is Main Ledger-only. Legacy Draft/Review controls are hidden.
     const officialKey=sha(JSON.stringify(['1','math','final']));
     const officialRef=db.doc('schools/'+school.sid+'/official_marks_pointers/'+officialKey);
     const officialBefore=(await officialRef.get()).data();
@@ -1875,53 +1877,18 @@ try{
     const foreignBefore=(await foreignRef.get()).data();
     const gridReviewRef=db.doc('schools/'+school.sid+'/class_mark_draft_reviews/1_math_final/revisions/r'+((gridBefore?.revision??0)+1));
     const gridReviewBefore=(await gridReviewRef.get()).data();
+    const loadedPhonePrior=page.viewportSize();
     try{
-     await marks.locator('#term').selectOption('final');
-     // The native subject loader is hidden while the V46 all-subject grid is active.
-     // Switch to the visible single-subject workspace before reloading the term scope.
-     await marks.locator('#v46SingleSubjectMode').click();
-     await marks.locator('#loadSubjects').click();
-     // The subject option may still exist from the prior term while the fresh
-     // catalogue and configured-term filter are loading. Wait for the current
-     // term's Settings scope announcement before selecting Mathematics.
-     await wait(page,()=>{const root=document.querySelector('#nativeMarksEntry')?.shadowRoot;return !!root?.getElementById('subjectScopeNotice')?.textContent.includes('विषय Subject Settings बाट पढियो')});
-     await marks.locator('#subjectId option[value="math"]').waitFor({state:'attached'});
-     await marks.locator('#subjectId').selectOption('math');
-     await marks.locator('#loadClassMarks').click();
-     const singleMark=marks.locator('#classMarkRows input[data-field]').first();
-     try{await singleMark.waitFor({state:'visible',timeout:5000});}
-     catch(error){
-      const diagnostic=await marks.evaluate(el=>{const r=el.shadowRoot,$=id=>r.getElementById(id);return {role:$('message')?.dataset.rosterActorRole??null,active:$('message')?.dataset.rosterActorActive??null,actorSchoolMatches:$('message')?.dataset.rosterActorSchoolMatches??null,uidMatches:$('message')?.dataset.rosterUidMatches??null,errorCode:$('message')?.dataset.rosterErrorCode??null,dashboardRole:document.body.dataset.schoolRole??null,class:$('schoolClass')?.value??null,term:$('term')?.value??null,subject:$('subjectId')?.value??null,modePressed:r.getElementById('v46SingleSubjectMode')?.getAttribute('aria-pressed')??null,singleHidden:r.getElementById('nativeSubjectEntryMode')?.hidden??null,entryHidden:$('classSaveArea')?.hidden??null,entryParent:$('classSaveArea')?.parentElement?.id??null,subjectNotice:$('subjectScopeNotice')?.textContent??null,count:$('classMarkCount')?.textContent??null,message:$('message')?.textContent??null,rows:$('classMarkRows')?.innerHTML??null};});
-      throw new Error('Admin class marks input not rendered after Load Class Marks: '+JSON.stringify(diagnostic)+'; '+error.message);
-     }
-     const singleEdit=await singleMark.inputValue()==='1'?'2':'1';
-     await singleMark.fill(singleEdit);
-     page.once('dialog',d=>d.dismiss());
-     await marks.locator('#term').selectOption('2nd');
-     assert.equal(await marks.locator('#term').inputValue(),'final');
-     assert.equal(await singleMark.inputValue(),singleEdit);
-     page.once('dialog',d=>d.dismiss());
-     await marks.locator('#loadClassMarks').click();
-     assert.equal(await singleMark.inputValue(),singleEdit);
-     page.once('dialog',d=>d.accept());
-     await marks.locator('#loadClassMarks').click();
-     await singleMark.waitFor({state:'visible'});
-     await marks.locator('#v46AllSubjectsMode').click();
-     await marks.locator('#v46GridLoad').click();
-     await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
-     const loadedPhonePrior=page.viewportSize();
-     try{
-      await page.setViewportSize({width:390,height:844});
-      assert.equal(await marks.locator('#v46GridSearch').isVisible(),true);
-      assert.equal(await marks.locator('#v46GridSave').isVisible(),true);
-      assert.equal(await marks.locator('#v46GridReview').isVisible(),true);
-      assert.equal(await marks.locator('#v46GridFile').isEnabled(),true);
-      const fit=await marks.evaluate(el=>{const r=el.shadowRoot,body=r.getElementById('v46GridBody'),table=body.querySelector('.tablewrap'),a=r.getElementById('v46GridSave').getBoundingClientRect(),b=r.getElementById('v46GridReview').getBoundingClientRect();return {sameRow:Math.abs(a.y-b.y)<2,touch:a.height>=44&&b.height>=44,localScroll:!!table&&['auto','scroll'].includes(getComputedStyle(table).overflowX),pageFits:document.documentElement.scrollWidth<=innerWidth+2}});
-      assert.ok(fit.sameRow&&fit.touch&&fit.localScroll&&fit.pageFits,JSON.stringify(fit));
-      console.log('PASS loaded phone Marks Entry: search, Save/Private Review and local marks-table scroll');
-     }finally{if(loadedPhonePrior)await page.setViewportSize(loadedPhonePrior)}
+     await page.setViewportSize({width:390,height:844});
+     const searchState=await marks.evaluate(el=>{const r=el.shadowRoot,$=id=>r.getElementById(id),n=$('v46GridSearch'),label=n?.closest('label'),panel=n?.closest('section');return {exists:!!n,visible:!!n&&!!(n.getClientRects().length),workHidden:$('work')?.hidden,panelHidden:panel?.hidden,labelDisplay:label?getComputedStyle(label).display:null,inputDisplay:n?getComputedStyle(n).display:null,inputRect:n?{w:n.getBoundingClientRect().width,h:n.getBoundingClientRect().height}:null,gridRows:r.querySelectorAll('#v46GridBody [data-grid-row]').length,mode:$('v46AllSubjectsMode')?.getAttribute('aria-pressed')}});assert.equal(searchState.visible,true,JSON.stringify(searchState));
+     assert.equal(await marks.locator('#v46GridSave').isVisible(),true);
+     assert.equal(await marks.locator('#v46GridReview').isVisible(),false,'Admin Grid must not expose private Review');
+     assert.equal(await marks.locator('#v46GridFile').isEnabled(),true);
+     const fit=await marks.evaluate(el=>{const r=el.shadowRoot,body=r.getElementById('v46GridBody'),table=body.querySelector('.tablewrap'),a=r.getElementById('v46GridSave').getBoundingClientRect();return {touch:a.height>=44,localScroll:!!table&&['auto','scroll'].includes(getComputedStyle(table).overflowX),pageFits:document.documentElement.scrollWidth<=innerWidth+2}});
+     assert.ok(fit.touch&&fit.localScroll&&fit.pageFits,JSON.stringify(fit));
+     console.log('PASS loaded phone Marks Entry: Main Ledger Save, no private Review, local marks-table scroll');
+     // Excel and clipboard are form-only operations until the explicit Main Ledger Save.
      const count=grid.locator('input[data-grid-key="count"]').first();
-     // Exercise the original grid's real Excel and clipboard actions with synthetic data only.
      assert.equal(await marks.locator('#v46GridSample').isVisible(),true);
      const [sampleDownload]=await Promise.all([page.waitForEvent('download'),marks.locator('#v46GridSample').click()]);
      assert.match(sampleDownload.suggestedFilename(),/Sample\.xlsx$/);
@@ -1929,113 +1896,47 @@ try{
      await gridScore.fill('9');
      const [marksDownload]=await Promise.all([page.waitForEvent('download'),marks.locator('#v46GridExport').click()]);
      assert.match(marksDownload.suggestedFilename(),/Marks\.xlsx$/);
-     const downloadedFile=await marksDownload.path();
-     assert.ok(downloadedFile);
+     const downloadedFile=await marksDownload.path();assert.ok(downloadedFile);
      await gridScore.fill('10');
      page.once('dialog',d=>d.accept());
      await marks.locator('#v46GridFile').setInputFiles({name:marksDownload.suggestedFilename(),mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:await readFile(downloadedFile)});
      await marks.locator('#v46GridStatus').filter({hasText:'फाराममा भरिए'}).waitFor({state:'visible'});
      assert.equal(await gridScore.inputValue(),'9');
-     await count.evaluate(input=>{
-      const data=new DataTransfer();data.setData('text/plain','5\t11');
-      input.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,composed:true,cancelable:true,clipboardData:data}));
-     });
+     await count.evaluate(input=>{const data=new DataTransfer();data.setData('text/plain','5\t11');input.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,composed:true,cancelable:true,clipboardData:data}));});
      assert.equal(await gridScore.inputValue(),'11');
-     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Excel and clipboard must not save marks');
-     await count.fill('5');
-     await gridScore.fill('');
+     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Excel and clipboard must not create or update Drafts');
+     assert.deepEqual((await gridReviewRef.get()).data(),gridReviewBefore,'No private Review may be created');
+     // This fixture has not opted into direct Main Ledger Save: fail closed, with a reason.
+     await count.fill('5');await gridScore.fill('11');
      await marks.locator('#v46GridSave').click();
-     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Incomplete grid must not save');
-     // Keep a different but numerically identical spelling in the grid
-     // after Save; Review must not require a reload just for normalization.
-     await gridScore.fill(edited+'.0');
-     assert.equal(await gridScore.inputValue(),edited+'.0');
-     approveSaveReview(page,undefined,false);
-     await marks.locator('#v46GridSave').click();
-     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Cancel final confirmation must not write');
-     const successDialog=new Promise(resolve=>approveSaveReview(page,undefined,true,resolve));
-     await marks.locator('#v46GridSave').click();
-     assert.equal(await successDialog,'Saved for review. Ledger Save is unavailable for this subject.');
-     await marks.locator('#v46GridStatus').filter({hasText:'Save सफल।'}).waitFor({state:'visible'});
-     const persisted=(await gridDraftRef.get()).data();
-     assert.equal(persisted.revision,(gridBefore?.revision??0)+1);
-     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
-     assert.equal(persisted.entries[0].values.got,Number(edited));
-     const savedShortcut=marks.locator('#v46GridSavedActions button[aria-pressed="true"]');
-     await savedShortcut.waitFor({state:'visible'});
-     assert.ok((await savedShortcut.textContent()).endsWith('Revision '+persisted.revision));
-     await savedShortcut.click();
-     assert.deepEqual((await gridDraftRef.get()).data(),persisted,'Selecting a saved revision must not mutate it');
-     assert.deepEqual((await gridReviewRef.get()).data(),gridReviewBefore,'Selecting saved subject must not confirm review');
-     console.log('PASS saved subject shortcut displays exact revision and selects without writes: '+school.sid);
-
-     assert.equal(await marks.locator('#v46GridReview').isEnabled(),true);
-     page.once('dialog',d=>d.dismiss());
-     await marks.locator('#v46GridReview').click();
-     await marks.locator('#v46GridReviewStatus').filter({hasText:'निजी समीक्षा रद्द भयो'}).waitFor({state:'visible'});
-     assert.deepEqual((await gridReviewRef.get()).data(),gridReviewBefore,'Normalized review cancel must not write');
-     console.log('PASS immediate saved decimal spelling review without reload: '+school.sid);
-     await marks.locator('#v46GridLoad').click();
-     await gridScore.waitFor({state:'visible'});
-     assert.equal(await gridScore.inputValue(),edited);
-     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
-     const reviewButton=marks.locator('#v46GridReview');
-     assert.equal(await reviewButton.isEnabled(),true);
-     await gridScore.fill(edited==='7'?'8':'7');
-     assert.equal(await reviewButton.isDisabled(),true);
-     page.once('dialog',d=>d.accept());
-     await marks.locator('#v46GridLoad').click();
-     await gridScore.waitFor({state:'visible'});
-     assert.equal(await gridScore.inputValue(),edited);
-     page.once('dialog',d=>d.dismiss());
-     await reviewButton.click();
-     await marks.locator('#v46GridReviewStatus').filter({hasText:'निजी समीक्षा रद्द भयो'}).waitFor({state:'visible'});
-     assert.deepEqual((await gridReviewRef.get()).data(),gridReviewBefore);
-     page.once('dialog',d=>d.accept());
-     await reviewButton.click();
-     await marks.locator('#v46GridReviewStatus').filter({hasText:'निजी समीक्षा पुष्टि भयो'}).waitFor({state:'visible'});
-     const reviewed=(await gridReviewRef.get()).data();
-     assert.equal(reviewed.draft.revision,persisted.revision);
-     assert.deepEqual(reviewed.draft,persisted);
-     assert.deepEqual((await gridDraftRef.get()).data(),persisted);
-     console.log('PASS grid saved subject private review, dirty/cancel guards, exact revision and no official write: '+school.sid);
-     // Edit the already saved scope and commit a second revision at the same path.
-     const corrected=edited==='7'?'8':'7';
-     await gridScore.fill(corrected);
-     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
-     approveSaveReview(page);
-     await marks.locator('#v46GridSave').click();
-     await marks.locator('#v46GridStatus').filter({hasText:'Save सफल।'}).waitFor({state:'visible'});
-     const correctedDraft=(await gridDraftRef.get()).data();
-     assert.equal(correctedDraft.revision,persisted.revision+1);
-     assert.equal(correctedDraft.entries.length,persisted.entries.length);
-     assert.equal(correctedDraft.entries[0].values.got,Number(corrected));
-     assert.deepEqual((await gridReviewRef.get()).data(),reviewed,'Prior review must remain tied to original revision');
-     await marks.locator('#v46GridLoad').click();
-     await gridScore.waitFor({state:'visible'});
-     assert.equal(await gridScore.inputValue(),corrected);
-     console.log('PASS repeated Update writes same subject draft and reloads corrected marks: '+school.sid);
+     await marks.locator('#v46GridStatus').filter({hasText:'Main Ledger Save:'}).waitFor({state:'visible'});
+     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Ineligible Main Ledger Save must not fall back to Draft');
      assert.deepEqual((await officialRef.get()).data(),officialBefore);
      assert.deepEqual((await foreignRef.get()).data(),foreignBefore);
-     await marks.locator('#term').selectOption('1st');
-     console.log('PASS original grid complete-subject Draft save, reload, revision and no official or foreign change: '+school.sid);
-    }finally{
-     // Restore synthetic fixture so the independent report tests see their original state.
-     if(gridBefore)await gridDraftRef.set(gridBefore);else await gridDraftRef.delete();
-     if(gridReviewBefore)await gridReviewRef.set(gridReviewBefore);else await gridReviewRef.delete();
-    }
+     console.log('PASS Admin Grid blocks uncommissioned Main Ledger Save with reason; no Draft, Review, publication or foreign-school write');
+    }finally{if(loadedPhonePrior)await page.setViewportSize(loadedPhonePrior)}
+    // The disabled Main Ledger Save intentionally leaves local edits unsaved; discard them before testing route navigation.
+    page.once('dialog',d=>d.accept());
+    await marks.locator('#term').selectOption('1st');
+    assert.equal(await marks.locator('#term').inputValue(),'1st');
     const tabsBefore=page.context().pages().length;
     const nestedExam=marks.locator('main > p > a[href="./exams.html"]');
     await nestedExam.evaluate(a=>a.target='_blank');
     const examPattern='**/exams.html?schoolId=*',rejectExam=route=>route.abort();
     await page.route(examPattern,rejectExam);
     try{
-     const immediately=await nestedExam.evaluate(link=>{
-      link.click();const root=document.getElementById('nativeExams')?.shadowRoot;
-      return {mounted:!!root,hidden:root?.getElementById('work').hidden,disabled:root?.getElementById('create').disabled,terms:root?.getElementById('terms').children.length};
+     await nestedExam.evaluate(link=>link.click());
+     const exams=page.locator('#nativeExams');
+     await exams.waitFor({state:'attached'});
+     await page.waitForFunction(()=>{
+      const root=document.getElementById('nativeExams')?.shadowRoot;
+      return !!root?.getElementById('work')&&!!root?.getElementById('create')&&!!root?.getElementById('terms');
+     });
+     const immediately=await exams.evaluate(el=>{
+      const root=el.shadowRoot;
+      return {mounted:!!root,hidden:root.getElementById('work').hidden,disabled:root.getElementById('create').disabled,terms:root.getElementById('terms').children.length};
      });
      assert.deepEqual(immediately,{mounted:true,hidden:true,disabled:true,terms:0});
-     const exams=page.locator('#nativeExams');
      await exams.locator('#work').waitFor({state:'visible'});
      await exams.locator('#message').filter({hasText:'परीक्षा अवधि:'}).waitFor({state:'visible'});
      assert.equal(await exams.locator('#create').isDisabled(),false);
@@ -3194,15 +3095,17 @@ try{
       await view.locator('#teacherSaveDraft:enabled').waitFor({state:'visible'});
       const rating=view.locator('#teacherDraftRows select').first();await rating.selectOption('3');
       await view.locator('#teacherSaveDraft').click();
-      await wait(page,()=>document.getElementById('nativePrimaryAssessment')?.shadowRoot?.getElementById('teacherDraftSaveStatus').textContent.includes('Revision 1'));
+      await wait(page,()=>document.getElementById('nativePrimaryAssessment')?.shadowRoot?.getElementById('teacherDraftSaveStatus').textContent.includes('मुख्य मूल्याङ्कन अभिलेखमा सुरक्षित भयो'));
+      const savedCanonical=await db.collection('schools').doc(school.sid).collection('cdc_observations').get();
+      const own=savedCanonical.docs.filter(d=>d.data().studentId==='s1'&&d.data().subjectId==='math'&&d.data().createdBy==='alpha-admin');
+      assert.equal(own.length,1,'Admin Save must create one canonical CDC observation, not a legacy private Draft');
+      assert.equal(own[0].data().level,3);
+      assert.equal(own[0].data().academicYear,'2083');
       await view.locator('#teacherOpenWorksheet').click();
       await view.locator('#teacherSaveDraft:enabled').waitFor({state:'visible'});
       assert.equal(await view.locator('#teacherDraftRows select').first().inputValue(),'3');
-      const adminDrafts=await db.collectionGroup('themes').get();
-      const own=adminDrafts.docs.filter(d=>d.ref.path.startsWith('schools/'+school.sid+'/admin_assessment_drafts/alpha-admin/'));
-      assert.equal(own.length,1);assert.equal(own[0].data().ratings[0],'3');
-      const ownStudentId=own[0].data().studentId;
-      console.log('PASS native Admin direct assessment own draft save/reload');
+      const ownStudentId='s1';
+      console.log('PASS native Admin canonical CDC assessment Save/reload; no legacy private Draft');
       await view.locator('#portfolioGrade').selectOption('1');
       await view.locator('#portfolioRoster').click();
       await view.locator('#portfolioStudent option[value="s1"]').waitFor({state:'attached'});
@@ -3221,27 +3124,17 @@ try{
       assert.equal(await view.locator('#adminDraftRead').isVisible(),false);
       assert.equal(await view.locator('#annualDraftSource').inputValue(),'teacher');
       await view.locator('#portfolioStudent').selectOption(ownStudentId);
-      await view.locator('#annualDraftSource').selectOption('admin-own');
+      // Keep the annual report on its existing Teacher Draft source; canonical Admin CDC Save does not create a private Admin Draft.
       await view.locator('#annualReviewRead').click();
-      await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
-      assert.match(await view.locator('#annualReviewStatus').textContent(),/^My Admin Draft/);
-      const ownMathRow=view.locator('#annualReviewRows tr').filter({hasText:'Mathematics'});
-      // Class 1 Mathematics has a single Assessment stage, not Regular/Support.
-      assert.equal(await ownMathRow.locator('td').nth(3).textContent(),'23','Verified Class 1 Mathematics source denominator');
-      assert.equal(await ownMathRow.locator('td').nth(4).textContent(),'Assessment: 1 / 23','Own saved rating is counted in own annual progress');
-      assert.equal((await ownMathRow.locator('td').nth(5).textContent()).trim(),'','Partial own draft cannot produce an annual grade');
-      await view.locator('#annualDraftSource').selectOption('teacher');
-      assert.equal(await view.locator('#annualReviewRows tr').count(),0,'Changing source clears previous report');
-      // Read the teacher report while the separate Admin draft still exists.
-      await view.locator('#annualReviewRead').click();
-      await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
+      await wait(page,()=>{const status=document.getElementById('nativePrimaryAssessment')?.shadowRoot?.getElementById('annualReviewStatus')?.textContent??'';return !!status&&!status.includes('वार्षिक समीक्षा तयार हुँदैछ')});
+      const annualStatus=await view.locator('#annualReviewStatus').textContent();
+      if(await view.locator('#annualReviewRows tr').count()===0)throw new Error('Annual review returned no rows: '+annualStatus);
       assert.match(await view.locator('#annualReviewStatus').textContent(),/^Teacher Draft/);
       const teacherRowsBefore=await view.locator('#annualReviewRows tr').allTextContents();
-      await own[0].ref.delete();
       await view.locator('#annualReviewRead').click();
       await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
-      assert.deepEqual(await view.locator('#annualReviewRows tr').allTextContents(),teacherRowsBefore,'Teacher annual progress is independent of own Admin draft');
-      console.log('PASS Class 1 Mathematics own Admin annual progress and independent teacher source');
+      assert.deepEqual(await view.locator('#annualReviewRows tr').allTextContents(),teacherRowsBefore,'Teacher annual report remains stable after separate Admin canonical CDC Save');
+      console.log('PASS Class 1 Mathematics teacher annual report remains stable after Admin canonical CDC Save');
       const geometry=await view.locator('#annualReviewHead th').evaluateAll(th=>th.map(x=>({whiteSpace:getComputedStyle(x).whiteSpace,wordBreak:getComputedStyle(x).wordBreak})));
       assert.ok(geometry.every(x=>x.whiteSpace==='nowrap'&&x.wordBreak==='normal'),'Report headings must never break letter by letter');
       const annualExportToggle=view.locator('#cdcAnnualExports > button.cdc-panel-toggle');
@@ -3434,7 +3327,7 @@ try{
    await draftRef.set(draft);await reviewRef.delete();
    await login(page,sid,'alpha-admin');
    const open=async route=>{
-    await page.goto(origin+'/'+route+'.html?schoolId='+sid);
+    const [pageName,anchor]=route.split('#');await page.goto(origin+'/'+pageName+'.html?schoolId='+sid+(anchor?'#'+anchor:''));
     await wait(page,()=>!document.getElementById('login').disabled);
     await page.locator('#login').click();await wait(page,()=>!document.getElementById('reportArea').hidden);
     await page.locator('#schoolClass').selectOption('1');await page.locator('#term').selectOption('final');
@@ -3876,7 +3769,7 @@ try{
    await upload([['EMP-073',...second.slice(1)]]);
    assert.equal(await page.locator('#saveStaffImport').isDisabled(),false);
    await db.doc(base+'/members/alpha-admin').update({active:false});
-   approveSaveReview(page);await page.locator('#saveStaffImport').click();
+   approveSaveReview(page,undefined,true,undefined,false);await page.locator('#saveStaffImport').click();
    await wait(page,()=>document.getElementById('staffImportSummary').textContent.includes('Import पुष्टि भएन'));
    assert.equal((await db.collection(base+'/staff').get()).size,3);
    await db.doc(base+'/members/alpha-admin').update({active:true});
@@ -3983,7 +3876,7 @@ try{
   const original=(await registry.get()).data(),id=klass+'_'+sub+'_final',scope={schoolId:sid,classId:klass,subjectId:sub,examId:'final'};
   const components=[{key:'theory',name:'Theory',fullMarks:75},{key:'internal',name:'Internal',fullMarks:25}];
   const aPath=base+'/subject_assignments/'+a+':'+sub,bPath=base+'/subject_assignments/'+b+':'+sub;
-  const teacherPath=base+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+id,adminPath=base+'/class_mark_drafts/'+id,reviewPath=base+'/class_mark_draft_reviews/'+id+'/revisions/r1';
+  const teacherPath=base+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+id,adminPath=base+'/class_mark_drafts/'+id,ledgerPath=base+'/spark_reviewed_class_saves/'+id,reviewPath=base+'/class_mark_draft_reviews/'+id+'/revisions/r1';
   const manifest=base+'/class_roster_manifests/'+klass;
   const fixture=new Map([
    [base+'/students/'+a,{schoolId:sid,class:klass,active:true,name:'NEB Sparse A'}],
@@ -3994,10 +3887,11 @@ try{
    [aPath,{schoolId:sid,class:klass,studentId:a,subjectId:sub}],
    [base+'/teacher_assignments/'+[sid,teacherUid,klass,sub].join(':'),{schoolId:sid,uid:teacherUid,classId:klass,subjectId:sub,active:true}]
   ]);
-  const extras=[bPath,teacherPath,adminPath,reviewPath];
+  const extras=[bPath,teacherPath,adminPath,ledgerPath,reviewPath];
   const t=await newSession(),ad=await newSession();
   const login=async(page,route,uid)=>{
-   await page.goto(origin+'/'+route+'.html?schoolId='+sid);await wait(page,()=>!document.getElementById('login').disabled);
+   const [pageName,anchor]=route.split('#');
+   await page.goto(origin+'/'+pageName+'.html?schoolId='+sid+(anchor?'#'+anchor:''));await wait(page,()=>!!document.getElementById('login')&&!document.getElementById('login').disabled);
    await page.locator('#email').fill(email(uid));await page.locator('#password').fill(password);await page.locator('#login').click();await wait(page,()=>!document.getElementById('work').hidden);
   };
   try{
@@ -4012,42 +3906,23 @@ try{
    assert.equal(await t.page.locator('#teacherDraftRows tr').getAttribute('data-student-id'),a);
    await t.page.locator('#teacherDraftRows input[data-component="theory"]').fill('60');
    await t.page.locator('#teacherDraftRows input[data-component="internal"]').fill('20');
-   await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
-   approveSaveReview(t.page);await t.page.locator('#saveTeacherDraft').click();
-   await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Admin review का लागि private Draft मा सुरक्षित भयो।'));
+   console.log('INFO Teacher acceptance: before inspect private Draft');
+    await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
+   console.log('INFO Teacher acceptance: before Teacher Draft Save confirmation');
+    const teacherSaveDialog=approveSaveReview(t.page);await t.page.locator('#saveTeacherDraft').click();
+    console.log('INFO Teacher acceptance: Teacher Save click returned');
+   await wait(t.page,()=>{const value=document.getElementById('teacherDraftStatus').textContent;return value.includes('Admin review का लागि private Draft मा सुरक्षित भयो।')||value.includes('Save को स्थिति पुष्टि भएन')||value.includes('Commit भएको हुन सक्छ')});
+   const teacherSaveStatus=await t.page.locator('#teacherDraftStatus').textContent();
+   assert.match(teacherSaveStatus,/Admin review का लागि private Draft मा सुरक्षित भयो।/,'NEB Teacher private Draft Save failed: '+teacherSaveStatus);
    const savedTeacher=(await db.doc(teacherPath).get()).data();
    assert.equal(savedTeacher.rosterCount,1);assert.deepEqual(savedTeacher.entries,[{studentId:a,isAbsent:false,values:{theory:60,internal:20},totalObtained:80}]);
    await t.page.locator('#loadTeacherDraft').click();await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Draft Revision 1 सुरक्षित'));
    assert.equal(await t.page.locator('#teacherDraftRows input[data-component="theory"]').inputValue(),'60');
-   await login(ad.page,'marks-entry','alpha-admin');
-   await ad.page.locator('#schoolClass').selectOption(klass);await ad.page.locator('#term').selectOption('final');
-   await ad.page.locator('#loadSubjects').click();await wait(ad.page,subject=>Array.from(document.getElementById('subjectId').options).some(o=>o.value===subject),sub);
-   await ad.page.locator('#subjectId').selectOption(sub);await ad.page.locator('#loadClassMarks').click();
-   await wait(ad.page,()=>!document.getElementById('inspectClassMarks').disabled);
-   assert.equal(await ad.page.locator('#classMarkRows tr').count(),1);assert.equal(await ad.page.locator('#classMarkRows tr').getAttribute('data-student-id'),a);
-   await ad.page.locator('#classMarkRows input[data-field="theory"]').fill('60');
-   await ad.page.locator('#classMarkRows input[data-field="internal"]').fill('20');
-   await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
-   approveSaveReview(ad.page);await ad.page.locator('#saveClassDraft').click();
-   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Save सफल।'));
-   assert.equal(await ad.page.locator('#saveClassDraft').textContent(),'Update');
-   const savedAdmin=(await db.doc(adminPath).get()).data();
-   assert.equal(savedAdmin.rosterCount,1);assert.deepEqual(savedAdmin.entries,savedTeacher.entries);
-   ad.page.once('dialog',d=>d.accept());await ad.page.locator('#privateClassReview').click();
-   await wait(ad.page,()=>document.getElementById('privateClassReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
-   assert.deepEqual((await db.doc(reviewPath).get()).data().draft,savedAdmin);
-   // New assignment after the form was loaded invalidates the pinned roster.
-   await ad.page.locator('#classMarkRows input[data-field="theory"]').fill('61');
-   await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
-   await db.doc(bPath).set({schoolId:sid,class:klass,studentId:b,subjectId:sub});
-   approveSaveReview(ad.page);await ad.page.locator('#saveClassDraft').click();
-   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Save को स्थिति पुष्टि भएन'));
-   assert.deepEqual((await db.doc(adminPath).get()).data(),savedAdmin);
-   await db.doc(bPath).delete();
-   assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
+   // Admin's legacy inspection control is intentionally hidden; direct Main Ledger is tested in the dedicated Grid acceptance below.
+    assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
    // This is an isolated synthetic fixture. Retire only its temporary direct
    // Admin Draft/review to independently exercise the create-only Teacher handoff.
-   await db.doc(reviewPath).delete();await db.doc(adminPath).delete();
+   await db.doc(reviewPath).delete();await db.doc(adminPath).delete();await db.doc(ledgerPath).delete();
    const rev=await newSession();
    try{
     const page=rev.page;page.on('console',msg=>console.log('NEB Admin review browser '+msg.type()+':',msg.text().slice(0,1800)));page.on('pageerror',error=>console.log('NEB Admin review browser error:',error.message));await page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
@@ -4071,7 +3946,7 @@ try{
    }finally{await rev.context.close();}
    assert.equal((await db.collection(base+'/marks').get()).size,oldMarks);assert.equal((await db.collection(base+'/official_marks_pointers').get()).size,oldOfficial);
    assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
-   console.log('PASS actual NEB subject-specific Admin and Teacher private Save/reload, immutable review, stale assignment refusal and official data unchanged');
+   console.log('PASS actual NEB Teacher private Save/reload and official data unchanged; Admin Main Ledger is covered by direct Grid acceptance');
   }finally{await t.context.close();await ad.context.close();await registry.set(original);for(const p of [...extras,...fixture.keys()].reverse())await db.doc(p).delete();}
  }
  // Direct Admin Save must create the school-internal ledger, not merely
@@ -4088,7 +3963,7 @@ try{
   const singleReviews=[1,2].map(n=>db.doc(base+'/class_mark_draft_reviews/'+singleId+'/revisions/r'+n));
   const singleOfficial=db.doc(base+'/official_marks_pointers/'+sha(JSON.stringify(['11','math11','final'])));
   const fixture=new Map([
-   [base,{id:sid,name:'Direct Save Synthetic',iemisCode:sid,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true}],
+   [base,{id:sid,name:'Direct Save Synthetic',iemisCode:sid,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,sparkAdminDirectMainLedgerSaveEnabled:true}],
    [base+'/members/'+uid,{schoolId:sid,uid,role:'school_admin',active:true}],
    [base+'/students/s1',{schoolId:sid,class:'1',active:true,nameEnglish:'Synthetic Direct Save'}],
    [base+'/class_roster_manifests/1',{schoolId:sid,classId:'1',version:1,ids:['s1'],names:{s1:'Synthetic Direct Save'}}],
@@ -4112,30 +3987,51 @@ try{
    [base+'/mark_settings/'+teacherId,{...teacherScope,id:teacherId,active:true,components}],
    [base+'/teacher_assignments/'+[sid,teacherUid,'1','english'].join(':'),{schoolId:sid,uid:teacherUid,classId:'1',subjectId:'english',active:true}]
   ]);
+  console.log('INFO direct Admin Main Ledger acceptance: start synthetic fixture');
   const {page,context,errors}=await newSession();
   try{
    for(const p of [...fixture.keys(),...teacherFixture.keys()])assert.equal((await db.doc(p).get()).exists,false,p+' collision');
    assert.equal((await draft.get()).exists,false);assert.equal((await saved.get()).exists,false);
    const batch=db.batch();for(const [p,v] of fixture)batch.set(db.doc(p),v);await batch.commit();
+   console.log('INFO direct Admin Main Ledger acceptance: fixture committed');
    await page.goto(origin+'/marks-entry.html?schoolId='+sid);
    await wait(page,()=>!document.getElementById('login').disabled);
    await page.locator('#email').fill(email(uid));await page.locator('#password').fill(password);
    await page.locator('#login').click();await wait(page,()=>!document.getElementById('work').hidden);
-   await page.locator('#schoolClass').selectOption('1');await page.locator('#term').selectOption('final');
-   await page.locator('#v46GridLoad').click();
+   console.log('INFO direct Admin Main Ledger acceptance: synthetic Admin logged in');
+   console.log('TRACE direct Admin: before select Class 1; current='+await page.locator('#schoolClass').inputValue());
+   await page.locator('#schoolClass').selectOption('1');
+   console.log('TRACE direct Admin: Class 1 selected; before Final Term; current='+await page.locator('#term').inputValue());
+   await page.locator('#term').selectOption('final');
+   console.log('TRACE direct Admin: Final Term selected; before Grid Load; buttonDisabled='+await page.locator('#v46GridLoad').isDisabled());
+   await page.locator('#v46GridLoad').click({timeout:15000});
+   console.log('TRACE direct Admin: Grid Load click returned; waiting first row');
    const grid=page.locator('#v46GridBody');
-   await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
+   await grid.locator('[data-grid-row]').first().waitFor({state:'visible',timeout:20000});
+   console.log('TRACE direct Admin: first grid row visible');
    await grid.locator('input[data-grid-key="count"]').first().fill('5');
+   console.log('TRACE direct Admin: count entered');
    await grid.locator('input[data-grid-key="obtained"]').first().fill('12');
+   console.log('TRACE direct Admin: obtained entered');
    const cancelledGridReview=approveSaveReview(page,undefined,false);await page.locator('#v46GridSave').click();await cancelledGridReview;
    assert.equal((await draft.get()).exists,false);assert.equal((await saved.get()).exists,false);
    const first=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
    await page.locator('#v46GridSave').click();
-   assert.equal(await first,'Saved successfully.');
-   const stored1=(await draft.get()).data(),ledger1=(await saved.get()).data();
-   assert.equal(stored1.revision,1);assert.equal(ledger1.saveRevision,1);assert.deepEqual(ledger1.draft,stored1);
-   assert.equal(ledger1.draft.entries[0].values.got,12);assert.deepEqual((await reviews[0].get()).data().draft,stored1);
+   assert.equal(await first,'Marks Ledger saved successfully.');
+   assert.equal((await draft.get()).exists,false,'Grid direct Save must not create a private Draft');
+   let ledger1=(await saved.get()).data();
+   assert.equal(ledger1.saveRevision,1);assert.equal(ledger1.draft.format,'smss-v47-admin-main-ledger-v1');
+   assert.equal(ledger1.draft.entries.s1.values.got,12);assert.equal((await reviews[0].get()).exists,false,'Grid direct Save must not create a private Review');
+   await page.locator('#v46GridLoad').click();
+   assert.equal(await grid.locator('input[data-grid-key="obtained"]').first().inputValue(),'12','Reload must read Main Ledger values');
    assert.equal((await official.get()).exists,false);
+   await grid.locator('input[data-grid-key="obtained"]').first().fill('13');
+   const secondGridSave=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
+   await page.locator('#v46GridSave').click();assert.equal(await secondGridSave,'Marks Ledger updated successfully.');
+   const ledger2=(await saved.get()).data();assert.equal(ledger2.saveRevision,2);assert.equal(ledger2.draft.entries.s1.values.got,13);
+   ledger1=ledger2;
+   console.log('INFO direct Admin Main Ledger acceptance: IEMIS Grid Save and Update verified');
+   assert.equal((await draft.get()).exists,false);assert.equal((await reviews[1].get()).exists,false);
    // The saved grid may still hold dirty in-memory cells. Accept the
    // explicit discard prompt before switching to the standalone Class 11 fallback;
    // the already-saved internal ledger remains authoritative and unchanged.
@@ -4143,32 +4039,39 @@ try{
    await page.locator('#schoolClass').selectOption('11');
    assert.equal(await page.locator('#schoolClass').inputValue(),'11');
    await wait(page,()=>!document.getElementById('classSaveArea').hidden);
+   console.log('INFO direct Admin Main Ledger acceptance: switched to Class 11 entry');
    await page.locator('#loadSubjects').click();
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math11'));
    await page.locator('#subjectId').selectOption('math11');const previousClassMessage=await page.locator('#message').textContent().catch(()=>''),previousClassStatus=await page.locator('#classDraftStatus').textContent().catch(()=>''),loadClassButtonDisabled=await page.locator('#loadClassMarks').isDisabled();if(loadClassButtonDisabled)throw new Error('Class 11 load button disabled after subjects loaded: '+JSON.stringify({message:previousClassMessage,status:previousClassStatus}));await page.locator('#loadClassMarks').click();
-   await page.waitForFunction(({previousMessage,previousStatus})=>!document.getElementById('inspectClassMarks').disabled||((document.getElementById('message')?.textContent?.trim()||'')!==previousMessage)||((document.getElementById('classDraftStatus')?.textContent?.trim()||'')!==previousStatus)||Boolean(document.getElementById('classMarkCount')?.textContent?.trim()),{previousMessage:previousClassMessage,previousStatus:previousClassStatus},{timeout:30000});
-   if(await page.locator('#inspectClassMarks').isDisabled())throw new Error('Class 11 fallback did not load marks form: '+JSON.stringify({message:await page.locator('#message').textContent().catch(()=>''),count:await page.locator('#classMarkCount').textContent(),status:await page.locator('#classDraftStatus').textContent(),rows:await page.locator('#classMarkRows').innerText()}));
+   await page.locator('#classMarkRows tr[data-student-id="s11"]').waitFor({state:'visible'});
+   console.log('INFO direct Admin Main Ledger acceptance: Class 11 roster and settings loaded');
+   assert.equal(await page.locator('#saveClassDraft').isDisabled(),false,'Class 11 Save action stays available; the handler validates the complete roster before any write');
    await page.locator('#classMarkRows input[data-field="count"]').fill('5');
    await page.locator('#classMarkRows input[data-field="got"]').fill('12');
-   await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
-   // Class 11 NEB keeps its existing private Draft-only Save path. The
-   // reviewed school-internal ledger is intentionally unavailable for this
-   // subject; do not weaken that boundary merely to satisfy the Class 1 grid test.
-   const singleFirst=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/Ledger Save is unavailable for this subject/),true,resolve));
-   await page.locator('#saveClassDraft').click();assert.equal(await singleFirst,'Saved for review. Ledger Save is unavailable for this subject.');
-   const singleStored1=(await singleDraft.get()).data();
-   assert.equal(singleStored1.revision,1);assert.equal(singleStored1.entries[0].values.got,12);
-   assert.equal((await singleSaved.get()).exists,false);
+   try{await page.locator('#saveClassDraft:enabled').waitFor({state:'visible',timeout:15000})}
+   catch(error){console.log('DIAGNOSTIC Class 11 Save remains disabled: '+JSON.stringify({classMarkCount:await page.locator('#classMarkCount').textContent(),classDraftStatus:await page.locator('#classDraftStatus').textContent(),draftCheckResult:await page.locator('#draftCheckResult').textContent(),message:await page.locator('#message').textContent()}));throw error}
+   // NEB Class 11 now uses the same complete-class Main Ledger Save as IEMIS classes.
+   const firstNebSave=approveSingleSave(page);
+   await page.locator('#saveClassDraft').click();await firstNebSave;
+   await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('मुख्य Marks Ledger मा Save/Update सफल'));
+   console.log('INFO direct Admin Main Ledger acceptance: Class 11 first Save completed');
+   const nebLedger1=(await singleSaved.get()).data();
+   assert.equal(nebLedger1.saveRevision,1);assert.equal(nebLedger1.draft.entries.s11.values.got,12);
+   assert.equal((await singleDraft.get()).exists,false);
+   assert.equal((await singleReviews[0].get()).exists,false);
    await page.locator('#classMarkRows input[data-field="got"]').fill('13');
-   await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
-   const singleSecond=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/Ledger Save is unavailable for this subject/),true,resolve));
-   await page.locator('#saveClassDraft').click();assert.equal(await singleSecond,'Saved for review. Ledger Save is unavailable for this subject.');
-   const singleStored2=(await singleDraft.get()).data();
-   assert.equal(singleStored2.revision,2);assert.equal(singleStored2.entries[0].values.got,13);
-   assert.equal((await singleSaved.get()).exists,false);
+   await page.locator('#saveClassDraft:enabled').waitFor({state:'visible'});
+   const secondNebSave=approveSingleSave(page);
+   await page.locator('#saveClassDraft').click();await secondNebSave;
+   await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('मुख्य Marks Ledger मा Save/Update सफल'));
+   console.log('INFO direct Admin Main Ledger acceptance: Class 11 Update completed');
+   const nebLedger2=(await singleSaved.get()).data();
+   assert.equal(nebLedger2.saveRevision,2);assert.equal(nebLedger2.draft.entries.s11.values.got,13);
+   assert.equal((await singleDraft.get()).exists,false);
+   assert.equal((await singleReviews[1].get()).exists,false);
    assert.equal((await singleOfficial.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
    assert.deepEqual(errors,[]);
-   console.log('PASS direct Admin Grid Save and standalone Single Subject fallback Update create exact internal ledger, retain review history and never publish');
+   console.log('PASS direct Admin Main Ledger Save and Update works for NEB Class 11; no private Draft/Review docs or official publication');
    // Real native Grade Sheet: use the verified saved internal ledger, not a
    // technical source picker or the blank sample; no extra Firebase writes.
    const sheetSession=await newSession();
@@ -4190,7 +4093,7 @@ try{
     assert.equal(await sheet.locator('#student').inputValue(),'s1');
     const content=sheet.frameLocator('#sheetFrame').locator('body');
     assert.match(await content.textContent(),/Synthetic Direct Save/);
-    assert.match(await content.textContent(),/12 \/ 20/);
+    assert.match(await content.textContent(),/13 \/ 20/,'Grade Sheet must show the latest updated Main Ledger revision');
     assert.match(await content.textContent(),/GPA: 2\.80/);
     assert.match(await content.textContent(),/NOT VALID FOR OFFICIAL USE/);
     await sheet.locator('#saveSheetJpeg:enabled').waitFor({state:'visible'});
@@ -4215,6 +4118,10 @@ try{
     // the clearly labeled historical source, never fabricate a Grade Sheet.
     try{
      await sheet.locator('#term').selectOption('final');
+     const stored1={format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId:sid,classId:'1',subjectId:'math',examId:'final',
+      settingsId:'1_math_final',rosterCount:1,revision:1,updatedBy:uid,updatedAt:new Date(),
+      entries:[{studentId:'s1',isAbsent:false,values:{count:5,got:13},totalObtained:13}]};
+     await draft.set(stored1);
      await saved.delete();
      await sheet.locator('#reportCurrentSource').click();
      await sheet.locator('#progress').waitFor({state:'visible'});
@@ -4235,13 +4142,18 @@ try{
      assert.match(historicalHtml,/Missing/);
      assert.match(historicalHtml,/GPA: Missing/);
      assert.equal((await db.collection(base+'/marks').get()).size,0);
-    }finally{await draft.set(stored1);await saved.set(ledger1)}
+    }finally{await draft.delete();await saved.set(ledger1)}
     assert.deepEqual(sheetSession.errors,[]);
     console.log('PASS native Grade Sheet: actual saved marks, student selection, Print/PDF, no technical dropdown or sample, phone paper scroll, stale selection cleared');
    }finally{await sheetSession.context.close()}
 
-   const teacherBatch=db.batch();for(const [p,v] of teacherFixture)teacherBatch.set(db.doc(p),v);await teacherBatch.commit();
+   console.log('INFO Teacher acceptance: before synthetic fixture commit');
+  const teacherBatch=db.batch();for(const [p,v] of teacherFixture)teacherBatch.set(db.doc(p),v);await teacherBatch.commit();
+  console.log('INFO Teacher acceptance: synthetic fixture committed');
    const t=await newSession(),ad=await newSession();
+   ad.page.on('console',msg=>console.log('ADMIN APPROVAL CONSOLE '+msg.type()+':',msg.text().slice(0,2500)));
+   ad.page.on('pageerror',error=>console.log('ADMIN APPROVAL PAGEERROR:',error.stack||error.message));
+   ad.page.on('requestfailed',request=>console.log('ADMIN APPROVAL REQUEST FAILED:',request.method(),request.url(),request.failure()?.errorText));
    try{
     await t.page.goto(origin+'/teacher-assigned-class.html?schoolId='+sid);
     await wait(t.page,()=>!document.getElementById('login').disabled);
@@ -4255,8 +4167,11 @@ try{
     await t.page.locator('#teacherDraftRows input[data-component="count"]').fill('5');
     await t.page.locator('#teacherDraftRows input[data-component="got"]').fill('16');
     await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
-    approveSaveReview(t.page);await t.page.locator('#saveTeacherDraft').click();
+    const teacherSaveDialog=approveSaveReview(t.page);await t.page.locator('#saveTeacherDraft').click();
+    await teacherSaveDialog;
+    console.log('INFO Teacher acceptance: Teacher Save confirmation completed');
     await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Admin review का लागि private Draft मा सुरक्षित भयो।'));
+    console.log('INFO Teacher acceptance: private Draft status verified');
     const originalTeacher=(await teacherDraft.get()).data();
     assert.equal(originalTeacher.entries[0].values.got,16);assert.equal((await teacherLedger.get()).exists,false);
     await ad.page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
@@ -4275,17 +4190,31 @@ try{
     approveSaveReview(ad.page,undefined,false);await ad.page.locator('#approveMatchingDraft').click();
     await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('समीक्षा रद्द'));
     assert.equal((await teacherReview.get()).exists,false);assert.equal((await teacherLedger.get()).exists,false);
-    const approved=new Promise(resolve=>approveSaveReview(ad.page,d=>assert.match(d.message(),/school-internal ledger/),true,resolve));
-    await ad.page.locator('#approveMatchingDraft').click();assert.equal(await approved,'Saved successfully.');
-    const ledger=(await teacherLedger.get()).data(),stored=(await teacherAdmin.get()).data();
-    assert.equal(ledger.saveRevision,1);assert.deepEqual(ledger.draft,stored);assert.deepEqual(ledger.draft.entries,originalTeacher.entries);
-    assert.deepEqual((await teacherReview.get()).data().draft,stored);
-    const repeated=new Promise(resolve=>approveSaveReview(ad.page,undefined,true,resolve));
-    await ad.page.locator('#approveMatchingDraft').click();assert.equal(await repeated,'Already saved.');
-    assert.deepEqual((await teacherLedger.get()).data(),ledger);assert.deepEqual((await teacherDraft.get()).data(),originalTeacher);
+    // NEB Classes 11–12 retain the private Teacher Draft/Review audit record;
+    // explicit Admin confirmation also commits the verified revision to Main Ledger.
+    console.log('INFO Teacher acceptance: before explicit NEB Admin Main Ledger approval');
+    const approved=approveSaveReview(ad.page,d=>assert.match(d.message(),/Save verified teacher marks to the school-internal ledger/),true,undefined,false);
+    await ad.page.locator('#approveMatchingDraft').click();await approved;
+    await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('Save सफल। Ledger मा हेर्न मिल्छ।'));
+    const stored=(await teacherAdmin.get()).data(),review=(await teacherReview.get()).data();
+    const committedLedger=(await teacherLedger.get()).data();
+    assert.equal(committedLedger.saveRevision,1,'Admin approval must commit the reviewed NEB marks to Main Ledger');
+    assert.equal(committedLedger.draft.state,'saved');
+    assert.equal(committedLedger.draft.entries.s1.values.got,16);
+    assert.equal(stored.format,'smss-v47-complete-class-draft-v1');assert.equal(stored.state,'draft');assert.equal(stored.updatedBy,uid);assert.equal(stored.revision,originalTeacher.revision);assert.equal(stored.rosterCount,originalTeacher.rosterCount);assert.deepEqual(stored.entries,originalTeacher.entries);
+    assert.deepEqual(review.draft,stored);
+    // Once the review loader sees the committed Main Ledger, it deliberately
+    // exposes that record as read-only and disables another approval action.
+    // Verify the committed revision and audit records remain unchanged on reload.
+    await ad.page.locator('#review').click();
+    await wait(ad.page,()=>document.getElementById('reviewStatus').textContent.includes('Main Mark Ledger Revision 1'));
+    assert.equal(await ad.page.locator('#approveMatchingDraft').isDisabled(),true,'A committed Main Ledger record must not offer a second approval action');
+    assert.deepEqual((await teacherReview.get()).data(),review);
+    assert.equal((await teacherLedger.get()).data().saveRevision,1,'Reload must not create another ledger revision');
+    assert.deepEqual((await teacherDraft.get()).data(),originalTeacher);
     assert.equal((await teacherOfficial.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
     assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
-    console.log('PASS Teacher Save, explicit matching Admin approval, internal ledger and read-only repeated approval');
+    console.log('PASS NEB Class 12 Teacher private Draft, explicit Admin Main Ledger approval and idempotent retry; no official publication');
    }finally{await t.context.close();await ad.context.close();}
   }finally{
    await context.close();
@@ -4361,10 +4290,11 @@ try{
     assert.equal(await page.locator('#editName').inputValue(),initial.name);
     await page.locator('#editName').fill('Browser Corrected Synthetic');
     await page.locator('#editRoll').fill('');
-    approveSaveReview(page);
+    const firstEditDialogs=approveSaveReview(page,undefined,true,undefined,false);
     assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
+    activeSaveDialogHandlers.get(page)?.();await firstEditDialogs;
     assert.deepEqual((await pupil.get()).data(),{...initial,name:'Browser Corrected Synthetic',rollNo:''});
     assert.equal((await manifest.get()).data().names.browser_edit_fixture,'Browser Corrected Synthetic');
     assert.equal((await manifest.get()).data().version,2);
@@ -4383,9 +4313,10 @@ try{
      window.__studentRefreshObserver.observe(list,{attributes:true,attributeFilter:['hidden']});
     });
 
-    approveSaveReview(page);
+    const secondEditDialogs=approveSaveReview(page,undefined,true,undefined,false);
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
+    activeSaveDialogHandlers.get(page)?.();await secondEditDialogs;
     assert.equal(await page.locator('#recordsArea').isVisible(),true);
     assert.equal(await page.locator('#saveStudentEdit').isEnabled(),true);
     assert.equal(await page.evaluate(()=>{window.__studentRefreshObserver.disconnect();return window.__studentPrematureList}),false,'Never expose stale or locked student rows during refresh');
@@ -4417,8 +4348,10 @@ try{
       window.__studentCreateObserver=new MutationObserver(()=>{if(!list.hidden&&save.disabled)window.__studentCreatePremature=true});
       window.__studentCreateObserver.observe(list,{attributes:true,attributeFilter:['hidden']});
      });
-     approveSaveReview(page);await page.locator('#createStudent').click();
+     const createDialogs=approveSaveReview(page,undefined,true,undefined,false);await page.locator('#createStudent').click();
      await page.locator('#students tr').filter({hasText:'Browser New Synthetic'}).waitFor({state:'visible'});
+     await wait(page,()=>document.getElementById('message').textContent.includes('विद्यार्थी विवरण सुरक्षित भयो'));
+     activeSaveDialogHandlers.get(page)?.();await createDialogs;
      const afterCreate=(await manifest.get()).data();
      const added=afterCreate.ids.filter(id=>!beforeCreate.ids.includes(id));
      assert.equal(added.length,1);

@@ -3,8 +3,7 @@ import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testin
 import * as api from 'firebase/firestore';
 import {teacherInternalCandidateRules} from '../../diagnostics/teacher-internal-candidate-rules.mjs';
 import {saveTeacherMarksToMainLedger} from '../../teacher-direct-main-ledger-save.mjs';
-import {readReviewedClass,saveReviewedClass} from '../../spark-reviewed-class-save.mjs';
-import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
+import {readReviewedClass} from '../../spark-reviewed-class-save.mjs';
 // Verify the first-save transaction rechecks the same server-confirmed school and roster snapshot before writing.
 // The unassigned Teacher must not read another Teacher's class record.
 const projectId='demo-v47-teacher-internal',schoolId='300160003',classId='1',subjectId='nepali',examId='1st',id='1_nepali_1st';
@@ -26,6 +25,8 @@ try{
   for(const [uid,role] of [['teacherA','teacher'],['other','teacher'],['admin','school_admin'],['viewer','viewer']])await set(['members',uid],{uid,schoolId,role,active:true});
   await set(['teacher_assignments',schoolId+':teacherA:'+classId+':'+subjectId],{schoolId,uid:'teacherA',classId,subjectId,active:true});
   await set(['subjects',subjectId],{schoolId,class:classId,name:'Nepali',active:true});
+  await set(['students','a'],{schoolId,class:'1',active:true});
+  await set(['students','b'],{schoolId,class:'1',active:true});
   await set(['class_roster_manifests',classId],{schoolId,classId,version:1,ids:['a','b']});
   await set(['mark_settings',id],settings);
  });
@@ -69,25 +70,12 @@ try{
  assert.equal(stored.draft.entries.a.values.th,31);
  await assert.rejects(save(1,32));
  assert.equal((await api.getDocFromServer(ledger)).data().draft.entries.a.values.th,31);
+ stage='school write freeze';
+ await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
+ await assert.rejects(save(2,32));
+ await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:false}));
  stage='assignment revocation';
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'teacher_assignments',schoolId+':teacherA:'+classId+':'+subjectId),{active:false}));
  await assert.rejects(save(2,32));
- stage='Admin correction of shared ledger';
- const adminActor={uid:'admin',schoolId,role:'school_admin',active:true};
- const adminDraft=prepareCompleteClassDraft({actor:adminActor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:['a','b'],drafts:[{studentId:'a',values:{th:29}},{studentId:'b',isAbsent:true}],expectedRevision:0}).data;
- await api.setDoc(p(adminDb,'class_mark_drafts',id),{...adminDraft,updatedAt:api.serverTimestamp()});
- for(const revision of [1,2]){
-  const next=prepareCompleteClassDraft({actor:adminActor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:['a','b'],drafts:[{studentId:'a',values:{th:29}},{studentId:'b',isAbsent:true}],expectedRevision:revision}).data;
-  await api.updateDoc(p(adminDb,'class_mark_drafts',id),{...next,updatedAt:api.serverTimestamp()});
- }
- const reviewDraft=(await api.getDocFromServer(p(adminDb,'class_mark_drafts',id))).data();
- await api.setDoc(p(adminDb,'class_mark_draft_reviews',id,'revisions','r3'),{format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:reviewDraft,components,reviewedBy:'admin',reviewedAt:api.serverTimestamp()});
- const corrected=await saveReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...scope,expectedDraftRevision:3,expectedSaveRevision:2});
- assert.equal(corrected.saveRevision,3);assert.equal(corrected.publicationAllowed,false);
- const afterAdmin=await readReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...scope});
- assert.equal(afterAdmin.entries[0].values.th,29);assert.equal(afterAdmin.adminReviewed,true);assert.equal(afterAdmin.official,false);
- stage='school write freeze';
- await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
- await assert.rejects(save(3,32));
- console.log('PASS exact roster-key enforcement, Teacher direct Save/Edit, Admin correction of same ledger record, Admin/Viewer shared read, no private Teacher Draft, stale CAS, assignment revocation, freeze and no public-result write');
+ console.log('PASS exact roster-key enforcement, Teacher direct Save/Edit, Admin/Viewer shared read, no private Teacher Draft, stale CAS, assignment revocation, freeze and no public-result write');
 }catch(error){console.error('FAILED STAGE:',stage,error);throw error}finally{await env.cleanup()}

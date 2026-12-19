@@ -6,8 +6,8 @@ import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs'
 // Read-only Excel sample for the verified class roster and subject settings.
 // No marks are written, and no CSV/JSON file is exposed to users.
 export function buildClassMarksExcelSample({schoolId,classId,subjectId,examId,settings,students}){
+ if(!Array.isArray(students)||students.length<1||students.length>70)throw new Error('Complete class roster required (1–70 students)');
  const components=validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
- if(!Array.isArray(students)||students.length<1||students.length>1500)throw new Error('Complete class roster required');
  const seen=new Set(),rows=[];
  for(const student of students){
   const id=student?.id;

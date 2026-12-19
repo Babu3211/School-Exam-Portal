@@ -53,11 +53,15 @@ export function assertFullClassReportEnrollment({schoolId,classId,students,subje
 export function selectSubjectDraftRoster(roster,elective){
  if(!elective)return roster;
  if(roster.mode!=='ready'||!elective.complete||!elective.count)throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
- return {...roster,students:elective.students,studentIds:elective.studentIds,count:elective.count,elective:true};
+ return {...roster,students:elective.students,studentIds:elective.studentIds,count:elective.count,elective:true,
+  ...(elective.nebAssignmentOnly===true?{nebAssignmentOnly:true,fullClassStudentIds:[...roster.studentIds]}:{})};
 }
 export function subjectDraftLoadedContext(roster,settings){
  if(roster.mode!=='ready')return null;
- return {rosterVersion:roster.version,components:structuredClone(settings.components),...(roster.elective?{electiveStudentIds:[...roster.studentIds]}:{})};
+ const base={rosterVersion:roster.version,components:structuredClone(settings.components)};
+ if(roster.nebAssignmentOnly===true)return {...base,electiveStudentIds:[...roster.studentIds],nebAssignmentOnly:true,
+  nebAssignmentStudentIds:[...roster.studentIds],fullClassStudentIds:[...(roster.fullClassStudentIds??[])]};
+ return {...base,...(roster.elective?{electiveStudentIds:[...roster.studentIds]}:{})};
 }
 
 export async function refreshSubjectDraftRoster({roster,assertCurrent=()=>{},...scope}){

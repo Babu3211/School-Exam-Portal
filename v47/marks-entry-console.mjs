@@ -20,10 +20,9 @@ import {buildClassMarksExcelSample} from './class-marks-excel-sample.mjs';
 import {buildClassReviewExcel} from './class-review-excel.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
-import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
-import {canFinalizeAdminSubject,verifyAdminInternalSaveEnabled,finalizeVerifiedAdminSubject} from './admin-internal-subject-save.mjs';
+import {saveAdminMarksToMainLedger} from './admin-direct-main-ledger-save.mjs';
+import {canFinalizeAdminSubject,adminMainLedgerSaveUnavailableReason} from './admin-internal-subject-save.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
-import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
@@ -36,7 +35,6 @@ import {readEntrySettingsCoverage,entrySettingsAuditWorkbook,readAllTermSettings
 import {discoverVerifiedSubjectExamSettings} from './discover-subject-exam-settings.mjs';
 import {inspectConfiguredClassMarks,primaryAchievementPair} from './configured-mark-preflight.mjs';
 import {entryComponentLabel} from './teacher-mark-display.mjs';
-import {prepareConfiguredClassPublication} from './configured-class-publication-preview.mjs';
 import {prepareNewSubjectExamSettings,createNewSubjectExamSettings} from './create-subject-exam-settings.mjs';
 import {buildClassMarksReviewPackage} from './class-marks-review-package.mjs';
 import {verifyClassMarksReviewPackage} from './verify-class-marks-review-package.mjs';
@@ -159,7 +157,8 @@ function clearLegacyClass(){legacyClassPreview=null;$('legacyClassRows').replace
 function selectedLegacyRows(){return [...$('legacyClassRows').querySelectorAll('input:checked')].map(node=>legacyClassPreview?.find(r=>r.subjectId===node.value&&r.status==='Ready')).filter(Boolean)}
 function clearLegacySettingsEditor(){$('savedSettingsSummary').textContent='';if(legacySettingsLoaded||primaryShortcutLoaded)$('newSettingsComponents').value='';legacySettingsLoaded=false;primaryShortcutLoaded=false;$('legacySettingsStatus').textContent='';$('legacyTermCoverage').textContent='';}
 function clearSubjectSettingsEditor(){$('primaryAchievementCount').value='';clearLegacySettingsEditor();$('newSettingsComponents').value='';clearLegacyClass();$('laterTermSettingsNotice').textContent='';$('settingsCreateResult').textContent='';}
-let classMarkRoster=[],classMarkContext=null,classMarkSettings=null,rosterRequest=0,optionRequest=0,reviewPackage=null,classDraftRevision=null;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');
+function setMainLedgerSaveAction(){setRevisionAction($('saveClassDraft'),0,'Main Marks Ledger');$('saveClassDraft').title='Save/Update Main Marks Ledger';$('saveClassDraft').setAttribute('aria-label','Save/Update Main Marks Ledger');}
+let classMarkRoster=[],classMarkContext=null,classMarkSettings=null,rosterRequest=0,optionRequest=0,reviewPackage=null,classDraftRevision=null;setMainLedgerSaveAction();
 let savedFormSnapshot=null;
 const hasLocalMarkEdits=()=>!!classMarkContext&&savedFormSnapshot!==null&&marksInputSnapshot($('classMarkRows'))!==savedFormSnapshot;
 const canDiscardLocalMarks=()=>!busy&&(!hasLocalMarkEdits()||window.confirm('असुरक्षित अङ्क हटाएर छनोट परिवर्तन वा Reload गर्ने?'));
@@ -168,8 +167,8 @@ const markFilterKeys={schoolClass:'classId',term:'term',subjectId:'subjectId'};
 const guardLocalMarkFilter=event=>{if(connection&&classMarkContext)guardMarksFilterChange({event,previous:classMarkContext[markFilterKeys[event.currentTarget.id]],canDiscard:canDiscardLocalMarks})};
 if(connection)for(const id of Object.keys(markFilterKeys))$(id).addEventListener('change',guardLocalMarkFilter,true);
 function clearSettingsAudit(){$('exportAllTermSettingsAudit').disabled=true;$('exportEntrySettingsAudit').disabled=true;$('auditEntrySettingsRows').replaceChildren();$('auditEntrySettingsStatus').textContent='';$('auditEntrySettings').disabled=true;}
-function reset(){disposeStandaloneGrid?.();disposeStandaloneGrid=null;setupSubjectMode=false;$('subjectScopeNotice').textContent='';$('prefillAdminLegacy').disabled=true;$('adminLegacyStatus').textContent='';clearSettingsAudit();clearSubjectSettingsEditor();$('loadLegacySettings').disabled=true;$('readSavedSettings').disabled=true;$('serverReviewMarks').disabled=true;$('serverPublicationStatus').textContent='';$('privateClassReview').disabled=true;$('privateClassReviewStatus').textContent='';$('saveClassDraft').disabled=true;$('classDraftStatus').textContent='';classDraftRevision=null;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');$('importClassExcelFile').value='';$('importClassExcelFile').disabled=true;$('importClassExcel').disabled=true;$('downloadClassTemplateExcel').disabled=true;$('reviewFile').value='';$('reviewFile').disabled=true;$('verifyClassReview').disabled=true;$('reviewVerifyResult').textContent='';reviewPackage=null;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;$('createExamSettings').disabled=true;$('settingsCreateResult').textContent='';$('iemisSchemaRows').replaceChildren();$('iemisSchemaStatus').textContent='';optionRequest++;rosterRequest++;classMarkRoster=[];classMarkContext=null;classMarkSettings=null;$('classMarkRows').replaceChildren();$('classMarkHeader').replaceChildren();$('classMarkCount').textContent='';$('saveClassMarks').disabled=true;$('inspectClassMarks').disabled=true;$('draftCheckResult').textContent='';$('loadClassMarks').disabled=true;epoch++;studentsLoaded=false;subjectsLoaded=false;loadedStudentClass=null;loadedSubjectClass=null;actor=null;schoolId=null;$('work').hidden=true;$('logout').disabled=true;$('save').disabled=true;$('studentId').replaceChildren();$('subjectId').replaceChildren();}
-function lock(value){busy=value;$('loadSetupSubjects').hidden=actor?.role!=='school_admin';$('loadSetupSubjects').disabled=value||actor?.role!=='school_admin';$('prefillAdminLegacy').disabled=value||actor?.role!=='school_admin'||!classMarkContext||classDraftRevision!==0||classMarkContext.restoredFromMainLedger||!/^(?:[1-9]|10)$/.test(classMarkContext.classId)||!['1st','2nd','3rd','final'].includes(classMarkContext.term);const auditDisabled=value||actor?.role!=='school_admin'||!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test($('schoolClass').value)||!['1st','2nd','3rd','final'].includes($('term').value);$('auditEntrySettings').disabled=auditDisabled;$('exportEntrySettingsAudit').disabled=auditDisabled;$('exportAllTermSettingsAudit').disabled=value||actor?.role!=='school_admin'||!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test($('schoolClass').value);$('serverReviewMarks').disabled=value||actor?.role!=='school_admin'||!classMarkContext||!!classMarkContext.loadedContext?.electiveStudentIds||!Number.isSafeInteger(classDraftRevision)||classDraftRevision<1;$('privateClassReview').disabled=value||actor?.role!=='school_admin'||!classMarkContext||!Number.isSafeInteger(classDraftRevision)||classDraftRevision<1;$('newSettingsComponents').disabled=value||actor?.role!=='school_admin';$('saveClassDraft').disabled=value||!reviewPackage||classDraftRevision===null||actor?.role!=='school_admin';$('importClassExcelFile').disabled=value||!classMarkContext;$('importClassExcel').disabled=value||!classMarkContext||!$('importClassExcelFile').files?.length;$('downloadClassTemplateExcel').disabled=value||!classMarkContext||!classMarkRoster.length;$('downloadClassReview').disabled=value||!reviewPackage;$('downloadClassReviewExcel').disabled=value||!reviewPackage;$('reviewFile').disabled=value||!classMarkContext;$('verifyClassReview').disabled=value||!classMarkContext||!$('reviewFile').files?.length;$('createExamSettings').disabled=value||!actor||actor.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value;$('readSavedSettings').disabled=$('createExamSettings').disabled;$('previewLaterTermSettings').disabled=$('createExamSettings').disabled||!/^(?:[1-9]|10)$/.test($('schoolClass').value)||!['2nd','3rd','final'].includes($('term').value);syncSettingsEditor();$('loadLegacySettings').disabled=$('createExamSettings').disabled||$('term').value!=='1st'||!/^(?:[1-9]|10)$/.test($('schoolClass').value);$('previewLegacyClass').disabled=value||actor?.role!=='school_admin'||['2nd','3rd','final'].includes($('term').value)||!/^(?:[1-9]|10)$/.test($('schoolClass').value);for(const input of $('legacyClassRows').querySelectorAll('input'))input.disabled=value;const n=selectedLegacyRows().length;$('createLegacyClass').disabled=value||actor?.role!=='school_admin'||n<1||n>5;for(const input of $('classMarkRows').querySelectorAll('input'))input.disabled=value||(input.matches('input[data-field]')&&input.closest('tr')?.querySelector('input[data-absent]')?.checked===true);$('loadClassMarks').disabled=value||!actor||actor.role!=='school_admin';$('saveClassMarks').disabled=true;$('inspectClassMarks').disabled=value||!actor||!classMarkContext;for(const id of ['login','logout','loadStudents','loadSubjects','save','schoolClass','term','subjectId','studentId','theory','practical'])$(id).disabled=value||(['loadStudents','loadSubjects','save'].includes(id)&&!actor)||(['theory','practical'].includes(id)&&actor?.role!=='school_admin');if(!value){$('login').disabled=!auth;$('logout').disabled=!actor;$('save').disabled=true;}}
+function reset(){disposeStandaloneGrid?.();disposeStandaloneGrid=null;setupSubjectMode=false;$('subjectScopeNotice').textContent='';$('prefillAdminLegacy').disabled=true;$('adminLegacyStatus').textContent='';clearSettingsAudit();clearSubjectSettingsEditor();$('loadLegacySettings').disabled=true;$('readSavedSettings').disabled=true;$('serverReviewMarks').disabled=true;$('serverPublicationStatus').textContent='';$('privateClassReview').disabled=true;$('privateClassReviewStatus').textContent='';$('saveClassDraft').disabled=true;$('classDraftStatus').textContent='';classDraftRevision=null;setMainLedgerSaveAction();$('importClassExcelFile').value='';$('importClassExcelFile').disabled=true;$('importClassExcel').disabled=true;$('downloadClassTemplateExcel').disabled=true;$('reviewFile').value='';$('reviewFile').disabled=true;$('verifyClassReview').disabled=true;$('reviewVerifyResult').textContent='';reviewPackage=null;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;$('createExamSettings').disabled=true;$('settingsCreateResult').textContent='';$('iemisSchemaRows').replaceChildren();$('iemisSchemaStatus').textContent='';optionRequest++;rosterRequest++;classMarkRoster=[];classMarkContext=null;classMarkSettings=null;$('classMarkRows').replaceChildren();$('classMarkHeader').replaceChildren();$('classMarkCount').textContent='';$('saveClassMarks').disabled=true;$('inspectClassMarks').disabled=true;$('draftCheckResult').textContent='';$('loadClassMarks').disabled=true;epoch++;studentsLoaded=false;subjectsLoaded=false;loadedStudentClass=null;loadedSubjectClass=null;actor=null;schoolId=null;$('work').hidden=true;$('logout').disabled=true;$('save').disabled=true;$('studentId').replaceChildren();$('subjectId').replaceChildren();}
+function lock(value){busy=value;$('loadSetupSubjects').hidden=actor?.role!=='school_admin';$('loadSetupSubjects').disabled=value||actor?.role!=='school_admin';$('prefillAdminLegacy').disabled=value||actor?.role!=='school_admin'||!classMarkContext||classDraftRevision!==0||classMarkContext.restoredFromMainLedger||!/^(?:[1-9]|10)$/.test(classMarkContext.classId)||!['1st','2nd','3rd','final'].includes(classMarkContext.term);const auditDisabled=value||actor?.role!=='school_admin'||!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test($('schoolClass').value)||!['1st','2nd','3rd','final'].includes($('term').value);$('auditEntrySettings').disabled=auditDisabled;$('exportEntrySettingsAudit').disabled=auditDisabled;$('exportAllTermSettingsAudit').disabled=value||actor?.role!=='school_admin'||!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test($('schoolClass').value);$('serverReviewMarks').disabled=value||actor?.role!=='school_admin'||!classMarkContext||classMarkContext.restoredFromMainLedger===true||!!classMarkContext.loadedContext?.electiveStudentIds||!Number.isSafeInteger(classDraftRevision)||classDraftRevision<1;$('privateClassReview').disabled=value||actor?.role!=='school_admin'||!classMarkContext||classMarkContext.restoredFromMainLedger===true||!Number.isSafeInteger(classDraftRevision)||classDraftRevision<1;$('newSettingsComponents').disabled=value||actor?.role!=='school_admin';$('saveClassDraft').disabled=value||classDraftRevision===null||actor?.role!=='school_admin'||!classMarkContext?.internalSaveEnabled;$('importClassExcelFile').disabled=value||!classMarkContext;$('importClassExcel').disabled=value||!classMarkContext||!$('importClassExcelFile').files?.length;$('downloadClassTemplateExcel').disabled=value||!classMarkContext||!classMarkRoster.length;$('downloadClassReview').disabled=value||!reviewPackage;$('downloadClassReviewExcel').disabled=value||!reviewPackage;$('reviewFile').disabled=value||!classMarkContext;$('verifyClassReview').disabled=value||!classMarkContext||!$('reviewFile').files?.length;$('createExamSettings').disabled=value||!actor||actor.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value;$('readSavedSettings').disabled=$('createExamSettings').disabled;$('previewLaterTermSettings').disabled=$('createExamSettings').disabled||!/^(?:[1-9]|10)$/.test($('schoolClass').value)||!['2nd','3rd','final'].includes($('term').value);syncSettingsEditor();$('loadLegacySettings').disabled=$('createExamSettings').disabled||$('term').value!=='1st'||!/^(?:[1-9]|10)$/.test($('schoolClass').value);$('previewLegacyClass').disabled=value||actor?.role!=='school_admin'||['2nd','3rd','final'].includes($('term').value)||!/^(?:[1-9]|10)$/.test($('schoolClass').value);for(const input of $('legacyClassRows').querySelectorAll('input'))input.disabled=value;const n=selectedLegacyRows().length;$('createLegacyClass').disabled=value||actor?.role!=='school_admin'||n<1||n>5;for(const input of $('classMarkRows').querySelectorAll('input'))input.disabled=value||(input.matches('input[data-field]')&&input.closest('tr')?.querySelector('input[data-absent]')?.checked===true);$('loadClassMarks').disabled=value||!actor||actor.role!=='school_admin';$('saveClassMarks').disabled=true;$('inspectClassMarks').disabled=value||!actor||!classMarkContext;for(const id of ['login','logout','loadStudents','loadSubjects','save','schoolClass','term','subjectId','studentId','theory','practical'])$(id).disabled=value||(['loadStudents','loadSubjects','save'].includes(id)&&!actor)||(['theory','practical'].includes(id)&&actor?.role!=='school_admin');if(!value){$('login').disabled=!auth;$('logout').disabled=!actor;$('save').disabled=true;}}
 $('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=true;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){reset();status('प्रयोगकर्ता सत्र परिवर्तन भयो। अंक समीक्षा फेरि सुरु गर्न लगइन गर्नुहोस्।')}});$('connect').disabled=true;$('login').disabled=false;if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}status('V47 मा जडान भयो।')}catch(e){status('जडान असफल: '+neError(e))}finally{connecting=false}};
 $('login').onclick=async()=>{if(!active()||busy||!auth)return;reset();const attempt=epoch;const loginAuth=auth;lock(true);try{const id=validateSchoolId($('schoolId').value.trim());if(connection&&id!==requestedSchool)throw Error('Dashboard school changed');const freshSignIn=!auth.currentUser;if(connection&&freshSignIn)throw Error('Dashboard login required');const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};$('password').value='';if(!freshSignIn&&!await enforceSchoolIdle(auth,authSdk))throw Error('School session expired');if(!active()||attempt!==epoch){if(!connection&&freshSignIn&&loginAuth.currentUser?.uid===credential.user.uid)await authSdk.signOut(loginAuth);return}const uid=credential.user.uid;const session=await verifySchoolSession({schoolId:id,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});if(!active()||attempt!==epoch){if(!connection&&freshSignIn&&loginAuth.currentUser?.uid===uid)await authSdk.signOut(loginAuth);return}if(loginAuth.currentUser?.uid!==uid||(expectedRole&&session.role!==expectedRole))throw new Error('School session changed');const school=await api.getDocFromServer(api.doc(db,'schools',id));if(!active()||attempt!==epoch){if(!connection&&freshSignIn&&loginAuth.currentUser?.uid===uid)await authSdk.signOut(loginAuth);return}if(loginAuth.currentUser?.uid!==uid||!school.exists()||school.data().active!==true)throw new Error('School inactive');actor={role:session.role,active:true,schoolId:id,uid};if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}schoolId=id;
  $('heading').textContent='Raw mark — '+String(school.data().name??id);$('work').hidden=false;
@@ -412,7 +411,7 @@ $('createLegacyClass').onclick=async()=>{
 };
 
 
-function invalidateClassMarks(){$('prefillAdminLegacy').disabled=true;$('adminLegacyStatus').textContent='';$('serverReviewMarks').disabled=true;$('serverPublicationStatus').textContent='';$('privateClassReview').disabled=true;$('privateClassReviewStatus').textContent='';$('saveClassDraft').disabled=true;$('classDraftStatus').textContent='';classDraftRevision=null;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');$('importClassExcelFile').value='';$('importClassExcelFile').disabled=true;$('importClassExcel').disabled=true;$('downloadClassTemplateExcel').disabled=true;$('reviewFile').value='';$('reviewFile').disabled=true;$('verifyClassReview').disabled=true;$('reviewVerifyResult').textContent='';reviewPackage=null;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;rosterRequest++;classMarkRoster=[];classMarkContext=null;classMarkSettings=null;$('classMarkRows').replaceChildren();$('classMarkHeader').replaceChildren();$('classMarkCount').textContent='';$('draftCheckResult').textContent='';$('inspectClassMarks').disabled=true;$('saveClassMarks').disabled=true}
+function invalidateClassMarks(){$('prefillAdminLegacy').disabled=true;$('adminLegacyStatus').textContent='';$('serverReviewMarks').disabled=true;$('serverPublicationStatus').textContent='';$('privateClassReview').disabled=true;$('privateClassReviewStatus').textContent='';$('saveClassDraft').disabled=true;$('classDraftStatus').textContent='';classDraftRevision=null;setRevisionAction($('saveClassDraft'),classDraftRevision,'Main Marks Ledger');$('importClassExcelFile').value='';$('importClassExcelFile').disabled=true;$('importClassExcel').disabled=true;$('downloadClassTemplateExcel').disabled=true;$('reviewFile').value='';$('reviewFile').disabled=true;$('verifyClassReview').disabled=true;$('reviewVerifyResult').textContent='';reviewPackage=null;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;rosterRequest++;classMarkRoster=[];classMarkContext=null;classMarkSettings=null;$('classMarkRows').replaceChildren();$('classMarkHeader').replaceChildren();$('classMarkCount').textContent='';$('draftCheckResult').textContent='';$('inspectClassMarks').disabled=true;$('saveClassMarks').disabled=true}
 $('term').onchange=()=>{clearSettingsAudit();invalidateClassMarks();$('primaryAchievementCount').value='';if(!setupSubjectMode){optionRequest++;subjectsLoaded=false;loadedSubjectClass=null;$('subjectId').replaceChildren();$('subjectScopeNotice').textContent='नयाँ Term का configured subjects लोड गर्नुहोस्।';}clearSubjectSettingsEditor();lock(false)};
 $('subjectId').onchange=()=>{optionRequest++;invalidateClassMarks();clearSubjectSettingsEditor();lock(false)};
 $('loadClassMarks').onclick=async()=>{
@@ -443,27 +442,14 @@ $('loadClassMarks').onclick=async()=>{
   }
   roster=selectSubjectDraftRoster(roster,elective);
   const draftDocId=completeClassDraftId({classId,subjectId,examId:term});
-  // The shared Main Mark Ledger is opt-in. Its Firestore Rules intentionally
-  // deny even a get() of a missing ledger document while the school has not
-  // enabled the reviewed-ledger feature. Read the school control first and
-  // only request that path for an enabled school; otherwise preserve the
-  // existing Admin Draft-only workflow without triggering permission-denied.
+  // Main Ledger is read only after the school has explicitly enabled its
+  // existing ledger access. Private class Drafts are never loaded into the
+  // Mark Entry workspace; the direct Save path has no Draft/Review dependency.
   const schoolSnapshot=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId));await checkSelection();
   const ledgerReadable=schoolSnapshot.exists()&&schoolSnapshot.data()?.sparkReviewedClassSavesEnabled===true;
-  const [draftSnap,ledgerSnap]=await Promise.all([
-   api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'class_mark_drafts',draftDocId)),
-   ledgerReadable?api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'spark_reviewed_class_saves',draftDocId)):Promise.resolve(null)
-  ]);
-  const priorDraft=draftSnap.exists()?draftSnap.data():null;
-  // Teacher Save is the shared Main Mark Ledger. If Admin has no newer
-  // editable draft yet, prefill the Admin grid from that exact verified
-  // ledger snapshot. Keep the Admin Draft revision independent (0 on first
-  // Admin correction) so the subsequent reviewed Save can CAS-update the
-  // same ledger instead of pretending the teacher record is an Admin Draft.
-  const restoredDraft=priorDraft?verifyStoredCompleteClassDraft({
-   schoolId:selectedSchoolId,classId,subjectId,examId:term,settings,
-   expectedStudentIds:roster.studentIds,stored:priorDraft
-  }):ledgerSnap?.exists()?verifyReviewedClassSnapshot({
+  const ledgerSnap=ledgerReadable?await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'spark_reviewed_class_saves',draftDocId)):null;
+  const directAdminLedger=!!ledgerSnap?.exists()&&ledgerSnap.data()?.draft?.format==='smss-v47-admin-main-ledger-v1';
+  const restoredDraft=ledgerSnap?.exists()?verifyReviewedClassSnapshot({
    schoolId:selectedSchoolId,classId,subjectId,examId:term,
    manifest:{schoolId:selectedSchoolId,classId,version:roster.version,ids:roster.studentIds},
    settings:{...settings,id:draftDocId},saved:ledgerSnap.data()
@@ -473,16 +459,17 @@ $('loadClassMarks').onclick=async()=>{
   if(request!==rosterRequest||attempt!==epoch||classId!==$('schoolClass').value||term!==$('term').value||subjectId!==$('subjectId').value)return;
   if(auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==selectedSchoolId||actor?.schoolId!==selectedSchoolId)throw new Error('Authentication or school changed during roster load');
   // Display alphabetically without changing the authoritative roster IDs used for completeness checks.
-  classDraftRevision=priorDraft?(restoredDraft?.revision??0):0;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');
-  $('classDraftStatus').textContent=priorDraft?'Previously saved full-class Draft Revision '+classDraftRevision+' restored. Check all marks before updating.':restoredDraft?'Teacher Main Mark Ledger values loaded for Admin correction. Inspect before saving.':'No prior Draft or Main Ledger record. Inspect all marks before saving.';
+  classDraftRevision=ledgerSnap?.exists()?(restoredDraft?.revision??0):0;setRevisionAction($('saveClassDraft'),classDraftRevision,'Main Marks Ledger');
+  $('classDraftStatus').textContent=directAdminLedger?'Previously saved Main Marks Ledger Revision '+classDraftRevision+' restored. Check all marks before updating.':restoredDraft?'Existing Main Marks Ledger values loaded. Check marks before Save.':'No prior Main Ledger record. Check marks, then Save.';
   classMarkSettings=settings;
   const header=$('classMarkHeader');header.replaceChildren();for(const label of ['Student','Absent',...settings.components.map(entryComponentLabel)]){const th=document.createElement('th');th.textContent=label;header.append(th)}
   classMarkRoster=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id));
   const restoredById=new Map(restoredDraft?.entries.map(entry=>[entry.studentId,entry])??[]);
   const loadedContext=subjectDraftLoadedContext(roster,settings);
-  const internalSaveEnabled=schoolSnapshot.exists()&&canFinalizeAdminSubject({school:schoolSnapshot.data(),actor,classId,examId:term,loadedContext});
-  classMarkContext={classId,term,subjectId,loadedContext,internalSaveEnabled,restoredFromMainLedger:!priorDraft&&!!restoredDraft&&!!ledgerSnap?.exists()};
-  if(internalSaveEnabled)setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject (school internal)');
+  const internalSaveReason=schoolSnapshot.exists()?adminMainLedgerSaveUnavailableReason({school:schoolSnapshot.data(),actor,classId,examId:term,loadedContext,rosterCount:roster.count}):'Main Ledger Save: school record unavailable.';
+  const internalSaveEnabled=schoolSnapshot.exists()&&canFinalizeAdminSubject({school:schoolSnapshot.data(),actor,classId,examId:term,loadedContext,rosterCount:roster.count});
+  classMarkContext={classId,term,subjectId,loadedContext,internalSaveEnabled,internalSaveReason,restoredFromMainLedger:!!restoredDraft&&!!ledgerSnap?.exists()};
+  if(internalSaveEnabled)setRevisionAction($('saveClassDraft'),classDraftRevision,'Main Marks Ledger');
   const body=$('classMarkRows'),fragment=document.createDocumentFragment();
   for(const student of classMarkRoster){
    const row=document.createElement('tr');row.dataset.studentId=student.id;
@@ -499,8 +486,8 @@ $('loadClassMarks').onclick=async()=>{
   body.append(fragment);
   savedFormSnapshot=marksInputSnapshot(body);
   $('downloadClassTemplateExcel').disabled=false;$('importClassExcelFile').disabled=false;
-  $('classMarkCount').textContent=roster.count+(roster.elective?' enrolled elective students. ':' students in full roster. ')+(restoredDraft?'Saved marks loaded. ':'')+(internalSaveEnabled?'Save available after inspection.':'Marks can be saved for review; Ledger Save unavailable.');
-  status(internalSaveEnabled?'कक्षाका विद्यार्थी लोड भए। पूरा विषयको अङ्क जाँच गरी Save गर्नुहोस्।':'कक्षाका विद्यार्थी लोड भए। निजी Draft मात्र सुरक्षित गर्न मिल्छ।');
+  $('classMarkCount').textContent=roster.count+(roster.elective?' enrolled elective students. ':' students in full roster. ')+(restoredDraft?'Saved marks loaded. ':'')+(internalSaveEnabled?'Direct Main Ledger Save available.':internalSaveReason);
+  status(internalSaveEnabled?'कक्षाका विद्यार्थी लोड भए। पूरा विषयका अङ्क जाँच गरी Main Ledger मा Save गर्नुहोस्।':internalSaveReason);
  }catch(e){if(request===rosterRequest&&attempt===epoch){invalidateClassMarks();lock(false);$('message').dataset.rosterErrorCode=e?.code??'';$('message').dataset.rosterActorRole=actor?.role??'';$('message').dataset.rosterActorActive=String(actor?.active??'');$('message').dataset.rosterActorSchoolMatches=String(actor?.schoolId===selectedSchoolId);$('message').dataset.rosterUidMatches=String(auth?.currentUser?.uid===actor?.uid);status('सम्पूर्ण कक्षाको विद्यार्थी सूची लोड भएन: '+neError(e))}}
  finally{if(request===rosterRequest&&attempt===epoch)lock(false)}
 };
@@ -544,9 +531,9 @@ $('prefillAdminLegacy').onclick=async()=>{
 $('classMarkRows').addEventListener('input',event=>{
  if(!event.target?.matches?.('input[data-field],input[data-absent]'))return;
  if(event.target.matches('input[data-absent]')){const row=event.target.closest('tr');for(const input of row.querySelectorAll('input[data-field]')){input.value='';input.disabled=event.target.checked}}
- reviewPackage=null;$('saveClassDraft').disabled=true;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;$('reviewFile').value='';$('reviewFile').disabled=true;$('verifyClassReview').disabled=true;
+ reviewPackage=null;$('saveClassDraft').disabled=!classMarkContext?.internalSaveEnabled||classDraftRevision===null||actor?.role!=='school_admin';$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;$('reviewFile').value='';$('reviewFile').disabled=true;$('verifyClassReview').disabled=true;
  $('reviewVerifyResult').textContent='';
- $('draftCheckResult').textContent='Marks changed. Inspect again before saving.';
+ $('draftCheckResult').textContent='Marks changed. Save will validate the complete class again.';
 });
 // Spreadsheet-style Ctrl+V: one or more rows and columns of numeric cells.
 // Never trusts imported student IDs or clipboard headers. Read-only roles
@@ -639,15 +626,14 @@ $('inspectClassMarks').onclick=async()=>{
   const result=inspectConfiguredClassMarks({schoolId,classId,examId:term,subjectId,settings:classMarkSettings,expectedStudentIds,drafts});
   $('draftCheckResult').textContent=(result.complete?'All student marks valid.':'Class marks incomplete.')+(result.missing.length?' Missing: '+result.missing.slice(0,8).join(', '):'')+(result.invalid.length?' Invalid: '+result.invalid.slice(0,4).map(x=>x.studentId+': '+x.message).join('; '):'');
   if(result.complete){
-   const proposal=prepareConfiguredClassPublication({actor,schoolId,classId,subjectId,examId:term,settings:classMarkSettings,expectedStudentIds,drafts});
-   $('draftCheckResult').textContent+=' Read-only publication review: '+proposal.rosterCount+' students; '+proposal.reviewBatches.length+' review groups. No data saved.';
+   $('draftCheckResult').textContent='All '+result.rosterCount+' student marks are valid. Ready to Save directly to Main Marks Ledger.';
    reviewPackage=buildClassMarksReviewPackage({actor,schoolId,classId,subjectId,examId:term,settings:classMarkSettings,expectedStudentIds,drafts});
    $('downloadClassReview').disabled=false;$('downloadClassReviewExcel').disabled=false;
    $('reviewFile').disabled=false;$('verifyClassReview').disabled=false;
-   $('saveClassDraft').disabled=classDraftRevision===null;
+   $('saveClassDraft').disabled=classDraftRevision===null||!classMarkContext?.internalSaveEnabled;
    $('classDraftStatus').textContent='Complete roster validated. Save the marks. Official publication is unavailable.';
   }
-  status(result.complete?'Draft checked. This does not save or publish marks.':'Draft incomplete. No marks saved.');
+  status(result.complete?'सबै विद्यार्थीका अंक जाँचिए। मुख्य Marks Ledger मा Save गर्न तयार।':'अंक अपूर्ण वा अमान्य छन्। Save गरिएको छैन।');
  }catch(e){$('draftCheckResult').textContent=neError(e);status('अंक जाँच असफल भयो। कुनै अंक Save गरिएको छैन।')}
 };
 $('downloadClassReview').onclick=()=>{
@@ -687,8 +673,8 @@ $('importClassExcel').onclick=async()=>{
   }
   reviewPackage=null;$('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;
   $('reviewFile').value='';$('reviewVerifyResult').textContent='';
-  $('draftCheckResult').textContent='Excel imported into local draft for '+drafts.length+' students. Inspect again. Nothing saved.';
-  status('Excel बाट '+drafts.length+' विद्यार्थीको अंक Draft मा भरियो। Save गरिएको छैन।');
+  $('draftCheckResult').textContent='Excel filled in the marks table for '+drafts.length+' students. Save will validate again. Nothing saved.';
+  status('Excel बाट '+drafts.length+' विद्यार्थीको अंक तालिकामा भरियो। पुनः जाँच गरी Save गर्नुहोस्।');
  }catch(e){if(attempt===epoch&&request===rosterRequest)status('Excel Import असफल: '+neError(e))}
  finally{if(attempt===epoch){lock(false)}}
 };
@@ -743,50 +729,47 @@ $('verifyClassReview').onclick=async()=>{
  finally{if(attempt===epoch){lock(false);$('verifyClassReview').disabled=!classMarkContext||!$('reviewFile').files?.length}}
 };
 $('saveClassDraft').onclick=async()=>{
- if(busy||!reviewPackage||classDraftRevision===null||actor?.role!=='school_admin'||
-    actor.active!==true||auth?.currentUser?.uid!==actor.uid||!classMarkContext)return;
+ if(busy||!classMarkContext||classDraftRevision===null||actor?.role!=='school_admin'||
+    actor.active!==true||auth?.currentUser?.uid!==actor.uid||!classMarkContext?.internalSaveEnabled)return;
  const attempt=epoch,request=rosterRequest,selectedActor=actor,selectedSchoolId=schoolId,
        selectedClass=classMarkContext.classId,selectedSubject=classMarkContext.subjectId,
-       selectedTerm=classMarkContext.term,expectedRevision=classDraftRevision;
- if($('schoolClass').value!==selectedClass||$('subjectId').value!==selectedSubject||
-    $('term').value!==selectedTerm)return;
- 
+       selectedTerm=classMarkContext.term,loadedContext=classMarkContext.loadedContext;
+ if($('schoolClass').value!==selectedClass||$('subjectId').value!==selectedSubject||$('term').value!==selectedTerm)return;
  let entries;
- try{entries=collectClassMarkEntries()}catch(e){$('classDraftStatus').textContent='Save रोकियो: '+neError(e);return}
- const finalize=classMarkContext.internalSaveEnabled===true,loadedContext=classMarkContext.loadedContext,settings=classMarkSettings,studentIds=classMarkRoster.map(student=>student.id);
- const scope={schoolId:selectedSchoolId,classId:selectedClass,subjectId:selectedSubject,examId:selectedTerm};
- const check=()=>{if(!active()||attempt!==epoch||request!==rosterRequest||actor!==selectedActor||schoolId!==selectedSchoolId||auth?.currentUser?.uid!==selectedActor.uid||$('schoolClass').value!==selectedClass||$('subjectId').value!==selectedSubject||$('term').value!==selectedTerm)throw Error('School session or selection changed')};
- if(!confirmSaveReview('Class: '+selectedClass+' | Term: '+selectedTerm+' | Subject: '+($('subjectId').selectedOptions[0]?.textContent??selectedSubject)+'\nStudents: '+entries.length+'\n'+(finalize?'Save verified marks for school-internal ledgers. No public result publication.':'Marks will be saved for review. Ledger Save is unavailable for this subject.'),expectedRevision>0?'Update':'Save'))return;
- lock(true);$('classDraftStatus').textContent='अङ्क सुरक्षित गर्न पुनः जाँच भइरहेको छ…';
+ try{
+  entries=collectClassMarkEntries();
+  const validation=inspectConfiguredClassMarks({schoolId:selectedSchoolId,classId:selectedClass,subjectId:selectedSubject,examId:selectedTerm,
+   settings:classMarkSettings,expectedStudentIds:classMarkRoster.map(student=>student.id),drafts:entries});
+  if(!validation.complete)throw Error('अङ्क अपूर्ण वा अमान्य छन्। '+validation.invalid.slice(0,4).map(x=>x.studentId+': '+x.message).join('; '));
+ }catch(e){$('classDraftStatus').textContent='Save रोकियो: '+neError(e);status('सबै विद्यार्थीका अङ्क र Examination Settings जाँच गरी फेरि Save गर्नुहोस्।');return}
+ const settings=classMarkSettings,scope={schoolId:selectedSchoolId,classId:selectedClass,subjectId:selectedSubject,examId:selectedTerm};
+ const check=()=>{if(!active()||attempt!==epoch||request!==rosterRequest||actor!==selectedActor||schoolId!==selectedSchoolId||
+  auth?.currentUser?.uid!==selectedActor.uid||$('schoolClass').value!==selectedClass||
+  $('subjectId').value!==selectedSubject||$('term').value!==selectedTerm)throw Error('School session or selection changed')};
+ if(!confirmSaveReview('कक्षा: '+selectedClass+' | Term: '+selectedTerm+' | विषय: '+($('subjectId').selectedOptions[0]?.textContent??selectedSubject)+
+  '\\nविद्यार्थी: '+entries.length+'\\nसबै जाँचिएका अङ्क मुख्य Marks Ledger मा सिधै Save/Update हुनेछन्। Draft वा छुट्टै Review चरण हुँदैन। सार्वजनिक नतिजा प्रकाशन हुँदैन।',
+  classDraftRevision>0?'Update':'Save'))return;
+ lock(true);$('classDraftStatus').textContent='मुख्य Marks Ledger मा सिधै Save भइरहेको छ…';
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login निष्क्रियताका कारण समाप्त भयो');
-  if(attempt!==epoch||request!==rosterRequest||actor!==selectedActor||schoolId!==selectedSchoolId||
-     auth?.currentUser?.uid!==selectedActor.uid)throw Error('School session or selection changed');
   check();
-  if(finalize)await verifyAdminInternalSaveEnabled({db,api,actor:selectedActor,context:scope,loadedContext,check});
-  const saved=await saveVerifiedCompleteClassDraft({
-   db,api,auth,actor:selectedActor,schoolId:selectedSchoolId,classId:selectedClass,
-   subjectId:selectedSubject,examId:selectedTerm,drafts:entries,expectedRevision,loadedContext,assertCurrent:check
-  });
-  if(attempt!==epoch||request!==rosterRequest||actor!==selectedActor||schoolId!==selectedSchoolId||
-     auth?.currentUser?.uid!==selectedActor.uid)return;
-  if(saved.rosterReverified!==true)throw Error('Saved Draft requires final verification');
-  if(finalize)await finalizeVerifiedAdminSubject({db,api,auth,actor:selectedActor,context:scope,settings,studentIds,drafts:entries,revision:saved.revision,check});
+  const saved=await saveAdminMarksToMainLedger({db,api,auth,actor:selectedActor,...scope,
+   drafts:entries,loadedContext,check});
   check();
-  classDraftRevision=saved.revision;setRevisionAction($('saveClassDraft'),classDraftRevision,finalize?'complete subject (school internal)':'complete subject for review');savedFormSnapshot=marksInputSnapshot($('classMarkRows'));reviewPackage=null;$('privateClassReviewStatus').textContent='नयाँ Revision सुरक्षित भएको छ। आवश्यक भए नयाँ समीक्षा गर्नुहोस्।';
+  if(saved.mainLedgerSaved!==true||saved.publicationAllowed!==false)throw Error('Main Ledger Save verification incomplete');
+  classDraftRevision=saved.revision;setRevisionAction($('saveClassDraft'),classDraftRevision,'Main Marks Ledger');
+  savedFormSnapshot=marksInputSnapshot($('classMarkRows'));reviewPackage=null;
   $('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;
   $('saveClassDraft').disabled=true;
-  $('classDraftStatus').textContent=saved.rosterCount+' विद्यार्थी · Save सफल। '+(finalize?'Ledger मा हेर्न मिल्छ।':'समीक्षाका लागि सुरक्षित; Ledger मा राखिएको छैन।');window.alert(finalize?(saved.revision>1?'Updated successfully.':'Saved successfully.'):'Saved for review. Ledger Save is unavailable for this subject.');
-  if(classMarkContext?.loadedContext?.electiveStudentIds)$('privateClassReviewStatus').textContent='ऐच्छिक विषयका अङ्क समीक्षाका लागि सुरक्षित छन्। आधिकारिक प्रकाशन बन्द छ।';
-  status('');
+  $('classDraftStatus').textContent=saved.rosterCount+' विद्यार्थी · मुख्य Marks Ledger मा Save/Update सफल। Revision '+saved.revision+'।';
+  window.alert(saved.revision>1?'Marks Ledger updated successfully.':'Marks Ledger saved successfully.');
+  status('अङ्क मुख्य Marks Ledger मा सुरक्षित भए। सार्वजनिक नतिजा प्रकाशन गरिएको छैन।');
  }catch(error){
   if(attempt===epoch&&request===rosterRequest&&actor===selectedActor){
    reviewPackage=null;$('saveClassDraft').disabled=true;
-   classDraftRevision=null;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');
-   $('classDraftStatus').textContent=error.name==='ClassDraftPostSaveReviewError'
-     ? 'Saved Revision '+error.revision+' को Commit पुष्टि भएको छ, तर अन्तिम विद्यार्थी सूची/Revision जाँच असफल भयो। फेरि Save नगरी पहिले कक्षा Reload गरेर सुरक्षित अङ्क र Revision जाँच्नुहोस्। कारण: '+(error.cause?.message??error.message)
-     : 'Save को स्थिति पुष्टि भएन: '+neError(error)+'। Network समस्या भए Save भइसकेको हुन सक्छ। फेरि Save गर्नु अघि कक्षा Reload गरी Revision जाँच्नुहोस्।';
-   status(finalize?'Ledger Save पुष्टि भएको छैन। अङ्क सुरक्षित भएको हुन सक्छ। Reload गरेर जाँच्नुहोस्; तुरुन्त पुनः Save नगर्नुहोस्।':'आधिकारिक Marks/Grade मा परिवर्तन भएको छैन। Save को अवस्था जाँच्नुपर्छ; तुरुन्त दोहोर्‍याएर Save नगर्नुहोस्।');
+   $('classDraftStatus').textContent='मुख्य Ledger Save पुष्टि भएन: '+neError(error)+
+    '। Network समस्या भए Save भइसकेको हुन सक्छ। फेरि Save गर्नु अघि कक्षा Reload गरी Ledger Revision जाँच्नुहोस्।';
+   status('Save स्थिति पुष्टि नभएसम्म तुरुन्त दोहोर्‍याएर Save नगर्नुहोस्; Reload गरी Ledger जाँच्नुहोस्।');
   }
  }finally{if(attempt===epoch)lock(false)}
 };

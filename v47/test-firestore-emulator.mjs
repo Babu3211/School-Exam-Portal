@@ -44,7 +44,8 @@ try{
    await setDoc(doc(admin,'schools',sid,'marks','final:student_1:math'),{schoolId:sid,studentId:'student_1',subjectId:'math',class:'10',term:'final',theory:10,practical:0});
    await setDoc(doc(admin,'schools',sid,'attendance','2026-11-18_student_1'),{schoolId:sid,studentId:'student_1',class:'10',date:'2026-11-18',present:true});
    // CDC per-student evidence is read-only until its full V46 schema is reviewed.
-   await setDoc(doc(admin,'schools',sid,'cdc_observations','obs_1'),{schoolId:sid,studentId:'student_1',subject:'math',period:'final',level:'Achieved'});
+   await setDoc(doc(admin,'schools',sid,'cdc_observations','obs_1'),{schoolId:sid,studentId:'student_1',className:'10',subjectId:'math',subject:'math',period:'final',level:'Achieved'});
+   await setDoc(doc(admin,'schools',sid,'teacher_assignments',sid+':teacher_'+sid+':10:math'),{schoolId:sid,uid:'teacher_'+sid,classId:'10',subjectId:'math',active:false});
   }
   await setDoc(doc(admin,'schools','11223344'),{id:'11223344',name:'Inactive School',iemisCode:'11223344',active:false});
   await setDoc(doc(admin,'schools','11223344','members','viewer_12345678'),{uid:'viewer_12345678',schoolId:'11223344',role:'viewer',active:true});
@@ -197,7 +198,8 @@ try{
  // even to School Admin until the assessment-write contract is reviewed.
  const ownCdc=doc(viewer,'schools','12345678','cdc_observations','obs_1');
  await assertSucceeds(getDoc(ownCdc));
- await assertSucceeds(getDocs(collection(teacher,'schools','12345678','cdc_observations')));
+ await env.withSecurityRulesDisabled(async ctx=>{await setDoc(doc(ctx.firestore(),'schools','12345678','teacher_assignments','12345678:teacher_12345678:10:math'),{schoolId:'12345678',uid:'teacher_12345678',classId:'10',subjectId:'math',active:true});});
+ await assertSucceeds(getDocs(query(collection(teacher,'schools','12345678','cdc_observations'),where('schoolId','==','12345678'),where('className','==','10'),where('subjectId','==','math'))));
  await assertFails(getDoc(doc(viewer,'schools','87654321','cdc_observations','obs_1')));
  await assertFails(getDoc(doc(anon,'schools','12345678','cdc_observations','obs_1')));
  await assertFails(setDoc(doc(admin,'schools','12345678','cdc_observations','new_observation'),{schoolId:'12345678',studentId:'student_1'}));
@@ -853,7 +855,7 @@ try{
    record('marks/1st:sita:math',{studentId:'sita',class:classId,subjectId:'math',term:'1st',theory:20,practical:0}),
    record('attendance/2026-12-10_ram',{studentId,class:classId,date:'2026-12-10',present:true}),
    record('attendance/2026-12-10_sita',{studentId:'sita',class:classId,date:'2026-12-10',present:true}),
-   record('cdc_observations/ram_fixture',{studentId,level:'Achieved'}),
+   record('cdc_observations/ram_fixture',{studentId,className:classId,subjectId:'math',level:'Achieved'}),
    record('teacher_assessment_drafts/teacher_fixture/classes/5/subjects/oldmath/students/ram/themes/'+'a'.repeat(64),{studentId,teacherUid:'teacher_fixture',classId:'5',subjectId:'oldmath',themeId:'a'.repeat(64),format:'smss-v47-primary-math-draft-v1'}),
    record('teacher_assessment_drafts/teacher_fixture/classes/5/subjects/oldmath/students/sita/themes/'+'a'.repeat(64),{studentId:'sita',teacherUid:'teacher_fixture',classId:'5',subjectId:'oldmath',themeId:'a'.repeat(64),format:'smss-v47-primary-math-draft-v1'}),
    record('admin_assessment_drafts/'+uid+'/classes/5/subjects/oldmath/students/ram/themes/'+'b'.repeat(64),{studentId,teacherUid:uid,classId:'5',subjectId:'oldmath',themeId:'b'.repeat(64),format:'smss-v47-primary-math-draft-v1'}),

@@ -3,7 +3,7 @@ import {planConfiguredPublicationStaging} from './configured-publication-staging
 import {fingerprintConfiguredClassReview} from './server-class-review-fingerprint.mjs';
 import {verifyPublicationTransition} from './server-publication-transition-preflight.mjs';
 const scope={schoolId:'12345',classId:'9',subjectId:'computer',examId:'final'};
-const expectedStudentIds=Array.from({length:1500},(_,i)=>'student'+String(i).padStart(4,'0'));
+const expectedStudentIds=Array.from({length:70},(_,i)=>'student'+String(i).padStart(4,'0'));
 const input={...scope,actor:{uid:'admin123',role:'school_admin',active:true,schoolId:scope.schoolId},
  settings:{...scope,active:true,components:[{key:'written',name:'Written',fullMarks:80},{key:'practical',name:'Practical',fullMarks:20}]},
  expectedStudentIds,drafts:expectedStudentIds.map(studentId=>({studentId,values:{written:70,practical:18}})),
@@ -13,8 +13,8 @@ const confirmation=Object.fromEntries(['format','schoolId','classId','subjectId'
 const stagedBatches=JSON.parse(JSON.stringify(planConfiguredPublicationStaging(input).batches));
 const base={authoritativeInput:input,stagedBatches,confirmation,currentPointer:null,publicationId:'pub_00000001',actorUid:'admin123'};
 const result=verifyPublicationTransition(base);
-assert.equal(result.rosterCount,1500);
-assert.equal(result.batchCount,15);
+assert.equal(result.rosterCount,70);
+assert.equal(result.batchCount,1);
 assert.equal(result.requiresAtomicCompareAndSwap,true);
 assert.equal(result.writeAuthorized,false);
 assert.equal(result.publicationAllowed,false);
@@ -26,17 +26,17 @@ const tampered=JSON.parse(JSON.stringify(stagedBatches));
 tampered[0].entries[0].values.written=71;
 assert.throws(()=>verifyPublicationTransition({...base,stagedBatches:tampered}),/altered/);
 const duplicate=JSON.parse(JSON.stringify(stagedBatches));
-duplicate[1].entries[0].studentId=duplicate[0].entries[0].studentId;
+duplicate[0].entries[1].studentId=duplicate[0].entries[0].studentId;
 assert.throws(()=>verifyPublicationTransition({...base,stagedBatches:duplicate}),/duplicated or altered/);
 assert.throws(()=>verifyPublicationTransition({...base,authoritativeInput:{...input,schoolId:'67890'}}),/Verified school admin/);
 assert.throws(()=>verifyPublicationTransition({...base,authoritativeInput:{...input,rosterRevision:'r2'}}),/stale or altered/);
-const old={...scope,publicationId:'pub_00000000',digest:'a'.repeat(64),rosterCount:1500};
+const old={...scope,publicationId:'pub_00000000',digest:'a'.repeat(64),rosterCount:70};
 assert.throws(()=>verifyPublicationTransition({...base,currentPointer:old}),/Concurrent publication/);
 assert.equal(verifyPublicationTransition({...base,currentPointer:old,expectedPreviousId:old.publicationId}).previousPublicationId,old.publicationId);
 
-// Boundary coverage: one-student and 500-student classes use the same
+// Boundary coverage: one-student and 70-student classes use the same
 // complete review, staged verification and compare-and-swap preflight.
-for(const size of [1,500]){
+for(const size of [1,70]){
  const ids=expectedStudentIds.slice(0,size);
  const smaller={...input,expectedStudentIds:ids,drafts:input.drafts.slice(0,size)};
  const smallerReview=fingerprintConfiguredClassReview(smaller);
@@ -66,4 +66,4 @@ for(const components of [
  assert.throws(()=>verifyPublicationTransition({...base,authoritativeInput:excessive,confirmation:approved,stagedBatches:pages}),/Complete verified class review/);
 }
 
-console.log('V47 publication preflight: 1/500/1500 rows, bounded batches, actor binding, stale review, incomplete stage and CAS conflict checks; no writes');
+console.log('V47 publication preflight: 1/70/70 rows, bounded batches, actor binding, stale review, incomplete stage and CAS conflict checks; no writes');
