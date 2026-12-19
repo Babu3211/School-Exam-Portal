@@ -4198,6 +4198,9 @@ try{
     assert.deepEqual(Object.entries(ledger.draft.entries).map(([studentId,entry])=>({studentId,...entry})),originalTeacher.entries);
     assert.equal(stored.format,'smss-v47-complete-class-draft-v1');assert.equal(stored.state,'draft');assert.equal(stored.updatedBy,uid);assert.equal(stored.revision,originalTeacher.revision);assert.equal(stored.rosterCount,originalTeacher.rosterCount);assert.deepEqual(stored.entries,originalTeacher.entries);
     assert.deepEqual((await teacherReview.get()).data().draft,stored);
+    // A successful approval retires the one-shot confirmation state. Reload the
+    // exact current Admin review before exercising the idempotent retry path.
+    await ad.page.locator('#review').click();await wait(ad.page,()=>!document.getElementById('approveMatchingDraft').disabled);
     const repeated=new Promise(resolve=>approveSaveReview(ad.page,undefined,true,resolve));
     await ad.page.locator('#approveMatchingDraft').click();assert.equal(await repeated,'Already saved.');
     assert.deepEqual((await teacherLedger.get()).data(),ledger);assert.deepEqual((await teacherDraft.get()).data(),originalTeacher);
