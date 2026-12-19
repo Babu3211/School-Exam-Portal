@@ -304,7 +304,15 @@ $('approveMatchingDraft').onclick=async()=>{
    console.info('[V47 Admin approval stage] existing Main Ledger read complete',priorSnap.exists());
    const prior=priorSnap.exists()?priorSnap.data():null;
    // A prior exact ledger revision is a read-only retry, not another write.
-   const alreadySaved=prior?.draft?.revision===expectedRevision&&sameFirestoreRecord(prior.draft,expectedDraftSnapshot);
+   const expectedEntries=Object.fromEntries((expectedDraftSnapshot?.entries??[]).map(({studentId,...entry})=>[studentId,entry]));
+   const priorDraft=prior?.draft;
+   const alreadySaved=Number.isSafeInteger(prior?.saveRevision)&&prior.saveRevision>0
+    &&prior.schoolId===id&&prior.classId===scope.classId&&prior.subjectId===scope.subjectId&&prior.examId===scope.examId
+    &&prior.savedBy===selected.uid&&priorDraft?.format==='smss-v47-admin-main-ledger-v1'&&priorDraft.state==='saved'
+    &&priorDraft.schoolId===id&&priorDraft.classId===scope.classId&&priorDraft.subjectId===scope.subjectId&&priorDraft.examId===scope.examId
+    &&priorDraft.settingsId===completeClassDraftId(scope)&&priorDraft.revision===expectedRevision
+    &&priorDraft.rosterCount===expectedDraftSnapshot?.rosterCount&&priorDraft.updatedBy===selected.uid
+    &&sameFirestoreRecord(priorDraft.entries,expectedEntries)&&sameFirestoreRecord(prior.components,verified.components);
    console.info('[V47 Admin approval stage] before Main Ledger transaction',alreadySaved);
    const saveRevision=alreadySaved?prior.saveRevision:(await saveReviewedClass({...args,expectedDraftRevision:expectedRevision,expectedSaveRevision:prior?.saveRevision??0,expectedDraftSnapshot})).saveRevision;
    console.info('[V47 Admin approval stage] Main Ledger transaction returned',saveRevision);
