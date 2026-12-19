@@ -4189,28 +4189,31 @@ try{
     approveSaveReview(ad.page,undefined,false);await ad.page.locator('#approveMatchingDraft').click();
     await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('समीक्षा रद्द'));
     assert.equal((await teacherReview.get()).exists,false);assert.equal((await teacherLedger.get()).exists,false);
-    // NEB Classes 11–12 remain in the private Teacher Draft/Review path.
-    // They must never be copied into the shared IEMIS Main Marks Ledger.
-    console.log('INFO Teacher acceptance: before explicit NEB private Admin review');
-    const approved=approveSaveReview(ad.page,d=>assert.match(d.message(),/Save verified teacher marks to the school-internal ledger/));
+    // NEB Classes 11–12 retain the private Teacher Draft/Review audit record;
+    // explicit Admin confirmation also commits the verified revision to Main Ledger.
+    console.log('INFO Teacher acceptance: before explicit NEB Admin Main Ledger approval');
+    const approved=approveSaveReview(ad.page,d=>assert.match(d.message(),/Save verified teacher marks to the school-internal ledger/),true,undefined,false);
     await ad.page.locator('#approveMatchingDraft').click();await approved;
-    await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
+    await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('Save सफल। Ledger मा हेर्न मिल्छ।'));
     const stored=(await teacherAdmin.get()).data(),review=(await teacherReview.get()).data();
-    assert.equal((await teacherLedger.get()).exists,false,'NEB Class 12 private review must not create shared Main Ledger data');
+    const committedLedger=(await teacherLedger.get()).data();
+    assert.equal(committedLedger.saveRevision,1,'Admin approval must commit the reviewed NEB marks to Main Ledger');
+    assert.equal(committedLedger.draft.state,'saved');
+    assert.equal(committedLedger.draft.entries[a].values.got,16);
     assert.equal(stored.format,'smss-v47-complete-class-draft-v1');assert.equal(stored.state,'draft');assert.equal(stored.updatedBy,uid);assert.equal(stored.revision,originalTeacher.revision);assert.equal(stored.rosterCount,originalTeacher.rosterCount);assert.deepEqual(stored.entries,originalTeacher.entries);
     assert.deepEqual(review.draft,stored);
-    // Repeating the exact same explicit Admin review is idempotent: immutable
-    // private review remains identical and no shared ledger/publication appears.
+    // Repeating the exact same explicit Admin review is idempotent: the private
+    // review and shared Main Ledger revision remain unchanged; nothing is published.
     await ad.page.locator('#review').click();await wait(ad.page,()=>!document.getElementById('approveMatchingDraft').disabled);
-    const repeated=approveSaveReview(ad.page);
+    const repeated=approveSaveReview(ad.page,undefined,true,undefined,false);
     await ad.page.locator('#approveMatchingDraft').click();await repeated;
-    await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
+    await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('Save सफल। Ledger मा हेर्न मिल्छ।'));
     assert.deepEqual((await teacherReview.get()).data(),review);
-    assert.equal((await teacherLedger.get()).exists,false);
+    assert.equal((await teacherLedger.get()).data().saveRevision,1,'Idempotent approval must not create another ledger revision');
     assert.deepEqual((await teacherDraft.get()).data(),originalTeacher);
     assert.equal((await teacherOfficial.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
     assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
-    console.log('PASS NEB Class 12 Teacher private Draft, explicit Admin private review and idempotent review retry; no shared Main Ledger or publication');
+    console.log('PASS NEB Class 12 Teacher private Draft, explicit Admin Main Ledger approval and idempotent retry; no official publication');
    }finally{await t.context.close();await ad.context.close();}
   }finally{
    await context.close();
