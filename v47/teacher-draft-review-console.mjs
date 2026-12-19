@@ -328,7 +328,7 @@ $('approveMatchingDraft').onclick=async()=>{
   }else{
    show('Revision '+verified.revision+' — '+verified.rosterCount+' विद्यार्थीको निजी समीक्षा पुष्टि भयो। आधिकारिक प्रकाशन बन्द छ।');
   }
- }catch(e){if(current===epoch&&request===requestId){matchingAdminRevision=null;show('निजी समीक्षा पुष्टि भएन वा Ledger Save पुष्टि भएन। सुरक्षित Revision पुनः जाँच्नुहोस्; तुरुन्त पुनः Save नगर्नुहोस्। '+neError(e));}}
+ }catch(e){console.error('[V47 Admin approval error]',e);if(current===epoch&&request===requestId){matchingAdminRevision=null;show('निजी समीक्षा पुष्टि भएन वा Ledger Save पुष्टि भएन। सुरक्षित Revision पुनः जाँच्नुहोस्; तुरुन्त पुनः Save नगर्नुहोस्। '+neError(e));}}
  finally{busy=false;$('review').disabled=!actor;$('exportDraft').disabled=!verifiedReview;$('approveMatchingDraft').disabled=!actor||matchingAdminRevision===null;}
 };
 if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
