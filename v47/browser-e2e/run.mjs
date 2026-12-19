@@ -1895,6 +1895,10 @@ try{
      assert.deepEqual((await foreignRef.get()).data(),foreignBefore);
      console.log('PASS Admin Grid blocks uncommissioned Main Ledger Save with reason; no Draft, Review, publication or foreign-school write');
     }finally{if(loadedPhonePrior)await page.setViewportSize(loadedPhonePrior)}
+    // The disabled Main Ledger Save intentionally leaves local edits unsaved; discard them before testing route navigation.
+    page.once('dialog',d=>d.accept());
+    await marks.locator('#term').selectOption('1st');
+    assert.equal(await marks.locator('#term').inputValue(),'1st');
     const tabsBefore=page.context().pages().length;
     const nestedExam=marks.locator('main > p > a[href="./exams.html"]');
     await nestedExam.evaluate(a=>a.target='_blank');
