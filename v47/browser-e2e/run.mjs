@@ -4102,11 +4102,19 @@ try{
    assert.equal((await draft.get()).exists,false);assert.equal((await saved.get()).exists,false);
    const first=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
    await page.locator('#v46GridSave').click();
-   assert.equal(await first,'Saved successfully.');
-   const stored1=(await draft.get()).data(),ledger1=(await saved.get()).data();
-   assert.equal(stored1.revision,1);assert.equal(ledger1.saveRevision,1);assert.deepEqual(ledger1.draft,stored1);
-   assert.equal(ledger1.draft.entries[0].values.got,12);assert.deepEqual((await reviews[0].get()).data().draft,stored1);
+   assert.equal(await first,'Marks Ledger saved successfully.');
+   assert.equal((await draft.get()).exists,false,'Grid direct Save must not create a private Draft');
+   const ledger1=(await saved.get()).data();
+   assert.equal(ledger1.saveRevision,1);assert.equal(ledger1.draft.format,'smss-v47-admin-main-ledger-v1');
+   assert.equal(ledger1.draft.entries.s1.values.got,12);assert.equal((await reviews[0].get()).exists,false,'Grid direct Save must not create a private Review');
+   await page.locator('#v46GridLoad').click();
+   assert.equal(await grid.locator('input[data-grid-key="obtained"]').first().inputValue(),'12','Reload must read Main Ledger values');
    assert.equal((await official.get()).exists,false);
+   await grid.locator('input[data-grid-key="obtained"]').first().fill('13');
+   const secondGridSave=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
+   await page.locator('#v46GridSave').click();assert.equal(await secondGridSave,'Marks Ledger updated successfully.');
+   const ledger2=(await saved.get()).data();assert.equal(ledger2.saveRevision,2);assert.equal(ledger2.draft.entries.s1.values.got,13);
+   assert.equal((await draft.get()).exists,false);assert.equal((await reviews[1].get()).exists,false);
    // The saved grid may still hold dirty in-memory cells. Accept the
    // explicit discard prompt before switching to the standalone Class 11 fallback;
    // the already-saved internal ledger remains authoritative and unchanged.
