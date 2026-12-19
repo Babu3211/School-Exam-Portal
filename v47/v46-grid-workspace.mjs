@@ -98,7 +98,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  // The existing reviewed-save service accepts complete ready-roster subjects
  // only. Keep private drafts explicit for unsupported/uncommissioned scopes.
  const canFinalize=scope=>!!scope&&canFinalizeAdminSubject({school:reviewedSchool,actor,...scope.context,loadedContext:scope.loadedContext,rosterCount:scope.studentIds?.length});
- const syncExcel=()=>{const selected=grid?.selectedSubjects;const scope=selected?.size===1?grid.options.scopes[[...selected][0]]:null;setRevisionAction(save,scope?.revision,canFinalize(scope)?'one complete subject (school internal)':'one complete subject draft (not published)');const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();internalSave.hidden=!internalAvailable();internalSave.disabled=busy||!internalAvailable()||!selectedCleanScope();syncSavedSubjects();};
+ const syncExcel=()=>{const selected=grid?.selectedSubjects;const scope=selected?.size===1?grid.options.scopes[[...selected][0]]:null;setRevisionAction(save,scope?.revision,'one complete subject to Main Marks Ledger');const disabled=busy||!grid||grid.selectedSubjects.size!==1;save.disabled=disabled||!canFinalize(scope);sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();internalSave.hidden=!internalAvailable();internalSave.disabled=busy||!internalAvailable()||!selectedCleanScope();syncSavedSubjects();};
  const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;reviewedSchool=null;missing.hidden=true;missing.textContent='';body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;delete savedActions.dataset.scopeKey;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
  let previous=filters.map(f=>f.value);
@@ -148,7 +148,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     const scoped=selectSubjectDraftRoster(roster,elective);
     const stored=draftInventory.get(settingsId);
     let ledger=null;
-    if(reviewedSchool?.sparkReviewedClassSavesEnabled===true&&reviewedSchool?.sparkAdminDirectMainLedgerSaveEnabled===true&&roster.mode==='ready'&&!scoped.electiveStudentIds){
+    if(school?.sparkReviewedClassSavesEnabled===true&&school?.sparkAdminDirectMainLedgerSaveEnabled===true&&roster.mode==='ready'&&!scoped.electiveStudentIds){
      const ledgerSnap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',settingsId));check();
      if(ledgerSnap.exists())ledger=verifyReviewedClassSnapshot({schoolId,classId,subjectId:sub.id,examId,manifest:{schoolId,classId,version:roster.version,ids:scoped.studentIds},settings:{...settings,id:settingsId},saved:ledgerSnap.data()});
     }
@@ -162,7 +162,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
      needsReview=!!(prefill.reason||prefill.skipped);
     }
     const loadedContext=subjectDraftLoadedContext(scoped,settings);
-     const directEligible=canFinalizeAdminSubject({school:reviewedSchool,actor,...context,loadedContext,rosterCount:scoped.studentIds.length});
+     const directEligible=canFinalizeAdminSubject({school,actor,...context,loadedContext,rosterCount:scoped.studentIds.length});
      return {scope:{name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext,saved:new Map(entries.map(row=>[row.studentId,row])),revision:ledger?.revision??(directEligible?0:restored?.revision??0)},loadedCount,needsReview};
    },check);
    for(const item of loaded){
@@ -252,7 +252,8 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   if(busy||!grid||disposed)return;const current=grid,n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);
   let plan;try{check();plan=grid.prepareSubject()}catch(e){status.textContent=neError(e);return}
   const finalize=canFinalize(plan.scope);
-  if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+'\n'+(finalize?'Save verified marks for school-internal ledgers. No public result publication.':'Marks will be saved for review. Ledger Save is unavailable for this subject.'),plan.scope.revision>0?'Update':'Save'))return;
+  if(!finalize){status.textContent='यो विषयको Main Marks Ledger Save का आवश्यक सर्त पूरा भएको छैन। Draft वा Review मा स्वतः Save गरिँदैन। School Settings, verified roster (१–७०), subject settings र academic freeze जाँच्नुहोस्।';return;}
+  if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+'\nSave to Main Marks Ledger only. No public result publication.',plan.scope.revision>0?'Update':'Save'))return;
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;let result;
    if(finalize){
@@ -261,11 +262,6 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     if(result.mainLedgerSaved!==true||result.publicationAllowed!==false)throw Error('Main Ledger Save verification incomplete; reload first');
     status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · मुख्य Marks Ledger मा Save/Update सफल। Revision '+result.revision+'।';
     window.alert(result.revision>1?'Marks Ledger updated successfully.':'Marks Ledger saved successfully.');
-   }else{
-    result=await saveVerifiedCompleteClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext,assertCurrent:check});check();
-    if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
-    status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। समीक्षाका लागि सुरक्षित; Ledger मा राखिएको छैन।';
-    window.alert('Saved for review. Ledger Save is unavailable for this subject.');
    }
    s.revision=result.revision;reviewStatus.textContent='';
    for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
