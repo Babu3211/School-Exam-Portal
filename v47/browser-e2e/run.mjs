@@ -4004,11 +4004,12 @@ try{
    await page.locator('#loadSubjects').click();
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math11'));
    await page.locator('#subjectId').selectOption('math11');const previousClassMessage=await page.locator('#message').textContent().catch(()=>''),previousClassStatus=await page.locator('#classDraftStatus').textContent().catch(()=>''),loadClassButtonDisabled=await page.locator('#loadClassMarks').isDisabled();if(loadClassButtonDisabled)throw new Error('Class 11 load button disabled after subjects loaded: '+JSON.stringify({message:previousClassMessage,status:previousClassStatus}));await page.locator('#loadClassMarks').click();
-   await page.waitForFunction(({previousMessage,previousStatus})=>!document.getElementById('inspectClassMarks').disabled||((document.getElementById('message')?.textContent?.trim()||'')!==previousMessage)||((document.getElementById('classDraftStatus')?.textContent?.trim()||'')!==previousStatus)||Boolean(document.getElementById('classMarkCount')?.textContent?.trim()),{previousMessage:previousClassMessage,previousStatus:previousClassStatus},{timeout:30000});
-   if(await page.locator('#inspectClassMarks').isDisabled())throw new Error('Class 11 fallback did not load marks form: '+JSON.stringify({message:await page.locator('#message').textContent().catch(()=>''),count:await page.locator('#classMarkCount').textContent(),status:await page.locator('#classDraftStatus').textContent(),rows:await page.locator('#classMarkRows').innerText()}));
+   await page.locator('#classMarkRows tr[data-student-id="s11"]').waitFor({state:'visible'});
+   await page.locator('#saveClassDraft:enabled').waitFor({state:'visible'});
+   assert.equal(await page.locator('#saveClassDraft').isDisabled(),false,'Class 11 Main Ledger Save must be enabled after a valid roster/settings load');
    await page.locator('#classMarkRows input[data-field="count"]').fill('5');
    await page.locator('#classMarkRows input[data-field="got"]').fill('12');
-   await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
+   await page.locator('#saveClassDraft:enabled').waitFor({state:'visible'});
    // NEB Class 11 now uses the same complete-class Main Ledger Save as IEMIS classes.
    const firstNebSave=approveSaveReview(page);
    await page.locator('#saveClassDraft').click();await firstNebSave;
@@ -4018,7 +4019,7 @@ try{
    assert.equal((await singleDraft.get()).exists,false);
    assert.equal((await singleReviews[0].get()).exists,false);
    await page.locator('#classMarkRows input[data-field="got"]').fill('13');
-   await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
+   await page.locator('#saveClassDraft:enabled').waitFor({state:'visible'});
    const secondNebSave=approveSaveReview(page);
    await page.locator('#saveClassDraft').click();await secondNebSave;
    await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('मुख्य Marks Ledger मा Save/Update सफल'));
