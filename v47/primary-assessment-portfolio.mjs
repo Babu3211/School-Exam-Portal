@@ -31,7 +31,7 @@ export async function readObservationPortfolio({db,api,actor,schoolId,grade,stud
  await verify();
  const student=await read('schools/'+schoolId+'/students/'+studentId);
  if(!student||student.schoolId!==schoolId||student.class!==grade||student.active===false)throw Error('Student outside portfolio scope');
- const query=api.query(api.collection(db,'schools',schoolId,'cdc_observations'),api.where('studentId','==',studentId),api.where('academicYear','==','2083'),api.limit(2001));
+ const query=api.query(api.collection(db,'schools',schoolId,'cdc_observations'),api.where('schoolId','==',schoolId),api.where('studentId','==',studentId),api.where('academicYear','==','2083'),api.limit(2001));
  const snapshot=await api.getDocsFromServer(query);check();
  const result=prepareObservationPortfolio({schoolId,grade,student:{...student,id:studentId},docs:snapshot.docs});
  await verify();check();return result;
