@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 const html=readFileSync(new URL('./marks-entry.html',import.meta.url),'utf8');
 const source=readFileSync(new URL('./marks-entry-console.mjs',import.meta.url),'utf8');
 const service=readFileSync(new URL('./admin-direct-main-ledger-save.mjs',import.meta.url),'utf8');
+const eligibility=readFileSync(new URL('./admin-internal-subject-save.mjs',import.meta.url),'utf8');
 const reader=readFileSync(new URL('./spark-reviewed-class-save.mjs',import.meta.url),'utf8');
 const safety=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
 const candidateRules=readFileSync(new URL('./experiments/spark-reviewed-class-save/admin-main-ledger-candidate.rules',import.meta.url),'utf8');
@@ -40,7 +41,8 @@ assert.match(handler,/मुख्य Marks Ledger मा सिधै Save\/Upd
 assert.match(handler,/saved\.mainLedgerSaved!==true/);
 assert.match(handler,/Reload गरी Ledger Revision जाँच्नुहोस्/);
 assert.match(source,/classMarkContext\?\.internalSaveEnabled/,'Save is disabled unless direct Ledger authorization is active');
-assert.match(source,/roster\.count<=70/,'UI must disable Save for rosters above 70 students');
+assert.match(source,/rosterCount:roster\.count/,'UI passes the verified roster count into Save eligibility');
+assert.match(eligibility,/rosterCount>70/,'Eligibility helper disables Save for rosters above 70 students');
 assert.match(source,/saveClassDraft'\)\.disabled=!classMarkContext\?\.internalSaveEnabled/,'Editing marks does not require a separate review step before Save');
 assert.match(source,/directAdminLedger/,'Reload must restore the latest direct Main Ledger record');
 assert.match(service,/sparkAdminDirectMainLedgerSaveEnabled!==true/,'Direct Save remains disabled until isolated Rules activation and school opt-in');
