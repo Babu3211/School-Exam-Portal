@@ -31,6 +31,15 @@ function toVerifiedDraft(stored){
  const entries=Object.entries(stored.entries).map(([studentId,row])=>({studentId,isAbsent:row?.isAbsent,values:row?.values,totalObtained:row?.totalObtained})).sort((a,b)=>a.studentId.localeCompare(b.studentId));
  return {...stored,format:'smss-v47-complete-class-draft-v1',state:'draft',entries};
 }
+function assertNebAssignments(records,studentIds,schoolId,classId,subjectId){
+ if(!Array.isArray(records)||records.length!==studentIds.length)throw Error('NEB subject assignment roster changed; reload');
+ for(let i=0;i<studentIds.length;i++){
+  const a=records[i],studentId=studentIds[i];
+  if(!a||a.schoolId!==schoolId||a.class!==classId||a.studentId!==studentId||a.subjectId!==subjectId||
+     Object.hasOwn(a,'active')&&typeof a.active!=='boolean'||a.active===false)
+   throw Error('Every class student must have an active verified NEB subject assignment for this direct Save route');
+ }
+}
 export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,classId,subjectId,examId,drafts,loadedContext,check=()=>{}}){
  validateSchoolId(schoolId);
  const uid=auth?.currentUser?.uid;
@@ -41,6 +50,12 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
  if(!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test(classId)||!['weekly','monthly','1st','2nd','3rd','final'].includes(examId))throw Error('Direct Main Ledger Save supports ECD–12 and configured terms only');
  if(loadedContext?.electiveStudentIds||!Number.isSafeInteger(loadedContext?.rosterVersion)||loadedContext.rosterVersion<1)
   throw Error('Verified non-elective class roster required; reload class');
+ const nebAssignmentOnly=loadedContext?.nebAssignmentOnly===true;
+ if(nebAssignmentOnly&&(!['11','12'].includes(classId)||!Array.isArray(loadedContext.nebAssignmentStudentIds)||
+    !Array.isArray(loadedContext.fullClassStudentIds)||loadedContext.nebAssignmentStudentIds.length<1||
+    loadedContext.nebAssignmentStudentIds.length>70||new Set(loadedContext.nebAssignmentStudentIds).size!==loadedContext.nebAssignmentStudentIds.length||
+    !same([...loadedContext.nebAssignmentStudentIds].sort(),[...loadedContext.fullClassStudentIds].sort())))
+  throw Error('NEB direct Save requires a verified full-class assignment roster');
  const scope={schoolId,classId,subjectId,examId},id=completeClassDraftId(scope);
  const path=(...parts)=>api.doc(db,'schools',schoolId,...parts);
  const refs={school:path(),member:path('members',uid),manifest:path('class_roster_manifests',classId),
@@ -70,6 +85,14 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
  if(roster.version!==ro.version||roster.studentIds.length!==ro.ids.length||
     [...roster.studentIds].sort().some((v,i)=>v!==[...ro.ids].sort()[i])||
     roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Active class roster mismatch; reload');
+ if(nebAssignmentOnly){
+  if(!same([...loadedContext.nebAssignmentStudentIds].sort(),[...roster.studentIds].sort())||
+     !same([...loadedContext.fullClassStudentIds].sort(),[...roster.studentIds].sort()))
+   throw Error('NEB subject assignment must cover the complete active class for this direct Save route');
+  const assignmentSnaps=await Promise.all(roster.studentIds.map(studentId=>api.getDocFromServer(path('subject_assignments',studentId+':'+subjectId))));
+  assert();
+  assertNebAssignments(assignmentSnaps.map(s=>s.exists()?s.data():null),roster.studentIds,schoolId,classId,subjectId);
+ }
  const priorRevision=prior?.saveRevision??0;
  if(!Number.isSafeInteger(priorRevision)||priorRevision<0||priorRevision>=1000000000)throw Error('Existing Main Ledger revision invalid');
  const priorVerified=prior?verifyReviewedClassSnapshot({...scope,manifest:ro,settings:config,saved:prior}):null;
@@ -95,6 +118,10 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
   if(c?.id!==id||c.schoolId!==schoolId||c.classId!==classId||c.subjectId!==subjectId||c.examId!==examId||c.active!==true||!same(c.components,config.components))throw Error('Examination Settings changed during Save');
   if((old?.saveRevision??0)!==priorRevision||!same(old,prior))throw Error('Main Ledger changed in another session; reload');
   await recheckDraftRosterTransaction({tx,api,db,school:{exists:()=>true,data:()=>s},schoolId,classId,roster});
+  if(nebAssignmentOnly){
+   const assignments=await Promise.all(roster.studentIds.map(studentId=>read(tx,path('subject_assignments',studentId+':'+subjectId))));
+   assertNebAssignments(assignments,roster.studentIds,schoolId,classId,subjectId);
+  }
   assert();
   tx.set(refs.saved,ledgerData);
  },{maxAttempts:1});
