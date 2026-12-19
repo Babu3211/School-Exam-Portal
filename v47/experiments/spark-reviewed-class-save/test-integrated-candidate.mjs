@@ -45,7 +45,8 @@ try{
  // Use actual canonical Admin draft and immutable private review write rules.
  // Actual assigned Teacher ready-mode edit path: 70 rows, a single
  // deterministic draft document, 7 precommit + 7 postcommit SDK reads.
- await env.withSecurityRulesDisabled(c=>api.setDoc(path(c.firestore(),'teacher_assignments',schoolId+':teacher:'+classId+':'+subjectId),{schoolId,uid:'teacher',classId,subjectId,active:true}));
+ await api.setDoc(path(admin.db,'teacher_assignments',schoolId+':teacher:'+classId+':'+subjectId),{schoolId,uid:'teacher',classId,subjectId,active:false});
+  await api.updateDoc(path(admin.db,'teacher_assignments',schoolId+':teacher:'+classId+':'+subjectId),{active:true});
  let teacherReads=0,teacherWrites=0,teacherAttempts=0;
  const teacherApi={...api,getDocFromServer:r=>{teacherReads++;return api.getDocFromServer(r)},runTransaction:(db,fn,options)=>{
   assert.equal(options?.maxAttempts,2);
