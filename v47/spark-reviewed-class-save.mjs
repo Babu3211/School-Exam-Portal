@@ -52,7 +52,8 @@ export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision
   const verified=validateData({s,manifest,settings,stored});
   if(verified.revision!==expectedDraftRevision||(prior?.saveRevision??0)!==expectedSaveRevision)throw Error('Saved marks or Draft changed; reload');
   if(review?.format!=='smss-v47-private-class-review-v1'||review.schoolId!==s.schoolId||review.draftId!==s.id||review.reviewedBy!==i.uid||!same(review.draft,stored)||!same(review.components,settings.components))throw Error('Exact current Admin review required');
-  const data={format:'smss-v47-spark-reviewed-class-save-v1',schoolId:s.schoolId,classId:s.classId,subjectId:s.subjectId,examId:s.examId,rosterVersion:manifest.version,saveRevision:expectedSaveRevision+1,savedBy:i.uid,savedAt:api.serverTimestamp(),draft:stored,components:settings.components};
+  const ledgerDraft={format:'smss-v47-admin-main-ledger-v1',state:'saved',schoolId:s.schoolId,classId:s.classId,subjectId:s.subjectId,examId:s.examId,settingsId:s.id,rosterCount:verified.rosterCount,revision:verified.revision,updatedBy:i.uid,updatedAt:api.serverTimestamp(),entries:Object.fromEntries(verified.entries.map(({studentId,...row})=>[studentId,row]))};
+   const data={format:'smss-v47-spark-reviewed-class-save-v1',schoolId:s.schoolId,classId:s.classId,subjectId:s.subjectId,examId:s.examId,rosterVersion:manifest.version,saveRevision:expectedSaveRevision+1,savedBy:i.uid,savedAt:api.serverTimestamp(),draft:ledgerDraft,components:settings.components};
   if(new TextEncoder().encode(JSON.stringify(data)).length>800000)throw Error('Saved class exceeds safe document size');
   assertCurrent();i.check();tx.set(r.saved,data);
   return {saved:verified.rosterCount,saveRevision:data.saveRevision,official:false,publicationAllowed:false};
