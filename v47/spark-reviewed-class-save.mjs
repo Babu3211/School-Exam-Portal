@@ -4,10 +4,10 @@ import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs
 import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
 import {verifyStoredTeacherMainLedgerDraft,TEACHER_MAIN_LEDGER_DRAFT_FORMAT} from './teacher-class-draft.mjs';
 const uidOk=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
-// Keep this candidate aligned with the currently activated three-term Firestore Rules.
+// Keep the reader aligned with the canonical bounded ECD–12, six-term Main Ledger Rules.
 function scope({schoolId,classId,subjectId,examId}){
  if(typeof schoolId!=='string'||!/^[0-9]{5,20}$/.test(schoolId))throw Error('Invalid school');
- if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','final'].includes(examId))throw Error('Reviewed class Save supports Classes 1–10 and three terms only');
+ if(!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test(classId)||!['weekly','monthly','1st','2nd','3rd','final'].includes(examId))throw Error('Main Ledger Save supports ECD–12 and configured terms only');
  return {schoolId,classId,subjectId,examId,id:completeClassDraftId({classId,subjectId,examId})};
 }
 function eligibleRoster(manifest,s){
