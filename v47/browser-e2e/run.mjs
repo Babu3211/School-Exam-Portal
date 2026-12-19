@@ -36,6 +36,23 @@ async function acceptSaveDialog(dialog){
  try{await dialog.accept()}
  catch(error){if(!/dialog.*already handled|already handled.*dialog/i.test(String(error?.message??error)))throw error;}
 }
+function approveSingleSave(page){
+ // The standalone Class 11 Save has one confirmation, unlike the two-step IEMIS Grid review.
+ return new Promise((resolve,reject)=>{
+  let phase=0,settled=false;
+  const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);page.off('dialog',handle);if(error)reject(error);else resolve(value)};
+  const timer=setTimeout(()=>finish(new Error('Timed out waiting for the single Class 11 Save confirmation/alert')),15000);
+  const handle=async dialog=>{
+   try{
+    if(phase===0){phase=1;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/मुख्य Marks Ledger मा सिधै Save\/Update हुनेछन्/);await acceptSaveDialog(dialog);return;}
+    if(phase===1){phase=2;assert.equal(dialog.type(),'alert');const message=dialog.message();assert.match(message,/^Marks Ledger (saved|updated) successfully\\.$/);await acceptSaveDialog(dialog);finish(null,message);return;}
+    throw new Error('Unexpected native dialog after Class 11 Save: '+dialog.type()+' '+dialog.message());
+   }catch(error){try{await dialog.dismiss()}catch{}finish(error)}
+  };
+  page.on('dialog',handle);
+ });
+}
+
 function approveSaveReview(page,onFirst,final=true,onSuccess,expectSuccessAlert=true){
  // A failed save may intentionally show no success alert. Retire any stale
  // helper before the next action so it cannot consume the next Save's dialogs.
@@ -4017,7 +4034,7 @@ try{
    await page.locator('#classMarkRows input[data-field="got"]').fill('12');
    await page.locator('#saveClassDraft:enabled').waitFor({state:'visible'});
    // NEB Class 11 now uses the same complete-class Main Ledger Save as IEMIS classes.
-   const firstNebSave=approveSaveReview(page);
+   const firstNebSave=approveSingleSave(page);
    await page.locator('#saveClassDraft').click();await firstNebSave;
    await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('मुख्य Marks Ledger मा Save/Update सफल'));
    console.log('INFO direct Admin Main Ledger acceptance: Class 11 first Save completed');
@@ -4027,7 +4044,7 @@ try{
    assert.equal((await singleReviews[0].get()).exists,false);
    await page.locator('#classMarkRows input[data-field="got"]').fill('13');
    await page.locator('#saveClassDraft:enabled').waitFor({state:'visible'});
-   const secondNebSave=approveSaveReview(page);
+   const secondNebSave=approveSingleSave(page);
    await page.locator('#saveClassDraft').click();await secondNebSave;
    await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('मुख्य Marks Ledger मा Save/Update सफल'));
    console.log('INFO direct Admin Main Ledger acceptance: Class 11 Update completed');
