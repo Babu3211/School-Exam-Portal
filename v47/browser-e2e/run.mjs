@@ -4289,7 +4289,7 @@ try{
     assert.equal(await page.locator('#editName').inputValue(),initial.name);
     await page.locator('#editName').fill('Browser Corrected Synthetic');
     await page.locator('#editRoll').fill('');
-    const firstEditDialogs=approveSaveReview(page,undefined,true,undefined,'optional');
+    const firstEditDialogs=approveSaveReview(page,undefined,true,undefined,false);
     assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
@@ -4312,7 +4312,7 @@ try{
      window.__studentRefreshObserver.observe(list,{attributes:true,attributeFilter:['hidden']});
     });
 
-    const secondEditDialogs=approveSaveReview(page,undefined,true,undefined,'optional');
+    const secondEditDialogs=approveSaveReview(page,undefined,true,undefined,false);
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
     activeSaveDialogHandlers.get(page)?.();await secondEditDialogs;
@@ -4347,7 +4347,7 @@ try{
       window.__studentCreateObserver=new MutationObserver(()=>{if(!list.hidden&&save.disabled)window.__studentCreatePremature=true});
       window.__studentCreateObserver.observe(list,{attributes:true,attributeFilter:['hidden']});
      });
-     const createDialogs=approveSaveReview(page,undefined,true,undefined,'optional');await page.locator('#createStudent').click();
+     const createDialogs=approveSaveReview(page,undefined,true,undefined,false);await page.locator('#createStudent').click();
      await page.locator('#students tr').filter({hasText:'Browser New Synthetic'}).waitFor({state:'visible'});
      await wait(page,()=>document.getElementById('message').textContent.includes('विद्यार्थी विवरण सुरक्षित भयो'));
      activeSaveDialogHandlers.get(page)?.();await createDialogs;
