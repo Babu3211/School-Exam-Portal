@@ -5,7 +5,8 @@ const school={id:'12345678',active:true,rosterManifestMode:'ready',sparkReviewed
 const actor={schoolId:school.id,active:true,role:'school_admin'};
 const args={school,actor,classId:'9',term:'1st'};
 for(const role of ['school_admin','teacher','viewer'])assert.equal(reviewedSaveReportAvailable({...args,actor:{...actor,role}}),true);
-for(const change of [{school:null},{school:{...school,sparkReviewedClassSavesEnabled:false}},{school:{...school,rosterManifestMode:'legacy'}},{school:{...school,active:false}},{actor:{...actor,schoolId:'99999'}},{actor:{...actor,active:false}},{actor:{...actor,role:'super_admin'}},{classId:'11'},{classId:'ECD'},{term:'monthly'},{term:'3rd'}])assert.equal(reviewedSaveReportAvailable({...args,...change}),false);
+for(const [classId,term] of [['ECD','monthly'],['11','final'],['12','3rd']])assert.equal(reviewedSaveReportAvailable({...args,classId,term}),true);
+for(const change of [{school:null},{school:{...school,sparkReviewedClassSavesEnabled:false}},{school:{...school,rosterManifestMode:'legacy'}},{school:{...school,active:false}},{actor:{...actor,schoolId:'99999'}},{actor:{...actor,active:false}},{actor:{...actor,role:'super_admin'}},{classId:'13'},{term:'custom'}])assert.equal(reviewedSaveReportAvailable({...args,...change}),false);
 const ui=readFileSync(new URL('./grade-report-console.mjs',import.meta.url),'utf8');
 assert.ok(ui.includes('reviewedOption.disabled=!reviewedAvailable()'));
 assert.ok(ui.includes("if(reviewedAvailable())return 'sparkReviewedSave'"));
