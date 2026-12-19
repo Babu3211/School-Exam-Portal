@@ -4202,14 +4202,14 @@ try{
     assert.equal(committedLedger.draft.entries.s1.values.got,16);
     assert.equal(stored.format,'smss-v47-complete-class-draft-v1');assert.equal(stored.state,'draft');assert.equal(stored.updatedBy,uid);assert.equal(stored.revision,originalTeacher.revision);assert.equal(stored.rosterCount,originalTeacher.rosterCount);assert.deepEqual(stored.entries,originalTeacher.entries);
     assert.deepEqual(review.draft,stored);
-    // Repeating the exact same explicit Admin review is idempotent: the private
-    // review and shared Main Ledger revision remain unchanged; nothing is published.
-    await ad.page.locator('#review').click();await wait(ad.page,()=>!document.getElementById('approveMatchingDraft').disabled);
-    const repeated=approveSaveReview(ad.page,undefined,true,undefined,false);
-    await ad.page.locator('#approveMatchingDraft').click();await repeated;
-    await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('Save सफल। Ledger मा हेर्न मिल्छ।'));
+    // Once the review loader sees the committed Main Ledger, it deliberately
+    // exposes that record as read-only and disables another approval action.
+    // Verify the committed revision and audit records remain unchanged on reload.
+    await ad.page.locator('#review').click();
+    await wait(ad.page,()=>document.getElementById('reviewStatus').textContent.includes('Main Mark Ledger Revision 1'));
+    assert.equal(await ad.page.locator('#approveMatchingDraft').isDisabled(),true,'A committed Main Ledger record must not offer a second approval action');
     assert.deepEqual((await teacherReview.get()).data(),review);
-    assert.equal((await teacherLedger.get()).data().saveRevision,1,'Idempotent approval must not create another ledger revision');
+    assert.equal((await teacherLedger.get()).data().saveRevision,1,'Reload must not create another ledger revision');
     assert.deepEqual((await teacherDraft.get()).data(),originalTeacher);
     assert.equal((await teacherOfficial.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
     assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
