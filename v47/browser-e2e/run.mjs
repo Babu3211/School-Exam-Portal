@@ -3769,7 +3769,7 @@ try{
    await upload([['EMP-073',...second.slice(1)]]);
    assert.equal(await page.locator('#saveStaffImport').isDisabled(),false);
    await db.doc(base+'/members/alpha-admin').update({active:false});
-   approveSaveReview(page);await page.locator('#saveStaffImport').click();
+   approveSaveReview(page,undefined,true,undefined,false);await page.locator('#saveStaffImport').click();
    await wait(page,()=>document.getElementById('staffImportSummary').textContent.includes('Import पुष्टि भएन'));
    assert.equal((await db.collection(base+'/staff').get()).size,3);
    await db.doc(base+'/members/alpha-admin').update({active:true});
