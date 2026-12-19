@@ -39,7 +39,9 @@ function requireEnabled(school,write=false){
 }
 const get=async(tx,ref)=>{const r=await tx.get(ref);return r.exists()?r.data():null};
 export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision,expectedSaveRevision=0,expectedDraftSnapshot=null,assertCurrent=()=>{},...input}){
- const s=scope(input),i=identity(s,actor,auth,true),r=refs(db,api,s,i.uid);
+ const s=scope(input);
+ if(!/^(?:[1-9]|10)$/.test(s.classId)||!['1st','2nd','final'].includes(s.examId))throw Error('Reviewed class Save supports Classes 1–10 and three terms only');
+ const i=identity(s,actor,auth,true),r=refs(db,api,s,i.uid);
  if(!Number.isSafeInteger(expectedDraftRevision)||expectedDraftRevision<1||!Number.isSafeInteger(expectedSaveRevision)||expectedSaveRevision<0||expectedSaveRevision>=1000000000)throw Error('Exact revision required');
  assertCurrent();
  const result=await api.runTransaction(db,async tx=>{
@@ -58,7 +60,9 @@ export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision
  assertCurrent();i.check();return Object.freeze(result);
 }
 export async function readReviewedClass({db,api,auth,actor,...input}){
- const s=scope(input),i=identity(s,actor,auth,false),r=refs(db,api,s,i.uid);
+ const s=scope(input);
+ if(!/^(?:[1-9]|10)$/.test(s.classId)||!['1st','2nd','final'].includes(s.examId))throw Error('Reviewed class Save supports Classes 1–10 and three terms only');
+ const i=identity(s,actor,auth,false),r=refs(db,api,s,i.uid);
  const result=await api.runTransaction(db,async tx=>{
   const [school,mem,manifest,settings,saved]=await Promise.all([r.school,r.member,r.manifest,r.settings,r.saved].map(x=>get(tx,x)));
   i.check();member(s,i,school,mem);requireEnabled(school);
