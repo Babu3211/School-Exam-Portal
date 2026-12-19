@@ -4189,24 +4189,28 @@ try{
     approveSaveReview(ad.page,undefined,false);await ad.page.locator('#approveMatchingDraft').click();
     await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('समीक्षा रद्द'));
     assert.equal((await teacherReview.get()).exists,false);assert.equal((await teacherLedger.get()).exists,false);
-    const approved=new Promise(resolve=>approveSaveReview(ad.page,d=>assert.match(d.message(),/school-internal ledger/),true,resolve));
-    console.log('INFO Teacher acceptance: before explicit Admin approval click');
-    await ad.page.locator('#approveMatchingDraft').click();assert.equal(await approved,'Saved successfully.');
-    console.log('INFO Teacher acceptance: explicit Admin approval confirmed');
-    const ledger=(await teacherLedger.get()).data(),stored=(await teacherAdmin.get()).data();
-    assert.equal(ledger.saveRevision,1);assert.equal(ledger.draft.format,'smss-v47-admin-main-ledger-v1');assert.equal(ledger.draft.state,'saved');
-    assert.deepEqual(Object.entries(ledger.draft.entries).map(([studentId,entry])=>({studentId,...entry})),originalTeacher.entries);
+    // NEB Classes 11–12 remain in the private Teacher Draft/Review path.
+    // They must never be copied into the shared IEMIS Main Marks Ledger.
+    console.log('INFO Teacher acceptance: before explicit NEB private Admin review');
+    const approved=approveSaveReview(ad.page,d=>assert.match(d.message(),/निजी समीक्षा सुरक्षित गर्ने/),true,undefined,false);
+    await ad.page.locator('#approveMatchingDraft').click();await approved;
+    await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
+    const stored=(await teacherAdmin.get()).data(),review=(await teacherReview.get()).data();
+    assert.equal((await teacherLedger.get()).exists,false,'NEB Class 12 private review must not create shared Main Ledger data');
     assert.equal(stored.format,'smss-v47-complete-class-draft-v1');assert.equal(stored.state,'draft');assert.equal(stored.updatedBy,uid);assert.equal(stored.revision,originalTeacher.revision);assert.equal(stored.rosterCount,originalTeacher.rosterCount);assert.deepEqual(stored.entries,originalTeacher.entries);
-    assert.deepEqual((await teacherReview.get()).data().draft,stored);
-    // A successful approval retires the one-shot confirmation state. Reload the
-    // exact current Admin review before exercising the idempotent retry path.
+    assert.deepEqual(review.draft,stored);
+    // Repeating the exact same explicit Admin review is idempotent: immutable
+    // private review remains identical and no shared ledger/publication appears.
     await ad.page.locator('#review').click();await wait(ad.page,()=>!document.getElementById('approveMatchingDraft').disabled);
-    const repeated=new Promise(resolve=>approveSaveReview(ad.page,undefined,true,resolve));
-    await ad.page.locator('#approveMatchingDraft').click();assert.equal(await repeated,'Already saved.');
-    assert.deepEqual((await teacherLedger.get()).data(),ledger);assert.deepEqual((await teacherDraft.get()).data(),originalTeacher);
+    const repeated=approveSaveReview(ad.page,undefined,true,undefined,false);
+    await ad.page.locator('#approveMatchingDraft').click();await repeated;
+    await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
+    assert.deepEqual((await teacherReview.get()).data(),review);
+    assert.equal((await teacherLedger.get()).exists,false);
+    assert.deepEqual((await teacherDraft.get()).data(),originalTeacher);
     assert.equal((await teacherOfficial.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
     assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
-    console.log('PASS Teacher Save, explicit matching Admin approval, internal ledger and read-only repeated approval');
+    console.log('PASS NEB Class 12 Teacher private Draft, explicit Admin private review and idempotent review retry; no shared Main Ledger or publication');
    }finally{await t.context.close();await ad.context.close();}
   }finally{
    await context.close();
