@@ -4192,7 +4192,7 @@ try{
     // NEB Classes 11–12 remain in the private Teacher Draft/Review path.
     // They must never be copied into the shared IEMIS Main Marks Ledger.
     console.log('INFO Teacher acceptance: before explicit NEB private Admin review');
-    const approved=approveSaveReview(ad.page,d=>assert.match(d.message(),/निजी समीक्षा सुरक्षित गर्ने/),true,undefined,false);
+    const approved=approveSaveReview(ad.page,d=>assert.match(d.message(),/Save verified teacher marks to the school-internal ledger/),true,undefined,false);
     await ad.page.locator('#approveMatchingDraft').click();await approved;
     await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
     const stored=(await teacherAdmin.get()).data(),review=(await teacherReview.get()).data();
