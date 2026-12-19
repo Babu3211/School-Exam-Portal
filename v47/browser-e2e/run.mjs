@@ -37,15 +37,16 @@ async function acceptSaveDialog(dialog){
  catch(error){if(!/dialog.*already handled|already handled.*dialog/i.test(String(error?.message??error)))throw error;}
 }
 function approveSingleSave(page){
- // The standalone Class 11 Save has one confirmation, unlike the two-step IEMIS Grid review.
+ // The standalone Class 11 Save uses the same explicit two-step review as the IEMIS Grid.
  return new Promise((resolve,reject)=>{
   let phase=0,settled=false;
   const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);page.off('dialog',handle);if(error)reject(error);else resolve(value)};
-  const timer=setTimeout(()=>finish(new Error('Timed out waiting for the single Class 11 Save confirmation/alert')),15000);
+  const timer=setTimeout(()=>finish(new Error('Timed out waiting for the two-step Class 11 Save review/alert')),15000);
   const handle=async dialog=>{
    try{
-    if(phase===0){phase=1;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/मुख्य Marks Ledger मा सिधै Save\/Update हुनेछन्/);await acceptSaveDialog(dialog);return;}
-    if(phase===1){phase=2;assert.equal(dialog.type(),'alert');const message=dialog.message();assert.match(message,/^Marks Ledger (saved|updated) successfully\.$/);await acceptSaveDialog(dialog);finish(null,message);return;}
+    if(phase===0){phase=1;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/Review details \(1\/2\)/);assert.match(dialog.message(),/मुख्य Marks Ledger मा सिधै Save\/Update हुनेछन्/);await acceptSaveDialog(dialog);return;}
+    if(phase===1){phase=2;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/Final confirmation \(2\/2\)/);await acceptSaveDialog(dialog);return;}
+    if(phase===2){phase=3;assert.equal(dialog.type(),'alert');const message=dialog.message();assert.match(message,/^Marks Ledger (saved|updated) successfully\.$/);await acceptSaveDialog(dialog);finish(null,message);return;}
     throw new Error('Unexpected native dialog after Class 11 Save: '+dialog.type()+' '+dialog.message());
    }catch(error){try{await dialog.dismiss()}catch{}finish(error)}
   };
