@@ -262,7 +262,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;let result;
    if(finalize){
-    await verifyAdminInternalSaveEnabled({db,api,actor,context:s.context,loadedContext:s.loadedContext,check});
+    await verifyAdminInternalSaveEnabled({db,api,actor,context:s.context,loadedContext:s.loadedContext,rosterCount:s.studentIds.length,check});
     result=await saveAdminMarksToMainLedger({db,api,auth,actor,...s.context,drafts:plan.drafts,loadedContext:s.loadedContext,check});check();
     if(result.mainLedgerSaved!==true||result.publicationAllowed!==false)throw Error('Main Ledger Save verification incomplete; reload first');
     status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · मुख्य Marks Ledger मा Save/Update सफल। Revision '+result.revision+'।';
