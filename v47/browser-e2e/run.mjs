@@ -3905,7 +3905,9 @@ try{
    await t.page.locator('#teacherDraftRows input[data-component="internal"]').fill('20');
    await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
    approveSaveReview(t.page);await t.page.locator('#saveTeacherDraft').click();
-   await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Admin review का लागि private Draft मा सुरक्षित भयो।'));
+   await wait(t.page,()=>{const value=document.getElementById('teacherDraftStatus').textContent;return value.includes('Admin review का लागि private Draft मा सुरक्षित भयो।')||value.includes('Save को स्थिति पुष्टि भएन')||value.includes('Commit भएको हुन सक्छ')});
+   const teacherSaveStatus=await t.page.locator('#teacherDraftStatus').textContent();
+   assert.match(teacherSaveStatus,/Admin review का लागि private Draft मा सुरक्षित भयो।/,'NEB Teacher private Draft Save failed: '+teacherSaveStatus);
    const savedTeacher=(await db.doc(teacherPath).get()).data();
    assert.equal(savedTeacher.rosterCount,1);assert.deepEqual(savedTeacher.entries,[{studentId:a,isAbsent:false,values:{theory:60,internal:20},totalObtained:80}]);
    await t.page.locator('#loadTeacherDraft').click();await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Draft Revision 1 सुरक्षित'));
