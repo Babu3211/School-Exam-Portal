@@ -49,7 +49,7 @@ verifyTermGuards(rules);
 // accidental broadening/narrowing of one dependent draft path.
 assert.throws(
   ()=>verifyTermGuards(rules.replace("data.term in ['weekly','monthly','1st','2nd','3rd','final']","data.term in ['1st','2nd','final']")),
-  /Unexpected term allowlist/
+  /Every supported Main Ledger/
 );
 assert.throws(
   ()=>verifyTermGuards(rules.replace("d.examId in ['weekly','monthly','1st','2nd','3rd','final']","d.examId in ['weekly','monthly','1st','2nd','3rd','final','custom']")),
