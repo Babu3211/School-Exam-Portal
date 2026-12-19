@@ -20,7 +20,7 @@ function verifyTermGuards(source){
   }
   const mainLedger=source.split('match /spark_reviewed_class_saves/{id}')[1]?.split('match /marks/{id}')[0]??'';
   assert.ok(mainLedger,'Missing Main Ledger Rules');
-  const classGuard=mainLedger.match(/d\.classId\s+in\s+(\[[^\]]+\])/);
+  const classGuard=mainLedger.match(/&&\s*d\.classId\s+in\s+(\[[^\]]+\])/);
   assert.ok(classGuard,'Missing Main Ledger class allowlist');
   assert.deepEqual(parseTerms(classGuard[1]),['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12'],
     'Main Ledger must support ECD through Class 12');
