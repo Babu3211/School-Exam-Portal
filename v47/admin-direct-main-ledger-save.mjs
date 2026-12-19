@@ -48,9 +48,9 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
  if(!db||!api||['doc','getDocFromServer','runTransaction','serverTimestamp'].some(k=>typeof api[k]!=='function'))
   throw Error('Verified Firestore transaction adapter required');
  if(!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test(classId)||!['weekly','monthly','1st','2nd','3rd','final'].includes(examId))throw Error('Direct Main Ledger Save supports ECD–12 and configured terms only');
- if(loadedContext?.electiveStudentIds||!Number.isSafeInteger(loadedContext?.rosterVersion)||loadedContext.rosterVersion<1)
-  throw Error('Verified non-elective class roster required; reload class');
  const nebAssignmentOnly=loadedContext?.nebAssignmentOnly===true;
+ if((loadedContext?.electiveStudentIds&&!nebAssignmentOnly)||!Number.isSafeInteger(loadedContext?.rosterVersion)||loadedContext.rosterVersion<1)
+  throw Error('Verified non-elective class roster required; reload class');
  if(nebAssignmentOnly&&(!['11','12'].includes(classId)||!Array.isArray(loadedContext.nebAssignmentStudentIds)||
     !Array.isArray(loadedContext.fullClassStudentIds)||loadedContext.nebAssignmentStudentIds.length<1||
     loadedContext.nebAssignmentStudentIds.length>70||new Set(loadedContext.nebAssignmentStudentIds).size!==loadedContext.nebAssignmentStudentIds.length||
