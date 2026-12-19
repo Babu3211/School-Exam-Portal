@@ -55,6 +55,7 @@ function approveSingleSave(page){
 }
 
 function approveSaveReview(page,onFirst,final=true,onSuccess,expectSuccessAlert=true){
+ const callSite=new Error('approveSaveReview call site').stack?.split('\n').slice(2,5).join(' | ')||'unknown caller';
  // A failed save may intentionally show no success alert. Retire any stale
  // helper before the next action so it cannot consume the next Save's dialogs.
  activeSaveDialogHandlers.get(page)?.();
@@ -66,7 +67,7 @@ function approveSaveReview(page,onFirst,final=true,onSuccess,expectSuccessAlert=
    if(error)reject(error);else resolve(value);
   };
   const cancel=()=>finish(null,undefined);
-  timeout=setTimeout(async()=>{let status='';try{status=await page.locator('#privateReviewStatus').textContent({timeout:2000})||''}catch{}let review='';try{review=await page.locator('#reviewStatus').textContent({timeout:2000})||''}catch{}if(!expectSuccessAlert&&phase>=2){finish(null,undefined);return;}finish(new Error('Timed out waiting for Teacher/Admin save confirmation dialog; phase='+phase+'; privateReviewStatus='+status+'; reviewStatus='+review))},expectSuccessAlert?30000:5000);
+  timeout=setTimeout(async()=>{let status='';try{status=await page.locator('#privateReviewStatus').textContent({timeout:2000})||''}catch{}let review='';try{review=await page.locator('#reviewStatus').textContent({timeout:2000})||''}catch{}if(!expectSuccessAlert&&phase>=2){finish(null,undefined);return;}finish(new Error('Timed out waiting for Teacher/Admin save confirmation dialog; phase='+phase+'; expectSuccessAlert='+expectSuccessAlert+'; caller='+callSite+'; privateReviewStatus='+status+'; reviewStatus='+review))},expectSuccessAlert?30000:5000);
   activeSaveDialogHandlers.set(page,cancel);
   const handle=async dialog=>{
    try{
