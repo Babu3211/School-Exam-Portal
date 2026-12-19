@@ -36,7 +36,7 @@ export function teacherInternalCandidateRules(){
     function validTeacherDirect(d){
      let r=get(/databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(d.classId)).data;
      let c=get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data;
-     return r!=null && c!=null && teacherAssigned()
+     return r!=null && c!=null
       && d.keys().hasAll(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
       && d.keys().hasOnly(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
       && d.format=='smss-v47-spark-reviewed-class-save-v1' && d.savedBy==request.auth.uid
