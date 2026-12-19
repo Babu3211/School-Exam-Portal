@@ -38,7 +38,7 @@ export async function saveAdminMarksToMainLedger({db,api,auth,actor,schoolId,cla
   throw Error('Authenticated School Admin required');
  if(!db||!api||['doc','getDocFromServer','runTransaction','serverTimestamp'].some(k=>typeof api[k]!=='function'))
   throw Error('Verified Firestore transaction adapter required');
- if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','final'].includes(examId))throw Error('Direct Main Ledger Save supports Classes 1–10 and First, Second or Final Term only');
+ if(!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test(classId)||!['weekly','monthly','1st','2nd','3rd','final'].includes(examId))throw Error('Direct Main Ledger Save supports ECD–12 and configured terms only');
  if(loadedContext?.electiveStudentIds||!Number.isSafeInteger(loadedContext?.rosterVersion)||loadedContext.rosterVersion<1)
   throw Error('Verified non-elective class roster required; reload class');
  const scope={schoolId,classId,subjectId,examId},id=completeClassDraftId(scope);
