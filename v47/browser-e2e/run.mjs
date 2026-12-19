@@ -1020,10 +1020,9 @@ try{
    const customSettingsPath=root+'/mark_settings/1_math_1st',customDraftPath=root+'/class_mark_drafts/1_math_1st';
    const registryRef=db.doc(root),registryBeforeDirectSave=(await registryRef.get()).data();
    const directSaveManifestRef=db.doc(root+'/class_roster_manifests/1');
-   const directSaveManifestBefore=await directSaveManifestRef.get();
-   assert.equal(directSaveManifestBefore.exists,false,'Direct Save browser fixture requires an isolated class-1 roster manifest');
+   const directSaveManifestBefore=(await directSaveManifestRef.get()).data();
+   assert.ok(directSaveManifestBefore && directSaveManifestBefore.schoolId===sid && directSaveManifestBefore.classId==='1','Direct Save browser fixture requires the existing isolated class-1 roster manifest');
    await registryRef.update({rosterManifestMode:'ready',sparkAdminDirectMainLedgerSaveEnabled:true,sparkReviewedClassSavesEnabled:true});
-   await directSaveManifestRef.set({schoolId:sid,classId:'1',version:1,ids:['s1'],names:{s1:'Alpha Student'}});
    const otherSettings='schools/'+schools[1].sid+'/mark_settings/1_math_1st';
    const otherDraft='schools/'+schools[1].sid+'/class_mark_drafts/1_math_1st';
    const extraTerms=['2nd','3rd','weekly','monthly'];
@@ -1357,7 +1356,6 @@ try{
     assert.equal(await assessment.inputValue(),'137.5');assert.equal(await project.inputValue(),'62.5');
     console.log('PASS Admin complete-class Save writes directly to shared Main Marks Ledger; reload restores saved values; no private Draft or Review record');
     await db.doc(customMainLedgerPath).delete();
-    await directSaveManifestRef.delete();
     await registryRef.set(registryBeforeDirectSave);
     assert.deepEqual((await db.doc(customSettingsPath).get()).data(),savedSettings);
     assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
