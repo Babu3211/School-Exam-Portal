@@ -8,8 +8,20 @@ import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-cl
 import {saveReviewedClass,readReviewedClass} from './spark-reviewed-class-save.mjs';
 import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs';
 
-export function canFinalizeAdminSubject({school,actor,classId,examId,loadedContext}){
- return actor?.role==='school_admin'&&school?.sparkAdminDirectMainLedgerSaveEnabled===true&&!!loadedContext&&Number.isSafeInteger(loadedContext.rosterVersion)&&loadedContext.rosterVersion>0&&!loadedContext.electiveStudentIds&&reviewedSaveReportAvailable({school,actor,classId,term:examId})&&school.academicWriteFrozen!==true;
+export function adminMainLedgerSaveUnavailableReason({school,actor,classId,examId,loadedContext,rosterCount}){
+ if(actor?.role!=='school_admin'||actor?.active!==true||actor?.schoolId!==school?.id)return 'Main Ledger Save: active School Admin membership required.';
+ if(school?.active!==true||school.rosterManifestMode!=='ready')return 'Main Ledger Save: school must be active with a verified class roster.';
+ if(school.sparkReviewedClassSavesEnabled!==true)return 'Main Ledger Save: school Main Ledger access is not enabled.';
+ if(school.sparkAdminDirectMainLedgerSaveEnabled!==true)return 'Main Ledger Save: direct complete-class Save is not enabled for this school yet.';
+ if(school.academicWriteFrozen===true)return 'Main Ledger Save: academic writes are frozen.';
+ if(!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test(classId)||!['weekly','monthly','1st','2nd','3rd','final'].includes(examId))return 'Main Ledger Save: selected class or term is unsupported.';
+ if(!Number.isSafeInteger(rosterCount)||rosterCount<1||rosterCount>70)return 'Main Ledger Save: class roster must contain 1–70 students.';
+ if(loadedContext?.electiveStudentIds)return 'Main Ledger Save: elective-subject roster needs its separate verified route.';
+ if(!Number.isSafeInteger(loadedContext?.rosterVersion)||loadedContext.rosterVersion<1)return 'Main Ledger Save: verified roster version missing; reload the class.';
+ return '';
+}
+export function canFinalizeAdminSubject({school,actor,classId,examId,loadedContext,rosterCount}){
+ return adminMainLedgerSaveUnavailableReason({school,actor,classId,examId,loadedContext,rosterCount})==='';
 }
 
 export async function verifyAdminInternalSaveEnabled({db,api,actor,context,loadedContext,check}){
