@@ -1443,7 +1443,7 @@ try{
    await page.locator('#subjectId').selectOption('math');
    await page.locator('#loadClassMarks').click();
    await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
-   assert.match(await page.locator('#classDraftStatus').textContent(),/Teacher Main Mark Ledger values loaded/);
+   assert.match(await page.locator('#classDraftStatus').textContent(),/Existing Main Marks Ledger values loaded/);
    assert.equal(await page.locator('#prefillAdminLegacy').isDisabled(),true,'Teacher Main Mark Ledger values cannot be overwritten by legacy V46 prefill');
    await page.locator('#inspectClassMarks').click();
    await wait(page,()=>!document.getElementById('downloadClassReviewExcel').disabled);
