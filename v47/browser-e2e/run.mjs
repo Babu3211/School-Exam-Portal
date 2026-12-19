@@ -1442,19 +1442,16 @@ try{
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math'));
    await page.locator('#subjectId').selectOption('math');
    await page.locator('#loadClassMarks').click();
-   await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
-   assert.match(await page.locator('#classDraftStatus').textContent(),/Existing Main Marks Ledger values loaded/);
+   await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Existing Main Marks Ledger values loaded'));
    assert.equal(await page.locator('#prefillAdminLegacy').isDisabled(),true,'Teacher Main Mark Ledger values cannot be overwritten by legacy V46 prefill');
-   await page.locator('#inspectClassMarks').click();
-   await wait(page,()=>!document.getElementById('downloadClassReviewExcel').disabled);
-   const primaryReviewDownload=page.waitForEvent('download',{timeout:30000});
-   await page.locator('#downloadClassReviewExcel').click();
-   const primaryReviewFile=await primaryReviewDownload;
-   assert.match((await readFile(await primaryReviewFile.path())).toString(),/<c r="F2"><v>19<\/v><\/c>/);
+   // This is a shared Teacher Main Ledger record, not a private Admin Draft.
+   // The legacy inspect/export controls are intentionally unavailable here.
+   assert.equal(await page.locator('#inspectClassMarks').isVisible(),false,'legacy review control must remain hidden for this shared ledger fixture');
+   assert.equal(await page.locator('#downloadClassReviewExcel').isDisabled(),true,'no legacy Draft review export for a shared Teacher Main Ledger record');
    assert.equal((await adminDraft.get()).exists,false,'Teacher Main Ledger review must not create an Admin private Draft');
-   assert.equal((await teacherLedger.get()).data().saveRevision,2,'Admin review must preserve the latest shared Teacher Main Ledger revision');
+   assert.equal((await teacherLedger.get()).data().saveRevision,2,'legacy review path must preserve the latest shared Teacher Main Ledger revision');
    assert.equal((await teacherLedger.get()).data().draft.entries.s1.values.got,19);
-   console.log('PASS primary achievement review browser: shared Teacher Main Ledger XLSX, no Admin private Draft, latest revision untouched');
+   console.log('PASS shared Teacher Main Ledger remains intact; legacy private-Draft review/export is unavailable and creates no Admin Draft');
       // Teacher Main Ledger records are internal and cannot enter Online Result publication.
    // The legacy publication flow requires a separate Admin Draft; this browser
    // scenario deliberately has none, so assert the secure disabled state.
