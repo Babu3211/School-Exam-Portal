@@ -13,7 +13,9 @@ import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
-import {canFinalizeAdminSubject,verifyAdminInternalSaveEnabled,finalizeVerifiedAdminSubject} from './admin-internal-subject-save.mjs';
+import {canFinalizeAdminSubject,verifyAdminInternalSaveEnabled} from './admin-internal-subject-save.mjs';
+import {saveAdminMarksToMainLedger} from './admin-direct-main-ledger-save.mjs';
+import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
 import {saveReviewedClass,readReviewedClass} from './spark-reviewed-class-save.mjs';
 import {sameFirestoreRecord} from './firestore-record-equality.mjs';
@@ -95,7 +97,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const internalAvailable=()=>reviewedSaveReportAvailable({school:reviewedSchool,actor,classId:$('schoolClass').value,term:$('term').value});
  // The existing reviewed-save service accepts complete ready-roster subjects
  // only. Keep private drafts explicit for unsupported/uncommissioned scopes.
- const canFinalize=scope=>!!scope&&canFinalizeAdminSubject({school:reviewedSchool,actor,...scope.context,loadedContext:scope.loadedContext});
+ const canFinalize=scope=>!!scope&&canFinalizeAdminSubject({school:reviewedSchool,actor,...scope.context,loadedContext:scope.loadedContext,rosterCount:scope.studentIds?.length});
  const syncExcel=()=>{const selected=grid?.selectedSubjects;const scope=selected?.size===1?grid.options.scopes[[...selected][0]]:null;setRevisionAction(save,scope?.revision,canFinalize(scope)?'one complete subject (school internal)':'one complete subject draft (not published)');const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();internalSave.hidden=!internalAvailable();internalSave.disabled=busy||!internalAvailable()||!selectedCleanScope();syncSavedSubjects();};
  const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;reviewedSchool=null;missing.hidden=true;missing.textContent='';body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;delete savedActions.dataset.scopeKey;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
@@ -145,18 +147,21 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){return {skipped:sub.name}}
     const scoped=selectSubjectDraftRoster(roster,elective);
     const stored=draftInventory.get(settingsId);
-    const restored=stored?verifyStoredCompleteClassDraft({...context,settings,expectedStudentIds:scoped.studentIds,stored}):null;
-    // A current saved Draft always takes precedence. Otherwise display only
-    // historical entries whose original year, components and roster are verified.
-    // Never synthesize missing values or save during load.
-    let entries=restored?.entries??[],loadedCount=0,needsReview=false;
-    if(!restored){
+    let ledger=null;
+    if(reviewedSchool?.sparkReviewedClassSavesEnabled===true&&reviewedSchool?.sparkAdminDirectMainLedgerSaveEnabled===true&&roster.mode==='ready'&&!scoped.electiveStudentIds){
+     const ledgerSnap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',settingsId));check();
+     if(ledgerSnap.exists())ledger=verifyReviewedClassSnapshot({schoolId,classId,subjectId:sub.id,examId,manifest:{schoolId,classId,version:roster.version,ids:scoped.studentIds},settings:{...settings,id:settingsId},saved:ledgerSnap.data()});
+    }
+    const restored=ledger?null:stored?verifyStoredCompleteClassDraft({...context,settings,expectedStudentIds:scoped.studentIds,stored}):null;
+    // Main Ledger is authoritative; older private Drafts are compatibility fallback.
+    let entries=ledger?.entries??restored?.entries??[],loadedCount=0,needsReview=false;
+    if(!ledger&&!restored){
      const history=await loadAdminLegacyMarks({db,api,actor,schoolId,classId,subjectId:sub.id,term:examId,assertCurrent:check,studentReader});check();
      const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:scoped.studentIds});
      entries=prefill.entries;loadedCount=prefill.loaded;
      needsReview=!!(prefill.reason||prefill.skipped);
     }
-    return {scope:{name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0},loadedCount,needsReview};
+    return {scope:{name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:ledger?.revision??restored?.revision??0},loadedCount,needsReview};
    },check);
    for(const item of loaded){
     if(item.skipped!==undefined){skipped.push(item.skipped);continue}
@@ -247,20 +252,21 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   const finalize=canFinalize(plan.scope);
   if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+'\n'+(finalize?'Save verified marks for school-internal ledgers. No public result publication.':'Marks will be saved for review. Ledger Save is unavailable for this subject.'),plan.scope.revision>0?'Update':'Save'))return;
   setBusy(true);current.busy=true;
-  try{await verify(check);const s=plan.scope;
-   if(finalize)await verifyAdminInternalSaveEnabled({db,api,actor,context:s.context,loadedContext:s.loadedContext,check});
-   const result=await saveVerifiedCompleteClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext,assertCurrent:check});check();
-   if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
-   s.revision=result.revision;reviewStatus.textContent='';
-   for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
+  try{await verify(check);const s=plan.scope;let result;
    if(finalize){
-    await finalizeVerifiedAdminSubject({db,api,auth,actor,context:s.context,settings:s.settings,studentIds:s.studentIds,drafts:plan.drafts,revision:result.revision,check});
-    status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। Ledger मा हेर्न मिल्छ।';
-    window.alert(result.revision>1?'Updated successfully.':'Saved successfully.');
+    await verifyAdminInternalSaveEnabled({db,api,actor,context:s.context,loadedContext:s.loadedContext,check});
+    result=await saveAdminMarksToMainLedger({db,api,auth,actor,...s.context,drafts:plan.drafts,loadedContext:s.loadedContext,check});check();
+    if(result.mainLedgerSaved!==true||result.publicationAllowed!==false)throw Error('Main Ledger Save verification incomplete; reload first');
+    status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · मुख्य Marks Ledger मा Save/Update सफल। Revision '+result.revision+'।';
+    window.alert(result.revision>1?'Marks Ledger updated successfully.':'Marks Ledger saved successfully.');
    }else{
+    result=await saveVerifiedCompleteClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext,assertCurrent:check});check();
+    if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
     status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। समीक्षाका लागि सुरक्षित; Ledger मा राखिएको छैन।';
     window.alert('Saved for review. Ledger Save is unavailable for this subject.');
    }
+   s.revision=result.revision;reviewStatus.textContent='';
+   for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+(finalize?'अङ्क सुरक्षित भएको हुन सक्छ; Ledger Save पुष्टि भएको छैन। ':'')+neError(e)}}
   finally{current.busy=false;setBusy(false)}
  };
