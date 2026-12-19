@@ -40,10 +40,10 @@ function fixture(n=3,{prior=null,change=null}={}){
 const eligibleSchool={id:schoolId,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,sparkAdminDirectMainLedgerSaveEnabled:true,
 academicWriteFrozen:false};
 const eligibleContext={rosterVersion:4};
-assert.equal(canFinalizeAdminSubject({school:eligibleSchool,actor,classId,examId,loadedContext:eligibleContext}),true);
-
-assert.equal(canFinalizeAdminSubject({school:{...eligibleSchool,academicWriteFrozen:true},actor,classId,examId,loadedContext:eligibleContext}),false);
-assert.equal(canFinalizeAdminSubject({school:eligibleSchool,actor,classId,examId,loadedContext:{...eligibleContext,electiveStudentIds:['s1']}}),false);
+assert.equal(canFinalizeAdminSubject({school:eligibleSchool,actor,classId,examId,loadedContext:eligibleContext,rosterCount:3}),true);
+assert.equal(canFinalizeAdminSubject({school:{...eligibleSchool,academicWriteFrozen:true},actor,classId,examId,loadedContext:eligibleContext,rosterCount:3}),false);
+assert.equal(canFinalizeAdminSubject({school:eligibleSchool,actor,classId,examId,loadedContext:{...eligibleContext,electiveStudentIds:['s1']},rosterCount:3}),false);
+assert.equal(canFinalizeAdminSubject({school:eligibleSchool,actor,classId,examId,loadedContext:eligibleContext,rosterCount:71}),false);
 const args=(f)=>({db:{},api:f.api,auth:{currentUser:{uid}},actor,schoolId,classId,subjectId,examId,
  drafts:drafts(f.ids),loadedContext:{rosterVersion:4}});
 {
