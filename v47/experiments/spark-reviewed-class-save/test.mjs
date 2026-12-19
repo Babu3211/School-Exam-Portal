@@ -63,8 +63,10 @@ try{
   const db=c.firestore();
   // Demonstrate the explicit trust boundary: even a privileged or malformed
   // saved envelope cannot be accepted by the supported reader.
-  const bad={...stored,entries:stored.entries.map((r,i)=>i===0?{...r,totalObtained:999}:r)};
-  await api.setDoc(path(db,'spark_reviewed_class_saves',id),{...raw,draft:bad});
+  const badEntries={...raw.draft.entries};
+  const firstStudent=ids[0];
+  badEntries[firstStudent]={...badEntries[firstStudent],totalObtained:999};
+  await api.setDoc(path(db,'spark_reviewed_class_saves',id),{...raw,draft:{...raw.draft,entries:badEntries}});
  });
  await assert.rejects(readReviewedClass(args),/total mismatch/);
  await env.withSecurityRulesDisabled(async c=>{
