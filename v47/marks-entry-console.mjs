@@ -21,7 +21,7 @@ import {buildClassReviewExcel} from './class-review-excel.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {saveAdminMarksToMainLedger} from './admin-direct-main-ledger-save.mjs';
-import {canFinalizeAdminSubject} from './admin-internal-subject-save.mjs';
+import {canFinalizeAdminSubject,adminMainLedgerSaveUnavailableReason} from './admin-internal-subject-save.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -466,8 +466,9 @@ $('loadClassMarks').onclick=async()=>{
   classMarkRoster=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id));
   const restoredById=new Map(restoredDraft?.entries.map(entry=>[entry.studentId,entry])??[]);
   const loadedContext=subjectDraftLoadedContext(roster,settings);
-  const internalSaveEnabled=schoolSnapshot.exists()&&roster.count<=70&&canFinalizeAdminSubject({school:schoolSnapshot.data(),actor,classId,examId:term,loadedContext});
-  classMarkContext={classId,term,subjectId,loadedContext,internalSaveEnabled,restoredFromMainLedger:!!restoredDraft&&!!ledgerSnap?.exists()};
+  const internalSaveReason=schoolSnapshot.exists()?adminMainLedgerSaveUnavailableReason({school:schoolSnapshot.data(),actor,classId,examId:term,loadedContext,rosterCount:roster.count}):'Main Ledger Save: school record unavailable.';
+  const internalSaveEnabled=schoolSnapshot.exists()&&canFinalizeAdminSubject({school:schoolSnapshot.data(),actor,classId,examId:term,loadedContext,rosterCount:roster.count});
+  classMarkContext={classId,term,subjectId,loadedContext,internalSaveEnabled,internalSaveReason,restoredFromMainLedger:!!restoredDraft&&!!ledgerSnap?.exists()};
   if(internalSaveEnabled)setRevisionAction($('saveClassDraft'),classDraftRevision,'Main Marks Ledger');
   const body=$('classMarkRows'),fragment=document.createDocumentFragment();
   for(const student of classMarkRoster){
@@ -485,8 +486,8 @@ $('loadClassMarks').onclick=async()=>{
   body.append(fragment);
   savedFormSnapshot=marksInputSnapshot(body);
   $('downloadClassTemplateExcel').disabled=false;$('importClassExcelFile').disabled=false;
-  $('classMarkCount').textContent=roster.count+(roster.elective?' enrolled elective students. ':' students in full roster. ')+(restoredDraft?'Saved marks loaded. ':'')+(internalSaveEnabled?'Direct Save available.':'Direct Main Ledger Save unavailable for this class or school.');
-  status(internalSaveEnabled?'कक्षाका विद्यार्थी लोड भए। पूरा विषयको अङ्क जाँच गरी Save गर्नुहोस्।':'यो कक्षा वा विद्यालयमा प्रत्यक्ष Main Ledger Save उपलब्ध छैन।');
+  $('classMarkCount').textContent=roster.count+(roster.elective?' enrolled elective students. ':' students in full roster. ')+(restoredDraft?'Saved marks loaded. ':'')+(internalSaveEnabled?'Direct Main Ledger Save available.':internalSaveReason);
+  status(internalSaveEnabled?'कक्षाका विद्यार्थी लोड भए। पूरा विषयका अङ्क जाँच गरी Main Ledger मा Save गर्नुहोस्।':internalSaveReason);
  }catch(e){if(request===rosterRequest&&attempt===epoch){invalidateClassMarks();lock(false);$('message').dataset.rosterErrorCode=e?.code??'';$('message').dataset.rosterActorRole=actor?.role??'';$('message').dataset.rosterActorActive=String(actor?.active??'');$('message').dataset.rosterActorSchoolMatches=String(actor?.schoolId===selectedSchoolId);$('message').dataset.rosterUidMatches=String(auth?.currentUser?.uid===actor?.uid);status('सम्पूर्ण कक्षाको विद्यार्थी सूची लोड भएन: '+neError(e))}}
  finally{if(request===rosterRequest&&attempt===epoch)lock(false)}
 };
