@@ -1325,7 +1325,10 @@ try{
      assert.deepEqual((await db.doc(foreignPrefillPath).get()).data(),foreignMark);
      console.log('PASS Admin V46 prefill browser: mismatched maxima refused, edits preserved, zero and decimal marks restored, no Draft created, foreign school unchanged');
     }finally{await Promise.all([prefillPath,foreignPrefillPath].map(p=>db.doc(p).delete()))}
-    const sampleDownload=page.waitForEvent('download',{timeout:30000});await page.locator('#downloadClassTemplateExcel').click();const sample=await sampleDownload;
+    console.log('ADMIN DIRECT SAVE BROWSER: starting Excel sample download; button disabled='+await page.locator('#downloadClassTemplateExcel').isDisabled());
+    const sampleDownload=page.waitForEvent('download',{timeout:15000}).catch(async error=>{const status=await page.locator('#message').textContent().catch(()=>'<unavailable>');throw new Error('Excel sample download did not fire; buttonDisabled='+await page.locator('#downloadClassTemplateExcel').isDisabled()+'; UI status='+status+'; '+error.message)});
+    await page.locator('#downloadClassTemplateExcel').click();const sample=await sampleDownload;
+    console.log('ADMIN DIRECT SAVE BROWSER: Excel sample download completed: '+sample.suggestedFilename());
     const sampleBytes=(await readFile(await sample.path())).toString();assert.match(sampleBytes,/137.5/);assert.match(sampleBytes,/62.5/);
     // Save the complete class directly to the shared Main Marks Ledger.
     // No hidden validation button, private Draft, or Review approval is part of this workflow.
