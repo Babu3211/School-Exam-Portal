@@ -4163,7 +4163,7 @@ try{
     await t.page.locator('#teacherDraftRows input[data-component="count"]').fill('5');
     await t.page.locator('#teacherDraftRows input[data-component="got"]').fill('16');
     await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
-    approveSaveReview(t.page);await t.page.locator('#saveTeacherDraft').click();
+    const teacherSaveDialog=approveSaveReview(t.page);await t.page.locator('#saveTeacherDraft').click();
     await teacherSaveDialog;
     console.log('INFO Teacher acceptance: Teacher Save confirmation completed');
     await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Admin review का लागि private Draft मा सुरक्षित भयो।'));
