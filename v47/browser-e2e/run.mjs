@@ -1856,7 +1856,7 @@ try{
     const loadedPhonePrior=page.viewportSize();
     try{
      await page.setViewportSize({width:390,height:844});
-     assert.equal(await marks.locator('#v46GridSearch').isVisible(),true);
+     const searchState=await marks.evaluate(el=>{const r=el.shadowRoot,$=id=>r.getElementById(id),n=$('v46GridSearch'),label=n?.closest('label'),panel=n?.closest('section');return {exists:!!n,visible:!!n&&!!(n.getClientRects().length),workHidden:$('work')?.hidden,panelHidden:panel?.hidden,labelDisplay:label?getComputedStyle(label).display:null,inputDisplay:n?getComputedStyle(n).display:null,inputRect:n?{w:n.getBoundingClientRect().width,h:n.getBoundingClientRect().height}:null,gridRows:r.querySelectorAll('#v46GridBody [data-grid-row]').length,mode:$('v46AllSubjectsMode')?.getAttribute('aria-pressed')}});assert.equal(searchState.visible,true,JSON.stringify(searchState));
      assert.equal(await marks.locator('#v46GridSave').isVisible(),true);
      assert.equal(await marks.locator('#v46GridReview').isVisible(),false,'Admin Grid must not expose private Review');
      assert.equal(await marks.locator('#v46GridFile').isEnabled(),true);
