@@ -1844,6 +1844,10 @@ try{
     assert.equal(await grid.locator('[data-grid-row]').count(),0);
     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Unsaved grid edits must not persist');
     console.log('PASS original V46 grid real browser load, displayed-name search, unsaved scope cancellation and tenant-local no-write: '+school.sid);
+    // Restore the supported Final Term scope after the prior cancellation test before measuring loaded phone controls.
+    await marks.locator('#term').selectOption('final');
+    await marks.locator('#v46GridLoad').click();
+    await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
     // The Admin all-subject grid is Main Ledger-only. Legacy Draft/Review controls are hidden.
     const officialKey=sha(JSON.stringify(['1','math','final']));
     const officialRef=db.doc('schools/'+school.sid+'/official_marks_pointers/'+officialKey);
