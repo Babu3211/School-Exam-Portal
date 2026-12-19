@@ -1355,7 +1355,6 @@ try{
     await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('Revision 1 restored'));
     assert.equal(await assessment.inputValue(),'137.5');assert.equal(await project.inputValue(),'62.5');
     console.log('PASS Admin complete-class Save writes directly to shared Main Marks Ledger; reload restores saved values; no private Draft or Review record');
-    await db.doc(customMainLedgerPath).delete();
     await registryRef.set(registryBeforeDirectSave);
     assert.deepEqual((await db.doc(customSettingsPath).get()).data(),savedSettings);
     assert.deepEqual((await db.doc(settingPath).get()).data(),settingBefore);
@@ -1378,6 +1377,8 @@ try{
      }
      assert.equal(await viewer.page.locator('#reportSource option[value="configuredDraft"]').evaluate(o=>o.disabled),true);
      assert.equal(await review.page.locator('#reportSource option[value="configuredDraft"]').evaluate(o=>o.disabled),false);
+     assert.equal(await review.page.locator('#reportSource option[value="sparkReviewedSave"]').evaluate(o=>o.disabled),false);
+     assert.equal(await viewer.page.locator('#reportSource option[value="sparkReviewedSave"]').evaluate(o=>o.disabled),false);
      for(const [route,mode] of [['mark-ledger','number'],['mark-entry-ledger','entry']]){
       if(mode==='entry'){
        await db.doc(mathSubjectPath).update({name:'गणित'});
@@ -1386,7 +1387,7 @@ try{
        await review.page.locator('#login').click();await wait(review.page,()=>!document.getElementById('reportArea').hidden);
       }
       await review.page.locator('#schoolClass').selectOption('1');await review.page.locator('#term').selectOption('1st');
-      await review.page.locator('#reportSource').selectOption('configuredDraft');
+      await review.page.locator('#reportSource').selectOption('sparkReviewedSave');
       await review.page.locator('#load').click();await wait(review.page,()=>!document.getElementById('ledgerArea').hidden);
       const row=await review.page.locator('#gradeOutput tbody tr td').allTextContents();
       const groupHeaders=await review.page.locator('#gradeOutput thead tr').first().locator('th').allTextContents();
@@ -1402,9 +1403,9 @@ try{
       assert.equal(await review.page.locator('#sheetArea').isVisible(),false);
       assert.equal(await review.page.locator('#printSheet').isDisabled(),true);
       const dl=review.page.waitForEvent('download',{timeout:30000});await review.page.locator('#exportExcel').click();const file=await dl;
-      assert.match(file.suggestedFilename(),/CONFIGURED-DRAFT-.*\.xlsx$/);
+      assert.match(file.suggestedFilename(),/CONFIGURED-SAVED-MARKS-.*\.xlsx$/);
       const bytes=(await readFile(await file.path())).toString();
-      assert.match(bytes,/PRIVATE DRAFT — NOT FOR OFFICIAL USE/);
+      assert.match(bytes,/SAVED MAIN MARKS — INTERNAL PREVIEW — NOT FOR OFFICIAL USE/);
       if(mode==='entry'){
        assert.match(bytes,/गणित — Assessment \(137\.5\)/);assert.match(bytes,/गणित — Project \(62\.5\)/);
        assert.match(bytes,/<v>137\.5<\/v>/);assert.match(bytes,/<v>62\.5<\/v>/);
@@ -1417,13 +1418,14 @@ try{
       assert.equal(await review.page.locator('#exportExcel').isDisabled(),true);
       assert.equal(await review.page.locator('#configuredPaging').isVisible(),false);
      }
-     assert.deepEqual((await db.doc(customDraftPath).get()).data(),draft);
+     assert.equal((await db.doc(customDraftPath).get()).exists,false);
+     assert.deepEqual((await db.doc(customMainLedgerPath).get()).data(),mainLedger);
      assert.deepEqual((await db.doc(customSettingsPath).get()).data(),savedSettings);
      assert.equal((await db.doc(otherDraft).get()).exists,false);
      assert.deepEqual(review.errors,[]);assert.deepEqual(viewer.errors,[]);
      console.log('PASS real browser horizontal configured Mark Ledger and Entry Ledger: bilingual grouped headers, one student row, original maxima, 200/200, Excel, no grade sheet, role gate and stale selection reset');
     }finally{await Promise.all([db.doc(extraSubjectPath).delete(),db.doc(mathSubjectPath).set(mathBefore)]);await review.context.close();await viewer.context.close()}
-   }finally{await Promise.all([customDraftPath,customSettingsPath,...extraPaths].map(path=>db.doc(path).delete()))}
+   }finally{await Promise.all([customDraftPath,customMainLedgerPath,customSettingsPath,...extraPaths].map(path=>db.doc(path).delete()))}
    // The Admin catalogue retains exact active subject IDs even without term maxima.
    const catalogueFixture=root+'/subjects/browser_catalogue_science';
    await db.doc(catalogueFixture).set({schoolId:sid,class:'1',name:'School-selected Science',active:true,creditHour:4});
