@@ -4194,8 +4194,10 @@ try{
     await ad.page.locator('#approveMatchingDraft').click();assert.equal(await approved,'Saved successfully.');
     console.log('INFO Teacher acceptance: explicit Admin approval confirmed');
     const ledger=(await teacherLedger.get()).data(),stored=(await teacherAdmin.get()).data();
-    assert.equal(ledger.saveRevision,1);assert.deepEqual(ledger.draft,stored);assert.deepEqual(ledger.draft.entries,originalTeacher.entries);
-    assert.deepEqual((await teacherReview.get()).data().draft,stored);
+    assert.equal(ledger.saveRevision,1);assert.equal(ledger.draft.format,'smss-v47-admin-main-ledger-v1');assert.equal(ledger.draft.state,'saved');
+    assert.deepEqual(Object.entries(ledger.draft.entries).map(([studentId,entry])=>({studentId,...entry})),originalTeacher.entries);
+    assert.equal(stored.format,'smss-v47-admin-main-ledger-v1');assert.deepEqual(stored.entries,ledger.draft.entries);
+    assert.deepEqual((await teacherReview.get()).data().draft,originalTeacher);
     const repeated=new Promise(resolve=>approveSaveReview(ad.page,undefined,true,resolve));
     await ad.page.locator('#approveMatchingDraft').click();assert.equal(await repeated,'Already saved.');
     assert.deepEqual((await teacherLedger.get()).data(),ledger);assert.deepEqual((await teacherDraft.get()).data(),originalTeacher);
