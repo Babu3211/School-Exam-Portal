@@ -26,5 +26,5 @@ assert.ok(grid.includes('saveAdminMarksToMainLedger'));
 assert.ok(grid.includes('adminMainLedgerSaveUnavailableReason'));
 assert.ok(grid.includes('if(!finalize){status.textContent=adminMainLedgerSaveUnavailableReason'));
 assert.ok(grid.includes('result.mainLedgerSaved!==true||result.publicationAllowed!==false'));
-assert.doesNotMatch(grid,/saveVerifiedCompleteClassDraft\\s*\\(/);
+assert.doesNotMatch(grid,/saveVerifiedCompleteClassDraft\s*\(/);
 console.log('PASS Admin Grid is Main Ledger-only, blocks ineligible Save with exact reason, and has no Draft fallback');
