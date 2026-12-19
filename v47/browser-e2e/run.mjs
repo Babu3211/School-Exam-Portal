@@ -4038,7 +4038,7 @@ try{
    await page.locator('#subjectId').selectOption('math11');const previousClassMessage=await page.locator('#message').textContent().catch(()=>''),previousClassStatus=await page.locator('#classDraftStatus').textContent().catch(()=>''),loadClassButtonDisabled=await page.locator('#loadClassMarks').isDisabled();if(loadClassButtonDisabled)throw new Error('Class 11 load button disabled after subjects loaded: '+JSON.stringify({message:previousClassMessage,status:previousClassStatus}));await page.locator('#loadClassMarks').click();
    await page.locator('#classMarkRows tr[data-student-id="s11"]').waitFor({state:'visible'});
    console.log('INFO direct Admin Main Ledger acceptance: Class 11 roster and settings loaded');
-   assert.equal(await page.locator('#saveClassDraft').isDisabled(),true,'Class 11 Save must stay disabled before marks are entered');
+   assert.equal(await page.locator('#saveClassDraft').isDisabled(),false,'Class 11 Save action stays available; the handler validates the complete roster before any write');
    await page.locator('#classMarkRows input[data-field="count"]').fill('5');
    await page.locator('#classMarkRows input[data-field="got"]').fill('12');
    try{await page.locator('#saveClassDraft:enabled').waitFor({state:'visible',timeout:15000})}
