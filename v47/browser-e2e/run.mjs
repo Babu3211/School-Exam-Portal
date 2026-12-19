@@ -1018,6 +1018,7 @@ try{
    // Create school-defined settings in an unused term via the actual Admin UI.
    // This does not change the existing primary achievement settings in Final.
    const customSettingsPath=root+'/mark_settings/1_math_1st',customDraftPath=root+'/class_mark_drafts/1_math_1st';
+   let customMainLedgerPath;
    const registryRef=db.doc(root),registryBeforeDirectSave=(await registryRef.get()).data();
    const directSaveManifestRef=db.doc(root+'/class_roster_manifests/1');
    const directSaveManifestBefore=(await directSaveManifestRef.get()).data();
@@ -1335,7 +1336,7 @@ try{
     const sampleBytes=(await readFile(await sample.path())).toString();assert.match(sampleBytes,/137.5/);assert.match(sampleBytes,/62.5/);
     // Save the complete class directly to the shared Main Marks Ledger.
     // No hidden validation button, private Draft, or Review approval is part of this workflow.
-    const customMainLedgerPath=root+'/spark_reviewed_class_saves/1_math_1st';
+    customMainLedgerPath=root+'/spark_reviewed_class_saves/1_math_1st';
     await assessment.fill('137.5');await project.fill('62.5');
     const directSaveDialogs=approveSaveReview(page,undefined,true,undefined,false);
     await page.locator('#saveClassDraft').click();
