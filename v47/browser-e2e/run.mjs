@@ -78,7 +78,7 @@ function approveSaveReview(page,onFirst,final=true,onSuccess,expectSuccessAlert=
      phase=2;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/^Final confirmation \(2\/2\)/);
      if(!final){await dialog.dismiss();finish(null,undefined);return;}
      await acceptSaveDialog(dialog);
-     if(!expectSuccessAlert)finish(null,undefined);
+     if(expectSuccessAlert===false)finish(null,undefined);
      return;
     }
     if(phase===2){
@@ -4289,10 +4289,11 @@ try{
     assert.equal(await page.locator('#editName').inputValue(),initial.name);
     await page.locator('#editName').fill('Browser Corrected Synthetic');
     await page.locator('#editRoll').fill('');
-    approveSaveReview(page);
+    const firstEditDialogs=approveSaveReview(page,undefined,true,undefined,'optional');
     assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
+    activeSaveDialogHandlers.get(page)?.();await firstEditDialogs;
     assert.deepEqual((await pupil.get()).data(),{...initial,name:'Browser Corrected Synthetic',rollNo:''});
     assert.equal((await manifest.get()).data().names.browser_edit_fixture,'Browser Corrected Synthetic');
     assert.equal((await manifest.get()).data().version,2);
@@ -4311,9 +4312,10 @@ try{
      window.__studentRefreshObserver.observe(list,{attributes:true,attributeFilter:['hidden']});
     });
 
-    approveSaveReview(page);
+    const secondEditDialogs=approveSaveReview(page,undefined,true,undefined,'optional');
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
+    activeSaveDialogHandlers.get(page)?.();await secondEditDialogs;
     assert.equal(await page.locator('#recordsArea').isVisible(),true);
     assert.equal(await page.locator('#saveStudentEdit').isEnabled(),true);
     assert.equal(await page.evaluate(()=>{window.__studentRefreshObserver.disconnect();return window.__studentPrematureList}),false,'Never expose stale or locked student rows during refresh');
@@ -4345,8 +4347,10 @@ try{
       window.__studentCreateObserver=new MutationObserver(()=>{if(!list.hidden&&save.disabled)window.__studentCreatePremature=true});
       window.__studentCreateObserver.observe(list,{attributes:true,attributeFilter:['hidden']});
      });
-     approveSaveReview(page);await page.locator('#createStudent').click();
+     const createDialogs=approveSaveReview(page,undefined,true,undefined,'optional');await page.locator('#createStudent').click();
      await page.locator('#students tr').filter({hasText:'Browser New Synthetic'}).waitFor({state:'visible'});
+     await wait(page,()=>document.getElementById('message').textContent.includes('विद्यार्थी विवरण सुरक्षित भयो'));
+     activeSaveDialogHandlers.get(page)?.();await createDialogs;
      const afterCreate=(await manifest.get()).data();
      const added=afterCreate.ids.filter(id=>!beforeCreate.ids.includes(id));
      assert.equal(added.length,1);
