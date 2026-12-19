@@ -82,5 +82,19 @@ try{
  assert.equal(oneSaved.mainLedgerSaved,true);assert.equal(oneSaved.rosterCount,1);assert.equal(oneSaved.revision,1);
  const oneRecord=(await fs.getDoc(path(admin,'spark_reviewed_class_saves',oneId))).data();
  assert.equal(oneRecord.draft.entries[oneStudent].values.theory,35);
- console.log('PASS Admin direct Main Ledger candidate Rules: 1- and 70-student complete-class create/update; teacher/viewer denied; incomplete roster, frozen school, 71 students and raw marks denied; no Draft/Review docs');
+ // Same canonical writer and exact Rules must cover ECD, primary, IEMIS and NEB classes/terms.
+ for(const [classId,term,subjectId] of [['ECD','monthly','earlymath'],['5','3rd','science3'],['11','final','nebmath'],['12','2nd','nebphysics']]){
+  const docId=classId+'_'+subjectId+'_'+term,studentId='scope_'+classId+'_'+term;
+  await env.withSecurityRulesDisabled(async c=>{
+   const db=c.firestore();
+   await fs.setDoc(path(db,'class_roster_manifests',classId),{schoolId:sid,classId,version:1,ids:[studentId]});
+   await fs.setDoc(path(db,'subjects',subjectId),{schoolId:sid,class:classId,active:true,name:'Configured '+subjectId});
+   await fs.setDoc(path(db,'mark_settings',docId),{id:docId,schoolId:sid,classId,subjectId,examId:term,active:true,components});
+  });
+  const result=await saveAdminMarksToMainLedger({...saveArgs,classId,subjectId,examId:term,loadedContext:{rosterVersion:1},drafts:[{studentId,values:{theory:35,practical:15}}]});
+  assert.equal(result.mainLedgerSaved,true,docId);assert.equal(result.rosterCount,1,docId);
+  const stored=(await fs.getDoc(path(admin,'spark_reviewed_class_saves',docId))).data();
+  assert.equal(stored.draft.entries[studentId].values.theory,35,docId);
+ }
+ console.log('PASS Admin direct Main Ledger canonical Rules: 1/70 students; ECD, primary, IEMIS and NEB scopes/terms; teacher/viewer denied; incomplete roster, freeze, 71 students and raw marks denied; no Draft/Review docs');
 }finally{await env.cleanup()}
