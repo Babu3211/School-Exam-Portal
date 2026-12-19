@@ -969,7 +969,7 @@ try{
   const adminSession=await newSession();
   try{
    const {page,errors}=adminSession;
-   page.on('console',msg=>{if(msg.text().includes('V47 Admin review stage')||msg.text().includes('V47 Admin console stage')||msg.text().includes('V47 Admin Main Ledger Review diagnostic'))console.log('ADMIN REVIEW BROWSER DIAGNOSTIC:',msg.text());});
+   page.on('console',msg=>{if(msg.text().includes('V47 Admin review stage')||msg.text().includes('V47 Admin console stage')||msg.text().includes('V47 Admin Main Ledger Review diagnostic')||msg.text().includes('V47 Admin approval stage'))console.log('ADMIN REVIEW BROWSER DIAGNOSTIC:',msg.text());});
    page.on('pageerror',error=>console.log('ADMIN REVIEW PAGE ERROR:',error.message));
    await page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
    await wait(page,()=>!document.getElementById('login').disabled);
