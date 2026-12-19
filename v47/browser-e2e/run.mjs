@@ -4150,6 +4150,9 @@ try{
   const teacherBatch=db.batch();for(const [p,v] of teacherFixture)teacherBatch.set(db.doc(p),v);await teacherBatch.commit();
   console.log('INFO Teacher acceptance: synthetic fixture committed');
    const t=await newSession(),ad=await newSession();
+   ad.page.on('console',msg=>console.log('ADMIN APPROVAL CONSOLE '+msg.type()+':',msg.text().slice(0,2500)));
+   ad.page.on('pageerror',error=>console.log('ADMIN APPROVAL PAGEERROR:',error.stack||error.message));
+   ad.page.on('requestfailed',request=>console.log('ADMIN APPROVAL REQUEST FAILED:',request.method(),request.url(),request.failure()?.errorText));
    try{
     await t.page.goto(origin+'/teacher-assigned-class.html?schoolId='+sid);
     await wait(t.page,()=>!document.getElementById('login').disabled);
