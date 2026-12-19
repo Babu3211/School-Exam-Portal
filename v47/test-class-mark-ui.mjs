@@ -3,6 +3,8 @@ import {readFileSync} from 'node:fs';
 const html=readFileSync(new URL('./marks-entry.html',import.meta.url),'utf8');
 const js=readFileSync(new URL('./marks-entry-console.mjs',import.meta.url),'utf8');
 import {EXAM_TERMS} from './term-catalog.mjs';
+import {buildClassMarksExcelSample} from './class-marks-excel-sample.mjs';
+assert.throws(()=>buildClassMarksExcelSample({students:Array.from({length:71},(_,i)=>({id:String(i)}))}),/1–70 students/,'Excel sample must reject more than 70 students before settings validation');
 const marksTermSelect=html.match(/<select id="term">([\s\S]*?)<\/select>/)?.[1];
 assert.ok(marksTermSelect,"Marks Entry term selector must exist");
 const termOptions=[...marksTermSelect.matchAll(/<option value="([^"]+)">[^<]*<\/option>/g)].map(match=>match[1]);
