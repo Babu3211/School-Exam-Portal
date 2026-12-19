@@ -4014,7 +4014,7 @@ try{
    await page.locator('#v46GridSave').click();
    assert.equal(await first,'Marks Ledger saved successfully.');
    assert.equal((await draft.get()).exists,false,'Grid direct Save must not create a private Draft');
-   const ledger1=(await saved.get()).data();
+   let ledger1=(await saved.get()).data();
    assert.equal(ledger1.saveRevision,1);assert.equal(ledger1.draft.format,'smss-v47-admin-main-ledger-v1');
    assert.equal(ledger1.draft.entries.s1.values.got,12);assert.equal((await reviews[0].get()).exists,false,'Grid direct Save must not create a private Review');
    await page.locator('#v46GridLoad').click();
@@ -4024,6 +4024,7 @@ try{
    const secondGridSave=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
    await page.locator('#v46GridSave').click();assert.equal(await secondGridSave,'Marks Ledger updated successfully.');
    const ledger2=(await saved.get()).data();assert.equal(ledger2.saveRevision,2);assert.equal(ledger2.draft.entries.s1.values.got,13);
+   ledger1=ledger2;
    console.log('INFO direct Admin Main Ledger acceptance: IEMIS Grid Save and Update verified');
    assert.equal((await draft.get()).exists,false);assert.equal((await reviews[1].get()).exists,false);
    // The saved grid may still hold dirty in-memory cells. Accept the
@@ -4112,6 +4113,10 @@ try{
     // the clearly labeled historical source, never fabricate a Grade Sheet.
     try{
      await sheet.locator('#term').selectOption('final');
+     const stored1={format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId:sid,classId:'1',subjectId:'math',examId:'final',
+      settingsId:'1_math_final',rosterCount:1,revision:1,updatedBy:uid,updatedAt:new Date(),
+      entries:[{studentId:'s1',isAbsent:false,values:{count:5,got:13},totalObtained:13}]};
+     await draft.set(stored1);
      await saved.delete();
      await sheet.locator('#reportCurrentSource').click();
      await sheet.locator('#progress').waitFor({state:'visible'});
@@ -4132,7 +4137,7 @@ try{
      assert.match(historicalHtml,/Missing/);
      assert.match(historicalHtml,/GPA: Missing/);
      assert.equal((await db.collection(base+'/marks').get()).size,0);
-    }finally{await draft.set(stored1);await saved.set(ledger1)}
+    }finally{await draft.delete();await saved.set(ledger1)}
     assert.deepEqual(sheetSession.errors,[]);
     console.log('PASS native Grade Sheet: actual saved marks, student selection, Print/PDF, no technical dropdown or sample, phone paper scroll, stale selection cleared');
    }finally{await sheetSession.context.close()}
