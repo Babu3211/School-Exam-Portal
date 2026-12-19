@@ -59,13 +59,14 @@ function approveSaveReview(page,onFirst,final=true,onSuccess,expectSuccessAlert=
  // helper before the next action so it cannot consume the next Save's dialogs.
  activeSaveDialogHandlers.get(page)?.();
  return new Promise((resolve,reject)=>{
-  let phase=0,settled=false;
+  let phase=0,settled=false,timeout;
   const finish=(error,value)=>{
-   if(settled)return;settled=true;page.off('dialog',handle);
+   if(settled)return;settled=true;clearTimeout(timeout);page.off('dialog',handle);
    if(activeSaveDialogHandlers.get(page)===cancel)activeSaveDialogHandlers.delete(page);
    if(error)reject(error);else resolve(value);
   };
   const cancel=()=>finish(null,undefined);
+  timeout=setTimeout(()=>finish(new Error('Timed out waiting for Teacher/Admin save confirmation dialog; phase='+phase)),30000);
   activeSaveDialogHandlers.set(page,cancel);
   const handle=async dialog=>{
    try{
@@ -3904,8 +3905,11 @@ try{
    assert.equal(await t.page.locator('#teacherDraftRows tr').getAttribute('data-student-id'),a);
    await t.page.locator('#teacherDraftRows input[data-component="theory"]').fill('60');
    await t.page.locator('#teacherDraftRows input[data-component="internal"]').fill('20');
-   await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
-   approveSaveReview(t.page);await t.page.locator('#saveTeacherDraft').click();
+   console.log('INFO Teacher acceptance: before inspect private Draft');
+    await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
+   console.log('INFO Teacher acceptance: before Teacher Draft Save confirmation');
+    const teacherSaveDialog=approveSaveReview(t.page);await t.page.locator('#saveTeacherDraft').click();
+    console.log('INFO Teacher acceptance: Teacher Save click returned');
    await wait(t.page,()=>{const value=document.getElementById('teacherDraftStatus').textContent;return value.includes('Admin review का लागि private Draft मा सुरक्षित भयो।')||value.includes('Save को स्थिति पुष्टि भएन')||value.includes('Commit भएको हुन सक्छ')});
    const teacherSaveStatus=await t.page.locator('#teacherDraftStatus').textContent();
    assert.match(teacherSaveStatus,/Admin review का लागि private Draft मा सुरक्षित भयो।/,'NEB Teacher private Draft Save failed: '+teacherSaveStatus);
@@ -4142,7 +4146,9 @@ try{
     console.log('PASS native Grade Sheet: actual saved marks, student selection, Print/PDF, no technical dropdown or sample, phone paper scroll, stale selection cleared');
    }finally{await sheetSession.context.close()}
 
-   const teacherBatch=db.batch();for(const [p,v] of teacherFixture)teacherBatch.set(db.doc(p),v);await teacherBatch.commit();
+   console.log('INFO Teacher acceptance: before synthetic fixture commit');
+  const teacherBatch=db.batch();for(const [p,v] of teacherFixture)teacherBatch.set(db.doc(p),v);await teacherBatch.commit();
+  console.log('INFO Teacher acceptance: synthetic fixture committed');
    const t=await newSession(),ad=await newSession();
    try{
     await t.page.goto(origin+'/teacher-assigned-class.html?schoolId='+sid);
@@ -4158,7 +4164,10 @@ try{
     await t.page.locator('#teacherDraftRows input[data-component="got"]').fill('16');
     await t.page.locator('#inspectTeacherDraft').click();await wait(t.page,()=>!document.getElementById('saveTeacherDraft').disabled);
     approveSaveReview(t.page);await t.page.locator('#saveTeacherDraft').click();
+    await teacherSaveDialog;
+    console.log('INFO Teacher acceptance: Teacher Save confirmation completed');
     await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Admin review का लागि private Draft मा सुरक्षित भयो।'));
+    console.log('INFO Teacher acceptance: private Draft status verified');
     const originalTeacher=(await teacherDraft.get()).data();
     assert.equal(originalTeacher.entries[0].values.got,16);assert.equal((await teacherLedger.get()).exists,false);
     await ad.page.goto(origin+'/teacher-draft-review.html?schoolId='+sid);
@@ -4178,7 +4187,9 @@ try{
     await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('समीक्षा रद्द'));
     assert.equal((await teacherReview.get()).exists,false);assert.equal((await teacherLedger.get()).exists,false);
     const approved=new Promise(resolve=>approveSaveReview(ad.page,d=>assert.match(d.message(),/school-internal ledger/),true,resolve));
+    console.log('INFO Teacher acceptance: before explicit Admin approval click');
     await ad.page.locator('#approveMatchingDraft').click();assert.equal(await approved,'Saved successfully.');
+    console.log('INFO Teacher acceptance: explicit Admin approval confirmed');
     const ledger=(await teacherLedger.get()).data(),stored=(await teacherAdmin.get()).data();
     assert.equal(ledger.saveRevision,1);assert.deepEqual(ledger.draft,stored);assert.deepEqual(ledger.draft.entries,originalTeacher.entries);
     assert.deepEqual((await teacherReview.get()).data().draft,stored);
