@@ -4062,7 +4062,7 @@ try{
   const singleReviews=[1,2].map(n=>db.doc(base+'/class_mark_draft_reviews/'+singleId+'/revisions/r'+n));
   const singleOfficial=db.doc(base+'/official_marks_pointers/'+sha(JSON.stringify(['11','math11','final'])));
   const fixture=new Map([
-   [base,{id:sid,name:'Direct Save Synthetic',iemisCode:sid,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true}],
+   [base,{id:sid,name:'Direct Save Synthetic',iemisCode:sid,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,sparkAdminDirectMainLedgerSaveEnabled:true}],
    [base+'/members/'+uid,{schoolId:sid,uid,role:'school_admin',active:true}],
    [base+'/students/s1',{schoolId:sid,class:'1',active:true,nameEnglish:'Synthetic Direct Save'}],
    [base+'/class_roster_manifests/1',{schoolId:sid,classId:'1',version:1,ids:['s1'],names:{s1:'Synthetic Direct Save'}}],
@@ -4125,24 +4125,26 @@ try{
    await page.locator('#classMarkRows input[data-field="count"]').fill('5');
    await page.locator('#classMarkRows input[data-field="got"]').fill('12');
    await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
-   // Class 11 NEB keeps its existing private Draft-only Save path. The
-   // reviewed school-internal ledger is intentionally unavailable for this
-   // subject; do not weaken that boundary merely to satisfy the Class 1 grid test.
-   const singleFirst=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/Ledger Save is unavailable for this subject/),true,resolve));
-   await page.locator('#saveClassDraft').click();assert.equal(await singleFirst,'Saved for review. Ledger Save is unavailable for this subject.');
-   const singleStored1=(await singleDraft.get()).data();
-   assert.equal(singleStored1.revision,1);assert.equal(singleStored1.entries[0].values.got,12);
-   assert.equal((await singleSaved.get()).exists,false);
+   // NEB Class 11 now uses the same complete-class Main Ledger Save as IEMIS classes.
+   const firstNebSave=approveSaveReview(page);
+   await page.locator('#saveClassDraft').click();await firstNebSave;
+   await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('मुख्य Marks Ledger मा Save/Update सफल'));
+   const nebLedger1=(await singleSaved.get()).data();
+   assert.equal(nebLedger1.saveRevision,1);assert.equal(nebLedger1.draft.entries.s11.values.got,12);
+   assert.equal((await singleDraft.get()).exists,false);
+   assert.equal((await singleReviews[0].get()).exists,false);
    await page.locator('#classMarkRows input[data-field="got"]').fill('13');
    await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
-   const singleSecond=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/Ledger Save is unavailable for this subject/),true,resolve));
-   await page.locator('#saveClassDraft').click();assert.equal(await singleSecond,'Saved for review. Ledger Save is unavailable for this subject.');
-   const singleStored2=(await singleDraft.get()).data();
-   assert.equal(singleStored2.revision,2);assert.equal(singleStored2.entries[0].values.got,13);
-   assert.equal((await singleSaved.get()).exists,false);
+   const secondNebSave=approveSaveReview(page);
+   await page.locator('#saveClassDraft').click();await secondNebSave;
+   await wait(page,()=>document.getElementById('classDraftStatus').textContent.includes('मुख्य Marks Ledger मा Save/Update सफल'));
+   const nebLedger2=(await singleSaved.get()).data();
+   assert.equal(nebLedger2.saveRevision,2);assert.equal(nebLedger2.draft.entries.s11.values.got,13);
+   assert.equal((await singleDraft.get()).exists,false);
+   assert.equal((await singleReviews[1].get()).exists,false);
    assert.equal((await singleOfficial.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
    assert.deepEqual(errors,[]);
-   console.log('PASS direct Admin Grid Save and standalone Single Subject fallback Update create exact internal ledger, retain review history and never publish');
+   console.log('PASS direct Admin Main Ledger Save and Update works for NEB Class 11; no private Draft/Review docs or official publication');
    // Real native Grade Sheet: use the verified saved internal ledger, not a
    // technical source picker or the blank sample; no extra Firebase writes.
    const sheetSession=await newSession();
