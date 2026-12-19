@@ -4192,7 +4192,7 @@ try{
     // NEB Classes 11–12 remain in the private Teacher Draft/Review path.
     // They must never be copied into the shared IEMIS Main Marks Ledger.
     console.log('INFO Teacher acceptance: before explicit NEB private Admin review');
-    const approved=approveSaveReview(ad.page,d=>assert.match(d.message(),/Save verified teacher marks to the school-internal ledger/),true,undefined,false);
+    const approved=approveSaveReview(ad.page,d=>assert.match(d.message(),/Save verified teacher marks to the school-internal ledger/));
     await ad.page.locator('#approveMatchingDraft').click();await approved;
     await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
     const stored=(await teacherAdmin.get()).data(),review=(await teacherReview.get()).data();
@@ -4202,7 +4202,7 @@ try{
     // Repeating the exact same explicit Admin review is idempotent: immutable
     // private review remains identical and no shared ledger/publication appears.
     await ad.page.locator('#review').click();await wait(ad.page,()=>!document.getElementById('approveMatchingDraft').disabled);
-    const repeated=approveSaveReview(ad.page,undefined,true,undefined,false);
+    const repeated=approveSaveReview(ad.page);
     await ad.page.locator('#approveMatchingDraft').click();await repeated;
     await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('निजी समीक्षा पुष्टि भयो'));
     assert.deepEqual((await teacherReview.get()).data(),review);
