@@ -4039,7 +4039,8 @@ try{
    assert.equal(await page.locator('#saveClassDraft').isDisabled(),true,'Class 11 Save must stay disabled before marks are entered');
    await page.locator('#classMarkRows input[data-field="count"]').fill('5');
    await page.locator('#classMarkRows input[data-field="got"]').fill('12');
-   await page.locator('#saveClassDraft:enabled').waitFor({state:'visible',timeout:15000});
+   try{await page.locator('#saveClassDraft:enabled').waitFor({state:'visible',timeout:15000})}
+   catch(error){console.log('DIAGNOSTIC Class 11 Save remains disabled: '+JSON.stringify({classMarkCount:await page.locator('#classMarkCount').textContent(),classDraftStatus:await page.locator('#classDraftStatus').textContent(),draftCheckResult:await page.locator('#draftCheckResult').textContent(),message:await page.locator('#message').textContent()}));throw error}
    // NEB Class 11 now uses the same complete-class Main Ledger Save as IEMIS classes.
    const firstNebSave=approveSingleSave(page);
    await page.locator('#saveClassDraft').click();await firstNebSave;
