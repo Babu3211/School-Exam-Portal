@@ -3201,7 +3201,7 @@ try{
       assert.equal(await view.locator('#adminDraftRead').isVisible(),false);
       assert.equal(await view.locator('#annualDraftSource').inputValue(),'teacher');
       await view.locator('#portfolioStudent').selectOption(ownStudentId);
-      await view.locator('#annualDraftSource').selectOption('admin-own');
+      // Keep the annual report on its existing Teacher Draft source; canonical Admin CDC Save does not create a private Admin Draft.
       await view.locator('#annualReviewRead').click();
       await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
       assert.match(await view.locator('#annualReviewStatus').textContent(),/^Teacher Draft/);
