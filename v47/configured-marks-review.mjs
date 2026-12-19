@@ -9,7 +9,7 @@ const iemisTransfer=globalThis.SmssIemisTransfer;
 const studentIdentity=(s,keys)=>keys.map(k=>s[k]).find(v=>typeof v==='string'&&v.trim()||Number.isSafeInteger(v)&&v>=0)??'';
 import {validSchoolClass} from './class-catalog.mjs';
 import {validateExamTerm} from './term-catalog.mjs';
-export function prepareConfiguredMarksReview({schoolId,classNo,term,students,subjects,registeredSubjects=subjects,bySubject,committed=false}){
+export function prepareConfiguredMarksReview({schoolId,classNo,term,students,subjects,registeredSubjects=subjects,bySubject,committed=false,reviewedSavePreview=false}){
  if(!/^\d{5,20}$/.test(schoolId)||!validSchoolClass(classNo)||!(bySubject instanceof Map)||!Array.isArray(students)||!students.length||students.length>1500||!Array.isArray(subjects)||!subjects.length||subjects.length>30)throw Error('Complete verified configured marks scope required');
  validateExamTerm(term);
  const ids=students.map(s=>s.id);
