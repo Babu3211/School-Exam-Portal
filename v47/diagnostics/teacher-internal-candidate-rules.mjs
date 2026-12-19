@@ -2,10 +2,11 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
-export const baselineBlob='8d5989a49c056ec2341044359ca9a4349c382a42';
+export const baselineBlob='54a239037d8821555f16cf17ded7110646edaa0c';
 export function teacherInternalCandidateRules(){
- const baseline=readFileSync(new URL('../experiments/spark-reviewed-class-save/legacy-firestore.rules',import.meta.url),'utf8');
- if(hash(baseline)!==baselineBlob)throw Error('Exact canonical Rules required: '+hash(baseline)+' expected '+baselineBlob);
+ const baseline=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
+ if(hash(baseline)!==baselineBlob)throw Error('Exact current canonical Rules required: '+hash(baseline)+' expected '+baselineBlob);
+ if(baseline.includes('sparkAssignedTeacherInternalSaveEnabled'))throw Error('Teacher candidate permissions must remain absent from canonical Rules');
  const readBefore="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (activeMember(sid) && current(resource.data));";
  const readAfter="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (teacherAssigned() && (!exists(/databases/$(database)/documents/schools/$(sid)/spark_reviewed_class_saves/$(id)) || (resource.data.schoolId==sid && resource.data.savedBy==request.auth.uid)))\n      || (memberRole(sid,'viewer') && resource.data != null && current(resource.data));";
  const writeBefore="    allow create: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data) && request.resource.data.saveRevision==1;\n    allow update: if memberRole(sid,'school_admin') && writesOpen() && valid(request.resource.data)\n      && request.resource.data.saveRevision==resource.data.saveRevision+1\n      && request.resource.data.draft.revision>resource.data.draft.revision;";
