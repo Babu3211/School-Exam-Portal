@@ -3990,28 +3990,8 @@ try{
    assert.equal(savedTeacher.rosterCount,1);assert.deepEqual(savedTeacher.entries,[{studentId:a,isAbsent:false,values:{theory:60,internal:20},totalObtained:80}]);
    await t.page.locator('#loadTeacherDraft').click();await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Draft Revision 1 सुरक्षित'));
    assert.equal(await t.page.locator('#teacherDraftRows input[data-component="theory"]').inputValue(),'60');
-   await login(ad.page,'marks-entry#settingsCreateArea','alpha-admin');
-   await ad.page.locator('#schoolClass').selectOption(klass);await ad.page.locator('#term').selectOption('final');
-   await ad.page.locator('#loadSubjects').click();await wait(ad.page,subject=>Array.from(document.getElementById('subjectId').options).some(o=>o.value===subject),sub);
-   await ad.page.locator('#subjectId').selectOption(sub);await ad.page.locator('#loadClassMarks').click();
-   await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
-   assert.equal(await ad.page.locator('#classMarkRows tr').count(),1);assert.equal(await ad.page.locator('#classMarkRows tr').getAttribute('data-student-id'),a);
-   await ad.page.locator('#classMarkRows input[data-field="theory"]').fill('60');
-   await ad.page.locator('#classMarkRows input[data-field="internal"]').fill('20');
-   approveSaveReview(ad.page);await ad.page.locator('#saveClassDraft').click();
-   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('मुख्य Marks Ledger मा Save/Update सफल'));
-   assert.equal(await ad.page.locator('#saveClassDraft').textContent(),'Update');
-   const savedAdmin=(await db.doc(ledgerPath).get()).data();
-   assert.equal(savedAdmin.draft.rosterCount,1);assert.equal(savedAdmin.draft.entries[a].values.theory,60);assert.equal(savedAdmin.draft.entries[a].values.internal,20);
-   assert.equal((await db.doc(adminPath).get()).exists,false);assert.equal((await db.doc(reviewPath).get()).exists,false);
-   // New assignment after the form was loaded invalidates the pinned roster.
-   await ad.page.locator('#classMarkRows input[data-field="theory"]').fill('61');
-   await db.doc(bPath).set({schoolId:sid,class:klass,studentId:b,subjectId:sub});
-   approveSaveReview(ad.page);await ad.page.locator('#saveClassDraft').click();
-   await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्'));
-   assert.deepEqual((await db.doc(ledgerPath).get()).data(),savedAdmin);
-   await db.doc(bPath).delete();
-   assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
+   // Admin's legacy inspection control is intentionally hidden; direct Main Ledger is tested in the dedicated Grid acceptance below.
+    assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
    // This is an isolated synthetic fixture. Retire only its temporary direct
    // Admin Draft/review to independently exercise the create-only Teacher handoff.
    await db.doc(reviewPath).delete();await db.doc(adminPath).delete();await db.doc(ledgerPath).delete();
@@ -4038,7 +4018,7 @@ try{
    }finally{await rev.context.close();}
    assert.equal((await db.collection(base+'/marks').get()).size,oldMarks);assert.equal((await db.collection(base+'/official_marks_pointers').get()).size,oldOfficial);
    assert.deepEqual(t.errors,[]);assert.deepEqual(ad.errors,[]);
-   console.log('PASS actual NEB subject-specific Admin and Teacher private Save/reload, immutable review, stale assignment refusal and official data unchanged');
+   console.log('PASS actual NEB Teacher private Save/reload and official data unchanged; Admin Main Ledger is covered by direct Grid acceptance');
   }finally{await t.context.close();await ad.context.close();await registry.set(original);for(const p of [...extras,...fixture.keys()].reverse())await db.doc(p).delete();}
  }
  // Direct Admin Save must create the school-internal ledger, not merely
