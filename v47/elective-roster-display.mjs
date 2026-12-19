@@ -59,7 +59,7 @@ export function selectSubjectDraftRoster(roster,elective){
 export function subjectDraftLoadedContext(roster,settings){
  if(roster.mode!=='ready')return null;
  const base={rosterVersion:roster.version,components:structuredClone(settings.components)};
- if(roster.nebAssignmentOnly===true)return {...base,nebAssignmentOnly:true,
+ if(roster.nebAssignmentOnly===true)return {...base,electiveStudentIds:[...roster.studentIds],nebAssignmentOnly:true,
   nebAssignmentStudentIds:[...roster.studentIds],fullClassStudentIds:[...(roster.fullClassStudentIds??[])]};
  return {...base,...(roster.elective?{electiveStudentIds:[...roster.studentIds]}:{})};
 }
