@@ -17,6 +17,13 @@ export function adminMainLedgerSaveUnavailableReason({school,actor,classId,examI
  if(!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test(classId)||!['weekly','monthly','1st','2nd','3rd','final'].includes(examId))return 'Main Ledger Save: selected class or term is unsupported.';
  if(!Number.isSafeInteger(rosterCount)||rosterCount<1||rosterCount>70)return 'Main Ledger Save: class roster must contain 1–70 students.';
  if(loadedContext?.electiveStudentIds)return 'Main Ledger Save: elective-subject roster needs its separate verified route.';
+ if(loadedContext?.nebAssignmentOnly===true){
+  const assigned=loadedContext.nebAssignmentStudentIds,full=loadedContext.fullClassStudentIds;
+  const validIds=values=>Array.isArray(values)&&values.length>0&&values.length<=70&&values.every(v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v))&&new Set(values).size===values.length;
+  const sameIds=(a,b)=>validIds(a)&&validIds(b)&&[...a].sort().every((id,i)=>id===[...b].sort()[i])&&a.length===b.length;
+  if(!['11','12'].includes(classId)||!sameIds(assigned,full)||assigned.length!==rosterCount)
+   return 'Main Ledger Save: NEB direct Save requires every active class student to be assigned to this subject; subject-subset Save is not enabled.';
+ }
  if(!Number.isSafeInteger(loadedContext?.rosterVersion)||loadedContext.rosterVersion<1)return 'Main Ledger Save: verified roster version missing; reload the class.';
  return '';
 }
