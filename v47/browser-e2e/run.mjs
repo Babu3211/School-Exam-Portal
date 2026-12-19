@@ -1334,10 +1334,11 @@ try{
     // No hidden validation button, private Draft, or Review approval is part of this workflow.
     const customMainLedgerPath=root+'/spark_reviewed_class_saves/1_math_1st';
     await assessment.fill('137.5');await project.fill('62.5');
-    const directSaveDialogs=approveSaveReview(page);
+    const directSaveDialogs=approveSaveReview(page,undefined,true,undefined,false);
     await page.locator('#saveClassDraft').click();
     await directSaveDialogs;
-    await wait(page,()=>{const s=document.getElementById('classDraftStatus').textContent;return s.includes('मुख्य Marks Ledger मा Save/Update सफल')||s.includes('मुख्य Ledger Save पुष्टि भएन')||s.includes('Save रोकियो:')});
+    console.log('ADMIN DIRECT SAVE BROWSER: both explicit confirmations accepted; waiting for Save result');
+    await wait(page,()=>{const s=document.getElementById('classDraftStatus').textContent;return s.includes('मुख्य Marks Ledger मा Save/Update सफल')||s.includes('मुख्य Ledger Save पुष्टि भएन')||s.includes('Save रोकियो:')},{timeout:30000});
     const directSaveStatus=await page.locator('#classDraftStatus').textContent();
     assert.match(directSaveStatus,/मुख्य Marks Ledger मा Save\/Update सफल/,`Direct Main Ledger Save failed: ${directSaveStatus}`);
     const mainLedger=(await db.doc(customMainLedgerPath).get()).data();
