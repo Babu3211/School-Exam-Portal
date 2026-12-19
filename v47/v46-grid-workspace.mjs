@@ -94,7 +94,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const savedPanel=$('v46GridSavedSubjects'),savedActions=$('v46GridSavedActions');
  const syncSavedSubjects=()=>{
   const entries=grid?.options.scopes.map((scope,j)=>({scope,j})).filter(({scope})=>Number.isSafeInteger(scope.revision)&&scope.revision>0)??[];
-  savedPanel.hidden=entries.length===0;
+  savedPanel.hidden=true;
   const key=JSON.stringify(entries.map(({scope,j})=>[j,scope.name,scope.revision]));
   if(savedActions.dataset.scopeKey!==key){savedActions.dataset.scopeKey=key;savedActions.replaceChildren();for(const {scope,j} of entries){const button=doc.createElement('button');button.type='button';button.dataset.savedSubject=String(j);button.textContent=scope.name+' · Revision '+scope.revision;button.onclick=()=>{if(disposed||busy||!grid||!isCurrent()||auth.currentUser?.uid!==actor.uid||grid.options.scopes[j]!==scope)return;grid.selectedSubjects.clear();grid.selectedSubjects.add(j);grid.render();grid.filter(search.value);onGridChange();};savedActions.append(button)}}
   for(const button of savedActions.querySelectorAll('button')){button.disabled=busy;button.setAttribute('aria-pressed',String(grid?.selectedSubjects.size===1&&grid.selectedSubjects.has(Number(button.dataset.savedSubject))));}
@@ -103,7 +103,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  // The existing reviewed-save service accepts complete ready-roster subjects
  // only. Keep private drafts explicit for unsupported/uncommissioned scopes.
  const canFinalize=scope=>!!scope&&canFinalizeAdminSubject({school:reviewedSchool,actor,...scope.context,loadedContext:scope.loadedContext,rosterCount:scope.studentIds?.length});
- const syncExcel=()=>{const selected=grid?.selectedSubjects;const scope=selected?.size===1?grid.options.scopes[[...selected][0]]:null;setRevisionAction(save,scope?.revision,'one complete subject to Main Marks Ledger');const disabled=busy||!grid||grid.selectedSubjects.size!==1;save.disabled=disabled;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();internalSave.hidden=!internalAvailable();internalSave.disabled=busy||!internalAvailable()||!selectedCleanScope();syncSavedSubjects();};
+ const syncExcel=()=>{const selected=grid?.selectedSubjects;const scope=selected?.size===1?grid.options.scopes[[...selected][0]]:null;setRevisionAction(save,scope?.revision,'one complete subject to Main Marks Ledger');const disabled=busy||!grid||grid.selectedSubjects.size!==1;save.disabled=disabled;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=true;internalSave.hidden=true;internalSave.disabled=true;syncSavedSubjects();};
  const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;reviewedSchool=null;missing.hidden=true;missing.textContent='';body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;delete savedActions.dataset.scopeKey;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
  let previous=filters.map(f=>f.value);
