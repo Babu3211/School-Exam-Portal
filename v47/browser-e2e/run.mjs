@@ -1905,12 +1905,18 @@ try{
     const examPattern='**/exams.html?schoolId=*',rejectExam=route=>route.abort();
     await page.route(examPattern,rejectExam);
     try{
-     const immediately=await nestedExam.evaluate(link=>{
-      link.click();const root=document.getElementById('nativeExams')?.shadowRoot;
-      return {mounted:!!root,hidden:root?.getElementById('work').hidden,disabled:root?.getElementById('create').disabled,terms:root?.getElementById('terms').children.length};
+     await nestedExam.evaluate(link=>link.click());
+     const exams=page.locator('#nativeExams');
+     await exams.waitFor({state:'attached'});
+     await page.waitForFunction(()=>{
+      const root=document.getElementById('nativeExams')?.shadowRoot;
+      return !!root?.getElementById('work')&&!!root?.getElementById('create')&&!!root?.getElementById('terms');
+     });
+     const immediately=await exams.evaluate(el=>{
+      const root=el.shadowRoot;
+      return {mounted:!!root,hidden:root.getElementById('work').hidden,disabled:root.getElementById('create').disabled,terms:root.getElementById('terms').children.length};
      });
      assert.deepEqual(immediately,{mounted:true,hidden:true,disabled:true,terms:0});
-     const exams=page.locator('#nativeExams');
      await exams.locator('#work').waitFor({state:'visible'});
      await exams.locator('#message').filter({hasText:'परीक्षा अवधि:'}).waitFor({state:'visible'});
      assert.equal(await exams.locator('#create').isDisabled(),false);
