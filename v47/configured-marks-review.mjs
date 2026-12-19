@@ -49,7 +49,7 @@ export function prepareConfiguredMarksReview({schoolId,classNo,term,students,sub
   const extra=mode==='entry'?Array.from({length:6},(_,i)=>'Component '+(i+1)+' (configured maximum / recorded value)'):[];
   return {headers:[...baseHeaders,...extra],rows:data.map(d=>[...d.base,...extra.map((_,i)=>d.columns[i]??'')])};
  };
- const excelFor=mode=>{const t=tableFor(mode);return excelWorkbook(['Notice','School ID','Class','Term',...t.headers],t.rows.map(r=>[committed===true?'COMMITTED MARKS PREVIEW — NOT FOR OFFICIAL USE':'PRIVATE DRAFT — NOT FOR OFFICIAL USE',schoolId,classNo,term,...r]),{sheetName:'Configured marks review'})};
+ const excelFor=mode=>{const t=tableFor(mode);return excelWorkbook(['Notice','School ID','Class','Term',...t.headers],t.rows.map(r=>[reviewedSavePreview===true?'SAVED MAIN MARKS — INTERNAL PREVIEW — NOT FOR OFFICIAL USE':committed===true?'COMMITTED MARKS PREVIEW — NOT FOR OFFICIAL USE':'PRIVATE DRAFT — NOT FOR OFFICIAL USE',schoolId,classNo,term,...r]),{sheetName:'Configured marks review'})};
  // One student per row, with the configured subjects arranged horizontally.
  // Keep the existing detailed tableFor/excelFor audit contract unchanged.
  const ledgerTableFor=mode=>{
@@ -84,7 +84,7 @@ export function prepareConfiguredMarksReview({schoolId,classNo,term,students,sub
  };
  const ledgerExcelFor=mode=>{
   const t=ledgerTableFor(mode);
-  return excelWorkbook(['Notice','School ID','Class','Term',...t.headers],t.rows.map(row=>[committed===true?'COMMITTED MARKS PREVIEW — NOT FOR OFFICIAL USE':'PRIVATE DRAFT — NOT FOR OFFICIAL USE',schoolId,classNo,term,...row]),{sheetName:'Configured marks ledger',maxColumns:256});
+  return excelWorkbook(['Notice','School ID','Class','Term',...t.headers],t.rows.map(row=>[reviewedSavePreview===true?'SAVED MAIN MARKS — INTERNAL PREVIEW — NOT FOR OFFICIAL USE':committed===true?'COMMITTED MARKS PREVIEW — NOT FOR OFFICIAL USE':'PRIVATE DRAFT — NOT FOR OFFICIAL USE',schoolId,classNo,term,...row]),{sheetName:'Configured marks ledger',maxColumns:256});
  };
  return Object.freeze({schoolId,classNo,term,rosterCount:students.length,subjectCount:subjects.length,configuredMarksPreview:true,previewOnly:true,publicationAllowed:false,writeAuthorized:false,tableFor,excelFor,ledgerTableFor,ledgerExcelFor,electiveRosterPreview:sparse,...(sparse?{}:{iemisTransferGridFor:()=>configuredIemisTransferGrid({schoolId,classNo,term,students,subjects,index}),iemisTransferExcelFor:()=>configuredIemisTransferWorkbook({schoolId,classNo,term,students,subjects,index})})});
 }
