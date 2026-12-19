@@ -1844,7 +1844,7 @@ try{
     assert.equal(await grid.locator('[data-grid-row]').count(),0);
     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Unsaved grid edits must not persist');
     console.log('PASS original V46 grid real browser load, displayed-name search, unsaved scope cancellation and tenant-local no-write: '+school.sid);
-    // Test actual private Draft save and reload through the new grid, not the old editor.
+    // The Admin all-subject grid is Main Ledger-only. Legacy Draft/Review controls are hidden.
     const officialKey=sha(JSON.stringify(['1','math','final']));
     const officialRef=db.doc('schools/'+school.sid+'/official_marks_pointers/'+officialKey);
     const officialBefore=(await officialRef.get()).data();
@@ -1853,155 +1853,44 @@ try{
     const foreignBefore=(await foreignRef.get()).data();
     const gridReviewRef=db.doc('schools/'+school.sid+'/class_mark_draft_reviews/1_math_final/revisions/r'+((gridBefore?.revision??0)+1));
     const gridReviewBefore=(await gridReviewRef.get()).data();
+    const loadedPhonePrior=page.viewportSize();
     try{
-     await marks.locator('#term').selectOption('final');
-     // The native subject loader is hidden while the V46 all-subject grid is active.
-     // Switch to the visible single-subject workspace before reloading the term scope.
-     await marks.locator('#v46SingleSubjectMode').click();
-     await marks.locator('#loadSubjects').click();
-     // The subject option may still exist from the prior term while the fresh
-     // catalogue and configured-term filter are loading. Wait for the current
-     // term's Settings scope announcement before selecting Mathematics.
-     await wait(page,()=>{const root=document.querySelector('#nativeMarksEntry')?.shadowRoot;return !!root?.getElementById('subjectScopeNotice')?.textContent.includes('विषय Subject Settings बाट पढियो')});
-     await marks.locator('#subjectId option[value="math"]').waitFor({state:'attached'});
-     await marks.locator('#subjectId').selectOption('math');
-     await marks.locator('#loadClassMarks').click();
-     const singleMark=marks.locator('#classMarkRows input[data-field]').first();
-     try{await singleMark.waitFor({state:'visible',timeout:5000});}
-     catch(error){
-      const diagnostic=await marks.evaluate(el=>{const r=el.shadowRoot,$=id=>r.getElementById(id);return {role:$('message')?.dataset.rosterActorRole??null,active:$('message')?.dataset.rosterActorActive??null,actorSchoolMatches:$('message')?.dataset.rosterActorSchoolMatches??null,uidMatches:$('message')?.dataset.rosterUidMatches??null,errorCode:$('message')?.dataset.rosterErrorCode??null,dashboardRole:document.body.dataset.schoolRole??null,class:$('schoolClass')?.value??null,term:$('term')?.value??null,subject:$('subjectId')?.value??null,modePressed:r.getElementById('v46SingleSubjectMode')?.getAttribute('aria-pressed')??null,singleHidden:r.getElementById('nativeSubjectEntryMode')?.hidden??null,entryHidden:$('classSaveArea')?.hidden??null,entryParent:$('classSaveArea')?.parentElement?.id??null,subjectNotice:$('subjectScopeNotice')?.textContent??null,count:$('classMarkCount')?.textContent??null,message:$('message')?.textContent??null,rows:$('classMarkRows')?.innerHTML??null};});
-      throw new Error('Admin class marks input not rendered after Load Class Marks: '+JSON.stringify(diagnostic)+'; '+error.message);
-     }
-     const singleEdit=await singleMark.inputValue()==='1'?'2':'1';
-     await singleMark.fill(singleEdit);
-     page.once('dialog',d=>d.dismiss());
-     await marks.locator('#term').selectOption('2nd');
-     assert.equal(await marks.locator('#term').inputValue(),'final');
-     assert.equal(await singleMark.inputValue(),singleEdit);
-     page.once('dialog',d=>d.dismiss());
-     await marks.locator('#loadClassMarks').click();
-     assert.equal(await singleMark.inputValue(),singleEdit);
-     page.once('dialog',d=>d.accept());
-     await marks.locator('#loadClassMarks').click();
-     await singleMark.waitFor({state:'visible'});
-     await marks.locator('#v46AllSubjectsMode').click();
-     await marks.locator('#v46GridLoad').click();
-     await grid.locator('[data-grid-row]').first().waitFor({state:'visible'});
-     const loadedPhonePrior=page.viewportSize();
-     try{
-      await page.setViewportSize({width:390,height:844});
-      assert.equal(await marks.locator('#v46GridSearch').isVisible(),true);
-      assert.equal(await marks.locator('#v46GridSave').isVisible(),true);
-      assert.equal(await marks.locator('#v46GridReview').isVisible(),true);
-      assert.equal(await marks.locator('#v46GridFile').isEnabled(),true);
-      const fit=await marks.evaluate(el=>{const r=el.shadowRoot,body=r.getElementById('v46GridBody'),table=body.querySelector('.tablewrap'),a=r.getElementById('v46GridSave').getBoundingClientRect(),b=r.getElementById('v46GridReview').getBoundingClientRect();return {sameRow:Math.abs(a.y-b.y)<2,touch:a.height>=44&&b.height>=44,localScroll:!!table&&['auto','scroll'].includes(getComputedStyle(table).overflowX),pageFits:document.documentElement.scrollWidth<=innerWidth+2}});
-      assert.ok(fit.sameRow&&fit.touch&&fit.localScroll&&fit.pageFits,JSON.stringify(fit));
-      console.log('PASS loaded phone Marks Entry: search, Save/Private Review and local marks-table scroll');
-     }finally{if(loadedPhonePrior)await page.setViewportSize(loadedPhonePrior)}
+     await page.setViewportSize({width:390,height:844});
+     assert.equal(await marks.locator('#v46GridSearch').isVisible(),true);
+     assert.equal(await marks.locator('#v46GridSave').isVisible(),true);
+     assert.equal(await marks.locator('#v46GridReview').isVisible(),false,'Admin Grid must not expose private Review');
+     assert.equal(await marks.locator('#v46GridFile').isEnabled(),true);
+     const fit=await marks.evaluate(el=>{const r=el.shadowRoot,body=r.getElementById('v46GridBody'),table=body.querySelector('.tablewrap'),a=r.getElementById('v46GridSave').getBoundingClientRect();return {touch:a.height>=44,localScroll:!!table&&['auto','scroll'].includes(getComputedStyle(table).overflowX),pageFits:document.documentElement.scrollWidth<=innerWidth+2}});
+     assert.ok(fit.touch&&fit.localScroll&&fit.pageFits,JSON.stringify(fit));
+     console.log('PASS loaded phone Marks Entry: Main Ledger Save, no private Review, local marks-table scroll');
+     // Excel and clipboard are form-only operations until the explicit Main Ledger Save.
      const count=grid.locator('input[data-grid-key="count"]').first();
-     // Exercise the original grid's real Excel and clipboard actions with synthetic data only.
      assert.equal(await marks.locator('#v46GridSample').isVisible(),true);
      const [sampleDownload]=await Promise.all([page.waitForEvent('download'),marks.locator('#v46GridSample').click()]);
-     assert.match(sampleDownload.suggestedFilename(),/Sample\.xlsx$/);
+     assert.match(sampleDownload.suggestedFilename(),/Sample\\.xlsx$/);
      await count.fill('5');
      await gridScore.fill('9');
      const [marksDownload]=await Promise.all([page.waitForEvent('download'),marks.locator('#v46GridExport').click()]);
-     assert.match(marksDownload.suggestedFilename(),/Marks\.xlsx$/);
-     const downloadedFile=await marksDownload.path();
-     assert.ok(downloadedFile);
+     assert.match(marksDownload.suggestedFilename(),/Marks\\.xlsx$/);
+     const downloadedFile=await marksDownload.path();assert.ok(downloadedFile);
      await gridScore.fill('10');
      page.once('dialog',d=>d.accept());
      await marks.locator('#v46GridFile').setInputFiles({name:marksDownload.suggestedFilename(),mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:await readFile(downloadedFile)});
      await marks.locator('#v46GridStatus').filter({hasText:'फाराममा भरिए'}).waitFor({state:'visible'});
      assert.equal(await gridScore.inputValue(),'9');
-     await count.evaluate(input=>{
-      const data=new DataTransfer();data.setData('text/plain','5\t11');
-      input.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,composed:true,cancelable:true,clipboardData:data}));
-     });
+     await count.evaluate(input=>{const data=new DataTransfer();data.setData('text/plain','5\\t11');input.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,composed:true,cancelable:true,clipboardData:data}));});
      assert.equal(await gridScore.inputValue(),'11');
-     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Excel and clipboard must not save marks');
-     await count.fill('5');
-     await gridScore.fill('');
+     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Excel and clipboard must not create or update Drafts');
+     assert.deepEqual((await gridReviewRef.get()).data(),gridReviewBefore,'No private Review may be created');
+     // This fixture has not opted into direct Main Ledger Save: fail closed, with a reason.
+     await count.fill('5');await gridScore.fill('11');
      await marks.locator('#v46GridSave').click();
-     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Incomplete grid must not save');
-     // Keep a different but numerically identical spelling in the grid
-     // after Save; Review must not require a reload just for normalization.
-     await gridScore.fill(edited+'.0');
-     assert.equal(await gridScore.inputValue(),edited+'.0');
-     approveSaveReview(page,undefined,false);
-     await marks.locator('#v46GridSave').click();
-     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Cancel final confirmation must not write');
-     const successDialog=new Promise(resolve=>approveSaveReview(page,undefined,true,resolve));
-     await marks.locator('#v46GridSave').click();
-     assert.equal(await successDialog,'Saved for review. Ledger Save is unavailable for this subject.');
-     await marks.locator('#v46GridStatus').filter({hasText:'Save सफल।'}).waitFor({state:'visible'});
-     const persisted=(await gridDraftRef.get()).data();
-     assert.equal(persisted.revision,(gridBefore?.revision??0)+1);
-     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
-     assert.equal(persisted.entries[0].values.got,Number(edited));
-     const savedShortcut=marks.locator('#v46GridSavedActions button[aria-pressed="true"]');
-     await savedShortcut.waitFor({state:'visible'});
-     assert.ok((await savedShortcut.textContent()).endsWith('Revision '+persisted.revision));
-     await savedShortcut.click();
-     assert.deepEqual((await gridDraftRef.get()).data(),persisted,'Selecting a saved revision must not mutate it');
-     assert.deepEqual((await gridReviewRef.get()).data(),gridReviewBefore,'Selecting saved subject must not confirm review');
-     console.log('PASS saved subject shortcut displays exact revision and selects without writes: '+school.sid);
-
-     assert.equal(await marks.locator('#v46GridReview').isEnabled(),true);
-     page.once('dialog',d=>d.dismiss());
-     await marks.locator('#v46GridReview').click();
-     await marks.locator('#v46GridReviewStatus').filter({hasText:'निजी समीक्षा रद्द भयो'}).waitFor({state:'visible'});
-     assert.deepEqual((await gridReviewRef.get()).data(),gridReviewBefore,'Normalized review cancel must not write');
-     console.log('PASS immediate saved decimal spelling review without reload: '+school.sid);
-     await marks.locator('#v46GridLoad').click();
-     await gridScore.waitFor({state:'visible'});
-     assert.equal(await gridScore.inputValue(),edited);
-     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
-     const reviewButton=marks.locator('#v46GridReview');
-     assert.equal(await reviewButton.isEnabled(),true);
-     await gridScore.fill(edited==='7'?'8':'7');
-     assert.equal(await reviewButton.isDisabled(),true);
-     page.once('dialog',d=>d.accept());
-     await marks.locator('#v46GridLoad').click();
-     await gridScore.waitFor({state:'visible'});
-     assert.equal(await gridScore.inputValue(),edited);
-     page.once('dialog',d=>d.dismiss());
-     await reviewButton.click();
-     await marks.locator('#v46GridReviewStatus').filter({hasText:'निजी समीक्षा रद्द भयो'}).waitFor({state:'visible'});
-     assert.deepEqual((await gridReviewRef.get()).data(),gridReviewBefore);
-     page.once('dialog',d=>d.accept());
-     await reviewButton.click();
-     await marks.locator('#v46GridReviewStatus').filter({hasText:'निजी समीक्षा पुष्टि भयो'}).waitFor({state:'visible'});
-     const reviewed=(await gridReviewRef.get()).data();
-     assert.equal(reviewed.draft.revision,persisted.revision);
-     assert.deepEqual(reviewed.draft,persisted);
-     assert.deepEqual((await gridDraftRef.get()).data(),persisted);
-     console.log('PASS grid saved subject private review, dirty/cancel guards, exact revision and no official write: '+school.sid);
-     // Edit the already saved scope and commit a second revision at the same path.
-     const corrected=edited==='7'?'8':'7';
-     await gridScore.fill(corrected);
-     assert.equal(await marks.locator('#v46GridSave').textContent(),'Update');
-     approveSaveReview(page);
-     await marks.locator('#v46GridSave').click();
-     await marks.locator('#v46GridStatus').filter({hasText:'Save सफल।'}).waitFor({state:'visible'});
-     const correctedDraft=(await gridDraftRef.get()).data();
-     assert.equal(correctedDraft.revision,persisted.revision+1);
-     assert.equal(correctedDraft.entries.length,persisted.entries.length);
-     assert.equal(correctedDraft.entries[0].values.got,Number(corrected));
-     assert.deepEqual((await gridReviewRef.get()).data(),reviewed,'Prior review must remain tied to original revision');
-     await marks.locator('#v46GridLoad').click();
-     await gridScore.waitFor({state:'visible'});
-     assert.equal(await gridScore.inputValue(),corrected);
-     console.log('PASS repeated Update writes same subject draft and reloads corrected marks: '+school.sid);
+     await marks.locator('#v46GridStatus').filter({hasText:'Main Ledger Save:'}).waitFor({state:'visible'});
+     assert.deepEqual((await gridDraftRef.get()).data(),gridBefore,'Ineligible Main Ledger Save must not fall back to Draft');
      assert.deepEqual((await officialRef.get()).data(),officialBefore);
      assert.deepEqual((await foreignRef.get()).data(),foreignBefore);
-     await marks.locator('#term').selectOption('1st');
-     console.log('PASS original grid complete-subject Draft save, reload, revision and no official or foreign change: '+school.sid);
-    }finally{
-     // Restore synthetic fixture so the independent report tests see their original state.
-     if(gridBefore)await gridDraftRef.set(gridBefore);else await gridDraftRef.delete();
-     if(gridReviewBefore)await gridReviewRef.set(gridReviewBefore);else await gridReviewRef.delete();
-    }
+     console.log('PASS Admin Grid blocks uncommissioned Main Ledger Save with reason; no Draft, Review, publication or foreign-school write');
+    }finally{if(loadedPhonePrior)await page.setViewportSize(loadedPhonePrior)}
     const tabsBefore=page.context().pages().length;
     const nestedExam=marks.locator('main > p > a[href="./exams.html"]');
     await nestedExam.evaluate(a=>a.target='_blank');
