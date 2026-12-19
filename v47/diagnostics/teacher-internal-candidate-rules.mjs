@@ -2,9 +2,9 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
-export const baselineBlob='fb6d086e6c3d616d76fd69a3c98c052f6dc3d133';
+export const baselineBlob='8d5989a49c056ec2341044359ca9a4349c382a42';
 export function teacherInternalCandidateRules(){
- const baseline=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
+ const baseline=readFileSync(new URL('../experiments/spark-reviewed-class-save/legacy-firestore.rules',import.meta.url),'utf8');
  if(hash(baseline)!==baselineBlob)throw Error('Exact canonical Rules required: '+hash(baseline)+' expected '+baselineBlob);
  const readBefore="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (activeMember(sid) && current(resource.data));";
  const readAfter="    allow get: if memberRole(sid,'school_admin') && enabled()\n      || (teacherAssigned() && (!exists(/databases/$(database)/documents/schools/$(sid)/spark_reviewed_class_saves/$(id)) || (resource.data.schoolId==sid && resource.data.savedBy==request.auth.uid)))\n      || (activeMember(sid) && resource.data != null && current(resource.data));";
@@ -57,23 +57,11 @@ export function teacherInternalCandidateRules(){
     }
 `;
  if(baseline.split(readBefore).length!==2||baseline.split(writeBefore).length!==2)throw Error('Unexpected canonical ledger Rules anchors');
- const rosterPath="get(/databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(d.classId)).data";
- const settingsPath="get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data";
- const guardedOriginal=`      && d.draft.entries.keys().hasAll(${rosterPath}.ids)
-      && d.draft.entries.keys().hasOnly(${rosterPath}.ids)
-      && d.components==${settingsPath}.components`;
- const guardedSafe=`      && ${rosterPath} != null
-      && ${settingsPath} != null
-      && d.draft.entries.keys().hasAll(${rosterPath}.ids)
-      && d.draft.entries.keys().hasOnly(${rosterPath}.ids)
-      && d.components==${settingsPath}.components`;
  const freezeOriginal="    function writesOpen(){return get(schoolPath(sid)).data.get('academicWriteFrozen',false)==false;}";
  const freezeSafe="    function writesOpen(){let school=get(schoolPath(sid)).data;return school!=null && school.get('academicWriteFrozen',false)==false;}";
- let safeBaseline=baseline.replace(guardedOriginal,guardedSafe);
- if(safeBaseline===baseline)throw Error('Admin Rules null-safe guard anchor missing');
- safeBaseline=safeBaseline.replace(freezeOriginal,freezeSafe);
- if(safeBaseline===baseline.replace(guardedOriginal,guardedSafe))throw Error('Candidate freeze guard anchor missing');
+ const safeBaseline=baseline.replace(freezeOriginal,freezeSafe);
+ if(safeBaseline===baseline)throw Error('Candidate freeze guard anchor missing');
  const candidate=safeBaseline.replace(readBefore,()=>addition+readAfter).replace(writeBefore,()=>writeAfter);
- if(candidate.replace(writeAfter,()=>writeBefore).replace(readAfter,()=>readBefore).replace(addition,()=> '').replace(guardedSafe,guardedOriginal).replace(freezeSafe,freezeOriginal)!==baseline)throw Error('Exact reversible Teacher candidate required');
+ if(candidate.replace(writeAfter,()=>writeBefore).replace(readAfter,()=>readBefore).replace(addition,()=> '').replace(freezeSafe,freezeOriginal)!==baseline)throw Error('Exact reversible Teacher candidate required');
  return candidate;
 }
