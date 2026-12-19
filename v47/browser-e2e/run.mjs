@@ -3404,7 +3404,7 @@ try{
    await draftRef.set(draft);await reviewRef.delete();
    await login(page,sid,'alpha-admin');
    const open=async route=>{
-    await page.goto(origin+'/'+route+'.html?schoolId='+sid);
+    const [pageName,anchor]=route.split('#');await page.goto(origin+'/'+pageName+'.html?schoolId='+sid+(anchor?'#'+anchor:''));
     await wait(page,()=>!document.getElementById('login').disabled);
     await page.locator('#login').click();await wait(page,()=>!document.getElementById('reportArea').hidden);
     await page.locator('#schoolClass').selectOption('1');await page.locator('#term').selectOption('final');
@@ -3989,7 +3989,7 @@ try{
    assert.equal(savedTeacher.rosterCount,1);assert.deepEqual(savedTeacher.entries,[{studentId:a,isAbsent:false,values:{theory:60,internal:20},totalObtained:80}]);
    await t.page.locator('#loadTeacherDraft').click();await wait(t.page,()=>document.getElementById('teacherDraftStatus').textContent.includes('Draft Revision 1 सुरक्षित'));
    assert.equal(await t.page.locator('#teacherDraftRows input[data-component="theory"]').inputValue(),'60');
-   await login(ad.page,'marks-entry','alpha-admin');
+   await login(ad.page,'marks-entry#settingsCreateArea','alpha-admin');
    await ad.page.locator('#schoolClass').selectOption(klass);await ad.page.locator('#term').selectOption('final');
    await ad.page.locator('#loadSubjects').click();await wait(ad.page,subject=>Array.from(document.getElementById('subjectId').options).some(o=>o.value===subject),sub);
    await ad.page.locator('#subjectId').selectOption(sub);await ad.page.locator('#loadClassMarks').click();
