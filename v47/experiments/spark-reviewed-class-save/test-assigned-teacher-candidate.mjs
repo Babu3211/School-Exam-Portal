@@ -3,8 +3,7 @@ import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testin
 import * as api from 'firebase/firestore';
 import {teacherInternalCandidateRules} from '../../diagnostics/teacher-internal-candidate-rules.mjs';
 import {saveTeacherMarksToMainLedger} from '../../teacher-direct-main-ledger-save.mjs';
-import {readReviewedClass,saveReviewedClass} from '../../spark-reviewed-class-save.mjs';
-import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
+import {readReviewedClass} from '../../spark-reviewed-class-save.mjs';
 // Verify the first-save transaction rechecks the same server-confirmed school and roster snapshot before writing.
 // The unassigned Teacher must not read another Teacher's class record.
 const projectId='demo-v47-teacher-internal',schoolId='300160003',classId='1',subjectId='nepali',examId='1st',id='1_nepali_1st';
