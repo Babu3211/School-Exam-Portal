@@ -258,7 +258,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   let plan;try{check();plan=grid.prepareSubject()}catch(e){status.textContent=neError(e);return}
   const finalize=canFinalize(plan.scope);
   if(!finalize){status.textContent='यो विषयको Main Marks Ledger Save का आवश्यक सर्त पूरा भएको छैन। Draft वा Review मा स्वतः Save गरिँदैन। School Settings, verified roster (१–७०), subject settings र academic freeze जाँच्नुहोस्।';return;}
-  if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+'\nSave to Main Marks Ledger only. No public result publication.',plan.scope.revision>0?'Update':'Save'))return;
+  if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+'\nSave verified marks for school-internal ledgers (Main Marks Ledger only). No public result publication.',plan.scope.revision>0?'Update':'Save'))return;
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;let result;
    if(finalize){
