@@ -79,7 +79,7 @@ for(const data of [{...obs,schoolId:'99999'},{...obs,studentId:'s2'},{...obs,aca
 assert.throws(()=>prepareObservationPortfolio({...args,docs:[doc('a',obs),doc('a',obs)]}),/duplicate/);
 const actor={uid:'admin1',schoolId:sid,role:'school_admin',active:true};
 let queries=0;
-const api={doc:(_db,...parts)=>parts.join('/'),getDocFromServer:async path=>({exists:()=>true,data:()=>path==='schools/'+sid?{id:sid,active:true}:path.endsWith('/members/admin1')?actor:student}),collection:(_db,...parts)=>parts.join('/'),where:(...x)=>x,limit:n=>n,query:(...x)=>x,getDocsFromServer:async q=>{queries++;assert.deepEqual(q,['schools/'+sid+'/cdc_observations',['studentId','==','s1'],['academicYear','==','2083'],2001]);return {docs:[doc('a',obs)]}}};
+const api={doc:(_db,...parts)=>parts.join('/'),getDocFromServer:async path=>({exists:()=>true,data:()=>path==='schools/'+sid?{id:sid,active:true}:path.endsWith('/members/admin1')?actor:student}),collection:(_db,...parts)=>parts.join('/'),where:(...x)=>x,limit:n=>n,query:(...x)=>x,getDocsFromServer:async q=>{queries++;assert.deepEqual(q,['schools/'+sid+'/cdc_observations',['schoolId','==',sid],['studentId','==','s1'],['academicYear','==','2083'],2001]);return {docs:[doc('a',obs)]}}};
 const readArgs={db:{},api,actor,schoolId:sid,grade:'1',studentId:'s1',assertCurrent:()=>{}};
 assert.equal((await readObservationPortfolio(readArgs)).rows.length,1);
 await assert.rejects(readObservationPortfolio({...readArgs,actor:{...actor,role:'teacher'}}),/Admin or Viewer/);
