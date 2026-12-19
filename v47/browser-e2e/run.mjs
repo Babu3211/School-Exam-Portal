@@ -45,7 +45,7 @@ function approveSingleSave(page){
   const handle=async dialog=>{
    try{
     if(phase===0){phase=1;assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/मुख्य Marks Ledger मा सिधै Save\/Update हुनेछन्/);await acceptSaveDialog(dialog);return;}
-    if(phase===1){phase=2;assert.equal(dialog.type(),'alert');const message=dialog.message();assert.match(message,/^Marks Ledger (saved|updated) successfully\\.$/);await acceptSaveDialog(dialog);finish(null,message);return;}
+    if(phase===1){phase=2;assert.equal(dialog.type(),'alert');const message=dialog.message();assert.match(message,/^Marks Ledger (saved|updated) successfully\.$/);await acceptSaveDialog(dialog);finish(null,message);return;}
     throw new Error('Unexpected native dialog after Class 11 Save: '+dialog.type()+' '+dialog.message());
    }catch(error){try{await dialog.dismiss()}catch{}finish(error)}
   };
