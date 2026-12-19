@@ -161,7 +161,9 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
      entries=prefill.entries;loadedCount=prefill.loaded;
      needsReview=!!(prefill.reason||prefill.skipped);
     }
-    return {scope:{name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:ledger?.revision??restored?.revision??0},loadedCount,needsReview};
+    const loadedContext=subjectDraftLoadedContext(scoped,settings);
+     const directEligible=canFinalizeAdminSubject({school:reviewedSchool,actor,...context,loadedContext,rosterCount:scoped.studentIds.length});
+     return {scope:{name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext,saved:new Map(entries.map(row=>[row.studentId,row])),revision:ledger?.revision??(directEligible?0:restored?.revision??0)},loadedCount,needsReview};
    },check);
    for(const item of loaded){
     if(item.skipped!==undefined){skipped.push(item.skipped);continue}
