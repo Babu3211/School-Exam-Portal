@@ -112,7 +112,7 @@ try{
  assert.equal(afterEdit.entries[2].isAbsent,false);
  assert.deepEqual(afterEdit.entries[2].values,{th:10,pr:5});
  const storedAfter=(await api.getDoc(path(admin.db,'spark_reviewed_class_saves',id))).data();
- assert.equal(storedAfter.saveRevision,2);assert.equal(storedAfter.draft.entries.length,70);
+ assert.equal(storedAfter.saveRevision,2);assert.equal(Object.keys(storedAfter.draft.entries).length,70);
  await assert.rejects(saveReviewedClass({...admin,expectedDraftRevision:2,expectedSaveRevision:1}));
  assert.equal((await api.getDoc(path(admin.db,'spark_reviewed_class_saves',id))).data().saveRevision,2);
  console.log('PASS edited marks replace same class document; absent correction; stale save rejected; 7 SDK reads and 1 SDK write, excluding Rules dependent reads');
