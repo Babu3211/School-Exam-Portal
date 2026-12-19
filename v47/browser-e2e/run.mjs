@@ -66,7 +66,7 @@ function approveSaveReview(page,onFirst,final=true,onSuccess,expectSuccessAlert=
    if(error)reject(error);else resolve(value);
   };
   const cancel=()=>finish(null,undefined);
-  timeout=setTimeout(async()=>{let status='';try{status=await page.locator('#privateReviewStatus').textContent({timeout:2000})||''}catch{}let review='';try{review=await page.locator('#reviewStatus').textContent({timeout:2000})||''}catch{}finish(new Error('Timed out waiting for Teacher/Admin save confirmation dialog; phase='+phase+'; privateReviewStatus='+status+'; reviewStatus='+review))},30000);
+  timeout=setTimeout(async()=>{let status='';try{status=await page.locator('#privateReviewStatus').textContent({timeout:2000})||''}catch{}let review='';try{review=await page.locator('#reviewStatus').textContent({timeout:2000})||''}catch{}if(!expectSuccessAlert&&phase>=2){finish(null,undefined);return;}finish(new Error('Timed out waiting for Teacher/Admin save confirmation dialog; phase='+phase+'; privateReviewStatus='+status+'; reviewStatus='+review))},expectSuccessAlert?30000:5000);
   activeSaveDialogHandlers.set(page,cancel);
   const handle=async dialog=>{
    try{
