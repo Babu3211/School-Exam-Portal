@@ -14,14 +14,16 @@ function verifyTermGuards(source){
     .map(match=>parseTerms(match[1]));
   assert.equal(termLists.length,6,'Unexpected number of term/examId guards');
   const restricted=termLists.filter(list=>JSON.stringify(list)===JSON.stringify(['1st','2nd','final']));
-  assert.equal(restricted.length,1,'Only the frozen reviewed-save path may use the three-term allowlist');
+  assert.equal(restricted.length,0,'Every supported Main Ledger and draft path must use the complete six-term catalog');
   for(const list of termLists){
-    assert.ok(
-      JSON.stringify(list)===JSON.stringify(expected)
-        || JSON.stringify(list)===JSON.stringify(['1st','2nd','final']),
-      'Unexpected term allowlist: '+JSON.stringify(list)
-    );
+    assert.deepEqual(list,expected,'Unexpected term allowlist: '+JSON.stringify(list));
   }
+  const mainLedger=source.split('match /spark_reviewed_class_saves/{id}')[1]?.split('match /marks/{id}')[0]??'';
+  assert.ok(mainLedger,'Missing Main Ledger Rules');
+  const classGuard=mainLedger.match(/d\.classId\s+in\s+(\[[^\]]+\])/);
+  assert.ok(classGuard,'Missing Main Ledger class allowlist');
+  assert.deepEqual(parseTerms(classGuard[1]),['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12'],
+    'Main Ledger must support ECD through Class 12');
 
   const examGuard=source.match(/function\s+validExamTerm\(\)\s*\{([\s\S]*?)\n\s*\}/);
   assert.ok(examGuard,'Missing Firestore exam-definition guard');
@@ -47,7 +49,7 @@ verifyTermGuards(rules);
 // accidental broadening/narrowing of one dependent draft path.
 assert.throws(
   ()=>verifyTermGuards(rules.replace("data.term in ['weekly','monthly','1st','2nd','3rd','final']","data.term in ['1st','2nd','final']")),
-  /Only the frozen reviewed-save path/
+  /Unexpected term allowlist/
 );
 assert.throws(
   ()=>verifyTermGuards(rules.replace("d.examId in ['weekly','monthly','1st','2nd','3rd','final']","d.examId in ['weekly','monthly','1st','2nd','3rd','final','custom']")),
@@ -55,4 +57,4 @@ assert.throws(
 );
 assert.throws(()=>verifyTermGuards(rules.replace(/function validExamTerm\(\)/,'function removedExamTerm()')),/Missing Firestore exam-definition guard/);
 
-console.log('PASS V47 exhaustive Firestore term allowlist parity; custom terms remain disabled until full CRUD/rules support exists');
+console.log('PASS V47 Firestore term and Main Ledger class allowlist parity: ECD–12, six configured terms; custom terms remain disabled');
