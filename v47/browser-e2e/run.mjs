@@ -3967,7 +3967,8 @@ try{
   const extras=[bPath,teacherPath,adminPath,reviewPath];
   const t=await newSession(),ad=await newSession();
   const login=async(page,route,uid)=>{
-   await page.goto(origin+'/'+route+'.html?schoolId='+sid);await wait(page,()=>!document.getElementById('login').disabled);
+   const [pageName,anchor]=route.split('#');
+   await page.goto(origin+'/'+pageName+'.html?schoolId='+sid+(anchor?'#'+anchor:''));await wait(page,()=>!!document.getElementById('login')&&!document.getElementById('login').disabled);
    await page.locator('#email').fill(email(uid));await page.locator('#password').fill(password);await page.locator('#login').click();await wait(page,()=>!document.getElementById('work').hidden);
   };
   try{
