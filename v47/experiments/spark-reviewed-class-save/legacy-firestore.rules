@@ -767,9 +767,10 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       && d.keys().hasOnly(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
       && d.format=='smss-v47-spark-reviewed-class-save-v1' && d.savedBy==request.auth.uid && d.savedAt==request.time
       && d.saveRevision is int && d.saveRevision>=1 && d.saveRevision<=1000000000
-      && d.draft.format=='smss-v47-complete-class-draft-v1' && d.draft.state=='draft'
-      && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId && d.draft.examId==d.examId && d.draft.settingsId==id
-      && d.draft==source && review.format=='smss-v47-private-class-review-v1' && review.schoolId==sid && review.draftId==id
+      && source.format=='smss-v47-complete-class-draft-v1' && source.state=='draft'
+      && source.schoolId==sid && source.classId==d.classId && source.subjectId==d.subjectId && source.examId==d.examId && source.settingsId==id
+      && d.draft.revision==source.revision && d.draft.revision>=1
+      && review.format=='smss-v47-private-class-review-v1' && review.schoolId==sid && review.draftId==id
       && review.reviewedBy==request.auth.uid && review.draft==source && review.components==d.components
       && current(d);
     }
