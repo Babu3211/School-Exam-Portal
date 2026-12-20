@@ -28,6 +28,7 @@ import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
+// Ready-mode class Save supports up to 1,500 verified students; legacy Save remains separately bounded.
 import {loadDraftRoster,loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {inspectClassMarkDraft} from './class-mark-draft-inspector.mjs';
