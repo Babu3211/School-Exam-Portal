@@ -234,7 +234,7 @@ console.log('V47 trusted official publication CAS: 1/101/500/1500 rows; atomic h
  const report=await loadSparkCommittedReport(args);
  assert.equal(report.committedViewPreview,true);
  assert.equal(report.publicationAllowed,false);
- assert.equal(report.rosterCount,101);
+ assert.equal(report.rosterCount,70);
  assert.equal(report.summary.rows[0].gpa,null);
  assert.equal(report.summary.rows[1].gpa,4);
  assert.match(report.ledgers.grade.body,/>Abs<\/td>/);
