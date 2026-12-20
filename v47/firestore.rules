@@ -768,7 +768,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
     // class roster version), all others the class roster. Evaluated once per write.
     function isElective(d,sub){return d.classId in ['9','10'] && sub.name.lower().matches('.*(ऐच्छिक\\s*(द्वितीय|दोस्रो|२|2|प्रथम|पहिलो|१|1)|optional\\s*(ii|2|second|i|1|first)\\b|\\bopt\\.?\\s*(ii|i)\\b).*');}
     function electiveDoc(d){return get(/databases/$(database)/documents/schools/$(sid)/elective_roster_manifests/$(d.classId+'_'+d.subjectId)).data;}
-    function rosterFor(d,r,sub){return isElective(d,sub) ? (electiveDoc(d).classVersion==r.version ? electiveDoc(d).ids : null) : r.ids;}
+    function electiveIds(e,r){return e.classVersion==r.version ? e.ids : null;}
+    function rosterFor(d,r,sub){return isElective(d,sub) ? electiveIds(electiveDoc(d),r) : r.ids;}
     function adminRosterOk(d,ids){return d.draft.rosterCount==ids.size() && d.draft.entries.size()==ids.size();}
     function teacherRosterOk(d,ids){return d.draft.rosterCount==ids.size() && d.draft.entries is map && d.draft.entries.size()==ids.size() && d.draft.entries.keys().hasOnly(ids);}
     function enabled(){
