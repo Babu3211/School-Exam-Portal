@@ -4,8 +4,8 @@ service cloud.firestore {
     function loggedIn() { return request.auth != null; }
     function superAdmin() {
       return loggedIn()
-        && exists(/databases/$(database)/documents/platform_admins/$(request.auth.uid))
-        && get(/databases/$(database)/documents/platform_admins/$(request.auth.uid)).data.get('active', false) == true;
+        && exists(/databases/$(database)/documents/v47_super_admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/v47_super_admins/$(request.auth.uid)).data.get('active', false) == true;
     }
     function schoolPath(sid) { return /databases/$(database)/documents/schools/$(sid); }
     function memberPath(sid) { return /databases/$(database)/documents/schools/$(sid)/members/$(request.auth.uid); }
