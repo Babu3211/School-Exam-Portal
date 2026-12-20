@@ -78,10 +78,14 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
   if(missing.length&&(configuredGrade!==true||missing.length===subjects.length))throw Object.assign(Error('Reviewed class Save missing'),{code:'smss/report-reviewed-save-missing',missingSubjectName:missing.length===subjects.length?undefined:missing[0],missingSubjectNames:missing,missingSubjectCount:missing.length,allReviewedSavesMissing:role==='school_admin'&&missing.length===subjects.length});
   return {missingSubjects:missing,school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
  });
- const [after,afterRegistered]=await boundedReadBatch([()=>loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo}),subjectsQuery],2,read=>read(),check);
+ // Spark read budget: the roster is NOT read a second time (100+ reads). The
+ // transaction above already pinned the class roster manifest (ids + version)
+ // and every subject, Settings and saved ledger; only the small subject and
+ // Settings catalogue is re-checked for subjects added or removed meanwhile.
+ const afterRegistered=await subjectsQuery();check();
  if(!same(registeredSubjects,afterRegistered))throw Error('Registered subject catalogue changed during report; reload');
  const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:afterRegistered});const afterSubjects=afterScope.subjects;
- if(!same(after.students,roster.students)||!same(afterSubjects,subjects)||subjectScope.unconfiguredCount!==afterScope.unconfiguredCount||!same(subjectScope.settings,afterScope.settings))throw Error('Roster or subjects changed during reviewed Save report; reload');
+ if(!same(afterSubjects,subjects)||subjectScope.unconfiguredCount!==afterScope.unconfiguredCount||!same(subjectScope.settings,afterScope.settings))throw Error('Subjects changed during reviewed Save report; reload');
  await verify();
  const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,registeredSubjects,bySubject:snapshot.bySubject};
  const result=configuredMarks===true?prepareConfiguredMarksReview(input):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();

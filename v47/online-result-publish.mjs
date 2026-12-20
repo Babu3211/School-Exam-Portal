@@ -58,27 +58,30 @@ export function planResultCodes({classId,students,stored=new Map()}){
  return codes;
 }
 // Read, (re)build and save the Result Codes of a class. Admin only.
+// Spark read budget: ONE document per class (result_codes/{classId}) holds every
+// student's code, so a class costs 1 read and at most 1 write instead of 100+.
+export const resultCodesRef=(api,db,schoolId,classId)=>api.doc(db,'schools',schoolId,'result_codes',String(classId));
 export async function ensureResultCodes({db,api,auth,actor,schoolId,classId,students,check=()=>{}}){
  const uid=requireAdmin({auth,actor,schoolId});
  const verify=()=>{check();requireAdmin({auth,actor,schoolId})};
  if(!Array.isArray(students)||!students.length||students.length>MAX_CLASS_STUDENTS||students.some(s=>!uidOk(s?.id))||new Set(students.map(s=>s.id)).size!==students.length)throw Error('Verified class students required');
- const stored=new Map();
- for(let i=0;i<students.length;i+=25){
-  const part=await Promise.all(students.slice(i,i+25).map(async st=>[st.id,await api.getDocFromServer(api.doc(db,'schools',schoolId,'result_codes',st.id))]));verify();
-  for(const [id,snap] of part)if(snap.exists()){const d=snap.data();if(d.schoolId===schoolId&&d.studentId===id&&typeof d.code==='string')stored.set(id,d.code)}
- }
+ const ref=resultCodesRef(api,db,schoolId,classId);
+ const snap=await api.getDocFromServer(ref);verify();
+ const doc=snap.exists()?snap.data():null;
+ if(doc&&(doc.schoolId!==schoolId||doc.classId!==String(classId)||typeof doc.codes!=='object'||doc.codes===null))throw Error('Invalid Result Code record');
+ const stored=new Map(Object.entries(doc?.codes??{}).filter(([id,c])=>typeof c==='string'));
  const bad=[];for(const st of students){try{resultCodeBase(st.nameEnglish||st.name,classId)}catch{bad.push(st.nameEnglish||st.name||st.id)}}
  if(bad.length)throw Object.assign(Error('यी विद्यार्थीको अङ्ग्रेजी नाम छैन, Result Code बन्न सकेन: '+bad.join(', ')),{code:'smss/result-code-name'});
  const codes=planResultCodes({classId,students,stored});
  const changed=students.filter(st=>stored.get(st.id)!==codes.get(st.id)).map(st=>st.id);
- if(changed.length){
-  const batch=api.writeBatch(db);
-  for(const id of changed)batch.set(api.doc(db,'schools',schoolId,'result_codes',id),{schoolId,studentId:id,code:codes.get(id),updatedBy:uid,updatedAt:api.serverTimestamp()});
-  verify();await batch.commit();verify();
+ const extra=[...stored.keys()].some(id=>!codes.has(id));
+ if(changed.length||extra||!doc){
+  verify();
+  await api.setDoc(ref,{schoolId,classId:String(classId),codes:Object.fromEntries(codes),updatedBy:uid,updatedAt:api.serverTimestamp()});
+  verify();
  }
  return {codes,created:changed};
 }
-// Publish (or republish as a new version) one class+term from a verified Grade report.
 // studentIds omitted: whole class as a new version (corrections replace the old one).
 // studentIds given: only those students, added to the class's current version (or v1).
 export async function publishClassOnlineResult({db,api,auth,actor,schoolId,year,report,expiresAt,studentIds=null,check=()=>{},onProgress=()=>{}}){
@@ -145,11 +148,13 @@ export async function withdrawStudentsOnlineResult({db,api,auth,actor,schoolId,y
  const version=cat.exists()?cat.data().versions?.[scopeId]:undefined;
  if(!version)return {removed:0};
  const exam={schoolId,year,classId:String(classId),id:scopeId,version};
+ const codeSnap=await api.getDocFromServer(resultCodesRef(api,db,schoolId,classId));verify();
+ const codes=codeSnap.exists()?codeSnap.data().codes??{}:{};
  const batch=api.writeBatch(db);let n=0;
  for(const id of studentIds){
-  const c=await api.getDocFromServer(api.doc(db,'schools',schoolId,'result_codes',id));verify();
-  if(!c.exists())continue;
-  batch.delete(api.doc(db,'schools',schoolId,'released_sheets',await resultDocumentId(exam,c.data().code)));n++;
+  const code=codes[id];
+  if(typeof code!=='string')continue;
+  batch.delete(api.doc(db,'schools',schoolId,'released_sheets',await resultDocumentId(exam,code)));n++;
  }
  if(n){verify();await batch.commit();verify()}
  return {removed:n};

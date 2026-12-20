@@ -451,15 +451,21 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow delete: if onlineResultAdmin();
         allow list: if false;
       }
-      // Result Codes (name letters + class, e.g. BAKH-10): School Admin only (never Teacher,
+      // Result Codes (name letters + class, e.g. BAKH-10), one document per class
+      // (studentId -> code) to keep Spark reads low. School Admin only (never Teacher,
       // Viewer or public). Rebuilt by Admin when a name or class changes.
-      match /result_codes/{studentId} {
-        function validCode(d) {
-          return d.keys().size()==5 && d.keys().hasOnly(['schoolId','studentId','code','updatedBy','updatedAt'])
-            && d.schoolId==sid && d.studentId==studentId
-            && d.code is string && d.code.matches('^[A-Z]{1,4}-([1-9]|10)(-([2-9]|[1-9][0-9]))?$')
+      match /result_codes/{classId} {
+        function validCodes(d) {
+          return d.keys().size()==5 && d.keys().hasOnly(['schoolId','classId','codes','updatedBy','updatedAt'])
+            && d.schoolId==sid && d.classId==classId && classId.matches('^([1-9]|10)$')
+            && d.codes is map && d.codes.size()<=100
             && d.updatedBy==request.auth.uid && d.updatedAt==request.time;
         }
+        allow get: if memberRole(sid,'school_admin');
+        allow create,update: if memberRole(sid,'school_admin') && validCodes(request.resource.data);
+        allow delete: if memberRole(sid,'school_admin');
+        allow list: if false;
+      }
         allow get,list: if memberRole(sid,'school_admin');
         allow create,update: if memberRole(sid,'school_admin') && studentId.matches('^[A-Za-z0-9_-]{1,128}$')
           && validCode(request.resource.data)

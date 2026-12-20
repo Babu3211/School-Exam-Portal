@@ -87,7 +87,7 @@ try{
  await measure('Mark Ledger report of one class',()=>loadSparkReviewedSaveReport({configuredMarks:true,configuredGrade:false,db:adminDb,api,auth:aAuth,actor:admin,schoolId,classNo:cls,term,assertCurrent:()=>{},onProgress:()=>{}}));
  const pub=await measure('Online Result publish of one class (100 sheets)',()=>publishClassOnlineResult({db:adminDb,api,auth:aAuth,actor:admin,schoolId,year:'2083',report,expiresAt:new Date(Date.now()+30*864e5)}));
  const cat=(await fs.getDoc(p(publicDb,'released_exam_catalog','current'))).data();
- const code=(await fs.getDoc(p(adminDb,'result_codes',students[0].id))).data().code;
+ const code=(await fs.getDoc(p(adminDb,'result_codes',cls))).data().codes[students[0].id];
  const read=async(sid,col,id)=>{const s=await api.getDoc(fs.doc(publicDb,'schools',sid,col,id));return s.exists()?s.data():null};
  await measure('Parent opens one Online Result (catalog + sheet)',async()=>{await api.getDoc(p(publicDb,'released_exam_catalog','current'));await openSealedSheet(cat.exams[0],code,read)});
  await measure('Admin refreshes Class 10 elective rosters (100 students)',()=>refreshElectiveRosterManifests({db:adminDb,api,auth:aAuth,actor:admin,schoolId,classId:'10'}));

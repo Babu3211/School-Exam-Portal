@@ -73,11 +73,12 @@ export async function refreshElectiveRosterManifests({db,api,auth,actor,schoolId
  const subjectSnap=await api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'subjects'),api.where('class','==',classId),api.limit(101)));verify();
  if(subjectSnap.docs.length>100)throw Error('Too many subjects');
  const subjects=subjectSnap.docs.map(d=>({...d.data(),id:d.id})).filter(s=>s.schoolId===schoolId&&s.class===classId);
- const students=[];
- for(let i=0;i<manifest.ids.length;i+=25){
-  const part=await Promise.all(manifest.ids.slice(i,i+25).map(async id=>{const d=await data(path('students',id));if(!d)throw Error('Class roster student missing; reload');return {...d,id}}));
-  students.push(...part);
- }
+ // One class query (not one request per student): same document reads, far fewer
+ // requests and Rules lookups on the Spark quota.
+ const studentSnap=await api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'students'),api.where('class','==',classId),api.limit(MAX_CLASS_STUDENTS+1)));verify();
+ const inManifest=new Set(manifest.ids);
+ const students=studentSnap.docs.filter(d=>inManifest.has(d.id)).map(d=>({...d.data(),id:d.id}));
+ if(students.length!==manifest.ids.length)throw Error('Class roster changed; reload');
  const electives=subjects.filter(s=>s.active===true&&isElectiveSubject(classId,s.name));
  const existing=new Map();
  for(const s of electives){const e=await data(electiveManifestRef(api,db,schoolId,classId,s.id));if(e)existing.set(s.id,e)}
