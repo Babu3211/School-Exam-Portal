@@ -89,7 +89,10 @@ function renderResolvedGradeSheet(school,args,result,layoutOnly=false,published=
   swap('GRADE SHEET — UNAPPROVED PREVIEW','GRADE SHEET');
   swap('<p class="notice">NOT VALID FOR OFFICIAL USE</p>','');
   swap('Read-only development preview. Verify against official IEMIS before issuing certificates.','Published online by the school. Opened with the student Result Code.');
-  swap('</style>','.sheet:before{display:none}</style>');
+  // Drop the PREVIEW ONLY watermark rule entirely (not just hide it).
+  const mark=html.match(/ \.sheet:before\{-webkit-print-color-adjust:exact;[^}]*PREVIEW ONLY[^}]*\}/);
+  if(!mark)throw Error('Grade Sheet layout changed');
+  html=html.replace(mark[0],'');
   return {ready:true,reason:null,html,published:true};
  }
  return {ready:true,reason:null,html};
