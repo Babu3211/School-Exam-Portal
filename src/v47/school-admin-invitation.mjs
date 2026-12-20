@@ -29,7 +29,7 @@ export async function inviteSchoolAdmin({actor,schoolId,adminEmail,firestore,aut
   const existing=indexSnap.exists?indexSnap.data()?.memberships:[];
   if(!Array.isArray(existing) || existing.length>=100 || existing.some(item=>item?.schoolId===schoolId))
    throw new Error("Invalid or duplicate school membership index");
-  const membership={uid:user.uid,schoolId,roles:["school_admin"],active:true,createdBy:actor.uid,createdAt:now.toISOString()};
+  const membership={uid:user.uid,schoolId,role:"school_admin",active:true};
   tx.create(memberRef,membership);
   tx.create(schoolAdminIndexRef,{adminUid:user.uid,schoolId,createdAt:now.toISOString()});
   const nextIndex={memberships:[...existing,{uid:user.uid,schoolId,roles:["school_admin"],active:true}],updatedAt:now.toISOString()};
