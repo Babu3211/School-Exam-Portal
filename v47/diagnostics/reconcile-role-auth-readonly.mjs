@@ -64,7 +64,10 @@ if(process.argv[2]==='--self-test'){
   }
   const [sa,ta]=apps,sdb=getFirestore(sa),tdb=getFirestore(ta),school=tdb.collection('schools').doc(schoolId);
   const [profile,registry]=await Promise.all([sdb.collection('school_settings').limit(21).get(),school.get()]);
-  if(profile.size>20||profile.docs.filter(d=>String(d.data().iemisCode)===schoolId).length!==1||registry.data()?.id!==schoolId||registry.data()?.active!==true)throw Error('School scope');
+  const profileMatches=profile.docs.filter(d=>String(d.data().iemisCode)===schoolId).length;
+  const registryData=registry.data();
+  console.log('SCHOOL SCOPE CHECK: '+JSON.stringify({sourceProfileCountWithinCap:profile.size,sourceProfileMatches:profileMatches,targetRegistryExists:registry.exists,targetRegistryIdMatches:registryData?.id===schoolId,targetRegistryActive:registryData?.active===true}));
+  if(profile.size>20||profileMatches!==1||registryData?.id!==schoolId||registryData?.active!==true)throw Error('School scope');
   const rows=async ref=>{const snap=await ref.limit(101).get();if(snap.size>100)throw Error('Inventory cap');return snap.docs.map(d=>({id:d.id,data:d.data()}))};
   const [roles,members,supers]=await Promise.all([rows(sdb.collection('user_roles')),rows(school.collection('members')),rows(tdb.collection('v47_super_admins'))]);
   // Restrict Auth reads to explicit school role UIDs, not the project-wide
