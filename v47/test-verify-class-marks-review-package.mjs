@@ -40,10 +40,10 @@ console.log('V47 review import revalidation checks complete class, tenant, compo
 const largeVerify=json=>verifyClassMarksReviewPackage({...base,expectedStudentIds:largeIds,json});
 for(const mutate of [
  obj=>obj.entries[69].values.theory=54,
- obj=>obj.entries[1499].totalObtained=74,
- obj=>obj.entries[1499].studentId='outsider',
- obj=>obj.entries[1499].isAbsent=true,
- obj=>obj.entries[1499].values=null,
+ obj=>obj.entries[69].totalObtained=74,
+ obj=>obj.entries[69].studentId='outsider',
+ obj=>obj.entries[69].isAbsent=true,
+ obj=>obj.entries[69].values=null,
  obj=>obj.entries.reverse(),
  obj=>obj.publicationAllowed=true
 ]){
