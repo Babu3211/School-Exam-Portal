@@ -84,7 +84,7 @@ export async function saveVerifiedCompleteClassDraft({
  try{roster=await loadDraftRoster({db,api,actor,schoolId,classId})}
  catch(error){check();throw error}
  check();
- if(roster.count>1500)throw new RangeError('Active Firestore Rules permit at most 70 students per class Draft Save. Nothing was saved.');
+ if(roster.count>1500)throw new RangeError('Active Firestore Rules permit at most 1500 students per class Draft Save. Nothing was saved.');
  if(roster.students.some(student=>!isActiveEnrolledStudent(student)))
   throw Error('Inactive student in complete class roster');
  await verify();
