@@ -10,8 +10,8 @@ const {baseRules:canonical}=extractAcademicRulesBase(readFileSync(new URL('../v4
 // those two separately bounded additions for the unchanged legacy assertions.
 assert.equal(integratedCandidateRules(),readFileSync(new URL('../v47/diagnostics/academic-rules-before-teacher.rules',import.meta.url),'utf8'));
 // Canonical Rules = academic baseline + assignment-scoped Teacher direct Main Ledger Save.
-// Canonical = teacher candidate + Classes 9/10 elective roster edits (exact, reversible).
-assert.equal((await import('../v47/diagnostics/elective-roster-candidate-rules.mjs')).electiveRosterCandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
+// Canonical = teacher candidate + Classes 9/10 elective roster edits + Online Result edits.
+assert.equal((await import('../v47/diagnostics/online-result-candidate-rules.mjs')).onlineResultCandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
 const archived=readFileSync(new URL('../v47/diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
 const indexes=JSON.parse(readFileSync(new URL('../v47/firestore.indexes.json',import.meta.url),'utf8'));
 const {baseRules:rules}=extractAcademicRulesBase(archived,indexes);

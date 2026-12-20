@@ -1,19 +1,12 @@
 import {assertIemisSchoolId} from './iemis-school-identity.mjs';
+import {openSealedSheet} from './online-result-seal.mjs';
 // Public exam metadata only. Private V46 collections, drafts and marks are never queried.
-// A released sheet requires an independent random 128-bit Result Code and an encrypted PDF.
+// A released sheet opens only with the student's secret Result Code (see online-result-seal.mjs).
+// Candidate PDF sheets (legacy 32-hex code) and V47 HTML Grade Sheets share one sealing scheme.
 export async function openPublishedPdf(exam,code,read){
- const normalized=code.trim().replace(/[ -]/g,'').toUpperCase();
- if(!/^[0-9A-F]{32}$/.test(normalized))throw Error('Invalid code');
- const context=JSON.stringify([exam.schoolId,exam.year,exam.classId,exam.id,exam.version]);
- const encoder=new TextEncoder(),aad=encoder.encode(context);
- const hash=async label=>new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(label+'|'+context+'|'+normalized)));
- const key=await crypto.subtle.importKey('raw',await hash('key'),'AES-GCM',false,['decrypt']);
- const id=Array.from(await hash('lookup'),b=>b.toString(16).padStart(2,'0')).join('');
- const record=await read(exam.schoolId,'released_sheets',id);
- if(!record||record.active!==true||record.schoolId!==exam.schoolId||record.version!==exam.version||record.examId!==exam.id)throw Error('Unavailable');
- const pdf=await crypto.subtle.decrypt({name:'AES-GCM',iv:record.iv.toUint8Array(),additionalData:aad},key,record.ciphertext.toUint8Array());
- if(pdf.byteLength>950000||new TextDecoder().decode(pdf.slice(0,5))!=='%PDF-')throw Error('Invalid sheet');
- return new Blob([pdf],{type:'application/pdf'});
+ const sheet=await openSealedSheet(exam,code,read);
+ if(sheet.kind!=='pdf')throw Error('Invalid sheet');
+ return sheet.blob;
 }
 export function installResult(root,read){
  const $=id=>root.getElementById('onlineResult'+id);
@@ -66,11 +59,22 @@ export function installResult(root,read){
   if(!item||item.schoolId!==sid||item.year!==year.value||item.classId!==grade.value||search.disabled)return;
   clear();const n=revision;search.disabled=code.disabled=true;status.textContent='Result Code जाँच हुँदैछ…';
   try{
-   const pdf=await openPublishedPdf(item,value,read);
+   const sheet=await openSealedSheet(item,value,read);
    if(!current(n,sid))return;
-   url=URL.createObjectURL(pdf);
-   const link=root.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';
-   link.textContent='Grade Sheet खोल्नुहोस् / Print PDF';$('Output').append(link);
+   if(sheet.kind==='pdf'){
+    url=URL.createObjectURL(sheet.blob);
+    const link=root.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+    link.textContent='Grade Sheet खोल्नुहोस् / Print PDF';$('Output').append(link);
+   }else{
+    // Static sheet in a script-less sandbox; the parent may only ask it to print.
+    const frame=root.createElement('iframe');
+    frame.setAttribute('sandbox','allow-same-origin allow-modals');frame.setAttribute('referrerpolicy','no-referrer');
+    frame.title='Grade Sheet';frame.style.cssText='width:100%;min-height:900px;border:1px solid #ccc;background:#fff';
+    frame.srcdoc=sheet.html;
+    const print=root.createElement('button');print.type='button';print.textContent='Print / Save PDF';
+    print.onclick=()=>{try{frame.contentWindow.focus();frame.contentWindow.print()}catch{status.textContent='Print खुल्न सकेन; browser को Print प्रयोग गर्नुहोस्।'}};
+    $('Output').append(print,frame);
+   }
    status.textContent='प्रकाशित नतिजा भेटियो।';timer=setTimeout(clear,120000);
   }catch{if(current(n,sid))status.textContent='Result Code मिलेन वा नतिजा उपलब्ध छैन।'}
   finally{if(current(n,sid))search.disabled=code.disabled=false}

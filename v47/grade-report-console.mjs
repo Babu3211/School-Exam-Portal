@@ -16,6 +16,7 @@ import {loadVerifiedLegacyGradeReport} from './verified-legacy-grade-report.mjs'
 import {loadSparkCommittedReport} from './spark-committed-report.mjs';
 import {loadSparkDraftReport} from './spark-draft-report.mjs';
 import {loadSparkReviewedSaveReport} from './spark-reviewed-save-report.mjs';
+import {publishClassOnlineResult,unpublishClassOnlineResult,ensureResultCodes,resultCodeSlipsHtml,withdrawStudentsOnlineResult} from './online-result-publish.mjs';
 import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs';
 import {loadCommittedReportPreview} from './committed-report-client.mjs';
 import {legacyGradePreviewExcel} from './legacy-grade-report-preview.mjs';
@@ -64,7 +65,87 @@ function resetPair(){if(pairSelect){pairSelect.replaceChildren(new Option('Singl
 function selectedPair(){return pairSelect?.value||''}
 function sheetKey(){return JSON.stringify([$('student').value,selectedPair()])}
 function selectedSheet(){return selectedPair()?combineTerminalGradeSheets(id=>report.printFor(id),[$('student').value,selectedPair()],$('term').value):report.printFor($('student').value)}
+// V47 Online Result: School Admin publishes the verified Main Ledger Grade Sheets of
+// this class/term, sealed per student with secret Result Codes (Spark, no servers).
+function installOnlineResultPanel({data,source,member,klass,term,check}){
+ $('onlineResultPublish')?.remove();
+ if(mode!=='sheet'||source!=='sparkReviewedSave'||reportMode!=='grade'||member?.role!=='school_admin'||data?.configuredGradePreview!==true||!/^(?:[1-9]|10)$/.test(klass))return;
+ const doc=$('sheetArea').ownerDocument,el=(tag,props={})=>Object.assign(doc.createElement(tag),props);
+ const box=el('details',{id:'onlineResultPublish'});box.append(el('summary',{textContent:'Online Result प्रकाशन (Result Code सहित)'}));
+ const note=el('p',{textContent:'Result Code: नामका पहिला २ अक्षर + थरका २ अक्षर + कक्षा (जस्तै BAKH-10)। '+(data.summary.complete?'यो कक्षाको सबै अङ्क पूरा छ।':'पूरै कक्षा प्रकाशन गर्न सबै अङ्क पूरा हुनुपर्छ; अङ्क पूरा भएका विद्यार्थीलाई एक-एक गरी प्रकाशन गर्न सकिन्छ।')});
+ const year=el('input',{id:'onlineResultPublishYear',value:'2083',inputMode:'numeric',maxLength:4,size:5});
+ const yearLabel=el('label',{textContent:'शैक्षिक वर्ष '});yearLabel.append(year);
+ const publish=el('button',{type:'button',id:'onlineResultPublishBtn',textContent:'पूरै कक्षा प्रकाशन',disabled:!data.summary.complete});
+ const one=el('button',{type:'button',id:'onlineResultPublishStudentBtn',textContent:'छानिएको विद्यार्थी मात्र प्रकाशन'});
+ const all=el('button',{type:'button',id:'onlineResultPublishAllBtn',textContent:'सबै कक्षा प्रकाशन (यही Term)'});
+ const withdraw=el('button',{type:'button',id:'onlineResultUnpublishBtn',textContent:'कक्षाको प्रकाशन हटाउनुहोस्'});
+ const withdrawOne=el('button',{type:'button',id:'onlineResultUnpublishStudentBtn',textContent:'छानिएको विद्यार्थीको हटाउनुहोस्'});
+ const slips=el('button',{type:'button',id:'onlineResultCodesBtn',textContent:'Result Code सूची'});
+ const out=el('p',{id:'onlineResultPublishStatus',role:'status'});
+ box.append(note,yearLabel,el('br'),publish,one,all,el('br'),withdraw,withdrawOne,slips,out);
+ const buttons=[publish,one,all,withdraw,withdrawOne,slips];
+ const chosen=()=>{const id=$('student').value,st=data.students.find(s=>s.id===id);if(!st)throw Error('पहिले विद्यार्थी छान्नुहोस्');return st};
+ $('sheetArea').after(box);
+ const say=t=>{if(report===data)out.textContent=t};
+ const guard=()=>{check();if(report!==data)throw Error('Report changed; reload')};
+ const run=async(button,fn)=>{
+  if(busy||report!==data)return;busy=true;for(const b of buttons)b.disabled=true;
+  try{if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');guard();await fn()}
+  catch(e){say('रोकियो: '+(e?.code==='smss/online-result-disabled'?e.message:neError(e)))}
+  finally{busy=false;if(report===data){for(const b of buttons)b.disabled=false;publish.disabled=!data.summary.complete}}
+ };
+ publish.onclick=()=>run(publish,async()=>{
+  const y=year.value.trim();if(!/^\d{4}$/.test(y))throw Error('शैक्षिक वर्ष चार अङ्कमा लेख्नुहोस्');
+  if(!window.confirm('कक्षा '+klass+' / '+term+' ('+y+') को नतिजा Online प्रकाशन गर्ने? पहिले प्रकाशित भए नयाँ संस्करणले पुरानोलाई बदल्छ।'))return;
+  const expiresAt=new Date(Date.now()+400*86400000);
+  const r=await publishClassOnlineResult({db,api,auth,actor:member,schoolId:member.schoolId,year:y,report:data,expiresAt,check:guard,onProgress:say});
+  say('प्रकाशित भयो ('+r.version+'): '+r.published+' विद्यार्थी'+(r.skipped.length?'; प्रकाशन नभएका (अनुपस्थित आदि): '+r.skipped.map(s=>s.name).join(', '):'')+(r.newCodes?'; नयाँ Result Code: '+r.newCodes:'')+'। Result Code सूची छापेर विद्यार्थीलाई दिनुहोस्।');
+ });
+ withdraw.onclick=()=>run(withdraw,async()=>{
+  const y=year.value.trim();if(!/^\d{4}$/.test(y))throw Error('शैक्षिक वर्ष चार अङ्कमा लेख्नुहोस्');
+  if(!window.confirm('कक्षा '+klass+' / '+term+' ('+y+') को Online Result हटाउने?'))return;
+  const r=await unpublishClassOnlineResult({db,api,auth,actor:member,schoolId:member.schoolId,year:y,classId:klass,term,check:guard});
+  say(r.removed?'Online Result हटाइयो।':'यो परीक्षा प्रकाशित थिएन।');
+ });
+ const yearOf=()=>{const y=year.value.trim();if(!/^\d{4}$/.test(y))throw Error('शैक्षिक वर्ष चार अङ्कमा लेख्नुहोस्');return y};
+ one.onclick=()=>run(one,async()=>{
+  const st=chosen(),y=yearOf();
+  if(!window.confirm((st.nameEnglish||st.name)+' को कक्षा '+klass+' / '+term+' नतिजा Online प्रकाशन गर्ने?'))return;
+  const r=await publishClassOnlineResult({db,api,auth,actor:member,schoolId:member.schoolId,year:y,report:data,studentIds:[st.id],expiresAt:new Date(Date.now()+400*86400000),check:guard,onProgress:say});
+  say(r.published?'प्रकाशित भयो: '+(st.nameEnglish||st.name)+' — Result Code: '+r.codes.get(st.id):'प्रकाशन भएन: '+(r.skipped[0]?.reason||'अङ्क अपूरो'));
+ });
+ withdrawOne.onclick=()=>run(withdrawOne,async()=>{
+  const st=chosen(),y=yearOf();
+  if(!window.confirm((st.nameEnglish||st.name)+' को Online Result हटाउने?'))return;
+  const r=await withdrawStudentsOnlineResult({db,api,auth,actor:member,schoolId:member.schoolId,year:y,classId:klass,term,studentIds:[st.id],check:guard});
+  say(r.removed?'हटाइयो।':'यो विद्यार्थीको नतिजा प्रकाशित थिएन।');
+ });
+ all.onclick=()=>run(all,async()=>{
+  const y=yearOf();
+  if(!window.confirm('कक्षा १ देखि १० सम्म, '+term+' ('+y+') को अङ्क पूरा भएका सबै कक्षाको नतिजा Online प्रकाशन गर्ने?'))return;
+  const session=()=>{if(!active()||actor!==member||auth?.currentUser?.uid!==member.uid)throw Error('Session changed')};
+  const lines=[];
+  for(const k of ['1','2','3','4','5','6','7','8','9','10']){
+   say('कक्षा '+k+' जाँच हुँदैछ… '+lines.join(' · '));
+   try{
+    const rep=await loadSparkReviewedSaveReport({configuredMarks:false,configuredGrade:true,db,api,auth,actor:member,schoolId:member.schoolId,classNo:k,term,assertCurrent:session,onProgress:()=>session()});session();
+    if(rep.summary?.complete!==true){lines.push('कक्षा '+k+': अङ्क अपूरो');continue}
+    const r=await publishClassOnlineResult({db,api,auth,actor:member,schoolId:member.schoolId,year:y,report:rep,expiresAt:new Date(Date.now()+400*86400000),check:session});
+    lines.push('कक्षा '+k+': '+r.published+' प्रकाशित');
+   }catch(e){session();lines.push('कक्षा '+k+': '+(e?.code==='smss/online-result-disabled'?e.message:neError(e)));if(e?.code==='smss/online-result-disabled')break}
+  }
+  say(lines.join(' · '));
+ });
+ slips.onclick=()=>run(slips,async()=>{
+  const {codes}=await ensureResultCodes({db,api,auth,actor:member,schoolId:member.schoolId,classId:klass,students:data.students,check:guard});
+  const html=resultCodeSlipsHtml({schoolName:data.school?.nameEnglish||member.schoolId,classId:klass,students:data.students,codes});
+  const url=URL.createObjectURL(new Blob([html],{type:'text/html'})),a=el('a',{href:url,download:'Result-Code-Class-'+klass+'.html'});
+  try{doc.body.append(a);a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+  say('Result Code सूची download भयो।');
+ });
+}
 function clearReview(){
+ $('onlineResultPublish')?.remove();
  $('nebCreditReview')?.remove();$('nebPrivatePrint')?.remove();
  if($('partialHistoryArea')){$('partialHistoryArea').hidden=true;$('partialHistoryTable').replaceChildren()}
  if($('exportIemisTransfer')){$('exportIemisTransfer').disabled=true;$('exportIemisTransfer').hidden=true;$('iemisTransferHint').hidden=true}
@@ -291,6 +372,7 @@ $('load').onclick=async()=>{
   if(configuredGrade&&data.configuredGradePreview!==true)throw Error('Configured grade preview unavailable');
   await verifyAgain(member,seq,review,klass,term);
   check();if(automaticPrevious&&await hasSavedClassDraft({member,klass,term,check}))throw Error('Saved marks changed during review; reload');check();report=data;
+  installOnlineResultPanel({data,source,member,klass,term,check});
   if(data.historicalMarksInventory===true){
    if(!partialScope||(!partialMarksOnly&&!partialOnIncomplete)||!$('partialHistoryArea'))throw Error('Invalid historical marks inventory scope');
    const table=document.createElement('table'),thead=document.createElement('thead'),tbody=document.createElement('tbody'),header=document.createElement('tr');

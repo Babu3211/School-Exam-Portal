@@ -107,11 +107,11 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
  const credits=new Map(subjects.map(sub=>[iemisSubjectKey(sub.name),sub.creditHour]));
  const hasMissingStudentMarks=rows.some(row=>row.subjects.some(subject=>subject.summary?.complete!==true));
  const ledger=customSubjects.size||missingSubjects.size||hasMissingStudentMarks?customLedger(subjects,rows,missingSubjects):renderV46TenantLedger({schoolId,schoolName:school.nameEnglish,schoolCode:schoolId,classNo,term,mode:'grade',subjects:subjects.map(s=>s.name),students,records,examId:term,academicYear:'2083',creditFor:name=>credits.get(iemisSubjectKey(name)),componentsFor:name=>schemas.get(iemisSubjectKey(name)),applicable:(st,name)=>{const sub=subjects.find(s=>iemisSubjectKey(s.name)===iemisSubjectKey(name));return !!sub&&enrollment.get(sub.id).includes(st.id)}});
- const printFor=id=>{
+ const printFor=(id,{published=false}={})=>{
   const row=byStudent.get(id);
   if(!row)throw Error('Student outside verified class');
   if(row.subjects.some(subject=>subject.summary?.absent===true))return {ready:false,reason:'Absent student result is not eligible for a Grade Sheet',html:null};
-  return renderConfiguredGradeSheetPreview({school,students,subjects,student:{...row,classNo,term,incomplete:row.subjects.some(subject=>subject.summary?.complete!==true)},academicYear:referenceTermCredits?'2083':undefined});
+  return renderConfiguredGradeSheetPreview({school,students,subjects,student:{...row,classNo,term,incomplete:row.subjects.some(subject=>subject.summary?.complete!==true)},academicYear:referenceTermCredits?'2083':undefined,published});
  };
  return Object.freeze({schoolId,school,classNo,term,students,subjects,rosterCount:students.length,subjectCount:subjects.length,ledger,ledgers:Object.freeze({grade:ledger}),electiveRosterPreview:sparse,summary:{complete:rows.every(row=>row.subjects.every(subject=>subject.summary?.complete===true)),total:rows.length,rows},missingSubjectCount:missingSubjects.size,missingSubjectNames:subjects.filter(s=>missingSubjects.has(s.id)).map(s=>s.name),printFor,previewOnly:true,configuredGradePreview:true,customAssessment:customSubjects.size>0,writeAuthorized:false,publicationAllowed:false});
 }

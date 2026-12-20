@@ -408,6 +408,64 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && request.resource.data.version==resource.data.version+1;
         allow list,delete: if false;
       }
+      // V47 Online Result (Firebase Spark, no servers). Grade Sheets are encrypted per
+      // student and open only with the student's secret Result Code; the document id is
+      // a hash, so sheets cannot be listed. Writes need School Admin and the school flag
+      // onlineResultPublishingEnabled (set by Super Admin).
+      function onlineResultAdmin() {
+        return memberRole(sid,'school_admin') && get(schoolPath(sid)).data.get('onlineResultPublishingEnabled',false)==true;
+      }
+      match /released_exam_catalog/{doc} {
+        function validCatalog(d) {
+          return d.keys().size()==7 && d.keys().hasOnly(['schoolId','active','expiresAt','exams','versions','updatedBy','updatedAt'])
+            && d.schoolId==sid && d.active is bool && d.expiresAt is timestamp && d.expiresAt>request.time
+            && d.exams is list && d.exams.size()<=240 && d.versions is map && d.versions.size()<=240
+            && d.updatedBy==request.auth.uid && d.updatedAt==request.time;
+        }
+        // Missing catalog reads as "not published"; School Admin also reads an inactive one.
+        allow get: if doc=='current' && (resource==null || memberRole(sid,'school_admin') || (activeSchool(sid)
+          && resource.data.keys().hasOnly(['schoolId','active','expiresAt','exams','versions','updatedBy','updatedAt'])
+          && resource.data.schoolId==sid && resource.data.active==true
+          && resource.data.expiresAt>request.time && resource.data.exams is list && resource.data.versions is map));
+        allow create,update: if doc=='current' && onlineResultAdmin() && validCatalog(request.resource.data);
+        allow list,delete: if false;
+      }
+      match /released_sheets/{key} {
+        function catalogVersion(data) {
+          let catalog=get(/databases/$(database)/documents/schools/$(sid)/released_exam_catalog/current).data;
+          return catalog.schoolId==sid && catalog.active==true && catalog.expiresAt>request.time
+            && catalog.versions[data.examId]==data.version;
+        }
+        function sheetShape(d) {
+          return d.keys().size()==7 && d.keys().hasOnly(['schoolId','examId','version','active','expiresAt','iv','ciphertext'])
+            && d.schoolId==sid && d.active==true && d.expiresAt is timestamp && d.expiresAt>request.time
+            && d.iv is bytes && d.iv.size()==12 && d.ciphertext is bytes
+            && d.ciphertext.size()>16 && d.ciphertext.size()<=950016;
+        }
+        allow get: if key.matches('^[a-f0-9]{64}$') && activeSchool(sid) && sheetShape(resource.data) && catalogVersion(resource.data);
+        // Update = re-publishing one student's sheet in the same version.
+        allow create,update: if key.matches('^[a-f0-9]{64}$') && onlineResultAdmin() && sheetShape(request.resource.data)
+          && request.resource.data.examId.matches('^[0-9]{4}_([1-9]|10)_(1st|2nd|3rd|final)$')
+          && request.resource.data.version.matches('^v[1-9][0-9]{0,8}$')
+          && getAfter(/databases/$(database)/documents/schools/$(sid)/released_exam_catalog/current).data.versions[request.resource.data.examId]==request.resource.data.version;
+        allow delete: if onlineResultAdmin();
+        allow list: if false;
+      }
+      // Result Codes (name letters + class, e.g. BAKH-10): School Admin only (never Teacher,
+      // Viewer or public). Rebuilt by Admin when a name or class changes.
+      match /result_codes/{studentId} {
+        function validCode(d) {
+          return d.keys().size()==5 && d.keys().hasOnly(['schoolId','studentId','code','updatedBy','updatedAt'])
+            && d.schoolId==sid && d.studentId==studentId
+            && d.code is string && d.code.matches('^[A-Z]{1,4}-([1-9]|10)(-([2-9]|[1-9][0-9]))?$')
+            && d.updatedBy==request.auth.uid && d.updatedAt==request.time;
+        }
+        allow get,list: if memberRole(sid,'school_admin');
+        allow create,update: if memberRole(sid,'school_admin') && studentId.matches('^[A-Za-z0-9_-]{1,128}$')
+          && validCode(request.resource.data)
+          && exists(/databases/$(database)/documents/schools/$(sid)/students/$(studentId));
+        allow delete: if memberRole(sid,'school_admin');
+      }
       match /class_roster_manifests/{cls} {
         function newStudentMatches() {
           let id=request.resource.data.lastAdded;
