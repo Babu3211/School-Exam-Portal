@@ -825,8 +825,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
      let c=get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data;
      let sub=get(/databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId)).data;
      return teacherDirectLookup()
-      && d.keys().hasAll(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
-      && d.keys().hasOnly(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
+      // Exact key set: unique map keys, size equal and subset (cheaper than hasAll+hasOnly).
+      && d.keys().size()==11 && d.keys().hasOnly(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
       && d.format=='smss-v47-spark-reviewed-class-save-v1' && d.savedBy==request.auth.uid
       && d.savedAt==request.time && d.saveRevision is int && d.saveRevision>=1 && d.saveRevision<=1000000000
       && d.schoolId==sid && d.classId==c.classId && d.subjectId==c.subjectId && d.examId==c.examId
@@ -834,8 +834,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
       && r.ids is list && r.ids.size()>0 && r.ids.size()<=100
       && sub.schoolId==sid && sub.class==d.classId && sub.active==true && sub.name is string
-      && d.draft.keys().hasAll(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
-      && d.draft.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
+      && d.draft.keys().size()==12 && d.draft.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
       && d.draft.format=='smss-v47-teacher-main-ledger-draft-v2' && d.draft.state=='draft'
       && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId
       && d.draft.examId==d.examId && d.draft.settingsId==id && d.draft.updatedBy==request.auth.uid

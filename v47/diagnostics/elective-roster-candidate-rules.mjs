@@ -20,8 +20,12 @@ export const electiveRosterEdits=Object.freeze([
   "       && adminRosterOk(d,rosterFor(d,r,sub))\n"
  ],
  [
-  "      && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|[Oo][Pp][Tt][Ii][Oo][Nn][Aa][Ll]|ऐच्छिक).*'))\n      && d.draft.keys().hasAll(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])\n",
-  "      && d.draft.keys().hasAll(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])\n"
+  "      && d.keys().hasAll(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])\n      && d.keys().hasOnly(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])\n",
+  "      // Exact key set: unique map keys, size equal and subset (cheaper than hasAll+hasOnly).\n      && d.keys().size()==11 && d.keys().hasOnly(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])\n"
+ ],
+ [
+  "      && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|[Oo][Pp][Tt][Ii][Oo][Nn][Aa][Ll]|ऐच्छिक).*'))\n      && d.draft.keys().hasAll(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])\n      && d.draft.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])\n",
+  "      && d.draft.keys().size()==12 && d.draft.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])\n"
  ],
  [
   "      && d.draft.rosterCount==r.ids.size()\n      && d.draft.entries is map && d.draft.entries.size()==r.ids.size()\n      && d.draft.entries.keys().hasOnly(r.ids);\n",
