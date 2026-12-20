@@ -36,7 +36,7 @@ function fixture(opts={}){
   },
   serverTimestamp:()=>({server:true}),
   runTransaction:async(_db,fn)=>{
-   const pending=[],tx={get:async key=>snapshot(key),set:(key,value)=>pending.push([key,value])};
+   const pending=[],tx={get:async key=>Array.isArray(key)?({docs:rosterIds.map(id=>({id,data:()=>store.get('schools/'+schoolId+'/students/'+id)}))}):snapshot(key),set:(key,value)=>pending.push([key,value])};
    if(opts.beforeTx)opts.beforeTx(store);
    const ret=await fn(tx);
    for(const [key,val] of pending){store.set(key,val);writes.push([key,val]);}
