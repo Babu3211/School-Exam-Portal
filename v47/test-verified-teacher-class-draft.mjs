@@ -41,7 +41,7 @@ function fixture({beforeTransaction,existing}={}){
   serverTimestamp:()=>({now:true}),
   runTransaction:async(_db,fn)=>{
    const updates=[];
-   const tx={get:async ref=>snap(ref),set:(ref,value)=>updates.push([ref,value])};
+   const tx={get:async ref=>Array.isArray(ref)?({docs:[...data.entries()].filter(([key,row])=>key.startsWith('schools/'+schoolId+'/students/')&&row.class===classId).map(([key,row])=>({id:key.split('/').at(-1),data:()=>structuredClone(row)})).sort((a,b)=>a.id.localeCompare(b.id))}):snap(ref),set:(ref,value)=>updates.push([ref,value])};
    if(beforeTransaction)beforeTransaction(data);
    const result=await fn(tx);
    for(const [ref,value] of updates){data.set(ref,structuredClone(value));writes.push([ref,value])}
