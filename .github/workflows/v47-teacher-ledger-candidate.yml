@@ -44,3 +44,4 @@ jobs:
           --config v47/firebase.test.json
           --only firestore
           "node v47/experiments/spark-reviewed-class-save/test-assigned-teacher-candidate.mjs"
+# Candidate emulator covers assigned Teacher Save through 1,500 roster rows.
