@@ -27,16 +27,16 @@ assert.throws(()=>prepareConfiguredClassPublication({...args,schoolId:'67890'}),
 console.log('V47 configured full-class publication preview tests passed');
 
 // Full supported class size must remain reviewable without allowing writes.
-const largeRoster=Array.from({length:70},(_,i)=>'student'+String(i).padStart(4,'0'));
+const largeRoster=Array.from({length:1500},(_,i)=>'student'+String(i).padStart(4,'0'));
 const largeDrafts=largeRoster.map(studentId=>({studentId,values:{theory:63,practical:37}}));
-const large=prepareConfiguredClassPublication({...args,expectedStudentIds:largeRoster,drafts:largeDrafts});
+const large=prepareConfiguredClassPublication({...args,expectedStudentIds:largeRoster,drafts:[...largeDrafts,{studentId:'student1500',isAbsent:true}]});
 assert.equal(large.complete,true);
-assert.equal(large.rosterCount,70);
+assert.equal(large.rosterCount,1500);
 assert.equal(large.reviewBatches.length,15);
-assert.equal(large.reviewBatches.reduce((count,batch)=>count+batch.length,0),70);
+assert.equal(large.reviewBatches.reduce((count,batch)=>count+batch.length,0),1500);
 assert.equal(large.writeAuthorized,false);
 assert.equal(large.publicationAllowed,false);
-assert.throws(()=>prepareConfiguredClassPublication({...args,expectedStudentIds:[...largeRoster,'student070'],drafts:largeDrafts}),/Complete authoritative class roster required/);
+assert.throws(()=>prepareConfiguredClassPublication({...args,expectedStudentIds:[...largeRoster,'student1500'],drafts:largeDrafts}),/Complete authoritative class roster required/);
 for(const uid of [' ','admin/other','admin.name','a'.repeat(129)]){
  assert.throws(()=>prepareConfiguredClassPublication({...args,actor:{...actor,uid}}),/Verified school admin required/);
 }
