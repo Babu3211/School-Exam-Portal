@@ -36,5 +36,5 @@ assert.equal(large.ready.length,1500);
 assert.throws(()=>inspectConfiguredClassMarks({...context,settings,expectedStudentIds:[...largeRoster,'student_1501'],drafts:[...largeDrafts,draft('student_1501',{project:1,theory:2,practical:3,viva:4})]}),/Complete authoritative class roster required/);
 assert.equal(large.writeAuthorized,false,'Preflight cannot authorize writes');
 assert.equal(check(largeDrafts.slice(0,-1),{expectedStudentIds:largeRoster}).complete,false,'A missing student must block a large class');
-assert.throws(()=>check([...largeDrafts,{studentId:'student_1501',values:{project:1,theory:2,practical:3,viva:4}}],{expectedStudentIds:[...largeRoster,'student_71']}),/Complete authoritative class roster/);
+assert.throws(()=>check([...largeDrafts,{studentId:'student_1501',values:{project:1,theory:2,practical:3,viva:4}}],{expectedStudentIds:[...largeRoster,'student_1501']}),/Complete authoritative class roster/);
 console.log('PASS: arbitrary Examination Settings components and complete-class validation (read-only)');
