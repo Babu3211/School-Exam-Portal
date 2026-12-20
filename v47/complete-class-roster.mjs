@@ -5,7 +5,7 @@ import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 export async function loadCompleteClassRoster({db,api,actor,schoolId,classId,pageSize=100,maxStudents=70,activeOnly=false,allowEmpty=false}){
  if(typeof allowEmpty!=='boolean')throw new TypeError('Allow-empty roster option must be boolean');
  if(typeof activeOnly!=='boolean')throw new TypeError('Active-only roster option must be boolean');
- if(!Number.isInteger(maxStudents)||maxStudents<1||maxStudents>1500)throw new RangeError('Roster cap must be 1–1500');
+ if(!Number.isInteger(maxStudents)||maxStudents<1||maxStudents>70)throw new RangeError('Roster cap must be 1–70');
  if(!Number.isInteger(pageSize)||pageSize<1||pageSize>100)throw new RangeError('Page size must be 1–100');
  const identity={uid:actor?.uid,role:actor?.role,active:actor?.active,schoolId:actor?.schoolId};
  const checkIdentity=()=>{if(actor?.uid!==identity.uid||actor?.role!==identity.role||actor?.active!==identity.active||actor?.schoolId!==identity.schoolId)throw new Error('School membership changed during roster load');};
