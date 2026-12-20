@@ -21,7 +21,7 @@ export function verifyStoredCompleteClassDraft({
     stored.settingsId!==id)throw Error('Stored Draft school/class/subject/term mismatch');
  if(!Number.isSafeInteger(stored.revision)||stored.revision<1||stored.revision>1000000001||
     !isId(stored.updatedBy))throw Error('Invalid stored Draft revision or author');
- if(!Array.isArray(expectedStudentIds)||expectedStudentIds.length<1||expectedStudentIds.length>1500||
+ if(!Array.isArray(expectedStudentIds)||expectedStudentIds.length<1||expectedStudentIds.length>70||
     !Number.isSafeInteger(stored.rosterCount)||stored.rosterCount!==expectedStudentIds.length||
     !Array.isArray(stored.entries)||stored.entries.length!==stored.rosterCount)
   throw Error('Saved Draft no longer matches the full class roster');
