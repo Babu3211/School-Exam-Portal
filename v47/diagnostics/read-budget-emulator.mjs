@@ -46,7 +46,7 @@ classes['10']={subjects:[['Nepali',4],['English',4],['Mathematics',5],['Science 
 await env.clearFirestore();
 await env.withSecurityRulesDisabled(async c=>{
  const db=c.firestore(),set=(x,d)=>fs.setDoc(p(db,...x),d);
- await set([],{id:schoolId,active:true,nameEnglish:'Budget School',rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,sparkAssignedTeacherInternalSaveEnabled:true,onlineResultPublishingEnabled:true,academicWriteFrozen:false});
+ await set([],{id:schoolId,active:true,name:'Budget School',nameEnglish:'Budget School',rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,sparkAssignedTeacherInternalSaveEnabled:true,onlineResultPublishingEnabled:true,academicWriteFrozen:false});
  for(const [uid,role] of [['admin','school_admin'],['teacherA','teacher']])await set(['members',uid],{uid,schoolId,role,active:true});
  for(const [cls,{subjects}] of Object.entries(classes)){
   const students=studentsOf(cls);
