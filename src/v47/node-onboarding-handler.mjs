@@ -4,9 +4,11 @@
  * No production auto-mount or account/password creation.
  */
 import {registerSchoolFromVerifiedToken,inviteSchoolAdminFromVerifiedToken} from "./trusted-onboarding-service.mjs";
+import {activateSchoolFromVerifiedToken} from "./school-activation.mjs";
 const ROUTES=new Map([
  ["/api/v47/platform/schools/register","register"],
- ["/api/v47/platform/schools/invite-admin","invite"]
+ ["/api/v47/platform/schools/invite-admin","invite"],
+ ["/api/v47/platform/schools/activate","activate"]
 ]);
 export function createV47NodeOnboardingHandler({auth,firestore}) {
  if(typeof auth?.verifyIdToken!=="function" || typeof firestore?.runTransaction!=="function")
@@ -42,6 +44,12 @@ export function createV47NodeOnboardingHandler({auth,firestore}) {
      return respond(400,{error:"Invalid registration request"});
     const result=await registerSchoolFromVerifiedToken({idToken:match[1],input:body.input,auth,firestore});
     return respond(201,{result});
+   }
+   if(action==="activate"){
+    if(Object.keys(body).some(k=>k!=="schoolId") || typeof body.schoolId!=="string")
+     return respond(400,{error:"Invalid activation request"});
+    const result=await activateSchoolFromVerifiedToken({idToken:match[1],schoolId:body.schoolId,auth,firestore});
+    return respond(200,{result});
    }
    if(Object.keys(body).some(k=>!["schoolId","adminEmail"].includes(k)) ||
       typeof body.schoolId!=="string" || typeof body.adminEmail!=="string")
