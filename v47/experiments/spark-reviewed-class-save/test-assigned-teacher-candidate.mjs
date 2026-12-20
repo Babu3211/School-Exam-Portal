@@ -86,11 +86,22 @@ try{
  assert.equal(corrected.saveRevision,3);assert.equal(corrected.publicationAllowed,false);
  const afterAdmin=await readReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...scope});
  assert.equal(afterAdmin.entries[0].values.th,29);assert.equal(afterAdmin.adminReviewed,true);assert.equal(afterAdmin.official,false);
- stage='assigned Teacher repeat correction and Term lock';
- // KNOWN GAP (tracked): a Teacher correcting a subject whose ledger was last saved
- // by Admin currently exceeds the Rules expression budget and is denied (safe failure).
- await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
+ stage='revoked Teacher cannot correct after Admin save';
+ // The assignment is still revoked from the earlier stage: must stay denied.
  await assert.rejects(save(3,28));
+ assert.equal((await api.getDocFromServer(p(adminDb,'spark_reviewed_class_saves',id))).data().saveRevision,3);
+ stage='assigned Teacher correction after Admin save (shared ledger until Term lock)';
+ // Re-activate the assignment (the earlier gap was this test never restoring it).
+ await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'teacher_assignments',schoolId+':teacherA:'+classId+':'+subjectId),{active:true}));
+ const teacherAfterAdmin=await save(3,28);
+ assert.equal(teacherAfterAdmin.saveRevision,4);assert.equal(teacherAfterAdmin.publicationAllowed,false);
+ const afterTeacher=await readReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...scope});
+ assert.equal(afterTeacher.entries[0].values.th,28);assert.equal(afterTeacher.adminReviewed,false);assert.equal(afterTeacher.official,false);
+ console.log('PASS assigned Teacher corrects a subject last saved by Admin; revoked Teacher stays denied');
+ stage='Term lock blocks Teacher correction';
+ await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
+ await assert.rejects(save(4,27));
+ assert.equal((await api.getDocFromServer(p(adminDb,'spark_reviewed_class_saves',id))).data().draft.entries.a.values.th,28);
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:false}));
  stage='100-student Teacher Main Ledger save and readback';
  const largeClassId='2',largeSubjectId='nepali2',largeId='2_nepali2_1st';
@@ -157,7 +168,7 @@ try{
  console.log('PASS 100-student Admin Draft, immutable review, shared Ledger save and non-publication guard');
  stage='school write freeze';
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
- await assert.rejects(save(3,32));
+ await assert.rejects(save(4,32));
  console.log('PASS exact roster-key enforcement, Teacher direct Save/Edit, Admin correction of same ledger record, Admin/Viewer shared read, no private Teacher Draft, stale CAS, assignment revocation, freeze and no public-result write');
  stage='71 and 100 student assigned Teacher Main Ledger';
  const teacherLargeClassId='2',teacherLargeSubjectId='nepali',teacherLargeId='2_nepali_1st';
