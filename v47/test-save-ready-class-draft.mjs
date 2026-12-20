@@ -85,7 +85,7 @@ for(const count of [4,70,500,1500]){
 {
  const prior={format:'smss-v47-complete-class-draft-v1',state:'draft',schoolId,classId,subjectId,examId,settingsId:settings.id,rosterCount:4,revision:1,updatedBy:uid,updatedAt:{seconds:1},entries:[]};
  const f=fixture(4,{existing:prior});
- await assert.rejects(saveVerifiedCompleteClassDraft({...f.context,api:f.api}),/changed in another session/);
+ await assert.rejects(saveVerifiedCompleteClassDraft({...f.context,expectedRevision:0,api:f.api}),/changed in another session/);
  assert.equal(f.writes.length,0);
 }
 for(const role of ['viewer','teacher']){
