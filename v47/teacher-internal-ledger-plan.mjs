@@ -1,4 +1,5 @@
 // Assigned teacher's school-internal Save, never official publication.
+// Ready-mode manifests are bounded at 1,500 students; legacy fallback remains separately capped.
 // Only the exact current teacher record can enter the ledger. Admin-reviewed
 // records and other teachers' records must not be overwritten by this route.
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
