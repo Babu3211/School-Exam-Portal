@@ -12,14 +12,14 @@ const drafts=ids.map(marks);
 const teacherPath='schools/'+schoolId+'/teacher_mark_drafts/'+uid+'/class_drafts/9_computer_final';
 const assignPath='schools/'+schoolId+'/teacher_assignments/'+schoolId+':'+uid+':9:computer';
 const source={db:{},auth:{currentUser:{uid}},actor,schoolId,classId,subjectId,examId,drafts};
-function fixture({beforeTransaction,existing}={}){
+function fixture({beforeTransaction,existing,rosterIds=ids}={}){
  const data=new Map([
   ['schools/'+schoolId,{id:schoolId,active:true}],
   ['schools/'+schoolId+'/members/'+uid,{uid,role:'teacher',schoolId,active:true}],
   [assignPath,{schoolId,uid,classId,subjectId,active:true}],
   ['schools/'+schoolId+'/subjects/'+subjectId,{name:'Computer',schoolId,class:classId,active:true}],
   ['schools/'+schoolId+'/mark_settings/9_computer_final',settings],
-  ...ids.map(id=>['schools/'+schoolId+'/students/'+id,{schoolId,class:classId,active:true,name:id}])
+  ...rosterIds.map(id=>['schools/'+schoolId+'/students/'+id,{schoolId,class:classId,active:true,name:id}])
  ]);
  if(existing)data.set(teacherPath,existing);
  const writes=[];
@@ -136,6 +136,14 @@ for(const issue of ['network','post-enrollment','post-name-change','post-active-
   return true;
  });
  assert.equal(f.writes.length,1,'Acknowledged write must never be reported as rollback');
+}
+// Legacy Teacher Draft Save must fail before any transaction above the active Rules limit.
+{
+ const largeIds=Array.from({length:71},(_,i)=>'large_'+String(i).padStart(3,'0'));
+ const f=fixture({rosterIds:largeIds});let txCalls=0;const original=f.api.runTransaction;
+ f.api.runTransaction=async(...args)=>{txCalls++;return original(...args)};
+ await assert.rejects(saveVerifiedTeacherClassDraft({...source,api:f.api,drafts:largeIds.map(marks)}),/at most 70 students/);
+ assert.equal(txCalls,0);assert.equal(f.writes.length,0);
 }
 console.log('PASS teacher mark Draft: complete configured class, assigned duty, isolated CAS, post-commit review; official marks disabled');
 
