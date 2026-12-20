@@ -1,9 +1,9 @@
 // V47 Online Result publication (School Admin, browser, Firebase Spark only).
-// Publishes the verified Main Ledger Grade Sheets of one class and term as
-// encrypted per-student sheets that open only with each student's secret Result
-// Code. Nothing is published unless Super Admin has turned on the school flag
+// Publishes the verified Main Ledger Grade Sheets of one class and term (all
+// students, or chosen students) as encrypted per-student sheets that open only
+// with each student's Result Code (first 2 + last-name 2 letters + class). Nothing is published unless Super Admin has turned on the school flag
 // onlineResultPublishingEnabled, and Rules enforce that too.
-import {generateResultCode,normalizeResultCode,sealGradeSheet,formatResultCode} from './online-result-seal.mjs';
+import {resultCodeBase,normalizeResultCode,sealGradeSheet,formatResultCode,resultDocumentId} from './online-result-seal.mjs';
 import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 export const RELEASED_CATALOG_KEYS=Object.freeze(['schoolId','active','expiresAt','exams','versions','updatedBy','updatedAt']);
 const TERM_NAMES=Object.freeze({'1st':'First Term','2nd':'Second Term','3rd':'Third Term',final:'Final Term'});
@@ -41,50 +41,70 @@ async function readSchool({db,api,schoolId,verify}){
  if(d.onlineResultPublishingEnabled!==true)throw Object.assign(Error('यस विद्यालयमा Online Result प्रकाशन अझै खुला छैन। Super Admin ले अनुमति दिनुपर्छ।'),{code:'smss/online-result-disabled'});
  return d;
 }
-// Read (and create when missing) the private Result Codes of a class. Admin only.
-export async function ensureResultCodes({db,api,auth,actor,schoolId,studentIds,check=()=>{},create=true}){
+// Pure: name+class Result Codes for one class. A stored code is kept while it still
+// matches the student's current name+class letters; clashes get -2, -3 … in roll order.
+export function planResultCodes({classId,students,stored=new Map()}){
+ const want=new Map(students.map(st=>[st.id,resultCodeBase(st.nameEnglish||st.name,classId)]));
+ const ofBase=(code,base)=>code===base||new RegExp('^'+base.replace('-','\\-')+'-([2-9]|[1-9][0-9])$').test(code);
+ const codes=new Map(),used=new Set();
+ for(const st of students){const old=stored.get(st.id);if(old&&ofBase(old,want.get(st.id))&&!used.has(old)){codes.set(st.id,old);used.add(old)}}
+ const order=[...students].sort((a,b)=>(Number(a.rollNo)||1e9)-(Number(b.rollNo)||1e9)||String(a.id).localeCompare(String(b.id)));
+ for(const st of order){
+  if(codes.has(st.id))continue;
+  const base=want.get(st.id);let code=base,n=2;
+  while(used.has(code)){code=base+'-'+n;n++;if(n>99)throw Error('Too many same Result Codes')}
+  codes.set(st.id,code);used.add(code);
+ }
+ return codes;
+}
+// Read, (re)build and save the Result Codes of a class. Admin only.
+export async function ensureResultCodes({db,api,auth,actor,schoolId,classId,students,check=()=>{}}){
  const uid=requireAdmin({auth,actor,schoolId});
  const verify=()=>{check();requireAdmin({auth,actor,schoolId})};
- if(!Array.isArray(studentIds)||!studentIds.length||studentIds.length>MAX_CLASS_STUDENTS||studentIds.some(x=>!uidOk(x))||new Set(studentIds).size!==studentIds.length)throw Error('Verified class students required');
- const codes=new Map(),missing=[];
- for(let i=0;i<studentIds.length;i+=25){
-  const part=await Promise.all(studentIds.slice(i,i+25).map(async id=>[id,await api.getDocFromServer(api.doc(db,'schools',schoolId,'result_codes',id))]));verify();
-  for(const [id,snap] of part){
-   if(snap.exists()){const d=snap.data();if(d.schoolId!==schoolId||d.studentId!==id)throw Error('Invalid Result Code record');codes.set(id,normalizeResultCode(d.code))}
-   else missing.push(id);
-  }
+ if(!Array.isArray(students)||!students.length||students.length>MAX_CLASS_STUDENTS||students.some(s=>!uidOk(s?.id))||new Set(students.map(s=>s.id)).size!==students.length)throw Error('Verified class students required');
+ const stored=new Map();
+ for(let i=0;i<students.length;i+=25){
+  const part=await Promise.all(students.slice(i,i+25).map(async st=>[st.id,await api.getDocFromServer(api.doc(db,'schools',schoolId,'result_codes',st.id))]));verify();
+  for(const [id,snap] of part)if(snap.exists()){const d=snap.data();if(d.schoolId===schoolId&&d.studentId===id&&typeof d.code==='string')stored.set(id,d.code)}
  }
- const created=[];
- if(missing.length&&create){
-  const used=new Set(codes.values()),batch=api.writeBatch(db);
-  for(const id of missing){
-   let code;do{code=generateResultCode()}while(used.has(code));used.add(code);
-   batch.set(api.doc(db,'schools',schoolId,'result_codes',id),{schoolId,studentId:id,code,createdBy:uid,createdAt:api.serverTimestamp()});
-   codes.set(id,code);created.push(id);
-  }
+ const bad=[];for(const st of students){try{resultCodeBase(st.nameEnglish||st.name,classId)}catch{bad.push(st.nameEnglish||st.name||st.id)}}
+ if(bad.length)throw Object.assign(Error('यी विद्यार्थीको अङ्ग्रेजी नाम छैन, Result Code बन्न सकेन: '+bad.join(', ')),{code:'smss/result-code-name'});
+ const codes=planResultCodes({classId,students,stored});
+ const changed=students.filter(st=>stored.get(st.id)!==codes.get(st.id)).map(st=>st.id);
+ if(changed.length){
+  const batch=api.writeBatch(db);
+  for(const id of changed)batch.set(api.doc(db,'schools',schoolId,'result_codes',id),{schoolId,studentId:id,code:codes.get(id),updatedBy:uid,updatedAt:api.serverTimestamp()});
   verify();await batch.commit();verify();
  }
- return {codes,created,missing:create?[]:missing};
+ return {codes,created:changed};
 }
 // Publish (or republish as a new version) one class+term from a verified Grade report.
-export async function publishClassOnlineResult({db,api,auth,actor,schoolId,year,report,expiresAt,check=()=>{},onProgress=()=>{}}){
+// studentIds omitted: whole class as a new version (corrections replace the old one).
+// studentIds given: only those students, added to the class's current version (or v1).
+export async function publishClassOnlineResult({db,api,auth,actor,schoolId,year,report,expiresAt,studentIds=null,check=()=>{},onProgress=()=>{}}){
  const uid=requireAdmin({auth,actor,schoolId});
  const verify=()=>{check();requireAdmin({auth,actor,schoolId})};
- if(report?.schoolId!==schoolId||report.configuredGradePreview!==true||typeof report.printFor!=='function'||report.summary?.complete!==true)throw Error('पूरा र प्रमाणित Main Ledger Grade report चाहिन्छ (सबै विषयको अङ्क Save भएको)।');
+ if(report?.schoolId!==schoolId||report.configuredGradePreview!==true||typeof report.printFor!=='function')throw Error('प्रमाणित Main Ledger Grade report चाहिन्छ।');
+ const subset=studentIds!==null;
+ if(subset&&(!Array.isArray(studentIds)||!studentIds.length||studentIds.some(id=>!report.students.some(s=>s.id===id))))throw Error('छानिएका विद्यार्थी यस कक्षामा छैनन्');
+ // Whole class needs every subject complete; a chosen student needs only their own marks complete.
+ if(!subset&&report.summary?.complete!==true)throw Error('पूरा कक्षा प्रकाशन गर्न सबै विषयको अङ्क Save भएको हुनुपर्छ।');
  const classId=String(report.classNo),term=report.term,scopeId=resultScopeId({year,classId,term});
  if(!(expiresAt instanceof Date)||!(expiresAt.getTime()>Date.now()+86400000))throw Error('Future expiry required');
  await readSchool({db,api,schoolId,verify});
- const students=report.students.map(s=>s.id);
  onProgress('Result Code तयार हुँदैछ…');
- const {codes,created}=await ensureResultCodes({db,api,auth,actor,schoolId,studentIds:students,check});
+ const {codes,created}=await ensureResultCodes({db,api,auth,actor,schoolId,classId,students:report.students,check});
  const catalogRef=api.doc(db,'schools',schoolId,'released_exam_catalog','current');
  const priorSnap=await api.getDocFromServer(catalogRef);verify();
  const prior=priorSnap.exists()?priorSnap.data():null;
- const version=nextResultVersion(prior?.versions?.[scopeId]);
+ const current=prior?.versions?.[scopeId];
+ const version=subset?(current??'v1'):nextResultVersion(current);
  const exam={schoolId,year,classId,id:scopeId,version,name:TERM_NAMES[term],active:true};
  onProgress('Grade Sheet गोप्य बनाइँदैछ…');
  const sheets=[],skipped=[];
- for(const st of report.students){
+ for(const st of report.students.filter(s=>!subset||studentIds.includes(s.id))){
+  const row=report.summary?.rows?.find(r=>r.studentId===st.id);
+  if(row&&row.subjects.some(x=>x.summary?.complete!==true)&&!row.subjects.some(x=>x.summary?.absent===true)){skipped.push({studentId:st.id,name:st.nameEnglish||st.name||st.id,reason:'अङ्क अपूरो'});continue}
   const sheet=report.printFor(st.id,{published:true});
   if(sheet?.ready===false||!sheet?.html){skipped.push({studentId:st.id,name:st.nameEnglish||st.name||st.id,reason:sheet?.reason||'Not eligible'});continue}
   if(sheet.published!==true)throw Error('Published Grade Sheet layout required');
@@ -99,7 +119,7 @@ export async function publishClassOnlineResult({db,api,auth,actor,schoolId,year,
  const catalog=nextCatalog({schoolId,prior,scopeId,exam,expiresAt,uid,timestamp:api.serverTimestamp()});
  batch.set(catalogRef,{...catalog,expiresAt:api.Timestamp.fromDate(catalog.expiresAt)});
  verify();await batch.commit();verify();
- return Object.freeze({scopeId,version,published:sheets.length,skipped,newCodes:created.length});
+ return Object.freeze({scopeId,version,published:sheets.length,skipped,newCodes:created.length,codes:subset?new Map(studentIds.map(id=>[id,codes.get(id)])):undefined});
 }
 // Withdraw one class+term from the public catalog (sheets stay unreadable: no catalog version).
 export async function unpublishClassOnlineResult({db,api,auth,actor,schoolId,year,classId,term,check=()=>{}}){
@@ -114,6 +134,25 @@ export async function unpublishClassOnlineResult({db,api,auth,actor,schoolId,yea
  const catalog=nextCatalog({schoolId,prior,scopeId,exam:null,expiresAt:new Date(Date.now()+86400000*2),uid,timestamp:api.serverTimestamp()});
  await api.setDoc(ref,{...catalog,expiresAt:api.Timestamp.fromDate(catalog.expiresAt)});verify();
  return {scopeId,removed:true};
+}
+// Remove chosen students' sheets from the current version (Admin only).
+export async function withdrawStudentsOnlineResult({db,api,auth,actor,schoolId,year,classId,term,studentIds,check=()=>{}}){
+ requireAdmin({auth,actor,schoolId});
+ const verify=()=>{check();requireAdmin({auth,actor,schoolId})};
+ const scopeId=resultScopeId({year,classId:String(classId),term});
+ await readSchool({db,api,schoolId,verify});
+ const cat=await api.getDocFromServer(api.doc(db,'schools',schoolId,'released_exam_catalog','current'));verify();
+ const version=cat.exists()?cat.data().versions?.[scopeId]:undefined;
+ if(!version)return {removed:0};
+ const exam={schoolId,year,classId:String(classId),id:scopeId,version};
+ const batch=api.writeBatch(db);let n=0;
+ for(const id of studentIds){
+  const c=await api.getDocFromServer(api.doc(db,'schools',schoolId,'result_codes',id));verify();
+  if(!c.exists())continue;
+  batch.delete(api.doc(db,'schools',schoolId,'released_sheets',await resultDocumentId(exam,c.data().code)));n++;
+ }
+ if(n){verify();await batch.commit();verify()}
+ return {removed:n};
 }
 // Printable Result Code slips (Admin only). Codes are shown, never logged.
 export function resultCodeSlipsHtml({schoolName,classId,students,codes}){

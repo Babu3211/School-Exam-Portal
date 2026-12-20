@@ -1,28 +1,33 @@
 // V47 Online Result sealing (browser and Node, WebCrypto only; Firebase Spark, no servers).
-// Each student's Grade Sheet is encrypted with a key derived from the student's secret
-// Result Code and the exact exam scope; the document id is a separate hash of the same
-// inputs, so a sheet can be found and opened only with its code. Codes are never stored
-// in a released sheet or the public catalog.
-export const RESULT_CODE_ALPHABET='0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32, no I L O U
+// Each student's Grade Sheet is encrypted with a key derived from the student's Result
+// Code and the exact exam scope; the document id is a separate hash of the same inputs,
+// so a sheet can be found and opened only with its code. Codes are never stored in a
+// released sheet or the public catalog. NOTE: name+class codes can be guessed by anyone
+// who knows the student's name and class (school's choice, same as V46).
 export const HTML_SHEET_MARKER='SMSS-V47-GRADE-SHEET-HTML-1\n';
 const MAX_SHEET_BYTES=950000;
 const enc=new TextEncoder();
 const subtle=()=>{const s=globalThis.crypto?.subtle;if(!s)throw Error('Secure browser required');return s};
-// 12 characters = 60 random bits, shown as XXXX-XXXX-XXXX.
-export function generateResultCode(random=n=>globalThis.crypto.getRandomValues(new Uint8Array(n))){
- const bytes=random(12);let out='';
- for(let i=0;i<12;i++)out+=RESULT_CODE_ALPHABET[bytes[i]&31];
- return out;
+// School rule (V46 style): first 2 letters of the first name + first 2 letters of the
+// last name, then the class: "Babukrishna Khanal", Class 10 → BAKH-10. Two students of
+// one class with the same letters get -2, -3 … (BAKH-10-2).
+export function resultCodeBase(name,classId){
+ if(typeof classId!=='string'||!/^(?:[1-9]|10)$/.test(classId))throw Error('Class 1–10 required');
+ const words=String(name??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z\s]/g,' ').trim().split(/\s+/).filter(Boolean);
+ if(!words.length)throw Object.assign(Error('Result Code बनाउन विद्यार्थीको अङ्ग्रेजी नाम चाहिन्छ'),{code:'smss/result-code-name'});
+ const first=words[0],last=words.length>1?words[words.length-1]:'';
+ const letters=(first.slice(0,2)+last.slice(0,2)).slice(0,4);
+ return letters+'-'+classId;
 }
-export function formatResultCode(code){const c=normalizeResultCode(code);return c.length===12?c.slice(0,4)+'-'+c.slice(4,8)+'-'+c.slice(8):c}
-// Accepts the 12-character code (spaces/dashes ignored, O→0, I/L→1) or a legacy 32-hex candidate code.
+export function formatResultCode(code){return normalizeResultCode(code)}
+// Accepts BAKH-10, bakh 10, BAKH10, BAKH-10-2 (case and spaces ignored), or a legacy 32-hex code.
 export function normalizeResultCode(code){
  if(typeof code!=='string')throw Error('Invalid code');
- const raw=code.trim().replace(/[\s-]/g,'').toUpperCase();
+ const raw=code.trim().toUpperCase().replace(/\s+/g,'');
  if(/^[0-9A-F]{32}$/.test(raw))return raw;
- const c=raw.replace(/O/g,'0').replace(/[IL]/g,'1');
- if(c.length!==12||[...c].some(ch=>!RESULT_CODE_ALPHABET.includes(ch)))throw Error('Invalid code');
- return c;
+ const m=/^([A-Z]{1,4})-?(10|[1-9])(?:-?([2-9]|[1-9][0-9]))?$/.exec(raw);
+ if(!m)throw Error('Invalid code');
+ return m[1]+'-'+m[2]+(m[3]?'-'+m[3]:'');
 }
 export function sealScope({schoolId,year,classId,id,version}){
  if(![schoolId,year,classId,id,version].every(v=>typeof v==='string'&&/^[\w-]{1,100}$/.test(v)))throw Error('Invalid publication scope');

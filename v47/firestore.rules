@@ -443,25 +443,28 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.ciphertext.size()>16 && d.ciphertext.size()<=950016;
         }
         allow get: if key.matches('^[a-f0-9]{64}$') && activeSchool(sid) && sheetShape(resource.data) && catalogVersion(resource.data);
-        allow create: if key.matches('^[a-f0-9]{64}$') && onlineResultAdmin() && sheetShape(request.resource.data)
+        // Update = re-publishing one student's sheet in the same version.
+        allow create,update: if key.matches('^[a-f0-9]{64}$') && onlineResultAdmin() && sheetShape(request.resource.data)
           && request.resource.data.examId.matches('^[0-9]{4}_([1-9]|10)_(1st|2nd|3rd|final)$')
           && request.resource.data.version.matches('^v[1-9][0-9]{0,8}$')
           && getAfter(/databases/$(database)/documents/schools/$(sid)/released_exam_catalog/current).data.versions[request.resource.data.examId]==request.resource.data.version;
         allow delete: if onlineResultAdmin();
-        allow list,update: if false;
+        allow list: if false;
       }
-      // Private Result Codes: School Admin only (never Teacher, Viewer or public).
+      // Result Codes (name letters + class, e.g. BAKH-10): School Admin only (never Teacher,
+      // Viewer or public). Rebuilt by Admin when a name or class changes.
       match /result_codes/{studentId} {
+        function validCode(d) {
+          return d.keys().size()==5 && d.keys().hasOnly(['schoolId','studentId','code','updatedBy','updatedAt'])
+            && d.schoolId==sid && d.studentId==studentId
+            && d.code is string && d.code.matches('^[A-Z]{1,4}-([1-9]|10)(-([2-9]|[1-9][0-9]))?$')
+            && d.updatedBy==request.auth.uid && d.updatedAt==request.time;
+        }
         allow get,list: if memberRole(sid,'school_admin');
-        allow create: if memberRole(sid,'school_admin') && studentId.matches('^[A-Za-z0-9_-]{1,128}$')
-          && request.resource.data.keys().size()==5
-          && request.resource.data.keys().hasOnly(['schoolId','studentId','code','createdBy','createdAt'])
-          && request.resource.data.schoolId==sid && request.resource.data.studentId==studentId
-          && request.resource.data.code is string && request.resource.data.code.matches('^[0-9A-HJKMNP-TV-Z]{12}$')
-          && request.resource.data.createdBy==request.auth.uid && request.resource.data.createdAt==request.time
+        allow create,update: if memberRole(sid,'school_admin') && studentId.matches('^[A-Za-z0-9_-]{1,128}$')
+          && validCode(request.resource.data)
           && exists(/databases/$(database)/documents/schools/$(sid)/students/$(studentId));
         allow delete: if memberRole(sid,'school_admin');
-        allow update: if false;
       }
       match /class_roster_manifests/{cls} {
         function newStudentMatches() {
