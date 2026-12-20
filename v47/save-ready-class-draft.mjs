@@ -55,7 +55,7 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
   if((['11','12'].includes(classId)||['9','10'].includes(classId)&&electiveSlotForSubject(sub.name))&&!elective)throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
   const roster=compactDraftRoster(manifest,schoolId,classId);
-  if(roster.count>1500)throw new RangeError('Active Firestore Rules permit at most 70 students per class Draft Save. Nothing was saved.');
+  if(roster.count>1500)throw new RangeError('Active Firestore Rules permit at most 1500 students per class Draft Save. Nothing was saved.');
   return {roster,settings,prior};
  };
  // The independent preflight pins the roster version and exact settings.
