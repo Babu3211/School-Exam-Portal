@@ -34,7 +34,7 @@ for(const op of ['activate','restore'])assert.throws(()=>assertCanonicalSaveOper
 assert.throws(()=>assertCanonicalSaveOperation('inspect','unknown'),/Unknown canonical/);
 let apiCalls=0;
 const retiredCall=async()=>{apiCalls++;throw Error('Unexpected API')};
-for(const op of ['activate','restore'])await assert.rejects(operate({call:retiredCall,allSchoolsOpen:async()=>{},op,candidate:generatedCandidate,canonicalHash:candidateBlob}),/Exact operation\/source required/);
+for(const op of ['activate','restore'])await assert.rejects(operate({call:retiredCall,allSchoolsOpen:async()=>{},op,candidate:generatedCandidate,canonicalHash:candidateBlob}),/Historical Save Rules mutation retired/);
 assert.equal(apiCalls,0);
 const activeCandidate=root+'/rulesets/f695f077-62e7-4daa-8905-c450e03c3dc6';
 const archivedSource=readFileSync(new URL('./diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
