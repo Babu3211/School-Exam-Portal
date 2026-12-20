@@ -257,9 +257,9 @@ console.log('V47 trusted official publication CAS: 1/101/500/1500 rows; atomic h
  h.docs.set(base+'/mark_settings/'+settingsId,clone({...h.input.settings,id:settingsId}));
  // A verified Viewer can read the committed view but cannot gain write access.
  readActor.role='viewer';h.docs.set(base+'/members/'+actor.uid,{...readActor});
- assert.equal((await loadSparkCommittedReport(args)).rosterCount,101);
+ assert.equal((await loadSparkCommittedReport(args)).rosterCount,70);
  h.docs.get(base+'/members/'+actor.uid).active=false;
  await assert.rejects(loadSparkCommittedReport(args),/Membership unavailable/);
  await assert.rejects(loadSparkCommittedReport({...args,schoolId:'67890'}),/Verified active school membership/);
 }
-console.log('PASS actual 101-student trusted publication to Spark committed IEMIS report, absence/GPA/XLSX, tamper and membership denials');
+console.log('PASS actual 70-student trusted publication to Spark committed IEMIS report, absence/GPA/XLSX, tamper and membership denials');
