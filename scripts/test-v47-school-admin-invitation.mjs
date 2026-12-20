@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {inviteSchoolAdmin} from "../src/v47/school-admin-invitation.mjs";
-const base={"platform_admins/root":{active:true},"schools/school_A001":{adminEmail:"admin@example.com"}};
+const base={"platform_admins/root":{active:true},"schools/300160001":{adminEmail:"admin@example.com",active:true}};
 function mock(initial=base) {
  const docs=new Map(Object.entries(initial));let audit=0;
  const firestore={doc:path=>({path}),collection:path=>({doc:()=>({path:path+"/"+(++audit)})}),async runTransaction(fn){
@@ -10,14 +10,14 @@ function mock(initial=base) {
  const auth={getUserByEmail:async email=>email==="admin@example.com"?{uid:"schoolAdmin1",disabled:false}:null};
  return {docs,firestore,auth};
 }
-const actor={uid:"root",verifiedSuperAdmin:true},schoolId="school_A001",adminEmail="admin@example.com";
+const actor={uid:"root",verifiedSuperAdmin:true},schoolId="300160001",adminEmail="admin@example.com";
 const m=mock();
 const result=await inviteSchoolAdmin({actor,schoolId,adminEmail,firestore:m.firestore,auth:m.auth,now:new Date("2026-11-13T00:00:00Z")});
 assert.equal(result.adminUid,"schoolAdmin1");
-assert.deepEqual(m.docs.get("schools/school_A001/members/schoolAdmin1").roles,["school_admin"]);
+assert.deepEqual(m.docs.get("schools/300160001/members/schoolAdmin1").role,"school_admin");
 assert.deepEqual(m.docs.get("v47_user_school_index/schoolAdmin1").memberships.map(x=>x.schoolId),["school_A001"]);
 await assert.rejects(inviteSchoolAdmin({actor,schoolId,adminEmail,firestore:m.firestore,auth:m.auth}),/already exists/);
-const existing=mock({...base,"v47_user_school_index/schoolAdmin1":{memberships:[{uid:"schoolAdmin1",schoolId:"school_B001",roles:["viewer"],active:true}]}});
+const existing=mock({...base,"v47_user_school_index/schoolAdmin1":{memberships:[{uid:"schoolAdmin1",schoolId:"300160002",roles:["viewer"],active:true}]}});
 await inviteSchoolAdmin({actor,schoolId,adminEmail,firestore:existing.firestore,auth:existing.auth});
 assert.deepEqual(existing.docs.get("v47_user_school_index/schoolAdmin1").memberships.map(x=>x.schoolId),["school_B001","school_A001"]);
 const revoked=mock({...base,"platform_admins/root":{active:false}});
