@@ -4,10 +4,11 @@ import {validateSchoolId} from './school-paths.mjs';
 // All roster students must have a valid entry before the caller starts ANY writes.
 // expectedStudentIds must come from the authoritative school/class roster, not UI rows.
 // V47 operational limit: no class may contain more than 1,500 students.
-export function validateCompleteClassMarks({schoolId,classId,term,subjectId,expectedStudentIds,entries}){
+export function validateCompleteClassMarks({schoolId,classId,term,subjectId,expectedStudentIds,entries,maxStudents=70}){
  validateSchoolId(schoolId);
- if(!Array.isArray(expectedStudentIds)||expectedStudentIds.length===0||expectedStudentIds.length>1500)throw new Error('Class roster required');
- if(!Array.isArray(entries)||entries.length>1500)throw new TypeError('Mark entries required');
+ if(!Number.isInteger(maxStudents)||maxStudents<1||maxStudents>1500)throw new RangeError('Invalid class mark validation limit');
+ if(!Array.isArray(expectedStudentIds)||expectedStudentIds.length===0||expectedStudentIds.length>maxStudents)throw new Error('Class roster required');
+ if(!Array.isArray(entries)||entries.length>maxStudents)throw new TypeError('Mark entries required');
  const validId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id);
  const expected=new Set();
  for(const id of expectedStudentIds){
