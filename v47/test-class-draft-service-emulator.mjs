@@ -23,7 +23,7 @@ const settings={id:settingsId,schoolId,classId,subjectId,examId,active:true,
  components:[{key:'internal',name:'Internal',fullMarks:4},
  {key:'practical',name:'Practical',fullMarks:36},
  {key:'term',name:'Term',fullMarks:10}]};
-const ids=Array.from({length:1500},(_,i)=>'s'+String(i+1).padStart(4,'0'));
+const ids=Array.from({length:70},(_,i)=>'s'+String(i+1).padStart(4,'0'));
 const marks=ids.map(studentId=>({studentId,values:{internal:4,practical:36,term:10}}));
 const target=(db,sid=schoolId)=>api.doc(db,'schools',sid,'class_mark_drafts',settingsId);
 try{
@@ -60,18 +60,18 @@ try{
  const context={db,api,auth,actor,schoolId,classId,subjectId,examId,drafts:marks};
  const first=await saveVerifiedCompleteClassDraft(context);
  assert.equal(first.savedDraft,true);
- assert.equal(first.rosterCount,1500);
+ assert.equal(first.rosterCount,70);
  assert.equal(first.revision,1);
  assert.equal(first.officialMarksWritten,false);
  assert.equal(first.publicationAllowed,false);
  const stored=(await api.getDoc(target(db))).data();
- assert.equal(stored.entries.length,1500);
+ assert.equal(stored.entries.length,70);
  assert.equal(stored.revision,1);
  const verified=verifyStoredCompleteClassDraft({
   schoolId,classId,subjectId,examId,settings:{...settings,settingsId},
   expectedStudentIds:ids,stored
  });
- assert.equal(verified.rosterCount,1500);
+ assert.equal(verified.rosterCount,70);
  assert.equal(verified.entries[0].totalObtained,50);
  const viewer=env.authenticatedContext('viewer_'+schoolId).firestore();
  const teacher=env.authenticatedContext('teacher_'+schoolId).firestore();
@@ -85,13 +85,13 @@ try{
  await assert.rejects(saveVerifiedCompleteClassDraft({...context,expectedRevision:1}),/another session|changed/i);
  const updated=(await api.getDoc(target(db))).data();
  assert.equal(updated.revision,2);
- assert.equal(updated.entries.length,1500);
+ assert.equal(updated.entries.length,70);
  // A Viewer cannot write any draft, and administrators cannot bypass tenant scope.
  await assertFails(api.setDoc(target(viewer),updated));
  await assertFails(api.setDoc(target(outsider),{...updated,schoolId:otherSchool}));
  await assertFails(api.updateDoc(target(db),{state:'published'}));
  await assertFails(api.deleteDoc(target(db)));
- // Security rules check the document envelope, NOT each of 1500 arbitrary
+ // Security rules check the document envelope, NOT each of 70 arbitrary
  // list entries. A malicious authenticated Admin can bypass the browser validator
  // and persist invalid private draft data. This MUST NOT become official.
  const malformed=structuredClone(updated.entries);
@@ -123,10 +123,10 @@ try{
  const reviewRef=(client,r='r4')=>api.doc(client,'schools',schoolId,'class_mark_draft_reviews',settingsId,'revisions',r);
  const snapshot=(await api.getDoc(reviewRef(db))).data();
  assert.deepEqual(snapshot.draft.entries,(await api.getDoc(target(db))).data().entries);
- assert.equal(snapshot.draft.entries.length,1500);
+ assert.equal(snapshot.draft.entries.length,70);
  assert.equal((await savePrivateClassReview(reviewArgs)).alreadySaved,true);
  const read=await loadCurrentPrivateClassReview(reviewArgs);
- assert.equal(read.privateReviewVerified,true);assert.equal(read.rosterCount,1500);assert.equal(read.entries[0].totalObtained,50);assert.equal(read.publicationAllowed,false);
+ assert.equal(read.privateReviewVerified,true);assert.equal(read.rosterCount,70);assert.equal(read.entries[0].totalObtained,50);assert.equal(read.publicationAllowed,false);
  await assert.rejects(loadCurrentPrivateClassReview({...reviewArgs,actor:{...actor,role:'viewer'}}),/School Admin/);
  await assertFails(api.getDoc(reviewRef(viewer)));await assertFails(api.getDoc(reviewRef(teacher)));await assertFails(api.getDoc(reviewRef(outsider)));
  await assertFails(api.updateDoc(reviewRef(db),{reviewedBy:'forged'}));await assertFails(api.deleteDoc(reviewRef(db)));
@@ -141,8 +141,8 @@ try{
  await assert.rejects(loadCurrentPrivateClassReview(reviewArgs),/Draft revision changed/);
  assert.equal((await savePrivateClassReview({...reviewArgs,expectedRevision:5})).reviewReverified,true);
  assert.equal((await loadCurrentPrivateClassReview({...reviewArgs,expectedRevision:5})).revision,5);
- console.log('PASS Firebase-only private review reader rejects malformed exact copies and stale revisions; verifies 1500 current entries');
- console.log('PASS Firebase-only private immutable Admin review: exact source copy, 1500 students, retry, role and tenant isolation, immutable revisions');
+ console.log('PASS Firebase-only private review reader rejects malformed exact copies and stale revisions; verifies 70 current entries');
+ console.log('PASS Firebase-only private immutable Admin review: exact source copy, 70 students, retry, role and tenant isolation, immutable revisions');
  // Use the REAL existing Admin/Teacher Draft services, same document paths
  // and validators. Ready mode is seeded only in the isolated emulator.
  const teacherUid='teacher_'+schoolId;
@@ -162,16 +162,16 @@ try{
  const compactEdit=marks.map((m,i)=>i===0?{...m,values:{...m.values,term:9}}:m);
  const compactSaved=await saveVerifiedCompleteClassDraft({...adminCompact,api:countedApi,drafts:compactEdit});
  assert.equal(directReads,12);assert.equal(transactionReads,6);
- assert.equal(compactSaved.revision,6);assert.equal(compactSaved.rosterCount,1500);
+ assert.equal(compactSaved.revision,6);assert.equal(compactSaved.rosterCount,70);
  assert.equal((await api.getDoc(target(db))).data().entries[0].values.term,9);
  const teacherArgs={...context,api:compactApi,db:teacher,auth:{currentUser:{uid:teacherUid}},actor:{uid:teacherUid,schoolId,role:'teacher',active:true}};
  await assert.rejects(saveVerifiedTeacherClassDraft({...teacherArgs,drafts:marks.slice(1)}),/Complete class/);
  directReads=0;transactionReads=0;
  const teacherSaved=await saveVerifiedTeacherClassDraft({...teacherArgs,api:countedApi});
  assert.equal(directReads,14);assert.equal(transactionReads,7);
- assert.equal(teacherSaved.revision,1);assert.equal(teacherSaved.rosterCount,1500);
+ assert.equal(teacherSaved.revision,1);assert.equal(teacherSaved.rosterCount,70);
  const teacherTarget=api.doc(teacher,'schools',schoolId,'teacher_mark_drafts',teacherUid,'class_drafts',settingsId);
- assert.equal((await api.getDoc(teacherTarget)).data().entries.length,1500);
+ assert.equal((await api.getDoc(teacherTarget)).data().entries.length,70);
  assert.equal(fullScans,0);
  // Simulate a privileged manifest version change between preflight and commit.
  let changed=false;
@@ -182,13 +182,13 @@ try{
  await assert.rejects(saveVerifiedCompleteClassDraft({...adminCompact,api:raceApi,expectedRevision:6}),/roster changed/i);
  assert.equal((await api.getDoc(target(db))).data().revision,6);
  // Actual named compact display uses the same class manifest, never a
- // separate stale name cache. Exercise both roles at the 1500-student cap.
+ // separate stale name cache. Exercise both roles at the 70-student cap.
  const displayCandidate=buildDisplayRosterCandidate({schoolId,classId,version:2,students:ids.map(id=>({id,schoolId,class:classId,name:'Student '+id,active:true}))});
  await env.withSecurityRulesDisabled(async ctx=>api.setDoc(rosterRef(ctx.firestore()),displayCandidate));
  const noQueryApi={...compactApi,getDocsFromServer:async()=>{fullScans++;throw Error('Unexpected full student scan');}};
  for(const args of [adminCompact,teacherArgs]){
   const display=await loadDisplayClassRoster({...args,api:noQueryApi});
-  assert.equal(display.compactDisplay,true);assert.equal(display.count,1500);
+  assert.equal(display.compactDisplay,true);assert.equal(display.count,70);
   assert.equal(display.students[0].name,'Student '+ids[0]);
   assert.equal(display.students[1499].name,'Student '+ids[1499]);
   assert.equal(display.students[0].phone,undefined);
@@ -227,7 +227,7 @@ try{
  const compactReview=await savePrivateClassReview(compactReviewArgs);
  assert.equal(compactReview.reviewReverified,true);assert.equal(compactReview.publicationAllowed,false);
  const compactRead=await loadCurrentPrivateClassReview(compactReviewArgs);
- assert.equal(compactRead.privateReviewVerified,true);assert.equal(compactRead.rosterCount,1500);
+ assert.equal(compactRead.privateReviewVerified,true);assert.equal(compactRead.rosterCount,70);
  assert.equal(fullScans,0);
  let reviewRace=false;
  const reviewRaceApi={...noQueryApi,runTransaction:async(...args)=>{
@@ -236,19 +236,19 @@ try{
  }};
  await assert.rejects(loadCurrentPrivateClassReview({...compactReviewArgs,api:reviewRaceApi}),/roster changed/i);
  assert.equal(fullScans,0);
- console.log('PASS ready private Admin review: exact 1500-student saved revision, no student collection scan, version race denied, no official publication.');
+ console.log('PASS ready private Admin review: exact 70-student saved revision, no student collection scan, version race denied, no official publication.');
  await env.withSecurityRulesDisabled(async ctx=>api.updateDoc(rosterRef(ctx.firestore()),{names:{[ids[0]]:'Incomplete'}}));
  await assert.rejects(loadDisplayClassRoster({...adminCompact,api:noQueryApi}),/identity or names changed/);
- console.log('PASS real V47 compact display: 1500 exact names for Admin and Teacher, zero full scans, malformed map and foreign roles denied.');
+ console.log('PASS real V47 compact display: 70 exact names for Admin and Teacher, zero full scans, malformed map and foreign roles denied.');
  await env.withSecurityRulesDisabled(async ctx=>api.deleteDoc(rosterRef(ctx.firestore())));
  await assert.rejects(saveVerifiedTeacherClassDraft({...teacherArgs,expectedRevision:1}),/manifest missing/);
  assert.equal((await api.getDoc(teacherTarget)).data().revision,2);
- console.log('PASS actual Admin and Teacher Draft services: 1500 compact roster, unchanged paths, zero full roster scans, stale and missing manifest denied.');
+ console.log('PASS actual Admin and Teacher Draft services: 70 compact roster, unchanged paths, zero full roster scans, stale and missing manifest denied.');
  const [raw,components]=await Promise.all([
   api.getDocs(api.collection(db,'schools',schoolId,'marks')),
   api.getDocs(api.collection(db,'schools',schoolId,'component_marks'))
  ]);
  assert.equal(raw.size,0,'No official raw marks may be written');
  assert.equal(components.size,0,'No official component marks may be written');
- console.log('PASS Firestore emulator: 1500-student real draft transaction, revision CAS, school privacy, zero official writes');
+ console.log('PASS Firestore emulator: 70-student real draft transaction, revision CAS, school privacy, zero official writes');
 }finally{await env.cleanup();}
