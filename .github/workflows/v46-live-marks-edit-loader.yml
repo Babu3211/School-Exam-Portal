@@ -2,13 +2,12 @@ name: Release V46 live - saved marks edit + login loader
 # Hosting only. Source = live commit 0d380f6 + the two reviewed V46 changes
 # (PR #550, PR #551). Never deploys Firestore rules, never touches records,
 # never includes the V47 redirect from main.
+# Runs only when this exact reviewed commit is pushed to the dedicated
+# live/v46-marks-edit-loader branch (owner-approved publish action).
 on:
-  workflow_dispatch:
-    inputs:
-      confirmation:
-        description: 'Type DEPLOY-V46-MARKS-EDIT-LOADER to publish to the live V46 site'
-        required: true
-        type: string
+  push:
+    branches:
+      - live/v46-marks-edit-loader
 permissions:
   contents: read
 concurrency:
@@ -16,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify-and-deploy:
-    if: ${{ github.ref == 'refs/heads/release/v46-live-marks-edit-loader' && github.event.inputs.confirmation == 'DEPLOY-V46-MARKS-EDIT-LOADER' }}
+    if: ${{ github.ref == 'refs/heads/live/v46-marks-edit-loader' }}
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 30
