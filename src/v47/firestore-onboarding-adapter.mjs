@@ -10,6 +10,10 @@ export async function registerSchoolTransaction({actor,input,firestore,now=new D
  const command=createRegistrationCommand(actor,input);
  if(!firestore || typeof firestore.runTransaction!=="function") throw new TypeError("Admin Firestore required");
  const {school,adminEmail,actorUid}=command;
+ // Match the canonical registry contract consumed by school-list-service.
+ if(school.schoolId!==school.iemisCode || !/^[0-9]{5,20}$/.test(school.schoolId))
+  throw new TypeError("School ID and IEMIS code must be the same numeric IEMIS identifier");
+ const registryRecord={...school,id:school.schoolId,active:false};
  const schoolRef=firestore.doc(`schools/${school.schoolId}`);
  const iemisRef=firestore.doc(`v47_iemis_index/${school.iemisCode.toUpperCase()}`);
  const auditRef=firestore.collection("v47_registration_audit").doc();
@@ -23,7 +27,7 @@ export async function registerSchoolTransaction({actor,input,firestore,now=new D
   if(!adminSnap.exists || adminSnap.data()?.active!==true) throw new Error("Platform admin permission revoked");
   if(schoolSnap.exists) throw new Error("School ID already registered");
   if(iemisSnap.exists) throw new Error("IEMIS code already registered");
-  tx.create(schoolRef,{...school,adminEmail,createdAt,createdBy:actorUid});
+  tx.create(schoolRef,{...registryRecord,adminEmail,createdAt,createdBy:actorUid});
   tx.create(iemisRef,{schoolId:school.schoolId,createdAt});
   tx.create(auditRef,{action:"school_registered",schoolId:school.schoolId,actorUid,createdAt});
  });
