@@ -190,7 +190,7 @@ try{
   const display=await loadDisplayClassRoster({...args,api:noQueryApi});
   assert.equal(display.compactDisplay,true);assert.equal(display.count,70);
   assert.equal(display.students[0].name,'Student '+ids[0]);
-  assert.equal(display.students[1499].name,'Student '+ids[1499]);
+  assert.equal(display.students[69].name,'Student '+ids[69]);
   assert.equal(display.students[0].phone,undefined);
  }
  assert.equal(fullScans,0);
