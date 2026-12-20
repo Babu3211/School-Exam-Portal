@@ -25,7 +25,7 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
  // Server-only query reads to avoid stale browser cache being treated as verified.
  const serverApi={...api,getDocs:api.getDocsFromServer,getDoc:api.getDocFromServer};
  await verify();
- const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
+ const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo,maxStudents:1500});check();
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in published roster');
  const registeredSubjects=await subjectsQuery();
  const subjectScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:registeredSubjects});const subjects=subjectScope.subjects;
