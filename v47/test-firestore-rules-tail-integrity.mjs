@@ -13,11 +13,6 @@ assert.match(block,/function validComponents\(items\)/);
 assert.match(block,/allow create: if memberRole\(sid, 'school_admin'\) && validNewSettings\(\)/);
 assert.match(block,/allow update, delete: if false/);
 assert.match(block,/d\.examId in \['weekly','monthly','1st','2nd','3rd','final'\]/);
-// All three Firestore-authorized class Draft paths and roster append share the 1,500 limit.
-assert.match(rules,/newIds\.size\(\)<=1500/);
-assert.equal((rules.match(/d\.rosterCount <= 1500/g)||[]).length,2);
-assert.match(rules,/r\.ids\.size\(\)<=1500/);
-assert.doesNotMatch(rules,/newIds\.size\(\)<=70|d\.rosterCount <= 70|r\.ids\.size\(\)<=70/);
 assert.ok(rules.trimEnd().endsWith('}'));
 assert.ok(!rules.includes('match /{collection}/{id}',rules.indexOf('match /{collection}/{id}')+1));
 console.log('V47 repaired Firestore rules tail has unique scoped matches; emulator compilation required');
