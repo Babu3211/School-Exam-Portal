@@ -5,10 +5,12 @@
  */
 import {registerSchoolFromVerifiedToken,inviteSchoolAdminFromVerifiedToken} from "./trusted-onboarding-service.mjs";
 import {activateSchoolFromVerifiedToken} from "./school-activation.mjs";
+import {approveSchoolFreeSubscriptionFromVerifiedToken} from "./free-subscription-approval.mjs";
 const ROUTES=new Map([
  ["/api/v47/platform/schools/register","register"],
  ["/api/v47/platform/schools/invite-admin","invite"],
- ["/api/v47/platform/schools/activate","activate"]
+ ["/api/v47/platform/schools/activate","activate"],
+ ["/api/v47/platform/schools/approve-free","approve-free"]
 ]);
 export function createV47NodeOnboardingHandler({auth,firestore}) {
  if(typeof auth?.verifyIdToken!=="function" || typeof firestore?.runTransaction!=="function")
@@ -44,6 +46,12 @@ export function createV47NodeOnboardingHandler({auth,firestore}) {
      return respond(400,{error:"Invalid registration request"});
     const result=await registerSchoolFromVerifiedToken({idToken:match[1],input:body.input,auth,firestore});
     return respond(201,{result});
+   }
+   if(action==="approve-free"){
+    if(Object.keys(body).some(k=>k!=="schoolId") || typeof body.schoolId!=="string")
+     return respond(400,{error:"Invalid Free subscription approval request"});
+    const result=await approveSchoolFreeSubscriptionFromVerifiedToken({idToken:match[1],schoolId:body.schoolId,auth,firestore});
+    return respond(200,{result});
    }
    if(action==="activate"){
     if(Object.keys(body).some(k=>k!=="schoolId") || typeof body.schoolId!=="string")
