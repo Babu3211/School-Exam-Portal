@@ -48,7 +48,7 @@ results.set('schools/300160001/cdc_serofero_indicators',[{id:'ind1',data:()=>({
  indicators:[true,false,true,false],usedTools:['custom one','','custom three','']
 })}]);
 const sero=await readCanonicalCdcWorksheet({...args,model:{schoolId:'300160001',grade:'2',subjectId:'sero',subjectName:'Our Surroundings',key:'serophero',
- students:[{id:'s2'}],themes:[{theme:'Family',en:'Family',count:1,scoreBlocks:1,fullMarks:4,
+ writeAuthorized:false,officialAssessmentApproved:false,students:[{id:'s2'}],themes:[{theme:'Family',en:'Family',count:1,scoreBlocks:1,fullMarks:4,
  sourceRows:[{title:'Family',indicators:['a','b','c','d'],tools:['source one','source two','source three','source four']}]}]},
  studentId:'s2',themeIndex:0,stage:'regular'});
 assert.equal(sero.ratings,'1010');

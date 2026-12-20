@@ -3,10 +3,10 @@ import {activateSchoolFromVerifiedToken} from "../src/v47/school-activation.mjs"
 function setup(subscriptionStatus="free",memberActive=true){
  const data=new Map(Object.entries({
   "platform_admins/root":{active:true},
-  "schools/school_A001":{status:"pending",adminEmail:"admin@example.com",subscriptionStatus},
+  "schools/school_A001":{status:"pending",active:false,adminEmail:"admin@example.com",subscriptionStatus},
   "v47_school_admin_index/school_A001":{adminUid:"teacher1"},
   "v47_user_school_index/teacher1":{memberships:[{schoolId:"school_A001",uid:"teacher1",active:true,roles:["school_admin"]}]},
-  "schools/school_A001/members/teacher1":{active:memberActive,roles:["school_admin"]}
+  "schools/school_A001/members/teacher1":{active:memberActive,role:"school_admin"}
  }));
  let audit=0;
  const firestore={doc:path=>({path,get:async()=>({exists:data.has(path),data:()=>data.get(path)})}),collection:path=>({doc:()=>({path:path+"/"+(++audit)})}),async runTransaction(fn){
@@ -20,6 +20,7 @@ function setup(subscriptionStatus="free",memberActive=true){
 const valid=setup();
 assert.equal((await activateSchoolFromVerifiedToken({idToken:"token",schoolId:"school_A001",auth:valid.auth,firestore:valid.firestore})).status,"active");
 assert.equal(valid.data.get("schools/school_A001").status,"active");
+assert.equal(valid.data.get("schools/school_A001").active,true);
 await assert.rejects(()=>activateSchoolFromVerifiedToken({idToken:"token",schoolId:"school_A001",auth:valid.auth,firestore:valid.firestore}),/pending/);
 const unpaid=setup("due");
 await assert.rejects(()=>activateSchoolFromVerifiedToken({idToken:"token",schoolId:"school_A001",auth:unpaid.auth,firestore:unpaid.firestore}),/subscription/);

@@ -53,7 +53,7 @@ export async function loadDisplayClassRoster({db,api,actor,schoolId,classId}){
   return {...display,mode:'ready',compactDisplay:true};
  }
  // Older ID-only ready manifests still need a verified profile scan.
- const roster=await loadCompleteClassRoster({...args,api:{...api,getDocs:api.getDocsFromServer??api.getDocs}});
+ const roster=await loadCompleteClassRoster({...args,api:{...api,getDocs:api.getDocsFromServer??api.getDocs},maxStudents:1500});
  const fresh=compactDraftRoster(await api.getDocFromServer(ref),schoolId,classId);
  if(!sameDraftRoster(identity,fresh)||roster.studentIds.length!==identity.count||roster.studentIds.some((id,i)=>id!==identity.studentIds[i]))throw Error('Class roster changed during display load');
  return {...roster,mode:'ready',version:identity.version,compactDisplay:false};

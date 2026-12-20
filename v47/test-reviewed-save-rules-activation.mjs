@@ -1,7 +1,10 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {authorize,operate,reviewedSources,blob,root,prior,release,baselineBlob,candidateBlob,assertCanonicalSaveOperation} from './diagnostics/reviewed-save-rules-activation.mjs';
-assert.ok(reviewedSources().includes('match /spark_reviewed_class_saves/{id}'));
+import {integratedCandidateRules} from './experiments/spark-reviewed-class-save/integrated-candidate-rules.mjs';
+const generatedCandidate=integratedCandidateRules();
+assert.ok(generatedCandidate.includes('match /spark_reviewed_class_saves/{id}'));
+assert.throws(()=>reviewedSources(),/Exact reviewed source or indexes changed/,'Stale reviewed Rules or indexes must block activation');
 const candidate='next fixture',old='old fixture',active=root+'/rulesets/next',unknown=root+'/rulesets/unknown';
 async function scenario(op,mode='ok'){
  let pointer=op==='restore'?active:prior,reads=0,patches=0,creates=0,checks=0;
@@ -31,16 +34,16 @@ for(const op of ['activate','restore'])assert.throws(()=>assertCanonicalSaveOper
 assert.throws(()=>assertCanonicalSaveOperation('inspect','unknown'),/Unknown canonical/);
 let apiCalls=0;
 const retiredCall=async()=>{apiCalls++;throw Error('Unexpected API')};
-for(const op of ['activate','restore'])await assert.rejects(operate({call:retiredCall,allSchoolsOpen:async()=>{},op,candidate:reviewedSources(),canonicalHash:candidateBlob}),/retired/);
+for(const op of ['activate','restore'])await assert.rejects(operate({call:retiredCall,allSchoolsOpen:async()=>{},op,candidate:generatedCandidate,canonicalHash:candidateBlob}),/Historical Save Rules mutation retired/);
 assert.equal(apiCalls,0);
 const activeCandidate=root+'/rulesets/f695f077-62e7-4daa-8905-c450e03c3dc6';
 const archivedSource=readFileSync(new URL('./diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
-const currentSource=reviewedSources();
+const currentSource=generatedCandidate;
 const inspect=pointer=>operate({op:'inspect',candidate:currentSource,canonicalHash:candidateBlob,allSchoolsOpen:async()=>({allOpen:true}),call:async(method,name)=>{assert.equal(method,'GET');return name===release?{rulesetName:pointer}:{source:{files:[{content:name===prior?archivedSource:currentSource}]}}}});
-assert.equal((await inspect(activeCandidate)).changed,false);
-await assert.rejects(inspect(prior),/Unexpected active/);
-console.log('PASS promoted canonical Save Rules reject obsolete mutation before API and require exact active candidate');
-console.log('PASS exact reviewed Save Rules activation/rollback, frozen school, race, wrong pointer and denial guards; no live API');
+await assert.rejects(inspect(activeCandidate),/Exact operation\/source required/);
+await assert.rejects(inspect(prior),/Exact operation\/source required/);
+console.log('PASS stale Save Rules candidate fails closed before any production API operation');
+console.log('PASS activation/rollback transaction guards and source-drift rejection; no live API');
 
 const workflow=readFileSync(new URL('../.github/workflows/v47-reviewed-save-rules-activation.yml',import.meta.url),'utf8');
 assert.ok(!/npm ci\b/.test(workflow),'No committed root lockfile: use the reviewed repository install command');

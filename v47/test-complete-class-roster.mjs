@@ -50,10 +50,10 @@ await assert.rejects(loadCompleteClassRoster({...base,pageSize:0,api:mock()}),/P
 await assert.rejects(loadCompleteClassRoster({...base,pageSize:101,api:mock()}),/Page size/);
 await assert.rejects(loadCompleteClassRoster({...base,pageSize:1.5,api:mock()}),/Page size/);
 await assert.rejects(loadCompleteClassRoster({...base,maxStudents:0,api:mock()}),/Roster cap/);
-await assert.rejects(loadCompleteClassRoster({...base,maxStudents:71,api:mock()}),/Roster cap/);
+await assert.rejects(loadCompleteClassRoster({...base,maxStudents:1501,api:mock()}),/Roster cap/);
 await assert.rejects(loadCompleteClassRoster({...base,actor:{role:'viewer',active:true,schoolId:'87654321'},api:mock()}),/School membership/);
 await assert.rejects(loadCompleteClassRoster({...base,classId:'99',api:mock()}),/Invalid class/);
-// Per-class limit: 70 is supported; the 71st student is rejected.
+// The per-class roster cap is deliberately limited to 70 students.
 {
  const bounded=Array.from({length:70},(_,i)=>['s'+String(i+1).padStart(3,'0'),{schoolId,class:'9',name:'Student '+(i+1)}]);
  const full=await loadCompleteClassRoster({...base,pageSize:100,api:mock(bounded)});
@@ -64,7 +64,7 @@ await assert.rejects(loadCompleteClassRoster({...base,classId:'99',api:mock()}),
  assert.equal(full.studentIds.at(-1),'s070');
  const overflow=[...bounded,['s071',{schoolId,class:'9',name:'Extra Student'}]];
  await assert.rejects(loadCompleteClassRoster({...base,pageSize:100,api:mock(overflow)}),/exceeds 70/);
- await assert.rejects(loadCompleteClassRoster({...base,pageSize:100,maxStudents:71,api:mock(bounded)}),/Roster cap/);
+ await assert.rejects(loadCompleteClassRoster({...base,pageSize:100,maxStudents:1501,api:mock(bounded)}),/Roster cap/);
 }
 // A session revoked or reassigned while a page is in flight must not return a usable roster.
 for(const mutation of [

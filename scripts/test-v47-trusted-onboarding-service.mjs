@@ -16,14 +16,14 @@ const auth={
  verifyIdToken:async(token,checkRevoked)=>{assert.equal(checkRevoked,true);if(token!=="good")throw Error("Invalid token");return {uid:"root",firebase:{sign_in_provider:"password"}};},
  getUserByEmail:async email=>email==="admin@example.com"?{uid:"admin1",disabled:false}:null
 };
-const input={schoolId:"school_A001",name:"Synthetic School",iemisCode:"TEST123",adminEmail:"admin@example.com",annualFee:3000};
+const input={schoolId:"300160001",name:"Synthetic School",iemisCode:"300160001",adminEmail:"admin@example.com",annualFee:3000};
 await assert.rejects(registerSchoolFromVerifiedToken({idToken:"bad",input,auth,firestore}),/Invalid token/);
-assert.equal(docs.has("schools/school_A001"),false);
+assert.equal(docs.has("schools/300160001"),false);
 const created=await registerSchoolFromVerifiedToken({idToken:"good",input,auth,firestore});
-assert.equal(created.schoolId,"school_A001");
-await assert.rejects(inviteSchoolAdminFromVerifiedToken({idToken:"bad",schoolId:"school_A001",adminEmail:"admin@example.com",auth,firestore}),/Invalid token/);
-assert.equal(docs.has("schools/school_A001/members/admin1"),false);
-const invited=await inviteSchoolAdminFromVerifiedToken({idToken:"good",schoolId:"school_A001",adminEmail:"admin@example.com",auth,firestore});
+assert.equal(created.schoolId,"300160001");
+await assert.rejects(inviteSchoolAdminFromVerifiedToken({idToken:"bad",schoolId:"300160001",adminEmail:"admin@example.com",auth,firestore}),/Invalid token/);
+assert.equal(docs.has("schools/300160001/members/admin1"),false);
+const invited=await inviteSchoolAdminFromVerifiedToken({idToken:"good",schoolId:"300160001",adminEmail:"admin@example.com",auth,firestore});
 assert.equal(invited.adminUid,"admin1");
-assert.deepEqual(docs.get("schools/school_A001/members/admin1").roles,["school_admin"]);
+assert.deepEqual(docs.get("schools/300160001/members/admin1").role,"school_admin");
 console.log("V47 verified-token onboarding integration mock tests passed");
