@@ -16,6 +16,7 @@ import {loadVerifiedLegacyGradeReport} from './verified-legacy-grade-report.mjs'
 import {loadSparkCommittedReport} from './spark-committed-report.mjs';
 import {loadSparkDraftReport} from './spark-draft-report.mjs';
 import {loadSparkReviewedSaveReport} from './spark-reviewed-save-report.mjs';
+import {publishClassOnlineResult,unpublishClassOnlineResult,ensureResultCodes,resultCodeSlipsHtml} from './online-result-publish.mjs';
 import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs';
 import {loadCommittedReportPreview} from './committed-report-client.mjs';
 import {legacyGradePreviewExcel} from './legacy-grade-report-preview.mjs';
@@ -64,7 +65,53 @@ function resetPair(){if(pairSelect){pairSelect.replaceChildren(new Option('Singl
 function selectedPair(){return pairSelect?.value||''}
 function sheetKey(){return JSON.stringify([$('student').value,selectedPair()])}
 function selectedSheet(){return selectedPair()?combineTerminalGradeSheets(id=>report.printFor(id),[$('student').value,selectedPair()],$('term').value):report.printFor($('student').value)}
+// V47 Online Result: School Admin publishes the verified Main Ledger Grade Sheets of
+// this class/term, sealed per student with secret Result Codes (Spark, no servers).
+function installOnlineResultPanel({data,source,member,klass,term,check}){
+ $('onlineResultPublish')?.remove();
+ if(mode!=='sheet'||source!=='sparkReviewedSave'||reportMode!=='grade'||member?.role!=='school_admin'||data?.configuredGradePreview!==true||!/^(?:[1-9]|10)$/.test(klass))return;
+ const doc=$('sheetArea').ownerDocument,el=(tag,props={})=>Object.assign(doc.createElement(tag),props);
+ const box=el('details',{id:'onlineResultPublish'});box.append(el('summary',{textContent:'Online Result प्रकाशन (Result Code सहित)'}));
+ const note=el('p',{textContent:data.summary.complete?'सबै विषयको अङ्क पूरा छ। प्रकाशन गर्दा हरेक विद्यार्थीको Grade Sheet उसको गोप्य Result Code ले मात्र खुल्छ।':'सबै विषयको अङ्क पूरा नभएसम्म प्रकाशन गर्न मिल्दैन।'});
+ const year=el('input',{id:'onlineResultPublishYear',value:'2083',inputMode:'numeric',maxLength:4,size:5});
+ const yearLabel=el('label',{textContent:'शैक्षिक वर्ष '});yearLabel.append(year);
+ const publish=el('button',{type:'button',id:'onlineResultPublishBtn',textContent:'प्रकाशन गर्नुहोस्',disabled:!data.summary.complete});
+ const withdraw=el('button',{type:'button',id:'onlineResultUnpublishBtn',textContent:'प्रकाशन हटाउनुहोस्'});
+ const slips=el('button',{type:'button',id:'onlineResultCodesBtn',textContent:'Result Code सूची (गोप्य)'});
+ const out=el('p',{id:'onlineResultPublishStatus',role:'status'});
+ box.append(note,yearLabel,publish,withdraw,slips,out);
+ $('sheetArea').after(box);
+ const say=t=>{if(report===data)out.textContent=t};
+ const guard=()=>{check();if(report!==data)throw Error('Report changed; reload')};
+ const run=async(button,fn)=>{
+  if(busy||report!==data)return;busy=true;for(const b of [publish,withdraw,slips])b.disabled=true;
+  try{if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');guard();await fn()}
+  catch(e){say('रोकियो: '+(e?.code==='smss/online-result-disabled'?e.message:neError(e)))}
+  finally{busy=false;if(report===data){publish.disabled=!data.summary.complete;withdraw.disabled=slips.disabled=false}}
+ };
+ publish.onclick=()=>run(publish,async()=>{
+  const y=year.value.trim();if(!/^\d{4}$/.test(y))throw Error('शैक्षिक वर्ष चार अङ्कमा लेख्नुहोस्');
+  if(!window.confirm('कक्षा '+klass+' / '+term+' ('+y+') को नतिजा Online प्रकाशन गर्ने? पहिले प्रकाशित भए नयाँ संस्करणले पुरानोलाई बदल्छ।'))return;
+  const expiresAt=new Date(Date.now()+400*86400000);
+  const r=await publishClassOnlineResult({db,api,auth,actor:member,schoolId:member.schoolId,year:y,report:data,expiresAt,check:guard,onProgress:say});
+  say('प्रकाशित भयो ('+r.version+'): '+r.published+' विद्यार्थी'+(r.skipped.length?'; प्रकाशन नभएका (अनुपस्थित आदि): '+r.skipped.map(s=>s.name).join(', '):'')+(r.newCodes?'; नयाँ Result Code: '+r.newCodes:'')+'। Result Code सूची छापेर विद्यार्थीलाई दिनुहोस्।');
+ });
+ withdraw.onclick=()=>run(withdraw,async()=>{
+  const y=year.value.trim();if(!/^\d{4}$/.test(y))throw Error('शैक्षिक वर्ष चार अङ्कमा लेख्नुहोस्');
+  if(!window.confirm('कक्षा '+klass+' / '+term+' ('+y+') को Online Result हटाउने?'))return;
+  const r=await unpublishClassOnlineResult({db,api,auth,actor:member,schoolId:member.schoolId,year:y,classId:klass,term,check:guard});
+  say(r.removed?'Online Result हटाइयो।':'यो परीक्षा प्रकाशित थिएन।');
+ });
+ slips.onclick=()=>run(slips,async()=>{
+  const {codes}=await ensureResultCodes({db,api,auth,actor:member,schoolId:member.schoolId,studentIds:data.students.map(s=>s.id),check:guard});
+  const html=resultCodeSlipsHtml({schoolName:data.school?.nameEnglish||member.schoolId,classId:klass,students:data.students,codes});
+  const url=URL.createObjectURL(new Blob([html],{type:'text/html'})),a=el('a',{href:url,download:'Result-Code-Class-'+klass+'.html'});
+  try{doc.body.append(a);a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+  say('Result Code सूची download भयो। यसलाई गोप्य राख्नुहोस्।');
+ });
+}
 function clearReview(){
+ $('onlineResultPublish')?.remove();
  $('nebCreditReview')?.remove();$('nebPrivatePrint')?.remove();
  if($('partialHistoryArea')){$('partialHistoryArea').hidden=true;$('partialHistoryTable').replaceChildren()}
  if($('exportIemisTransfer')){$('exportIemisTransfer').disabled=true;$('exportIemisTransfer').hidden=true;$('iemisTransferHint').hidden=true}
@@ -291,6 +338,7 @@ $('load').onclick=async()=>{
   if(configuredGrade&&data.configuredGradePreview!==true)throw Error('Configured grade preview unavailable');
   await verifyAgain(member,seq,review,klass,term);
   check();if(automaticPrevious&&await hasSavedClassDraft({member,klass,term,check}))throw Error('Saved marks changed during review; reload');check();report=data;
+  installOnlineResultPanel({data,source,member,klass,term,check});
   if(data.historicalMarksInventory===true){
    if(!partialScope||(!partialMarksOnly&&!partialOnIncomplete)||!$('partialHistoryArea'))throw Error('Invalid historical marks inventory scope');
    const table=document.createElement('table'),thead=document.createElement('thead'),tbody=document.createElement('tbody'),header=document.createElement('tr');

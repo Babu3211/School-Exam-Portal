@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testing';
 import * as api from 'firebase/firestore';
-import {electiveRosterCandidateRules as teacherInternalCandidateRules} from '../../diagnostics/elective-roster-candidate-rules.mjs';
+import {onlineResultCandidateRules as teacherInternalCandidateRules} from '../../diagnostics/online-result-candidate-rules.mjs';
 import {saveTeacherMarksToMainLedger} from '../../teacher-direct-main-ledger-save.mjs';
 import {readReviewedClass,saveReviewedClass} from '../../spark-reviewed-class-save.mjs';
 import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
