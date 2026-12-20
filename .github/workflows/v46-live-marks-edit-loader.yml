@@ -1,0 +1,96 @@
+name: Release V46 live - saved marks edit + login loader
+# Hosting only. Source = live commit 0d380f6 + the two reviewed V46 changes
+# (PR #550, PR #551). Never deploys Firestore rules, never touches records,
+# never includes the V47 redirect from main.
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Type DEPLOY-V46-MARKS-EDIT-LOADER to publish to the live V46 site'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: smss-production-hosting
+  cancel-in-progress: false
+jobs:
+  verify-and-deploy:
+    if: ${{ github.ref == 'refs/heads/release/v46-live-marks-edit-loader' && github.event.inputs.confirmation == 'DEPLOY-V46-MARKS-EDIT-LOADER' }}
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify release source
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 0d380f62ddd208fb0cbafc78674917c5534e328f
+          # Only index.html and two test scripts may differ from the live commit.
+          changed=$(git diff --name-only 0d380f62ddd208fb0cbafc78674917c5534e328f HEAD -- . ':!.github/workflows' | sort | tr '\n' ' ')
+          test "$changed" = "index.html scripts/test-firestore-rules.mjs scripts/test-iemis-entry.mjs "
+          ! grep -q 'moveToV47' index.html
+          grep -q 'missingMarkMetadata' index.html
+          grep -q 'smssLoginLoader' index.html
+      - name: Record current live version for rollback
+        env:
+          HOSTING_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/hv"
+          "$RUNNER_TEMP/hv/bin/pip" -q install google-auth requests
+          "$RUNNER_TEMP/hv/bin/python" - <<'PY'
+          import json, os
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import AuthorizedSession
+          info=json.loads(os.environ["HOSTING_SERVICE_ACCOUNT"])
+          assert info.get("project_id")=="exam-portal-smss-95016"
+          s=AuthorizedSession(service_account.Credentials.from_service_account_info(info,scopes=["https://www.googleapis.com/auth/firebase.hosting"]))
+          r=s.get("https://firebasehosting.googleapis.com/v1beta1/sites/exam-portal-smss-95016/channels/live",timeout=30);r.raise_for_status()
+          v=r.json()["release"]["version"]["name"]
+          print("Rollback version:",v)
+          open(os.environ["GITHUB_STEP_SUMMARY"],"a").write("\nRollback (previous live) version: `"+v+"`\n")
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: V44, V45 and V46 release gates
+        run: |
+          node scripts/check-inline-js.mjs
+          node scripts/check-v44-requirements.mjs
+          node scripts/test-iemis-entry.mjs
+          npm run test:v46-preservation
+          npm run test:viewer
+          npm run test:rules
+          npm run test:pwa
+          npm run test:question-paper
+          node scripts/test-v46-user-activity-security.mjs
+          node scripts/test-v46-viewer-class-exam-readonly.mjs
+          node scripts/test-v46-english-exam-term-options.mjs
+          node scripts/test-v46-idle-logout-behavior.mjs
+          node scripts/test-v45-final-integration.mjs
+          node scripts/test-v46-native-marks-workspace.mjs
+      - name: Deploy Firebase Hosting only (never Firestore rules or school records)
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          projectId: exam-portal-smss-95016
+          channelId: live
+          entryPoint: .
+      - name: Verify live V46
+        run: |
+          set -euo pipefail
+          url=https://exam-portal-smss-95016.web.app
+          ok=false
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsSL --max-redirs 5 -H 'Cache-Control: no-cache' "$url/?release=$GITHUB_SHA&a=$attempt" -o /tmp/live.html && cmp -s index.html /tmp/live.html; then ok=true; break; fi
+            sleep 5
+          done
+          test "$ok" = true
+          grep -Fq 'SMSS Exam Portal' /tmp/live.html
+          echo 'Live V46 now serves the reviewed index.html (saved marks edit + login loader).' >> "$GITHUB_STEP_SUMMARY"
