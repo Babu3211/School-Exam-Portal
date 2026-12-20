@@ -13308,6 +13308,64 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
  observer.observe(document.body,{childList:true,characterData:true,subtree:true});
 })();
 </script>
+<!-- V46 login loading screen: shown only after the Login button is pressed.
+     Self-contained; it watches the existing login flow and never changes it. -->
+<style>
+#smssLoginLoader{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 38%,#ffffff 0,#f3f8ff 42%,#e6effb 100%);font-family:Roboto,Arial,"Noto Sans Devanagari",sans-serif;opacity:0;transition:opacity .35s ease}
+#smssLoginLoader.show{display:flex}
+#smssLoginLoader.visible{opacity:1}
+#smssLoginLoader .sll-box{width:100%;max-width:420px;text-align:center;transform:translateY(8px);transition:transform .45s ease}
+#smssLoginLoader.visible .sll-box{transform:none}
+#smssLoginLoader .sll-logo{width:132px;height:132px;margin:0 auto 26px;padding:7px;border-radius:30px;background:linear-gradient(145deg,#f6e3b4,#e8cf8f);box-shadow:0 14px 34px #12345b26,0 2px 6px #12345b1a}
+#smssLoginLoader .sll-logo img{display:block;width:100%;height:100%;border-radius:24px;object-fit:cover;background:#fff}
+#smssLoginLoader h2{margin:0;font-size:40px;line-height:1.15;font-weight:600;letter-spacing:-.5px;color:#12345b}
+#smssLoginLoader h2 span{color:#d4a02f}
+#smssLoginLoader .sll-sub{margin:10px 0 0;font-size:15px;color:#5d6b7c;letter-spacing:.2px}
+#smssLoginLoader .sll-track{height:8px;margin:44px auto 0;max-width:360px;border-radius:99px;background:#dde5ef;overflow:hidden}
+#smssLoginLoader .sll-bar{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#1769d2,#d4a02f);transition:width .6s ease}
+#smssLoginLoader .sll-status{margin:16px 0 0;font-size:14px;color:#55616f;min-height:20px}
+@media(max-width:480px){#smssLoginLoader .sll-logo{width:112px;height:112px;border-radius:26px}#smssLoginLoader .sll-logo img{border-radius:20px}#smssLoginLoader h2{font-size:32px}#smssLoginLoader .sll-sub{font-size:13px}#smssLoginLoader .sll-track{margin-top:36px}}
+@media(prefers-reduced-motion:reduce){#smssLoginLoader,#smssLoginLoader .sll-box,#smssLoginLoader .sll-bar{transition:none}}
+@media print{#smssLoginLoader{display:none!important}}
+</style>
+<div id="smssLoginLoader" role="status" aria-live="polite" aria-hidden="true">
+ <div class="sll-box">
+  <div class="sll-logo"><img src="./icon-192.png" alt="SMSS Exam Portal logo" width="118" height="118"></div>
+  <h2>SMSS <span>Exam Portal</span></h2>
+  <p class="sll-sub">Marks · Attendance · Results · Reports</p>
+  <div class="sll-track" aria-hidden="true"><div class="sll-bar"></div></div>
+  <p class="sll-status">Checking your account...</p>
+ </div>
+</div>
+<script>
+(()=>{
+ const form=document.getElementById('loginForm'),loader=document.getElementById('smssLoginLoader');
+ if(!form||!loader)return;
+ const bar=loader.querySelector('.sll-bar'),status=loader.querySelector('.sll-status');
+ const steps=[[18,'Checking your account...'],[42,'Verifying role and permissions...'],[66,'Checking students and classes...'],[84,'Loading school settings...']];
+ let timers=[],watch=null,active=false;
+ const shown=el=>!!el&&getComputedStyle(el).display!=='none';
+ const set=(pct,text)=>{bar.style.width=pct+'%';if(text)status.textContent=text;};
+ const clear=()=>{timers.forEach(clearTimeout);timers=[];if(watch){clearInterval(watch);watch=null;}};
+ const hide=()=>{clear();active=false;loader.classList.remove('visible');loader.setAttribute('aria-hidden','true');setTimeout(()=>{if(!active)loader.classList.remove('show');},360);};
+ const finish=()=>{clear();set(100,'Opening dashboard...');const view=document.getElementById('view');let done=false;const end=()=>{if(done)return;done=true;observer.disconnect();setTimeout(hide,350);};const observer=new MutationObserver(()=>{clearTimeout(settle);settle=setTimeout(end,450);});let settle=setTimeout(end,1200);if(view)observer.observe(view,{childList:true,subtree:true});timers.push(setTimeout(end,3000));};
+ form.addEventListener('submit',()=>{
+  if(active)return;active=true;clear();
+  const gate=document.getElementById('loginGate'),shell=document.querySelector('.app'),error=document.getElementById('loginError');
+  set(0,steps[0][1]);loader.classList.add('show');loader.setAttribute('aria-hidden','false');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{loader.classList.add('visible');set(steps[0][0]);}));
+  steps.slice(1).forEach(([pct,text],i)=>timers.push(setTimeout(()=>set(pct,text),(i+1)*900)));
+  const started=Date.now();
+  watch=setInterval(()=>{
+   // Wrong password, inactive role or network error: return to the login form at once.
+   if(error&&error.textContent.trim()){hide();return;}
+   if(shown(shell)&&!shown(gate)){finish();return;}
+   // Never leave the user behind the loader.
+   if(Date.now()-started>25000)hide();
+  },150);
+ });
+})();
+</script>
 <script type="module">
 import {checkAndroidUpdate} from "./android-update-notice.mjs";
 void checkAndroidUpdate();
