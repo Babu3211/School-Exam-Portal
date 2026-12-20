@@ -71,6 +71,7 @@ export async function saveVerifiedTeacherClassDraft({
  const originalComponents=structuredClone(settings.components);
  const roster=await loadDraftRoster({db,api,actor,schoolId,classId});
  check();
+ if(roster.count>70)throw new RangeError('Active Firestore Rules permit at most 70 students per Teacher Draft Save. Nothing was saved.');
  if(roster.students.some(student=>!isActiveEnrolledStudent(student)))
   throw Error('Inactive student in teacher class roster');
  await verifyAssignment();
