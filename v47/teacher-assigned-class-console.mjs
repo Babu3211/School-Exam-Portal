@@ -450,7 +450,8 @@ $('inspectTeacherDraft').onclick=()=>{
  lockTeacherDraft(false);
 };
 $('saveTeacherDraft').onclick=async()=>{
- if(busy||!draftContext||!draftInspected||draftRecoveryRequired||actor?.role!=='teacher')return;\n if(draftContext.students.length>70){$('teacherDraftStatus').textContent='हालका Firestore Rules ले ७० भन्दा बढी विद्यार्थीको Save अनुमति दिँदैन। समीक्षा/Excel मात्र उपलब्ध छ; कुनै अङ्क सुरक्षित गरिएको छैन।';return;}
+ if(busy||!draftContext||!draftInspected||draftRecoveryRequired||actor?.role!=='teacher')return;
+ if(draftContext.students.length>70){$('teacherDraftStatus').textContent='हालका Firestore Rules ले ७० भन्दा बढी विद्यार्थीको Save अनुमति दिँदैन। समीक्षा/Excel मात्र उपलब्ध छ; कुनै अङ्क सुरक्षित गरिएको छैन।';return;}
  const c=draftContext,request=epoch,current=draftEpoch,selectedActor=actor;
  
  let drafts;
