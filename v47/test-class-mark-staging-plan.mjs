@@ -10,7 +10,7 @@ assert.equal(plan.studentCount,1500);
 assert.equal(plan.chunkCount,8);
 assert.equal(plan.chunks[0].firstStudentId,ids[0]);
 assert.equal(plan.chunks.at(-1).lastStudentId,ids.at(-1));
-assert.equal(plan.chunks[0].lastStudentId,ids.at(-1));
+assert.equal(plan.chunks[0].lastStudentId,ids[199]);
 assert.deepEqual(plan.chunks.map(x=>x.count),[200,200,200,200,200,200,200,100]);
 assert.deepEqual(plan.chunks.flatMap(x=>x.rows.map(r=>r.studentId)),ids);
 assert.throws(()=>planCompleteClassMarkStaging({...base,expectedStudentIds:[...ids,'student_1501'],entries:[...entries,{studentId:'student_1501',class:classId,term,subjectId,theory:27,practical:33}]}),/Class roster required/);
