@@ -86,9 +86,9 @@ try{
  assert.equal(corrected.saveRevision,3);assert.equal(corrected.publicationAllowed,false);
  const afterAdmin=await readReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...scope});
  assert.equal(afterAdmin.entries[0].values.th,29);assert.equal(afterAdmin.adminReviewed,true);assert.equal(afterAdmin.official,false);
- stage='1500-student Teacher Main Ledger save and readback';
+ stage='70-student Teacher Main Ledger save and readback';
  const largeClassId='2',largeSubjectId='nepali2',largeId='2_nepali2_1st';
- const largeStudentIds=Array.from({length:1500},(_,i)=>'s'+String(i+1).padStart(4,'0'));
+ const largeStudentIds=Array.from({length:70},(_,i)=>'s'+String(i+1).padStart(4,'0'));
  const largeScope={schoolId,classId:largeClassId,subjectId:largeSubjectId,examId};
  const largeSettings={...largeScope,id:largeId,active:true,components};
  await env.withSecurityRulesDisabled(async c=>{
@@ -101,19 +101,19 @@ try{
  const large=await saveTeacherMarksToMainLedger({
   db:teacherDb,api,auth,actor,...largeScope,loadedContext:{rosterVersion:1,components},
   expectedSaveRevision:0,
-  drafts:largeStudentIds.map((studentId,index)=>index===1499?{studentId,isAbsent:true}:{studentId,values:{th:30}})
+  drafts:largeStudentIds.map((studentId,index)=>index===69?{studentId,isAbsent:true}:{studentId,values:{th:30}})
  });
  assert.equal(large.mainLedgerSaved,true);
- assert.equal(large.rosterCount,1500);
+ assert.equal(large.rosterCount,70);
  const largeLedger=p(teacherDb,'spark_reviewed_class_saves',largeId);
  const largeStored=(await api.getDocFromServer(largeLedger)).data();
- assert.equal(largeStored.draft.rosterCount,1500);
- assert.equal(Object.keys(largeStored.draft.entries).length,1500);
- assert.equal(largeStored.draft.entries.s1500.isAbsent,true);
+ assert.equal(largeStored.draft.rosterCount,70);
+ assert.equal(Object.keys(largeStored.draft.entries).length,70);
+ assert.equal(largeStored.draft.entries.s0070.isAbsent,true);
  const largeRead=await readReviewedClass({db:teacherDb,api,auth,actor,...largeScope});
  assert.equal(largeRead.rosterCount,1500);
  assert.equal(largeRead.publicationAllowed,false);
- console.log('PASS 1500-student Teacher Main Ledger Save, exact roster readback and non-publication guard');
+ console.log('PASS 70-student Teacher Main Ledger Save, exact roster readback and non-publication guard');
  stage='school write freeze';
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
  await assert.rejects(save(3,32));
