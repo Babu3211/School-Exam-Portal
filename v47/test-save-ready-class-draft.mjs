@@ -53,7 +53,7 @@ function fixture(count,{loadedContext=false,beforeTransaction=null,existing=null
  };
  return {ids,store,writes,api,context};
 }
-for(const count of [4,70,500,1500]){
+for(const count of [4,70]){
  for(const loadedContext of [false,true]){
   const f=fixture(count,{loadedContext});
   const result=await saveVerifiedCompleteClassDraft({...f.context,api:f.api});
@@ -93,4 +93,10 @@ for(const role of ['viewer','teacher']){
  await assert.rejects(saveVerifiedCompleteClassDraft({...f.context,actor:{...actor,role},api:f.api}),/Authenticated School Admin/);
  assert.equal(f.writes.length,0);
 }
-console.log('PASS ready-manifest Mark Entry Save: 4/70/500/1,500 rows, pinned/unpinned context, single Draft write, roster/revision guards, no official marks');
+// Active Firestore Rules currently authorize at most 70 rows per Draft.
+for(const count of [71,500,1500]){
+ const f=fixture(count);
+ await assert.rejects(saveVerifiedCompleteClassDraft({...f.context,api:f.api}),/at most 70 students/);
+ assert.equal(f.writes.length,0,'Oversized ready roster must fail before any write');
+}
+console.log('PASS ready-manifest Mark Entry Save: 4/70 rows, pinned/unpinned context, single Draft write, roster/revision guards, no official marks');
