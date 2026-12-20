@@ -1,0 +1,42 @@
+name: V46 read-budget hotfix checks (no deployment)
+on:
+  push:
+    branches:
+      - hotfix/v46-read-budget
+permissions:
+  contents: read
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Same gates as the live V46 release (no Firebase deploy step)
+        run: |
+          node scripts/check-inline-js.mjs
+          node scripts/check-v44-requirements.mjs
+          node scripts/test-iemis-entry.mjs
+          npm run test:v46-preservation
+          npm run test:viewer
+          npm run test:rules
+          npm run test:pwa
+          npm run test:question-paper
+          node scripts/test-v46-user-activity-security.mjs
+          node scripts/test-v46-viewer-class-exam-readonly.mjs
+          node scripts/test-v46-english-exam-term-options.mjs
+          node scripts/test-v46-idle-logout-behavior.mjs
+          node scripts/test-v45-final-integration.mjs
+          node scripts/test-v46-native-marks-workspace.mjs
+          node scripts/test-v46-marks-load-failure.mjs
+          node scripts/test-v46-teacher-marks-concurrency.mjs
+          node scripts/test-v46-marks-class-preserve.mjs
+          node scripts/test-v46-delete-controls.mjs
