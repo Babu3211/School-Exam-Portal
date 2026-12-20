@@ -91,3 +91,6 @@ const large=validateCompleteClassMarks({schoolId,classId,term,subjectId,expected
 assert.equal(large.count,1500);
 assert.throws(()=>validateCompleteClassMarks({schoolId,classId,term,subjectId,expectedStudentIds:[...largeIds,'large_1500'],entries:[...largeIds,'large_1500'].map(mark),maxStudents:1500}),/Class roster required/);
 console.log('V47 100-row save validation and explicit 1,500-row read-only staging validation passed');
+
+// Shared 100-student class limit boundary suite (runs with test:v47:marks-complete).
+await import('./test-class-size-limit.mjs');

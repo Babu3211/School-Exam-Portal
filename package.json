@@ -43,7 +43,7 @@
     "test:v47:review-selectors": "node v47/test-review-selector-parity.mjs",
     "test:v47:scope": "node v47/test-school-scope.mjs",
     "test:v47:contract": "node v47/test-app-contract.mjs",
-    "test:v47:marks-complete": "node v47/test-class-mark-completeness.mjs && node v47/test-class-size-limit.mjs",
+    "test:v47:marks-complete": "node v47/test-class-mark-completeness.mjs",
     "test:v47:marks-save": "node v47/test-class-mark-save.mjs",
     "test:v47:subject-mark-limits": "node v47/test-subject-mark-limits.mjs",
     "test:v47:mark-parser": "node v47/test-unbounded-mark-entry.mjs",
