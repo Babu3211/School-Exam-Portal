@@ -19,6 +19,12 @@ on:
       - "v47/spark-reviewed-class-save.mjs"
       - "v47/firestore.rules"
       - "v47/test-v46-v47-grade-parity.mjs"
+      - "v47/elective-roster-manifest.mjs"
+      - "v47/diagnostics/elective-roster-candidate-rules.mjs"
+      - "v47/experiments/spark-reviewed-class-save/test-elective-ledger-candidate.mjs"
+      - "v47/spark-reviewed-save-report.mjs"
+      - "v47/admin-internal-subject-save.mjs"
+      - "scripts/test-v47-rules-structure.mjs"
       - "v47/configured-grade-review.mjs"
       - "v47/configured-marks-review.mjs"
       - "v47/firebase.test.json"
@@ -59,4 +65,13 @@ jobs:
           --config v47/firebase.test.json
           --only firestore
           "node v47/experiments/spark-reviewed-class-save/test-assigned-teacher-candidate.mjs"
+      - name: Run Classes 9/10 elective Mark Entry Rules candidate test
+        run: >-
+          npx firebase emulators:exec
+          --project demo-v47-elective-ledger
+          --config v47/firebase.test.json
+          --only firestore
+          "node v47/experiments/spark-reviewed-class-save/test-elective-ledger-candidate.mjs"
+      - name: Rules structure contract (canonical = teacher candidate + elective edits)
+        run: node scripts/test-v47-rules-structure.mjs
 # Candidate emulator covers assigned Teacher Save through 1,500 roster rows.

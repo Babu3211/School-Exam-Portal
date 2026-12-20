@@ -17,6 +17,7 @@ import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {saveTeacherMarksToMainLedger} from './teacher-direct-main-ledger-save.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
+import {readElectiveManifest} from './elective-roster-manifest.mjs';
 import {loadAssignedLegacyMarks,createLegacyGridStudentReader} from './assigned-legacy-marks.mjs';
 import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
 import {neError,confirmSaveReview} from './nepali-feedback.mjs';
@@ -108,7 +109,8 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
      status.dataset.loadPhase='read-class-roster-manifest';manifestSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'class_roster_manifests',classId));check();
      status.dataset.loadPhase='read-shared-main-ledger';ledgerSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',settings.settingsId));check();
     }
-    const savedLedger=ledgerSnap?.exists()?verifyReviewedClassSnapshot({schoolId,...context,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data()}):null;
+    const electiveDoc=ledgerSnap?.exists()&&scoped.elective?await readElectiveManifest({db,api:serverApi,schoolId,classId,subjectId,get:r=>serverApi.getDoc(r)}):undefined;check();
+    const savedLedger=ledgerSnap?.exists()?verifyReviewedClassSnapshot({schoolId,...context,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data(),elective:electiveDoc}):null;
     let entries=restored?.entries??[],needsReview=false;
     if(!restored){
      status.dataset.loadPhase='load-legacy-marks';const history=await loadAssignedLegacyMarks({db,api:serverApi,actor,schoolId,classId,subjectId,term:examId,assertCurrent:check,studentReader});check();

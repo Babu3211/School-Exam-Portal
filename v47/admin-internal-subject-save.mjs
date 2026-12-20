@@ -1,3 +1,4 @@
+import {isElectiveSubject,refreshElectiveRosterManifests} from './elective-roster-manifest.mjs';
 // One authorized Admin Save action, using existing verified transactions.
 // Private draft, review and internal ledger commit remain separate transactions;
 // an interruption must never be described as a successful final Save.
@@ -9,7 +10,7 @@ import {saveReviewedClass,readReviewedClass} from './spark-reviewed-class-save.m
 import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs';
 
 export function canFinalizeAdminSubject({school,actor,classId,examId,loadedContext}){
- return actor?.role==='school_admin'&&!!loadedContext&&Number.isSafeInteger(loadedContext.rosterVersion)&&loadedContext.rosterVersion>0&&!loadedContext.electiveStudentIds&&reviewedSaveReportAvailable({school,actor,classId,term:examId})&&school.academicWriteFrozen!==true;
+ return actor?.role==='school_admin'&&!!loadedContext&&Number.isSafeInteger(loadedContext.rosterVersion)&&loadedContext.rosterVersion>0&&(!loadedContext.electiveStudentIds||['9','10'].includes(String(classId)))&&reviewedSaveReportAvailable({school,actor,classId,term:examId})&&school.academicWriteFrozen!==true;
 }
 
 export async function verifyAdminInternalSaveEnabled({db,api,actor,context,loadedContext,check}){
@@ -41,6 +42,11 @@ export async function finalizeVerifiedAdminSubject({db,api,auth,actor,context,se
   const existing=await readReviewedClass(args);check();
   if(existing.revision!==revision||existing.saveRevision!==prior.saveRevision||existing.rosterCount!==studentIds.length||existing.publicationAllowed!==false)throw Error('Existing internal Ledger revision could not be verified; reload');
   return existing;
+ }
+ // Classes 9/10 optional subject: keep the elective roster (from student choices) current first.
+ if(['9','10'].includes(context.classId)&&studentIds.length){
+  const sub=await api.getDocFromServer(api.doc(db,'schools',context.schoolId,'subjects',context.subjectId));check();
+  if(sub.exists()&&isElectiveSubject(context.classId,sub.data().name))await refreshElectiveRosterManifests({db,api,auth,actor,schoolId:context.schoolId,classId:context.classId,check});
  }
  const reviewed=await savePrivateClassReview({...args,expectedRevision:revision,confirmed:true,expectedDraftSnapshot:snapshot});check();
  if(reviewed.reviewReverified!==true)throw Error('Review status uncertain; reload');
