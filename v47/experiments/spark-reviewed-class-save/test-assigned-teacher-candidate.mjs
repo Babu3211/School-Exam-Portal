@@ -114,6 +114,41 @@ try{
  assert.equal(largeRead.rosterCount,1500);
  assert.equal(largeRead.publicationAllowed,false);
  console.log('PASS 1500-student Teacher Main Ledger Save, exact roster readback and non-publication guard');
+ stage='1500-student Admin Draft, review and shared Ledger save';
+ const adminLargeClassId='3',adminLargeSubjectId='nepali3',adminLargeId='3_nepali3_1st';
+ const adminLargeStudentIds=Array.from({length:1500},(_,i)=>'a'+String(i+1).padStart(4,'0'));
+ const adminLargeScope={schoolId,classId:adminLargeClassId,subjectId:adminLargeSubjectId,examId};
+ const adminLargeSettings={...adminLargeScope,id:adminLargeId,active:true,components};
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore(),set=(parts,data)=>api.setDoc(p(db,...parts),data);
+  await set(['subjects',adminLargeSubjectId],{schoolId,class:adminLargeClassId,name:'Nepali',active:true});
+  await set(['class_roster_manifests',adminLargeClassId],{schoolId,classId:adminLargeClassId,version:1,ids:adminLargeStudentIds});
+  await set(['mark_settings',adminLargeId],adminLargeSettings);
+ });
+ const adminLargeDraft=prepareCompleteClassDraft({
+  actor:adminActor,...adminLargeScope,settings:{...adminLargeSettings,settingsId:adminLargeId},
+  expectedStudentIds:adminLargeStudentIds,
+  drafts:adminLargeStudentIds.map((studentId,index)=>index===1499?{studentId,isAbsent:true}:{studentId,values:{th:30}}),
+  expectedRevision:0
+ }).data;
+ await api.setDoc(p(adminDb,'class_mark_drafts',adminLargeId),{...adminLargeDraft,updatedAt:api.serverTimestamp()});
+ const adminLargeStored=(await api.getDocFromServer(p(adminDb,'class_mark_drafts',adminLargeId))).data();
+ await api.setDoc(p(adminDb,'class_mark_draft_reviews',adminLargeId,'revisions','r1'),{
+  format:'smss-v47-private-class-review-v1',schoolId,draftId:adminLargeId,
+  draft:adminLargeStored,components,reviewedBy:'admin',reviewedAt:api.serverTimestamp()
+ });
+ const adminLargeSaved=await saveReviewedClass({
+  db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...adminLargeScope,
+  expectedDraftRevision:1,expectedSaveRevision:0
+ });
+ assert.equal(adminLargeSaved.saveRevision,1);
+ assert.equal(adminLargeSaved.publicationAllowed,false);
+ const adminLargeRead=await readReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...adminLargeScope});
+ assert.equal(adminLargeRead.rosterCount,1500);
+ assert.equal(adminLargeRead.adminReviewed,true);
+ assert.equal(adminLargeRead.official,false);
+ assert.equal(adminLargeRead.publicationAllowed,false);
+ console.log('PASS 1500-student Admin Draft, immutable review, shared Ledger save and non-publication guard');
  stage='school write freeze';
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
  await assert.rejects(save(3,32));
