@@ -1,4 +1,5 @@
 name: V47 assigned Teacher Main Ledger candidate (emulator only)
+# Isolated offline gate: never activates canonical Firebase Rules or deploys.
 
 on:
   pull_request:
