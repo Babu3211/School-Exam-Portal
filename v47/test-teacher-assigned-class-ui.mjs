@@ -71,6 +71,8 @@ for(const name of ['saveTeacherMarksToMainLedger','verifyReviewedClassSnapshot',
  assert.ok(ui.includes(name),'Teacher draft requires '+name);
 assert.match(ui,/draftInspected=false/);
 assert.match(ui,/saveTeacherMarksToMainLedger/);
+assert.match(ui,/draftContext\.students\.length>70/,'Teacher single-subject Save must be disabled above the canonical 70-student cap');
+assert.match(ui,/७० भन्दा बढी विद्यार्थीको Save अनुमति दिँदैन/,'Teacher single-subject UI must explain the active Rules limit');
 assert.match(ui,/साझा Main Mark Ledger मा सुरक्षित भयो/);
 assert.match(ui,/sharedLedgerEnabled/,'IEMIS direct Save must use the guarded shared-ledger scope');
 assert.match(ui,/if\(!directLedger\)/,'Non-eligible scopes must use the separate fallback');
@@ -186,5 +188,7 @@ assert.doesNotMatch(teacherGrid,/saveVerifiedCompleteClassDraft|saveReviewedClas
 assert.match(teacherGrid,/spark_reviewed_class_saves/);
 assert.doesNotMatch(teacherGrid,/teacher_mark_drafts/);
 assert.match(teacherGrid,/grid\.prepareSubject|current\.prepareSubject/);
+assert.match(teacherGrid,/scope\.classRosterCount>70/,'Teacher all-subject Save must be disabled above the full-class canonical Rules cap');
+assert.match(teacherGrid,/current\.rosterCount>70/,'Teacher grid Save handler must fail closed above 70');
 assert.ok(native.includes('mountTeacherV46Grid'));
 console.log('PASS teacher uses the same configured IEMIS renderer with teacher-only data and save service');
