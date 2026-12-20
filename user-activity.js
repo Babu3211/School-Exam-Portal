@@ -1,9 +1,10 @@
 // SMSS V45 user activity. Admin-only reporting; user-owned presence and event writes.
-// Presence is approximate: stale sessions expire after 120 seconds.
-import {collection,doc,getDoc,getDocs,setDoc,addDoc,serverTimestamp,query,orderBy,limit,startAfter} from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
+// Presence is approximate: heartbeat every 4 minutes, stale sessions expire after 10 minutes.
+// Spark read budget: each heartbeat costs Rules lookups, so it is kept infrequent.
+import {collection,doc,getDoc,getDocs,setDoc,addDoc,serverTimestamp,query,orderBy,limit,startAfter,where} from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
 const ADMIN_UID="K6uSLmqg0vWCtCuzwtxKzFpQMu62";
 const sessionId=crypto.randomUUID();
-let heartbeat=null,trackedUid=null,trackedUser=null;
+let heartbeat=null,trackedUid=null,trackedUser=null,renderCache=null;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const activeWithin=(value,ms)=>value?.toMillis&&Date.now()-value.toMillis()<ms;
 export function initUserActivity({auth,db}){
@@ -29,7 +30,7 @@ export function initUserActivity({auth,db}){
   await presence(user,true);
   // An auth change may happen while the Firestore write is pending.
   if(trackedUid!==user.uid||auth.currentUser?.uid!==user.uid)return;
-  heartbeat=setInterval(()=>{if(auth.currentUser?.uid===user.uid)void presence(user,true);},45000);
+  heartbeat=setInterval(()=>{if(auth.currentUser?.uid===user.uid)void presence(user,true);},240000);
  }
  async function stop(user){
   if(heartbeat)clearInterval(heartbeat);
@@ -46,11 +47,13 @@ export function initUserActivity({auth,db}){
  async function render(){
   const host=document.getElementById("smssUserActivity");
   if(!host||auth.currentUser?.uid!==ADMIN_UID)return;
+  // Spark read budget: reuse the last report for 3 minutes in this page session.
+  if(renderCache&&renderCache.uid===auth.currentUser.uid&&Date.now()-renderCache.at<180000){host.innerHTML=renderCache.html;return;}
   host.innerHTML='<p>Loading user activity…</p>';
   try{
    const [roles,presenceDocs,events]=await Promise.all([
     getDocs(collection(db,"user_roles")),
-    getDocs(collection(db,"user_presence")),
+    getDocs(query(collection(db,"user_presence"),where("updatedAt",">=",new Date(Date.now()-3*24*60*60*1000)))),
     getDocs(query(collection(db,"user_activity"),orderBy("at","desc"),limit(150)))
    ]);
    const users=roles.docs.map(x=>({uid:x.id,...x.data()}));
@@ -58,7 +61,7 @@ export function initUserActivity({auth,db}){
    const sessions=presenceDocs.docs.map(x=>x.data());
    const eligible=new Set(users.filter(x=>x.active===true).map(x=>x.uid));
    eligible.add(ADMIN_UID);
-   const online=new Set(sessions.filter(x=>x.online===true&&activeWithin(x.updatedAt,120000)&&eligible.has(x.uid)).map(x=>x.uid));
+   const online=new Set(sessions.filter(x=>x.online===true&&activeWithin(x.updatedAt,600000)&&eligible.has(x.uid)).map(x=>x.uid));
    const lastSeen=new Map();
    for(const s of sessions){const ms=s.updatedAt?.toMillis?.()||0;if(ms>(lastSeen.get(s.uid)||0))lastSeen.set(s.uid,ms);}
    const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Kathmandu",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -88,6 +91,7 @@ export function initUserActivity({auth,db}){
      return '<tr><td>'+esc(name)+'</td><td>'+(online.has(u.uid)?"Online":"Offline")+'</td><td>'+esc(time)+'</td></tr>';
     }).join("");
    host.innerHTML='<h3 style="margin:0 0 10px">User Activity (Admin Only)</h3><div class="grid stats">'+cards.map(([k,v])=>'<div class="card"><div class="statlabel">'+k+'</div><div class="num">'+v+'</div></div>').join("")+'</div><details open><summary style="cursor:pointer;font-weight:700">User Online / Offline Status</summary><div class="tablewrap"><table><thead><tr><th>User</th><th>Status</th><th>Last Seen (Nepal)</th></tr></thead><tbody>'+rosterRows+'</tbody></table></div></details><details><summary style="cursor:pointer;font-weight:700">Recent Login / Logout History</summary><div class="tablewrap"><table><thead><tr><th>User</th><th>Event</th><th>Time (Nepal)</th></tr></thead><tbody>'+activity.slice(0,50).map(e=>{const u=known.get(e.uid);const name=u?.displayName||u?.email||(e.uid===ADMIN_UID?"Admin":"User");const time=e.at?.toDate?.().toLocaleString("en-GB",{timeZone:"Asia/Kathmandu"})||"Pending";return '<tr><td>'+esc(name)+'</td><td>'+esc(e.type)+'</td><td>'+esc(time)+'</td></tr>';}).join("")+'</tbody></table></div></details><p class="hint">Online is estimated from recent heartbeats. Login counts include recorded events only.</p>';
+   renderCache={uid:auth.currentUser?.uid,at:Date.now(),html:host.innerHTML};
   }catch(err){host.textContent="User activity unavailable: "+(err.code||"Check permissions/network");}
  }
  return {login,logout,onAuth,render};

@@ -470,6 +470,8 @@ function requireAdmin(){if(!isAdmin())throw new Error("यो सुविधा
 // Audit writes are deliberately best-effort: a missing audit_logs Rules grant
 // must never turn a successful student/marks/attendance save into a false failure.
 async function writeAuditLog(moduleName,action,recordId="",detail=""){
+ // Spark read budget: any audited change other than a Marks save drops the Marks Entry session cache.
+ if(!(moduleName==="marks"&&action==="save"))window.smssDropMarksEntryCache?.();
  try{
   const user=auth.currentUser;if(!user)return false;
   await addDoc(collection(db,"audit_logs"),{
@@ -2210,6 +2212,14 @@ function sortEntryClassNames(values){
  });
 }
 let marksEntryDataReady=false;
+// Spark read budget: reuse the data loaded in this page session for up to 10 minutes
+// (Refresh button, imports and other audited changes force a fresh read).
+let marksEntryCache=null;
+const MARKS_ENTRY_CACHE_MS=10*60*1000;
+window.smssDropMarksEntryCache=()=>{marksEntryCache=null;};
+document.addEventListener('click',e=>{if(e.target?.id==='refreshEntry')marksEntryCache=null;},true);
+function marksEntryCacheKey(){return JSON.stringify([auth.currentUser?.uid||'',isAdmin(),roleHas('viewer'),currentUserRole?.subjectAssignments||[]]);}
+const cachedSnap=rows=>({docs:rows.map(x=>{const {id,...data}=x;return {id,data:()=>data};})});
 async function loadMarksEntry(){
  marksEntryDataReady=false;
  if(!document.getElementById('entryClass'))return;
@@ -2225,7 +2235,13 @@ async function loadMarksEntry(){
  }
  try{
   let ss,es,ms,st,entryClassNames=[];
-  if(isAdmin()||roleHas('viewer')){
+  const cacheKey=marksEntryCacheKey();
+  if(marksEntryCache&&marksEntryCache.key===cacheKey&&Date.now()-marksEntryCache.at<MARKS_ENTRY_CACHE_MS){
+   ss=cachedSnap(marksEntryCache.students);es=cachedSnap(marksEntryCache.exams);ms=cachedSnap(marksEntryCache.settings);
+   st=cachedSnap(existingMarks);
+   if(marksEntryCache.classes)cachedClasses=marksEntryCache.classes.map(x=>({...x}));
+   entryClassNames=[...marksEntryCache.entryClassNames];
+  }else if(isAdmin()||roleHas('viewer')){
    let classSnap;
    [ss,es,ms,st,classSnap]=await Promise.all([
     getDocs(collection(db,'students')),
@@ -2267,6 +2283,7 @@ async function loadMarksEntry(){
   // The same document may be returned by overlapping teacher assignments.
   // De-duplicate by document ID only; distinct duplicate marks remain blocked.
   existingMarks=[...new Map(st.docs.map(d=>[d.id,{...d.data(),id:d.id}])).values()];
+  if(!marksEntryCache||marksEntryCache.key!==cacheKey||Date.now()-marksEntryCache.at>=MARKS_ENTRY_CACHE_MS)marksEntryCache={key:cacheKey,at:Date.now(),students:ss.docs.map(d=>({...d.data(),id:d.id})),exams:marksExams.map(x=>({...x})),settings:marksSettings.map(x=>({...x})),classes:(isAdmin()||roleHas('viewer'))?cachedClasses.map(x=>({...x})):null,entryClassNames:[...entryClassNames]};
   const previousClass=selectedClassBeforeLoad;
   classSel.innerHTML=entryClassNames.map(x=>`<option value="${examEsc(x)}">${examEsc(classEnglishLabel(x))}</option>`).join('')||'<option value="">No classes available</option>';
   const matchedClass=entryClassNames.find(x=>canonicalStudentClass(x)===canonicalStudentClass(previousClass));
@@ -2280,6 +2297,7 @@ async function loadMarksEntry(){
   return true;
  }catch(e){
   console.error('Marks entry load failed',e);
+  marksEntryCache=null;
   // A failed reload must never leave stale student marks or editable cells visible.
   marksStudents=[];marksExams=[];marksSettings=[];existingMarks=[];
   const marksBody=document.getElementById('marksEntryBody');
@@ -11681,7 +11699,7 @@ function clearCdcCoverageCache(){cdcCoverageCache=null;cdcCoveragePending=null;c
 async function cdcLoadCoverage(force=false){
   if(!cdcSchoolReportAccess())throw Error('हेर्ने अनुमति छैन।');
   const uid=auth.currentUser.uid,year=String(currentSchoolSettings.academicYear||'2083'),key=uid+'|'+year;
-  if(!force&&cdcCoverageCache?.key===key&&Date.now()-Date.parse(cdcCoverageCache.model.loadedAt)<120000)return cdcCoverageCache.model;
+  if(!force&&cdcCoverageCache?.key===key&&Date.now()-Date.parse(cdcCoverageCache.model.loadedAt)<600000)return cdcCoverageCache.model;
   if(cdcCoveragePending?.key===key)return cdcCoveragePending.promise;
   const request={key,promise:null,generation:cdcCoverageGeneration};
   request.promise=(async()=>{
@@ -11907,7 +11925,7 @@ for(const id of rowStudentIds){
 for(const row of rows){if(existingMarks.some(m=>m.studentId===row.dataset.entryStudent&&m.examId===examId&&canonicalSubjectKey(m.subject)===subjectKey&&m.isAbsent===true))throw new Error('Absent रहेको रेकर्ड सच्याउन IEMIS Mark Entry प्रयोग गर्नुहोस्।');const achievement=g==='1-3'||g==='4-5';const savedRecord=existingMarks.find(m=>m.studentId===row.dataset.entryStudent&&m.examId===examId&&canonicalSubjectKey(m.subject)===subjectKey);
 const savedParts=historicalComputerComponents(savedRecord,g,subject,smssExamTermKey(selectedExam));
 const scores=(savedParts||setting.components).map((c,i)=>{const input=row.querySelector(`[data-score="${i}"]`),raw=input.value.trim(),v=raw===''?null:Number(raw);if(achievement&&i===1)return {name:c.name,fullMarks:(Number(row.querySelector('[data-score="0"]')?.value)||0)*4,obtained:null};const achievementTotal=Number(row.querySelector('[data-score="0"]')?.value)||0;const achievementMax=achievementTotal*4;if(v!==null&&(!Number.isFinite(v)||v<0||(achievement?(i===0?(!Number.isInteger(v)||v>5000):(i===2?(!Number.isInteger(v)||v>achievementMax):false)):v>Number(c.fullMarks))))throw new Error(`${row.cells[1]?.textContent||'विद्यार्थी'} — ${c.name}: प्राप्ताङ्क मान्य छैन। ${achievement&&i===2?`Full Marks ${achievementMax} हो; ० देखि ${achievementMax} सम्म मात्र राख्नुहोस्।`:`पूर्णाङ्क ${Number(c.fullMarks)} भन्दा बढी हुन मिल्दैन।`}`);return {name:c.name,fullMarks:achievement?(i===0?achievementTotal:achievementMax):Number(c.fullMarks),obtained:v}});if(!achievement&&!savedParts){const normalized=normalizeIemisEntryScores(cl,smssExamTermKey(selectedExam),subject,scores);scores.splice(0,scores.length,...normalized);}if(achievement){const total=scores[0]?.obtained,achieved=scores[2]?.obtained;const totalEntered=total!==null&&total!==undefined,achievedEntered=achieved!==null&&achieved!==undefined;if(totalEntered!==achievedEntered)throw new Error('कुल र हासिल भएका सिकाइ उपलब्धि दुवै संख्या भर्नुहोस् वा दुवै खाली राख्नुहोस्।');if(totalEntered&&achievedEntered&&achieved>total*4)throw new Error(`हासिल भएका सिकाइ उपलब्धिको प्राप्ताङ्क ${achieved} बढी भयो। Full Marks ${total*4} हो; ${total*4} भन्दा बढी राख्न मिल्दैन।`)}if(savedParts&&scores.every((x,i)=>x.obtained===(savedRecord.scores[i].obtained??null)))continue;
-if(!scores.some(x=>x.obtained!==null&&x.obtained!==undefined))continue;payload.push({studentId:row.dataset.entryStudent,examId,subject,className:cl,section:marksStudents.find(st=>st.id===row.dataset.entryStudent)?.section||'',scores,totalFullMarks:achievement?Number(scores[2]?.fullMarks||0):savedParts?savedParts.reduce((sum,part)=>sum+part.fullMarks,0):setting.totalFullMarks,totalObtained:achievement?Number(scores[2]?.obtained||0):scores.reduce((a,x)=>a+(x.obtained??0),0),assessmentType:achievement?'learning-achievement':'marks',academicYear:selectedExam.academicYear||'2083',termKey:smssExamTermKey(selectedExam),termName:selectedExam.termName||smssTermLabel(smssExamTermKey(selectedExam))})}if(!payload.length){entryMsg('कुनै नयाँ प्राप्ताङ्क प्रविष्ट गरिएको छैन। खाली पङ्क्तिहरू सुरक्षित गरिएनन्; पुराना Marks जस्ताको तस्तै छन्।');return}const blankScoreCells=rows.reduce((count,row)=>count+[...row.querySelectorAll('[data-score]')].filter(input=>input.value.trim()==='').length,0);const reviewSummary='कक्षा: '+cl+'\nपरीक्षा: '+(selectedExam.examName||selectedExam.name||examId)+'\nविषय: '+subject+'\nSave हुने विद्यार्थी: '+payload.length+'\nखाली अङ्कका कोठा: '+blankScoreCells+'\n\nपहिलो जाँच: विद्यार्थीको नाम/रोल र प्रत्येक प्राप्ताङ्क फेरि हेर्नुहोस्। कुनै अङ्क छुटेको वा गलत छ भने Cancel थिचेर सच्याउनुहोस्।\n\nजाँच गर्नुभयो? पहिलो OK थिच्नुहोस्।';entryMsg('पहिलो पुष्टि बाँकी छ: विद्यार्थी र सबै प्राप्ताङ्क फेरि जाँच्नुहोस्।');if(!window.confirm(reviewSummary)){entryMsg('Save रद्द भयो। कुनै Marks परिवर्तन गरिएको छैन।');return}const finalConfirm='अन्तिम पुष्टि\n\n'+payload.length+' विद्यार्थीको Marks सुरक्षित गर्न लागिएको छ।\nखाली अङ्कका कोठा: '+blankScoreCells+'\n\nसबै अङ्क पुनः जाँचिसक्नुभयो र अब Save गर्न निश्चित हुनुहुन्छ?\n\nदोस्रो OK थिचेपछि मात्र Save सुरु हुनेछ।';if(!window.confirm(finalConfirm)){entryMsg('अन्तिम Save रद्द भयो। कुनै Marks परिवर्तन गरिएको छैन।');return}const btn=e.target;btn.disabled=true;let savedCount=0;try{if(payload.length>450)throw new Error('एकपटकमा ४५० भन्दा बढी विद्यार्थीको Marks सुरक्षित गर्न मिल्दैन। कक्षा/समूह छुट्याएर पुनः प्रयास गर्नुहोस्।');const batch=writeBatch(db);for(const data of payload){const old=existingMarks.find(m=>m.studentId===data.studentId&&m.examId===examId&&canonicalSubjectKey(m.subject)===canonicalSubjectKey(subject));if(old){if(String(old.section||'')!==String(data.section||'')||!canTeachSubject(cl,old.subject))throw new Error('पुरानो Marks को Section वा विषयको अनुमति मिलेन। Admin ले जाँच गर्नुहोस्।');const {scores,totalFullMarks,totalObtained,assessmentType}=data;batch.update(doc(db,'marks',old.id),{scores,totalFullMarks,totalObtained,assessmentType,...missingMarkMetadata(old,data),updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid});}else batch.set(doc(collection(db,'marks')),{...data,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid})}entryMsg(`Marks सुरक्षित हुँदैछ: ${payload.length} विद्यार्थी...`);await batch.commit();savedCount=payload.length;const auditOk=await writeAuditLog("marks","save",`${examId}:${cl}:${subject}`,`${savedCount} student records`);let reloadOk=false;try{reloadOk=await loadMarksEntry()===true}catch(reloadErr){console.error("Marks saved but refresh failed",reloadErr)}if(!auditOk){entryMsg(`${savedCount} विद्यार्थीको Marks सुरक्षित भयो, तर Audit Log सुरक्षित भएन। Admin ले audit_logs सुरक्षा नियम जाँच गर्नुपर्छ।`,true)}else if(!reloadOk){entryMsg(`${savedCount} विद्यार्थीको Marks सुरक्षित भयो, तर सूची Refresh हुन सकेन। Refresh बटन थिचेर जाँच गर्नुहोस्।`,true)}else{entryMsg(`${savedCount} विद्यार्थीको प्राप्ताङ्क सुरक्षित भयो।`)}}catch(err){console.error('Marks save failed',err);const done=typeof savedCount==='number'?savedCount:0;entryMsg(done?`${done}/${payload.length} विद्यार्थीको Marks सुरक्षित भयो; बाँकी Save हुन सकेन। Refresh गरेर सुरक्षित भएका Marks जाँच्नुहोस्। त्रुटि: ${safeNoticeError(err)}`:`Marks सुरक्षित भएनन्: ${safeNoticeError(err)}. Refresh गरेर पुनः प्रयास गर्नुहोस्।`,true)}finally{btn.disabled=false}}});
+if(!scores.some(x=>x.obtained!==null&&x.obtained!==undefined))continue;payload.push({studentId:row.dataset.entryStudent,examId,subject,className:cl,section:marksStudents.find(st=>st.id===row.dataset.entryStudent)?.section||'',scores,totalFullMarks:achievement?Number(scores[2]?.fullMarks||0):savedParts?savedParts.reduce((sum,part)=>sum+part.fullMarks,0):setting.totalFullMarks,totalObtained:achievement?Number(scores[2]?.obtained||0):scores.reduce((a,x)=>a+(x.obtained??0),0),assessmentType:achievement?'learning-achievement':'marks',academicYear:selectedExam.academicYear||'2083',termKey:smssExamTermKey(selectedExam),termName:selectedExam.termName||smssTermLabel(smssExamTermKey(selectedExam))})}if(!payload.length){entryMsg('कुनै नयाँ प्राप्ताङ्क प्रविष्ट गरिएको छैन। खाली पङ्क्तिहरू सुरक्षित गरिएनन्; पुराना Marks जस्ताको तस्तै छन्।');return}const blankScoreCells=rows.reduce((count,row)=>count+[...row.querySelectorAll('[data-score]')].filter(input=>input.value.trim()==='').length,0);const reviewSummary='कक्षा: '+cl+'\nपरीक्षा: '+(selectedExam.examName||selectedExam.name||examId)+'\nविषय: '+subject+'\nSave हुने विद्यार्थी: '+payload.length+'\nखाली अङ्कका कोठा: '+blankScoreCells+'\n\nपहिलो जाँच: विद्यार्थीको नाम/रोल र प्रत्येक प्राप्ताङ्क फेरि हेर्नुहोस्। कुनै अङ्क छुटेको वा गलत छ भने Cancel थिचेर सच्याउनुहोस्।\n\nजाँच गर्नुभयो? पहिलो OK थिच्नुहोस्।';entryMsg('पहिलो पुष्टि बाँकी छ: विद्यार्थी र सबै प्राप्ताङ्क फेरि जाँच्नुहोस्।');if(!window.confirm(reviewSummary)){entryMsg('Save रद्द भयो। कुनै Marks परिवर्तन गरिएको छैन।');return}const finalConfirm='अन्तिम पुष्टि\n\n'+payload.length+' विद्यार्थीको Marks सुरक्षित गर्न लागिएको छ।\nखाली अङ्कका कोठा: '+blankScoreCells+'\n\nसबै अङ्क पुनः जाँचिसक्नुभयो र अब Save गर्न निश्चित हुनुहुन्छ?\n\nदोस्रो OK थिचेपछि मात्र Save सुरु हुनेछ।';if(!window.confirm(finalConfirm)){entryMsg('अन्तिम Save रद्द भयो। कुनै Marks परिवर्तन गरिएको छैन।');return}const btn=e.target;btn.disabled=true;let savedCount=0;try{if(payload.length>450)throw new Error('एकपटकमा ४५० भन्दा बढी विद्यार्थीको Marks सुरक्षित गर्न मिल्दैन। कक्षा/समूह छुट्याएर पुनः प्रयास गर्नुहोस्।');const batch=writeBatch(db),writtenRefs=[];for(const data of payload){const old=existingMarks.find(m=>m.studentId===data.studentId&&m.examId===examId&&canonicalSubjectKey(m.subject)===canonicalSubjectKey(subject));if(old){if(String(old.section||'')!==String(data.section||'')||!canTeachSubject(cl,old.subject))throw new Error('पुरानो Marks को Section वा विषयको अनुमति मिलेन। Admin ले जाँच गर्नुहोस्।');const {scores,totalFullMarks,totalObtained,assessmentType}=data;writtenRefs.push(doc(db,'marks',old.id));batch.update(doc(db,'marks',old.id),{scores,totalFullMarks,totalObtained,assessmentType,...missingMarkMetadata(old,data),updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid});}else{const ref=doc(collection(db,'marks'));writtenRefs.push(ref);batch.set(ref,{...data,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid})}}entryMsg(`Marks सुरक्षित हुँदैछ: ${payload.length} विद्यार्थी...`);await batch.commit();savedCount=payload.length;const auditOk=await writeAuditLog("marks","save",`${examId}:${cl}:${subject}`,`${savedCount} student records`);let reloadOk=false;try{const refreshed=await Promise.all(writtenRefs.map(ref=>getDocFromServer(ref)));refreshed.forEach(snapshot=>{if(!snapshot.exists())throw new Error('Saved record could not be refreshed.');const value={id:snapshot.id,...snapshot.data()},index=existingMarks.findIndex(x=>x.id===snapshot.id);if(index>=0)existingMarks[index]=value;else existingMarks.push(value);});renderEntryStudents();reloadOk=true}catch(reloadErr){console.error("Marks saved but refresh failed",reloadErr);marksEntryCache=null}if(!auditOk){entryMsg(`${savedCount} विद्यार्थीको Marks सुरक्षित भयो, तर Audit Log सुरक्षित भएन। Admin ले audit_logs सुरक्षा नियम जाँच गर्नुपर्छ।`,true)}else if(!reloadOk){entryMsg(`${savedCount} विद्यार्थीको Marks सुरक्षित भयो, तर सूची Refresh हुन सकेन। Refresh बटन थिचेर जाँच गर्नुहोस्।`,true)}else{entryMsg(`${savedCount} विद्यार्थीको प्राप्ताङ्क सुरक्षित भयो।`)}}catch(err){console.error('Marks save failed',err);const done=typeof savedCount==='number'?savedCount:0;entryMsg(done?`${done}/${payload.length} विद्यार्थीको Marks सुरक्षित भयो; बाँकी Save हुन सकेन। Refresh गरेर सुरक्षित भएका Marks जाँच्नुहोस्। त्रुटि: ${safeNoticeError(err)}`:`Marks सुरक्षित भएनन्: ${safeNoticeError(err)}. Refresh गरेर पुनः प्रयास गर्नुहोस्।`,true)}finally{btn.disabled=false}}});
 
 
 
@@ -12848,7 +12866,7 @@ let dashboardFetchPending=null, dashboardFetchAt=0, dashboardFetchUid=null;
 async function fetchDashboardCollections(force=false){
  if(!auth.currentUser||(!isAdmin()&&currentUserRole?.active!==true))throw new Error("सक्रिय Login आवश्यक छ।");
  const uid=auth.currentUser.uid;
- if(!force&&dashboardFetchUid===uid&&dashboardFetchAt&&Date.now()-dashboardFetchAt<15000)return;
+ if(!force&&dashboardFetchUid===uid&&dashboardFetchAt&&Date.now()-dashboardFetchAt<600000)return;
  if(!force&&dashboardFetchUid===uid&&dashboardFetchPending)return dashboardFetchPending;
  dashboardFetchUid=uid;
  dashboardFetchPending=(async()=>{await fetchDashboardCollectionsFresh();dashboardFetchAt=Date.now();})();

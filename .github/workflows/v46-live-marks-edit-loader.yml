@@ -27,9 +27,9 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --no-tags --depth=1 origin 0d380f62ddd208fb0cbafc78674917c5534e328f
-          # Only index.html and two test scripts may differ from the live commit.
+          # Only index.html, user-activity.js (read-budget hotfix) and their test scripts may differ from the live commit.
           changed=$(git diff --name-only 0d380f62ddd208fb0cbafc78674917c5534e328f HEAD -- . ':!.github/workflows' | sort | tr '\n' ' ')
-          test "$changed" = "index.html scripts/test-firestore-rules.mjs scripts/test-iemis-entry.mjs "
+          test "$changed" = "index.html scripts/test-firestore-rules.mjs scripts/test-iemis-entry.mjs scripts/test-v45-final-integration.mjs scripts/test-v46-user-activity-security.mjs user-activity.js "
           ! grep -q 'moveToV47' index.html
           grep -q 'missingMarkMetadata' index.html
           grep -q 'smssLoginLoader' index.html
