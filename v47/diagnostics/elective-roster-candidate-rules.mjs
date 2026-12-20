@@ -9,31 +9,23 @@ export const electiveRosterEdits=Object.freeze([
  ],
  [
   "    function enabled(){\n",
-  "    // Classes 9/10 optional subjects use the elective roster, all others the class roster.\n    function isElective(d,sub){return d.classId in ['9','10'] && sub.name.lower().matches('.*(ऐच्छिक\\\\s*(द्वितीय|दोस्रो|२|2|प्रथम|पहिलो|१|1)|optional\\\\s*(ii|2|second|i|1|first)\\\\b|\\\\bopt\\\\.?\\\\s*(ii|i)\\\\b).*');}\n    function electiveDoc(d){return get(/databases/$(database)/documents/schools/$(sid)/elective_roster_manifests/$(d.classId+'_'+d.subjectId)).data;}\n    function rosterIds(d,r,sub){return isElective(d,sub) ? electiveDoc(d).ids : r.ids;}\n    function electiveCurrent(d,r,sub){\n     return !isElective(d,sub) || (electiveDoc(d).schoolId==sid && electiveDoc(d).classId==d.classId\n       && electiveDoc(d).subjectId==d.subjectId && electiveDoc(d).classVersion==r.version);\n    }\n    function enabled(){\n"
+  "    // Classes 9/10 optional subjects use the elective roster (must match the current\n    // class roster version), all others the class roster. Evaluated once per write.\n    function isElective(d,sub){return d.classId in ['9','10'] && sub.name.lower().matches('.*(ऐच्छिक\\\\s*(द्वितीय|दोस्रो|२|2|प्रथम|पहिलो|१|1)|optional\\\\s*(ii|2|second|i|1|first)\\\\b|\\\\bopt\\\\.?\\\\s*(ii|i)\\\\b).*');}\n    function electiveDoc(d){return get(/databases/$(database)/documents/schools/$(sid)/elective_roster_manifests/$(d.classId+'_'+d.subjectId)).data;}\n    function rosterFor(d,r,sub){return isElective(d,sub) ? (electiveDoc(d).classVersion==r.version ? electiveDoc(d).ids : null) : r.ids;}\n    function adminRosterOk(d,ids){return d.draft.rosterCount==ids.size() && d.draft.entries.size()==ids.size();}\n    function teacherRosterOk(d,ids){return d.draft.rosterCount==ids.size() && d.draft.entries is map && d.draft.entries.size()==ids.size() && d.draft.entries.keys().hasOnly(ids);}\n    function enabled(){\n"
  ],
  [
-  "       && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|ऐच्छिक).*'))\n",
-  "       && electiveCurrent(d,r,sub)\n"
+  "       && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|ऐच्छिक).*'))\n       && d.schoolId==sid && d.classId in ['1','2','3','4','5','6','7','8','9','10']\n",
+  "       && d.schoolId==sid && d.classId in ['1','2','3','4','5','6','7','8','9','10']\n"
  ],
  [
   "       && d.draft.rosterCount==r.ids.size() && d.draft.entries.size()==r.ids.size()\n",
-  "       && d.draft.rosterCount==rosterIds(d,r,sub).size() && d.draft.entries.size()==rosterIds(d,r,sub).size()\n"
+  "       && adminRosterOk(d,rosterFor(d,r,sub))\n"
  ],
  [
-  "      && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|[Oo][Pp][Tt][Ii][Oo][Nn][Aa][Ll]|ऐच्छिक).*'))\n",
-  "      && electiveCurrent(d,r,sub)\n"
+  "      && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|[Oo][Pp][Tt][Ii][Oo][Nn][Aa][Ll]|ऐच्छिक).*'))\n      && d.draft.keys().hasAll(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])\n",
+  "      && d.draft.keys().hasAll(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])\n"
  ],
  [
-  "      && d.draft.rosterCount==r.ids.size()\n",
-  "      && d.draft.rosterCount==rosterIds(d,r,sub).size()\n"
- ],
- [
-  "      && d.draft.entries is map && d.draft.entries.size()==r.ids.size()\n",
-  "      && d.draft.entries is map && d.draft.entries.size()==rosterIds(d,r,sub).size()\n"
- ],
- [
-  "      && d.draft.entries.keys().hasOnly(r.ids);\n",
-  "      && d.draft.entries.keys().hasOnly(rosterIds(d,r,sub));\n"
+  "      && d.draft.rosterCount==r.ids.size()\n      && d.draft.entries is map && d.draft.entries.size()==r.ids.size()\n      && d.draft.entries.keys().hasOnly(r.ids);\n",
+  "      && teacherRosterOk(d,rosterFor(d,r,sub));\n"
  ]
 ]);
 export function electiveRosterCandidateRules(){
