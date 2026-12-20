@@ -41,7 +41,7 @@ assert.equal(registered.statusCode,201);
 assert.equal(registered.body.result.schoolId,"300160001");
 assert.equal(records.get("schools/300160001").status,"pending");
 assert.equal(records.get("v47_iemis_index/300160001").schoolId,"300160001");
-assert.equal((await call("register",{input:{...input,schoolId:"300160002"}})).statusCode,403,"IEMIS must be unique");
+assert.equal((await call("register",{input:{...input,schoolId:"300160002",iemisCode:"300160002"}})).statusCode,403,"IEMIS must be unique");
 assert.equal(records.has("schools/300160002"),false);
 assert.equal((await call("register",{input})).statusCode,403,"School ID must be unique");
 assert.equal((await call("invite-admin",{schoolId:"300160001",adminEmail:"admin@example.com"},"ordinary")).statusCode,403);
