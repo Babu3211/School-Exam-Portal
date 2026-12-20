@@ -167,8 +167,9 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  file.onchange=()=>{const f=file.files?.[0];file.value='';if(!f)return;return withScope(async({current,target,check,verifyDuty})=>{const rows=await readSmssMarksExcel(f,target.args);await verifyDuty();check();if(!window.confirm('फारामका अङ्क Excel बाट बदल्ने?'))return;const count=applyGridExcel(current,target.j,rows);status.textContent=count+' विद्यार्थीका अङ्क भरिए।';})};
  body.addEventListener('paste',event=>{const input=event.target,text=event.clipboardData?.getData('text/plain');if(busy||recovery||!grid||!input?.matches?.('input[data-grid-key]')||!text||!/[\t\r\n]/.test(text))return;event.preventDefault();try{scopeCheck(seq,filters[0].value,filters[1].value)();const count=pasteGridSubject(grid,{text,i:Number(input.dataset.gridSi),j:Number(input.dataset.gridSj),key:input.dataset.gridKey});status.textContent=count+' कोठामा अङ्क भरिए।';sync()}catch(e){status.textContent=neError(e)}});
  save.onclick=async()=>{
-  if(busy||recovery||!grid)return;const current=grid,n=seq,classId=filters[0].value,examId=filters[1].value,check=scopeCheck(n,classId,examId);let plan;\n  if(current.rosterCount>70){status.textContent='हालका Firestore Rules ले ७० भन्दा बढी विद्यार्थीको Save अनुमति दिँदैन। समीक्षा/Excel मात्र उपलब्ध छ।';return}
+  if(busy||recovery||!grid)return;const current=grid,n=seq,classId=filters[0].value,examId=filters[1].value,check=scopeCheck(n,classId,examId);let plan;
   try{check();plan=current.prepareSubject()}catch(e){status.textContent=neError(e);return}
+  if(plan.scope.classRosterCount>70){status.textContent='हालका Firestore Rules ले ७० भन्दा बढी विद्यार्थीको Save अनुमति दिँदैन। समीक्षा/Excel मात्र उपलब्ध छ।';return}
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;await duty(s.context.subjectId,classId,check);check();
    if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+s.name+'\nStudents: '+s.studentIds.length+'\nSave directly to the shared Main Mark Ledger. Online Result publication is separate.',s.revision>0?'Update':'Save'))return;
