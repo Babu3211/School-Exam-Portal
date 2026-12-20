@@ -200,6 +200,8 @@ try{
   await setDoc(doc(ctx.firestore(),'schools','12345678','teacher_assignments','12345678:teacher_12345678:10:math'),{schoolId:'12345678',uid:'teacher_12345678',classId:'10',subjectId:'math',active:true});
  });
  await assertSucceeds(getDoc(ownCdc));
+ await assertSucceeds(getDoc(doc(teacher,'schools','12345678','teacher_assignments','12345678:teacher_12345678:10:math')));
+ await assertSucceeds(getDoc(doc(teacher,'schools','12345678','cdc_observations','obs_1')));
  await assertSucceeds(getDocs(query(collection(teacher,'schools','12345678','cdc_observations'),where('schoolId','==','12345678'),where('className','==','10'),where('subjectId','==','math'))));
  await assertFails(getDoc(doc(viewer,'schools','87654321','cdc_observations','obs_1')));
  await assertFails(getDoc(doc(anon,'schools','12345678','cdc_observations','obs_1')));
