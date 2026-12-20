@@ -56,9 +56,27 @@ def live_root_collections(s):
         raise SystemExit("Cannot read V47 Firestore (HTTP %d); nothing was changed" % r.status_code)
     return r.json().get("collectionIds", [])
 
+def find_backups():
+    """Try ONE passphrase on every backup file; read-only, prints file names only."""
+    password = getpass.getpass("Backup passphrase: ")
+    files = sorted(Path.home().joinpath("smss-migration").glob("*.enc"))
+    opened = 0
+    for f in files:
+        try:
+            b = open_backup(f, password)
+        except SystemExit:
+            print("no      " + f.name)
+            continue
+        opened += 1
+        v47 = b.get(TARGET, {}) if isinstance(b, dict) else {}
+        print("OPENS   %s  (V47 documents: %d, readTime: %s)" % (f.name, len(v47.get("documents", [])), v47.get("readTime")))
+    print("\n%d of %d backup files open with this passphrase. Nothing was written." % (opened, len(files)))
+
 def main():
     if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):
         raise SystemExit("Owner Cloud Shell only")
+    if len(sys.argv) == 2 and sys.argv[1] == "--find":
+        return find_backups()
     if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "--apply"):
         raise SystemExit(__doc__)
     apply = len(sys.argv) == 3
