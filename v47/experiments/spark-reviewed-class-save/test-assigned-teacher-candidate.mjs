@@ -114,6 +114,19 @@ try{
  assert.equal(largeRead.rosterCount,1500);
  assert.equal(largeRead.publicationAllowed,false);
  console.log('PASS 70-student Teacher Main Ledger Save, exact roster readback and non-publication guard');
+ stage='71-student Teacher Save rejected before any write';
+ const tooManyIds=Array.from({length:71},(_,i)=>'x'+String(i+1).padStart(4,'0'));
+ await env.withSecurityRulesDisabled(async c=>{
+  await api.updateDoc(p(c.firestore(),'class_roster_manifests',largeClassId),{version:2,ids:tooManyIds});
+ });
+ await assert.rejects(saveTeacherMarksToMainLedger({
+  db:teacherDb,api,auth,actor,...largeScope,loadedContext:{rosterVersion:2,components},
+  expectedSaveRevision:0,
+  drafts:tooManyIds.map(studentId=>({studentId,values:{th:30}}))
+ }),/Verified full class roster required/);
+ assert.equal((await api.getDocFromServer(largeLedger)).data().saveRevision,1);
+ console.log('PASS 71-student Teacher Save rejected before any ledger write');
+
  stage='school write freeze';
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
  await assert.rejects(save(3,32));
