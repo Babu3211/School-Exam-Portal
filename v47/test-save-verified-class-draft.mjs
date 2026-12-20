@@ -90,6 +90,15 @@ for(const [override,regex] of [
  await assert.rejects(saveVerifiedCompleteClassDraft({...context,auth,api:f.api}),/session changed|Authentication changed|roster/i);
  assert.equal(f.writes.length,0);
 }
+// A student enrolled between the preflight read and transaction must abort the Draft write.
+{
+ const expanded=[...ids];
+ const f=fixture({ids:expanded,beforeTx:store=>{
+  expanded.push('s5');store.set('schools/'+schoolId+'/students/s5',{schoolId,class:classId,active:true,name:'s5'});
+ }});
+ await assert.rejects(saveVerifiedCompleteClassDraft({...context,api:f.api}),/Class roster changed before Draft commit/);
+ assert.equal(f.writes.length,0,'A concurrent roster append must not commit a stale Draft');
+}
 // The successful Draft commit must be independently re-read and the
 // complete class roster verified after committing.
 {
