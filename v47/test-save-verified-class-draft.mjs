@@ -188,13 +188,13 @@ const source=readFileSync(new URL('./save-verified-class-draft.mjs',import.meta.
 assert.doesNotMatch(source,/['"]marks['"]|['"]component_marks['"]|publishedAt|gradeSheet/);
 assert.match(source,/runTransaction/);
 assert.match(source,/expectedRevision/);
-// Legacy roster mode also fails closed above the active Rules limit before transaction.
+// Legacy roster mode rechecks the live roster inside the write transaction; reject before any write.
 {
  const largeIds=Array.from({length:71},(_,i)=>'large_'+String(i).padStart(3,'0'));
  const f=fixture({ids:largeIds});let txCalls=0;const tx=f.api.runTransaction;
  f.api.runTransaction=async(...args)=>{txCalls++;return tx(...args)};
  await assert.rejects(saveVerifiedCompleteClassDraft({...context,drafts:largeIds.map(marks),api:f.api}),/Class roster changed or exceeds active 70-student Draft Rules/);
- assert.equal(txCalls,0);assert.equal(f.writes.length,0);
+ assert.equal(txCalls,1,'authoritative roster must be rechecked transactionally');assert.equal(f.writes.length,0,'oversized class must never write a Draft');
 }
 console.log('PASS verified full-class Draft single-transaction save: authorized, bounded, revision-safe, no marks publication');
 
