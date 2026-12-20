@@ -2,7 +2,7 @@ name: Preview V46 Hosting without changing live
 on:
   push:
     branches:
-      - smss-v46-integration
+      - preview/v46-correct-saved-marks
 permissions:
   contents: read
   pull-requests: read
