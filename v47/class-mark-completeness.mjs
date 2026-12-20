@@ -3,7 +3,7 @@ import {validateSchoolId} from './school-paths.mjs';
 
 // All roster students must have a valid entry before the caller starts ANY writes.
 // expectedStudentIds must come from the authoritative school/class roster, not UI rows.
-// V47 operational limit: no class may contain more than 1,500 students.
+// Save callers default to the active 70-row Rules limit. Read-only staging may opt into 1,500.
 export function validateCompleteClassMarks({schoolId,classId,term,subjectId,expectedStudentIds,entries,maxStudents=70}){
  validateSchoolId(schoolId);
  if(!Number.isInteger(maxStudents)||maxStudents<1||maxStudents>1500)throw new RangeError('Invalid class mark validation limit');
