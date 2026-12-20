@@ -21,7 +21,7 @@ export function teacherInternalCandidateRules(){
  // review path and shared internal ledger are the only 1,500-row candidate.
  const privateTeacherEnd='      // Complete-class DRAFT only.';
  const sections=baseline.split(privateTeacherEnd);
- if(sections.length!==2||sections[1].split(roster70).length!==3)throw Error('Unexpected private Teacher/Admin Rules boundary');
+ if(sections.length!==2||sections[1].split(roster70).length!==2)throw Error('Unexpected private Teacher/Admin Rules boundary');
  const expanded=sections[0]+privateTeacherEnd+sections[1].replaceAll(roster70,roster1500).replace('r.ids.size()>0 && r.ids.size()<=70','r.ids.size()>0 && r.ids.size()<=1500');
  const candidate=expanded.replace(readBefore,()=>addition+readAfter).replace(writeBefore,()=>writeAfter);
  if(candidate.replace(writeAfter,()=>writeBefore).replace(readAfter,()=>readBefore).replace(addition,()=> '')!==expanded)throw Error('Exact reversible candidate required');
