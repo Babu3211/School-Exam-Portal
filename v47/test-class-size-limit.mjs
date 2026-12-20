@@ -60,6 +60,6 @@ assert.doesNotMatch(src('server-atomic-student-import.mjs'),/>1500\)throw Error\
 const rules=src('firestore.rules');
 assert.equal((rules.match(/newIds\.size\(\)<=100/g)||[]).length,1,'Roster append <=100');
 assert.equal((rules.match(/d\.rosterCount <= 100/g)||[]).length,2,'Teacher and Admin Draft <=100');
-assert.equal((rules.match(/r\.ids\.size\(\)<=100/g)||[]).length,1,'Ledger roster <=100');
+assert.equal((rules.match(/r\.ids\.size\(\)<=100/g)||[]).length,2,'Admin and Teacher Ledger roster <=100');
 assert.doesNotMatch(rules,/<=\s?70\b|<=\s?1500\b/,'No 70 or 1500 class cap may remain in canonical Rules');
 console.log('PASS 100-student class limit: 1/70/99/100 accepted, 101 rejected (Add, Excel, roster, Draft, Rules); legacy transactional roster reads 101 rows');

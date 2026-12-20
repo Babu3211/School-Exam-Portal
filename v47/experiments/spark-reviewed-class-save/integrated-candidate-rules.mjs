@@ -20,6 +20,6 @@ const priorCdcBlock=readFileSync(new URL('../../diagnostics/cdc-assessment-reado
  if(capped.length!==baseline.length+block.length+1+cdcBlock.length-priorCdcBlock.length+viewer.length-('1500'.length-'100'.length)*4-('1,500'.length-'100'.length)||
     capped.replace(cappedBlock+'\n',()=> '').replace(cdcBlock,()=>priorCdcBlock).replace(viewer,()=> '').replace('newIds.size()==oldIds.size()+1 && newIds.size()<=100','newIds.size()==oldIds.size()+1 && newIds.size()<=1500').replaceAll('d.rosterCount <= 100','d.rosterCount <= 1500').replace('Security Rules cannot inspect all 100 component scores','Security Rules cannot inspect all 1,500 component scores')!==baseline)
   throw Error('Candidate must contain only the two exact additions');
- if(readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8')!==capped)throw Error('Canonical source must match exact activated Rules');
+ if(readFileSync(new URL('../../diagnostics/academic-rules-before-teacher.rules',import.meta.url),'utf8')!==capped)throw Error('Academic baseline must match exact reviewed Rules');
  return capped;
 }

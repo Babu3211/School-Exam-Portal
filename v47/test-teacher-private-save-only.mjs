@@ -26,7 +26,7 @@ assert.match(direct,/adminReviewed!==false/);
 const rules=read('./diagnostics/teacher-internal-candidate-rules.mjs');
 assert.match(rules,/validTeacherDirect/);
 assert.match(rules,/teacherDirectLookup/);
-assert.match(rules,/resource\.data\.savedBy==request.auth.uid/);
+assert.doesNotMatch(rules,/resource\.data\.savedBy==request.auth.uid/,'Assigned Teachers share the subject ledger until the Term is locked');
 assert.match(rules,/r\.version==d\.rosterVersion/);
 assert.match(rules,/c\.components/);
 assert.doesNotMatch(rules,/teacherDirectDuty/);

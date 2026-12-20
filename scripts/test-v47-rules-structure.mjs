@@ -3,11 +3,14 @@ import {readFileSync} from 'node:fs';
 import {integratedCandidateRules} from '../v47/experiments/spark-reviewed-class-save/integrated-candidate-rules.mjs';
 import {readAcademicRulesBase,extractAcademicRulesBase} from '../v47/accounting/read-academic-rules-base.mjs';
 // The exact reviewed finance fragment has its own bounded structural and emulator tests.
-const {baseRules:canonical}=readAcademicRulesBase();
+// Academic structure is checked on the reviewed baseline before the Teacher direct-Save addition.
+const {baseRules:canonical}=extractAcademicRulesBase(readFileSync(new URL('../v47/diagnostics/academic-rules-before-teacher.rules',import.meta.url),'utf8'),JSON.parse(readFileSync(new URL('../v47/firestore.indexes.json',import.meta.url),'utf8')));
 // The only new allowances are the exact activated reviewed Save block and
 // opted-in Viewer roster get. Check the full canonical bytes before removing
 // those two separately bounded additions for the unchanged legacy assertions.
-assert.equal(integratedCandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
+assert.equal(integratedCandidateRules(),readFileSync(new URL('../v47/diagnostics/academic-rules-before-teacher.rules',import.meta.url),'utf8'));
+// Canonical Rules = academic baseline + assignment-scoped Teacher direct Main Ledger Save.
+assert.equal((await import('../v47/diagnostics/teacher-internal-candidate-rules.mjs')).teacherInternalCandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
 const archived=readFileSync(new URL('../v47/diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
 const indexes=JSON.parse(readFileSync(new URL('../v47/firestore.indexes.json',import.meta.url),'utf8'));
 const {baseRules:rules}=extractAcademicRulesBase(archived,indexes);

@@ -32,12 +32,11 @@ export async function saveTeacherMarksToMainLedger({db,api,auth,actor,schoolId,c
  if(!assignment||assignment.uid!==uid||assignment.schoolId!==schoolId||assignment.classId!==classId||assignment.subjectId!==subjectId||assignment.active!==true)throw Error('Teacher subject assignment is not active');
  if(!teacherInternalScope({actor,school,...scope,subjectName:subject.name,loadedContext}))throw Error('Direct teacher Save is not enabled for this school, class or term');
  if(!Number.isSafeInteger(expectedSaveRevision)||expectedSaveRevision!==(prior?.saveRevision??0))throw Error('Main Ledger changed; reload before saving');
- if(prior&&prior.savedBy!==uid)throw Error('Existing Main Ledger savedBy does not match current Teacher');
- if(prior&&prior.draft?.format!==TEACHER_MAIN_LEDGER_DRAFT_FORMAT)throw Error('Existing Main Ledger draft format mismatch: '+String(prior.draft?.format));
  const roster=await loadDraftRoster({db,api,actor,schoolId,classId});
  assertSession(auth,actor,schoolId,uid,check);
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
  if(roster.version!==manifest.version||roster.studentIds.length!==manifest.ids.length||roster.studentIds.some((studentId,index)=>studentId!==[...manifest.ids].sort()[index]))throw Error('Roster evidence changed; reload');
+ // Any assigned Teacher or the Admin may correct the shared ledger until the Term is locked.
  const expectedRevision=prior?.draft?.revision??0;
  const planned=prepareTeacherMainLedgerDraft({actor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:roster.studentIds,drafts,expectedRevision});
  const result=await api.runTransaction(db,async tx=>{
@@ -50,8 +49,6 @@ export async function saveTeacherMarksToMainLedger({db,api,auth,actor,schoolId,c
   if(ro?.version!==loadedContext.rosterVersion||!same(st?.components,loadedContext.components)||st?.active!==true)throw Error('Roster or Subject Settings changed');
   if(sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true||duty?.uid!==uid||duty.schoolId!==schoolId||duty.classId!==classId||duty.subjectId!==subjectId||duty.active!==true)throw Error('Teacher assignment or subject changed');
   if((old?.saveRevision??0)!==expectedSaveRevision)throw Error('Main Ledger revision changed; reload');
-  if(old&&old.savedBy!==uid)throw Error('Main Ledger transaction savedBy mismatch');
-  if(old&&old.draft?.format!==TEACHER_MAIN_LEDGER_DRAFT_FORMAT)throw Error('Main Ledger transaction draft format mismatch: '+String(old.draft?.format));
   const plan=planTeacherInternalLedger({actor,school:s,manifest:ro,settings:st,subject:sub,assignment:duty,stored:{...planned.data,updatedAt:api.serverTimestamp()},prior:old,expectedSaveRevision,expectedDraftRevision:expectedRevision+1,...scope});
   await recheckDraftRosterTransaction({tx,api,db,school:{exists:()=>true,data:()=>s},schoolId,classId,roster});
   if(!plan.unchanged)tx.set(refs.saved,{...plan.data,savedAt:api.serverTimestamp()});

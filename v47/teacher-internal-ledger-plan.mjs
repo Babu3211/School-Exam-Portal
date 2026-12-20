@@ -21,7 +21,7 @@ export function planTeacherInternalLedger({actor,school,manifest,settings,subjec
  if(!Number.isSafeInteger(expectedDraftRevision)||expectedDraftRevision<1||stored?.revision!==expectedDraftRevision)throw Error('Teacher record changed; reload');
  const verified=verifyStoredTeacherMainLedgerDraft({actor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:manifest.ids,stored});
  if(prior){
-  if(prior.format!=='smss-v47-spark-reviewed-class-save-v1'||prior.schoolId!==schoolId||prior.classId!==classId||prior.subjectId!==subjectId||prior.examId!==examId||prior.savedBy!==uid||prior.draft?.format!==TEACHER_MAIN_LEDGER_DRAFT_FORMAT||prior.draft.updatedBy!==uid)throw Error('Existing Admin or other teacher ledger retained; Admin must resolve');
+  if(prior.format!=='smss-v47-spark-reviewed-class-save-v1'||prior.schoolId!==schoolId||prior.classId!==classId||prior.subjectId!==subjectId||prior.examId!==examId)throw Error('Existing Main Ledger belongs to another class, subject or term; reload');
   if(prior.draft.revision===stored.revision&&same(prior.draft,stored)&&prior.rosterVersion===manifest.version&&same(prior.components,settings.components))return {unchanged:true,saveRevision:prior.saveRevision,rosterCount:verified.rosterCount};
   if(!Number.isSafeInteger(prior.draft.revision)||prior.draft.revision>=stored.revision)throw Error('Ledger source is stale or different; reload');
  }
