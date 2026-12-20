@@ -9,6 +9,6 @@ export async function activateSparkSchool({auth,firestore,doc,updateDoc,projectI
  if(!auth?.currentUser?.uid || auth.currentUser.isAnonymous)throw new Error("Authentication required");
  if(typeof doc!=="function" || typeof updateDoc!=="function")throw new TypeError("Firestore Web SDK adapters required");
  assertSchoolId(schoolId);
- await updateDoc(doc(firestore,"schools",schoolId),{status:"active"});
+ await updateDoc(doc(firestore,"schools",schoolId),{active:true});
  return Object.freeze({schoolId,status:"active"});
 }
