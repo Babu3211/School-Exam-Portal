@@ -162,10 +162,11 @@ for(const doc of [null,undefined,{id:'s1'},{id:'s1',data:null},{id:'s1',data:123
 // Full supported class size uses ordered 100-row pages and fails closed at 1,501.
 {
  const full1500=Array.from({length:1500},(_,i)=>['s'+String(i+1).padStart(4,'0'),{schoolId,class:'9',name:'Student '+(i+1)}]);
- const loaded=await loadCompleteClassRoster({...base,pageSize:100,api:mock(full1500)});
+ const loaded=await loadCompleteClassRoster({...base,pageSize:100,maxStudents:1500,api:mock(full1500)});
  assert.equal(loaded.count,1500);assert.equal(loaded.pages,15);assert.equal(loaded.studentIds[0],'s0001');assert.equal(loaded.studentIds.at(-1),'s1500');
  const overflow1501=[...full1500,['s1501',{schoolId,class:'9',name:'Student 1501'}]];
- await assert.rejects(loadCompleteClassRoster({...base,pageSize:100,api:mock(overflow1501)}),/exceeds 1500/);
+ await assert.rejects(loadCompleteClassRoster({...base,pageSize:100,maxStudents:1500,api:mock(overflow1501)}),/exceeds 1500/);
+ await assert.rejects(loadCompleteClassRoster({...base,pageSize:100,api:mock(full1500)}),/exceeds 70/,'Default roster limit remains unchanged for attendance callers');
 }
 const {readFileSync}=await import('node:fs');
 const attendanceUI=readFileSync(new URL('./attendance-console.mjs',import.meta.url),'utf8');
