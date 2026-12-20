@@ -26,14 +26,14 @@ export async function readElectiveSubjectRoster({db,api,actor,schoolId,classId,s
  const subject=subjects.find(s=>s.id===subjectId);
  if(!subject||subject.active!==true)throw Error('Active class subject missing');
  if(upper(classId)){
-  const roster=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId,activeOnly:true});await assertCurrent();
+  const roster=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId,activeOnly:true,maxStudents:1500});await assertCurrent();
   if(!sameIds(roster.studentIds,expectedStudentIds))throw Error('Class roster changed; review required');
   const evidence=await readNebSubjectAssignmentEvidence({db,api,get:r=>api.getDocFromServer(r),schoolId,classId,subjectId,studentIds:roster.studentIds,check:assertCurrent});
   const ids=new Set(evidence.studentIds);return {students:roster.students.filter(s=>ids.has(s.id)),studentIds:evidence.studentIds,count:ids.size,classCount:roster.count,complete:true,nebAssignmentOnly:true,missingSelections:roster.count-ids.size,unresolvedSelections:0,writeAuthorized:false};
  }
  if(!electiveSlotForSubject(subject.name))return null;
  // A compact names-only manifest cannot supply optionalSubject1/2.
- const roster=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId});
+ const roster=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId,maxStudents:1500});
  await assertCurrent();
  return projectElectiveSubject({schoolId,classId,subjectId,students:roster.students,subjects,expectedStudentIds});
 }
