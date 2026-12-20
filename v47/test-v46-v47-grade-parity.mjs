@@ -21,11 +21,14 @@ const SUBJECTS={
 const text=h=>h.replace(/<[^>]+>/g,'|').replace(/\|+/g,'|');
 const rowsOf=body=>body.split('</tr>').filter(Boolean).map(r=>[...r.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map(m=>m[1]));
 
-function makeCase(classNo,term,n,{absent=true}={}){
+function makeCase(classNo,term,n,{absent=true,electives=false}={}){
  const c=Number(classNo),primary=c<=5;
- const list=c<=5?SUBJECTS.low:c<=8?SUBJECTS.mid:SUBJECTS.sec;
+ const ELECT=[['Opt. I Mathematics',4],['Opt. I Accountancy',4],['Opt. II Computer Science',4],['Opt. II Environment Science',4]];
+ const list=c<=5?SUBJECTS.low:c<=8?SUBJECTS.mid:electives?[...SUBJECTS.sec.filter(([n])=>n!=='Computer Science'),...ELECT]:SUBJECTS.sec;
  const subjects=list.map(([name,creditHour],i)=>({id:'sub'+i,name,creditHour,schoolId,class:classNo,active:true}));
  const students=Array.from({length:n},(_,i)=>({id:'st'+String(i+1).padStart(3,'0'),schoolId,class:classNo,active:true,name:'Student '+(i+1),nameEnglish:'Student '+(i+1),symbolNo:String(1000+i)}));
+ if(electives)students.forEach((st,i)=>{st.optionalSubject1=i%3===0?'Opt. I Accountancy':'Opt. I Mathematics';st.optionalSubject2=i%2===0?'Opt. II Computer Science':'Opt. II Environment Science';});
+ const enrolled=(st,sub)=>{const slot=/opt\.\s*ii\b/i.test(sub.name)?'optionalSubject2':/opt\.\s*i\b/i.test(sub.name)?'optionalSubject1':null;return !slot||st[slot]===sub.name;};
  const bySubject=new Map(),records=[];
  for(const sub of subjects){
   const schema=v46Schema(classNo,terms[term],sub.name);
@@ -34,6 +37,7 @@ function makeCase(classNo,term,n,{absent=true}={}){
   const components=editable.map(x=>({key:x.key,name:x.name,fullMarks:primary?(x.key==='count'?count:count*4):x.max}));
   const entries=[];
   for(const st of students){
+   if(!enrolled(st,sub))continue;
    if(absent&&!primary&&rnd()<0.04){
     entries.push({studentId:st.id,isAbsent:true,values:null,totalObtained:0});
     records.push({...v46Values(schema,{values:{},isAbsent:true,incompatible:false}),schoolId,class:classNo,term,examId:term,studentId:st.id,subjectId:sub.id,subject:sub.name});
@@ -54,7 +58,7 @@ function makeCase(classNo,term,n,{absent=true}={}){
   }
   bySubject.set(sub.id,{components,entries});
  }
- return {classNo,term,subjects,students,bySubject,records,primary};
+ return {classNo,term,subjects,students,bySubject,records,primary,enrolled};
 }
 
 function v46Ledger(k,mode){
@@ -62,15 +66,18 @@ function v46Ledger(k,mode){
  return v46.iemisLedger({mode,classNo:Number(k.classNo),annual:k.term==='final',academicYear:'2083',term:terms[k.term],
   subjects:k.subjects.map(s=>s.name),students:k.students,records:k.records,examId:k.term,schoolName:school.nameEnglish,schoolCode:schoolId,
   creditFor:name=>k.subjects.find(s=>v46.iemisSubjectKey(s.name)===v46.iemisSubjectKey(name)).creditHour,
-  label:s=>v46.iemisDisplaySubject(s),componentsFor:name=>v46Schema(k.classNo,terms[k.term],name),applicable:()=>true});
+  label:s=>v46.iemisDisplaySubject(s),componentsFor:name=>v46Schema(k.classNo,terms[k.term],name),
+  // V46 index.html: optional subject applies only to the student's own optionalSubject1/2 choice.
+  applicable:(st,name)=>k.enrolled(st,k.subjects.find(s=>v46.iemisSubjectKey(s.name)===v46.iemisSubjectKey(name)))});
 }
 
 let checked=0,gpaChecked=0,markChecked=0,nonNullGpa=0;const findings=[];
 const cases=[['3','1st'],['5','final'],['6','1st'],['7','2nd'],['8','final'],['9','1st'],['9','2nd'],['10','final'],['10','1st']];
-for(const [classNo,term] of cases){
- for(const absent of [false,true]){
-  const k=makeCase(classNo,term,40,{absent});
-  const label=`Class ${classNo} ${term}${absent?' (with absents)':''}`;
+const runs=[...cases.flatMap(([c,t])=>[[c,t,false,false],[c,t,true,false]]),['9','1st',false,true],['9','2nd',true,true],['10','final',false,true],['10','final',true,true]];
+for(const [classNo,term,absent,electives] of runs){
+ {
+  const k=makeCase(classNo,term,40,{absent,electives});
+  const label=`Class ${classNo} ${term}${absent?' (with absents)':''}${electives?' (optional subjects)':''}`;
   const g47=prepareConfiguredGradeReview({schoolId,school,classNo,term,students:k.students,subjects:k.subjects,bySubject:k.bySubject});
   const g46=v46Ledger(k,'grade');
   // 1) Per-student subject grades and GPA: V46 ledger cells vs V47 computed rows.
@@ -81,7 +88,8 @@ for(const [classNo,term] of cases){
   const v47Gpa=g47.summary.rows.map(r=>r.gpa===null?'—':r.gpa.toFixed(2));
   v47Gpa.forEach((g,i)=>{gpaChecked++;if(g!==v46Gpa[i])findings.push(`${label}: ${k.students[i].id} GPA V46=${v46Gpa[i]} V47=${g}`)});
   // 2) Rendered Grade Ledger: identical when V47 uses the V46 renderer (complete canonical class).
-  const sameRenderer=g47.ledger.head===g46.head;
+  const sameRenderer=!g47.ledger.head.startsWith('<tr><th>S.No.</th><th>Student Name</th>');
+  if(sameRenderer&&text(g47.ledger.head).replace(/Opt\.\s*I+:?\s*/g,'')!==text(g46.head).replace(/Opt(ional)?\.?\s*I+:?\s*/g,''))findings.push(label+': ledger header differs\n V46 '+text(g46.head)+'\n V47 '+text(g47.ledger.head));
   if(sameRenderer){
    const r47=rowsOf(g47.ledger.body);
    r47.forEach((r,i)=>{if(JSON.stringify(r)!==JSON.stringify(rows46[i]))findings.push(`${label}: ledger row ${i+1} differs\n V46 ${rows46[i].join(',')}\n V47 ${r.join(',')}`)});
@@ -92,6 +100,7 @@ for(const [classNo,term] of cases){
     const st=k.students[i];
     k.subjects.forEach((sub,j)=>{
      const rec=k.records.find(x=>x.studentId===st.id&&x.subjectId===sub.id);
+     if(!rec){if(!['Missing','N/A','—',''].includes(r[2+j]))findings.push(`${label}: ${st.id} ${sub.name} not enrolled but shows ${r[2+j]}`);return;}
      const s=v46.iemisSummary(rec,{annual:term==='final',primary:k.primary});
      const want=rec.isAbsent?'Abs':(s.totalGrade?.grade??'Missing');
      if(r[2+j]!==want)findings.push(`${label}: ${st.id} ${sub.name} grade V46=${want} V47=${r[2+j]}`);
@@ -111,8 +120,8 @@ for(const [classNo,term] of cases){
   k.students.forEach((st,i)=>{
    k.subjects.forEach((sub,j)=>{
     const rec=k.records.find(x=>x.studentId===st.id&&x.subjectId===sub.id);
-    const s=v46.iemisSummary(rec,{annual:term==='final',primary:k.primary});
-    const want=rec.isAbsent?'Abs':s.obtained;
+    const s=rec?v46.iemisSummary(rec,{annual:term==='final',primary:k.primary}):null;
+    const want=!rec?'N/A':rec.isAbsent?'Abs':s.obtained;
     const got=t47.rows[i][3+j*2];
     markChecked++;
     if(typeof want==='number'?Math.abs(got-want)>1e-9:got!==want)findings.push(`${label}: ${st.id} ${sub.name} Mark Ledger obtained V46=${want} V47=${got}`);

@@ -13,6 +13,7 @@ import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
 import {convertVerifiedSubjectPreview} from './iemis-verified-subject-preview.mjs';
 import {validateSchoolId} from './school-paths.mjs';
+import {electiveManifestRef,verifyElectiveManifest} from './elective-roster-manifest.mjs';
 export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,classNo,term,assertCurrent,onProgress=()=>{},configuredMarks=false,configuredGrade=false}){
  validateSchoolId(schoolId);
  const uid=auth?.currentUser?.uid;
@@ -49,7 +50,8 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
   const bySubject=new Map(),missing=[];
   for(const subject of subjects){
    const expectedIds=enrollment.get(subject.id);
-   if(expectedIds.length!==roster.count||(['9','10'].includes(classNo)&&electiveSlotForSubject(subject.name)))throw Error('Elective saved-class report not enabled');
+   const electiveSubject=['9','10'].includes(classNo)&&!!electiveSlotForSubject(subject.name);
+   if(!electiveSubject&&expectedIds.length!==roster.count)throw Error('Subject roster must be the full class');
    const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term});
    const [current,settings,stored]=await Promise.all([tx.get(path('subjects',subject.id)),tx.get(path('mark_settings',id)),tx.get(path('spark_reviewed_class_saves',id))]);check();
    if(!current.exists()||!same({...current.data(),id:subject.id},subject))throw Error('Subject changed during report');
@@ -60,7 +62,17 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
    const currentConfig={id:config.id,schoolId:config.schoolId,classId:config.classId,subjectId:config.subjectId,examId:config.examId,active:config.active,components:config.components};
    if(!same(initial,currentConfig))throw Error('Settings changed during report; reload');
    if(!stored.exists()){missing.push(subject.name);if(configuredGrade===true)bySubject.set(subject.id,{components:config.components,entries:[],missing:true});continue;}
-   const verified=verifyReviewedClassSnapshot({schoolId,classId:classNo,subjectId:subject.id,examId:term,manifest,settings:config,saved:stored.data()});
+   // Classes 9/10 optional subject: the saved roster is the elective roster, which
+   // must equal the students whose current choice names this subject (V46 parity).
+   let elective;
+   if(electiveSubject){
+    const e=await tx.get(electiveManifestRef(api,db,schoolId,classNo,subject.id));check();
+    elective=e.exists()?e.data():null;
+    const ids=verifyElectiveManifest({schoolId,classId:classNo,subjectId:subject.id,manifest,elective});
+    const want=[...expectedIds].sort();
+    if(ids.length!==want.length||ids.some((x,i)=>x!==want[i]))throw Object.assign(Error('ऐच्छिक विषय '+subject.name+' को सुरक्षित विद्यार्थी सूची र विद्यार्थीको हालको छनोट मिलेन। Admin ले "ऐच्छिक सूची अद्यावधिक" गरेर सम्बन्धित अङ्क फेरि Save गर्नुपर्छ।'),{code:'smss/elective-roster-stale',subjectName:subject.name});
+   }
+   const verified=verifyReviewedClassSnapshot({schoolId,classId:classNo,subjectId:subject.id,examId:term,manifest,settings:config,saved:stored.data(),elective});
    bySubject.set(subject.id,{components:config.components,entries:verified.entries});
   }
   if(missing.length&&(configuredGrade!==true||missing.length===subjects.length))throw Object.assign(Error('Reviewed class Save missing'),{code:'smss/report-reviewed-save-missing',missingSubjectName:missing.length===subjects.length?undefined:missing[0],missingSubjectNames:missing,missingSubjectCount:missing.length,allReviewedSavesMissing:role==='school_admin'&&missing.length===subjects.length});

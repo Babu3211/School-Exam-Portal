@@ -378,6 +378,36 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && student.schoolId==sid && student.class==cls && student.get('active',true)==true
           && student.name==after.names[id] && get(p).data.name!=student.name;
       }
+      // Classes 9/10 elective (optional) subject roster, V46 parity: the
+      // students who chose this optional subject. School Admin writes it from
+      // student optionalSubject1/2 choices; ids must be a subset of the current
+      // class roster manifest version. Saves for that subject must match it.
+      match /elective_roster_manifests/{eid} {
+        function electiveWritesOpen() {return get(schoolPath(sid)).data.get('academicWriteFrozen',false)==false;}
+        function validElectiveManifest() {
+          let d=request.resource.data;
+          let r=get(classRosterPath(d.classId)).data;
+          let sub=get(/databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId)).data;
+          return d.keys().hasOnly(['schoolId','classId','subjectId','classVersion','version','ids','updatedBy','updatedAt'])
+            && d.keys().hasAll(['schoolId','classId','subjectId','classVersion','version','ids','updatedBy','updatedAt'])
+            && d.schoolId==sid && d.classId in ['9','10']
+            && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && eid==d.classId+'_'+d.subjectId
+            && sub.schoolId==sid && sub.class==d.classId && sub.active==true && sub.name is string
+            && sub.name.lower().matches('.*(ऐच्छिक\\s*(द्वितीय|दोस्रो|२|2|प्रथम|पहिलो|१|1)|optional\\s*(ii|2|second|i|1|first)\\b|\\bopt\\.?\\s*(ii|i)\\b).*')
+            && r.schoolId==sid && r.classId==d.classId && r.version==d.classVersion
+            && r.ids is list && d.ids is list && d.ids.size()>=1 && d.ids.size()<=100
+            && d.ids.toSet().size()==d.ids.size() && r.ids.hasAll(d.ids)
+            && d.version is int && d.version>=1 && d.version<=1000000000
+            && d.updatedBy==request.auth.uid && d.updatedAt==request.time;
+        }
+        allow get: if activeMember(sid) && rosterMode()=='ready';
+        allow create: if readyRosterAdmin() && electiveWritesOpen() && validElectiveManifest() && request.resource.data.version==1;
+        allow update: if readyRosterAdmin() && electiveWritesOpen() && validElectiveManifest()
+          && resource.data.schoolId==sid
+          && request.resource.data.version==resource.data.version+1;
+        allow list,delete: if false;
+      }
       match /class_roster_manifests/{cls} {
         function newStudentMatches() {
           let id=request.resource.data.lastAdded;
@@ -734,6 +764,14 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow list, update, delete: if false;
       }
    match /spark_reviewed_class_saves/{id}{
+    // Classes 9/10 optional subjects use the elective roster, all others the class roster.
+    function isElective(d,sub){return d.classId in ['9','10'] && sub.name.lower().matches('.*(ऐच्छिक\\s*(द्वितीय|दोस्रो|२|2|प्रथम|पहिलो|१|1)|optional\\s*(ii|2|second|i|1|first)\\b|\\bopt\\.?\\s*(ii|i)\\b).*');}
+    function electiveDoc(d){return get(/databases/$(database)/documents/schools/$(sid)/elective_roster_manifests/$(d.classId+'_'+d.subjectId)).data;}
+    function rosterIds(d,r,sub){return isElective(d,sub) ? electiveDoc(d).ids : r.ids;}
+    function electiveCurrent(d,r,sub){
+     return !isElective(d,sub) || (electiveDoc(d).schoolId==sid && electiveDoc(d).classId==d.classId
+       && electiveDoc(d).subjectId==d.subjectId && electiveDoc(d).classVersion==r.version);
+    }
     function enabled(){
      let school=get(schoolPath(sid)).data;
      return school.id==sid && school.get('rosterManifestMode','legacy')=='ready' && school.get('sparkReviewedClassSavesEnabled',false)==true;
@@ -743,13 +781,13 @@ match /accounting_salary_full_profile_review_notes/{pid} {
      let c=get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data;
      let sub=get(/databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId)).data;
      return enabled() && sub.schoolId==sid && sub.class==d.classId && sub.active==true && sub.name is string
-       && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|ऐच्छिक).*'))
+       && electiveCurrent(d,r,sub)
        && d.schoolId==sid && d.classId in ['1','2','3','4','5','6','7','8','9','10']
        && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
        && d.examId in ['1st','2nd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
        && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
        && r.ids is list && r.ids.size()>0 && r.ids.size()<=100
-       && d.draft.rosterCount==r.ids.size() && d.draft.entries.size()==r.ids.size()
+       && d.draft.rosterCount==rosterIds(d,r,sub).size() && d.draft.entries.size()==rosterIds(d,r,sub).size()
        && c.schoolId==sid && c.id==id && c.classId==d.classId && c.subjectId==d.subjectId && c.examId==d.examId
        && c.active==true && d.components==c.components;
     }
@@ -797,16 +835,16 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
       && r.ids is list && r.ids.size()>0 && r.ids.size()<=100
       && sub.schoolId==sid && sub.class==d.classId && sub.active==true && sub.name is string
-      && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|[Oo][Pp][Tt][Ii][Oo][Nn][Aa][Ll]|ऐच्छिक).*'))
+      && electiveCurrent(d,r,sub)
       && d.draft.keys().hasAll(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
       && d.draft.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
       && d.draft.format=='smss-v47-teacher-main-ledger-draft-v2' && d.draft.state=='draft'
       && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId
       && d.draft.examId==d.examId && d.draft.settingsId==id && d.draft.updatedBy==request.auth.uid
       && d.draft.updatedAt==request.time && d.draft.revision is int && d.draft.revision>=1
-      && d.draft.rosterCount==r.ids.size()
-      && d.draft.entries is map && d.draft.entries.size()==r.ids.size()
-      && d.draft.entries.keys().hasOnly(r.ids);
+      && d.draft.rosterCount==rosterIds(d,r,sub).size()
+      && d.draft.entries is map && d.draft.entries.size()==rosterIds(d,r,sub).size()
+      && d.draft.entries.keys().hasOnly(rosterIds(d,r,sub));
     }
     allow get: if memberRole(sid,'school_admin') && enabled()
       || (memberRole(sid,'teacher') && teacherDirectLookup())
