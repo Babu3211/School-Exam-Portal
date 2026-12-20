@@ -44,7 +44,7 @@ dialog{border:0;border-radius:12px;max-width:920px;width:96vw;padding:16px}dialo
 <div class="bar"><div><strong id="schoolTitle"></strong> <span class="hint" id="schoolMeta"></span></div>
 <div><label style="display:inline-block">आर्थिक वर्ष <select id="yearSelect"></select></label>
 <button id="saveBook">Save गर्नुहोस्</button><button id="reloadBook" class="light">Refresh</button>
-<span id="saveState" class="status"></span></div></div>
+<span id="saveState" class="status"></span> <button id="signOutTop" class="light">Sign out</button></div></div>
 <nav class="tabs" id="tabs" role="tablist">
 <button data-tab="dashboard">ड्यासबोर्ड</button><button data-tab="staff">कर्मचारी विवरण</button><button data-tab="scale">तलब स्केल</button>
 <button data-tab="monthly">तलब हिसाब</button><button data-tab="salary-sheet">तलवी भरपाइ</button>
@@ -68,7 +68,7 @@ dialog{border:0;border-radius:12px;max-width:920px;width:96vw;padding:16px}dialo
 <label>चाडपर्व/पोशाक<select id="festivalOption"><option value="festival">चाडपर्व भत्ता (१ महिनाको तलब)</option><option value="dress">पोशाक भत्ता</option><option value="no">समावेश नगर्ने</option></select></label>
 <label>पोशाक भत्ता रकम<input id="dressAmount" type="number" min="0" step="1"></label></div>
 <p class="hint">यहीँबाट नै प्रत्येकको काम गरेको दिन (३० मध्ये), पेश्की कट्टी र यो पटकको भरपाइमा समावेश गर्ने/नगर्ने मिलाउन सकिन्छ। हिसाब आफैं हुन्छ।</p>
-<div class="scroll"><table><thead><tr><th>समावेश</th><th>क्र.सं.</th><th>नाम</th><th>दिन</th><th>पेश्की कट्टी</th><th>ग्रेडसहित</th><th>मासिक कुल</th><th>अवधि कट्टी</th><th>चाडपर्व</th><th>कर</th><th>खुद पाउने</th></tr></thead><tbody id="monthlyRows"></tbody><tfoot id="monthlyFoot"></tfoot></table></div></div>
+<div class="scroll"><table><thead><tr><th>समावेश</th><th>क्र.सं.</th><th>नाम</th><th>खुद पाउने</th><th>दिन</th><th>पेश्की कट्टी</th><th>ग्रेडसहित</th><th>मासिक कुल</th><th>अवधि कट्टी</th><th>चाडपर्व</th><th>कर</th></tr></thead><tbody id="monthlyRows"></tbody><tfoot id="monthlyFoot"></tfoot></table></div></div>
 
 <div data-panel="salary-sheet"><div class="bar"><p class="hint" id="sheetNote"></p><div><button id="sheetExcel" class="light">Excel</button><button id="sheetPrint">प्रिन्ट</button></div></div><div class="scroll" id="sheetHost"></div></div>
 <div data-panel="epf"><div class="bar"><p class="hint">स्थायी कर्मचारीको कर्मचारी सञ्चय कोष (मासिक कट्टी; आधा कर्मचारी, आधा रोजगारदाता)।</p><div><button data-export="epf" class="light">Excel</button><button data-print="epf">प्रिन्ट</button></div></div><div class="scroll" id="epfHost"></div></div>

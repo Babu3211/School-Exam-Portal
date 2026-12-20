@@ -1,5 +1,6 @@
 // Offline: V47 salary formulas must equal the earlier school salary system exactly.
 import assert from 'node:assert/strict';
+import {bookFromBackup,backupJson,staffFromExcelRows,SALARY_EXCEL_HEADERS,staffExcelRow,cleanBook,fiscalYearKey,fiscalYearLabel} from './salary-book-store.mjs';
 import {calculateSalary,calculateBook,periodMonths,periodText,periodEndDate,nepaliWords,amountInNepaliWords,epfSplit} from './salary-calc.mjs';
 const window={};
 // ---- Reference: earlier system's calculateTeacherSalary, copied verbatim ----
@@ -109,4 +110,23 @@ assert.deepEqual(epfSplit(10721.5),{total:10721.5,employee:5360.75,employer:5360
 assert.deepEqual(epfSplit(0.03),{total:0.03,employee:0.02,employer:0.01});
 const book={settings:{fromMonth:4,toMonth:6,festivalOption:'festival',dressAmount:5000},staff:[{scale:48058,gradeCount:2,gradeRate:1602,appType:'स्थायी',epfPercent:20,gender:'महिला'},{scale:26000,included:false}]};
 const c=calculateBook(book);assert.equal(c.months,3);assert.equal(c.totals.count,1);assert.equal(c.totals.netPayable,c.rows[0].netPayable);
+// Earlier system's JSON backup (appData) imports without retyping; totals stay identical.
+const old={version:'x',schoolData:{name:'श्री नमुना मा.वि.',nameEn:'Namuna',address:'धादिङ',bankName:'बैंक',bankBranch:'शाखा',bankAddress:'ठेगाना',patraSankhya:'२०८३/०८४',chalanNumber:'5',logoData:'data:image/png;base64,AAAA',teachers:[
+ {id:1717000000001,name:'राम',nameEn:'RAM',rank:'मा. शि. प्र.',post:'शिक्षक',gender:'पुरुष',appType:'स्थायी',scale:61830,gradeCount:'4',gradeRate:2061,bima:'Yes',epfPercent:10,citVal:1500,citType:'amount',mahangi:5000,ht:3000,advanceDed:500,partialDays:25,account:'011'},
+ {id:1717000000002,name:'सीता',gender:'महिला',appType:'अस्थायी (करार)',scale:53610,gradeCount:0,gradeRate:1787,bima:'No',epfPercent:0,citVal:5}]},
+ salarySettingsData:{'मा. शि. प्र.':{basic:61830,gradeRate:2061},'अन्य':{basic:0,gradeRate:0}},settings:{fiscalYear:'२०८३/०८४',fromMonth:'4',toMonth:'6',festivalOption:'dress',dressAmount:7000}};
+const imported=bookFromBackup(JSON.stringify(old));
+assert.equal(imported.staff.length,2);assert.equal(imported.staff[0].id,'st_1717000000001');assert.equal(imported.bank.bankName,'बैंक');assert.equal(imported.school.name,'श्री नमुना मा.वि.');
+assert.equal(imported.settings.festivalOption,'dress');assert.equal(imported.settings.fromMonth,4);assert.ok(!('अन्य' in imported.scales));
+for(const [i,t] of old.schoolData.teachers.entries())assert.equal(calculateSalary(imported.staff[i],{months:3,festivalOption:'dress',dressAmount:7000}).netPayable,ref({...t},3,'dress',7000).netPayable);
+assert.deepEqual(bookFromBackup(backupJson(imported,'300160003')),imported);
+assert.throws(()=>bookFromBackup('{"a":1}'),/चिनिएन/);
+// Same 26-column Teacher_Master Excel as the earlier system.
+assert.equal(SALARY_EXCEL_HEADERS.length,26);
+const rows=[[...SALARY_EXCEL_HEADERS],["बिना लामा","BINA LAMA","M.BS","मा. शि. द्वि.","शिक्षक","महिला","अस्थायी (करार)","2080","","","","53610","0","1787","No","","5000","0","0","0","64286498","10","","0","306601407","111017"],Array(26).fill('')];
+const xs=staffFromExcelRows(rows);assert.equal(xs.length,1);assert.equal(xs[0].scale,53610);assert.equal(xs[0].epfPercent,10);assert.equal(xs[0].account,'111017');
+assert.equal(staffExcelRow(xs[0]).length,26);assert.deepEqual(staffFromExcelRows([SALARY_EXCEL_HEADERS,staffExcelRow(xs[0])]).map(({id,...t})=>t),xs.map(({id,...t})=>t));
+assert.equal(fiscalYearKey('२०८३/०८४'),'2083-84');assert.equal(fiscalYearKey('2099/100'),'2099-00');assert.throws(()=>fiscalYearKey('2083/85'));assert.equal(fiscalYearLabel('2083-84'),'२०८३/०८४');
+assert.throws(()=>cleanBook({staff:Array(201).fill({name:'x'})}),/२००/);
+console.log('PASS earlier-system backup and 26-column Excel import, V47 backup round trip');
 console.log('V47 salary formulas equal the earlier system for '+cases+' random cases; period, Nepali words and EPF split passed.');

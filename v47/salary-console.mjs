@@ -28,7 +28,7 @@ function lock(v){
  if(!v){$('login').disabled=!auth||!!actor;$('logout').disabled=!auth?.currentUser;for(const id of ['schoolId','email','password'])$(id).disabled=!!actor}
  for(const id of ['saveBook','reloadBook','yearSelect'])$(id).disabled=v||!actor;
 }
-function resetWork(){epoch++;actor=null;book=null;version=0;dirty=false;clearTimeout(autosaveTimer);$('salaryWork').hidden=true}
+function resetWork(){epoch++;actor=null;book=null;version=0;dirty=false;clearTimeout(autosaveTimer);$('salaryWork').hidden=true;$('loginArea').hidden=false}
 $('connect').onclick=async()=>{
  if(auth)return;
  try{
@@ -58,11 +58,12 @@ $('login').onclick=async()=>{
   fillYearSelect(years);
   if(fresh)startVerifiedSchoolActivity();
   await openYear($('yearSelect').value,years);
-  $('salaryWork').hidden=false;
+  $('salaryWork').hidden=false;$('loginArea').hidden=true;
   showTab(currentHashTab());
  }catch(e){if(request===epoch){resetWork();message('Login असफल: '+neError(e),'err')}}
  finally{lock(false)}
 };
+$('signOutTop').onclick=()=>$('logout').click();
 $('logout').onclick=async()=>{if(dirty&&!confirm('Save नगरिएका परिवर्तन हराउँछन्। Sign out गर्ने?'))return;resetWork();await authSdk.signOut(auth);message('Sign out भयो।')};
 
 // ---------------- fiscal year ----------------
@@ -149,8 +150,8 @@ function renderAll(){
  // monthly
  for(const [id,val] of [['fromMonth',s.fromMonth],['toMonth',s.toMonth]]){const sel=$(id);if(!sel.options.length)NEPALI_MONTHS.forEach((m,i)=>sel.add(new Option(m,i+1)));sel.value=String(val)}
  $('periodShow').value=periodText(s.fromMonth,s.toMonth)+' — '+c.months+' महिना';$('festivalOption').value=s.festivalOption;$('dressAmount').value=s.dressAmount;$('dressAmount').disabled=s.festivalOption!=='dress';
- $('monthlyRows').innerHTML=c.rows.map((t,i)=>'<tr class="'+(t.included===false?'off':'')+'"><td><input type="checkbox" data-include="'+esc(t.id)+'"'+(t.included===false?'':' checked')+' aria-label="समावेश"></td><td>'+(i+1)+'</td><td>'+esc(t.name)+'</td><td><input class="days" type="number" min="1" max="30" data-days="'+esc(t.id)+'" value="'+t.daysWorked+'"></td><td><input type="number" min="0" step="0.01" data-advance="'+esc(t.id)+'" value="'+(t.advanceDed||0)+'"></td>'+n(t.gradeInclusiveBasic)+n(t.monthlyGross)+n(t.periodTotalDed)+n(t.festivalAllowance)+n(t.taxAmount)+'<td class="n"><b>'+money(t.netPayable)+'</b></td></tr>').join('');
- $('monthlyFoot').innerHTML='<tr><th colspan="6">जम्मा ('+c.totals.count+' जना)</th>'+n(c.totals.monthlyGross)+n(c.totals.periodTotalDed)+n(c.totals.festivalAllowance)+n(c.totals.taxAmount)+'<td class="n"><b>'+money(c.totals.netPayable)+'</b></td></tr>';
+ $('monthlyRows').innerHTML=c.rows.map((t,i)=>'<tr class="'+(t.included===false?'off':'')+'"><td><input type="checkbox" data-include="'+esc(t.id)+'"'+(t.included===false?'':' checked')+' aria-label="समावेश"></td><td>'+(i+1)+'</td><td>'+esc(t.name)+'</td><td class="n"><b>'+money(t.netPayable)+'</b></td><td><input class="days" type="number" min="1" max="30" data-days="'+esc(t.id)+'" value="'+t.daysWorked+'"></td><td><input type="number" min="0" step="0.01" data-advance="'+esc(t.id)+'" value="'+(t.advanceDed||0)+'"></td>'+n(t.gradeInclusiveBasic)+n(t.monthlyGross)+n(t.periodTotalDed)+n(t.festivalAllowance)+n(t.taxAmount)+'</tr>').join('');
+ $('monthlyFoot').innerHTML='<tr><th colspan="3">जम्मा ('+c.totals.count+' जना)</th><td class="n"><b>'+money(c.totals.netPayable)+'</b></td><td colspan="3"></td>'+n(c.totals.monthlyGross)+n(c.totals.periodTotalDed)+n(c.totals.festivalAllowance)+n(c.totals.taxAmount)+'</tr>';
  // reports
  $('sheetNote').textContent='भरपाइमा '+c.totals.count+' जना (तलब हिसाबमा "समावेश" छानिएका)।';
  $('sheetHost').innerHTML=salarySheetHtml(c);

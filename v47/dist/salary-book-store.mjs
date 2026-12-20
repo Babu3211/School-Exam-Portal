@@ -61,7 +61,7 @@ export function cleanBook(b){
  const scales={};
  for(const [k,v] of Object.entries(b?.scales??base.scales).slice(0,40)){const key=text(k,60);if(key&&key!=='अन्य')scales[key]={basic:amount(v?.basic,1_000_000),gradeRate:amount(v?.gradeRate,100_000)}}
  const staff=(Array.isArray(b?.staff)?b.staff:[]).slice(0,MAX_SALARY_STAFF+1).map(cleanStaff);
- if(staff.length>MAX_SALARY_STAFF)throw new RangeError('एउटा तलब किताबमा बढीमा '+MAX_SALARY_STAFF+' जना मात्र');
+ if(staff.length>MAX_SALARY_STAFF)throw new RangeError('एउटा तलब किताबमा बढीमा '+toNepaliDigits(MAX_SALARY_STAFF)+' जना मात्र');
  const seen=new Set();for(const t of staff){while(seen.has(t.id))t.id=newStaffId();seen.add(t.id)}
  const pick=(o,keys,max)=>Object.fromEntries(keys.map(k=>[k,text(o?.[k],max)]));
  return {settings,scales,staff,
@@ -102,7 +102,7 @@ export function staffFromExcelRows(rows){
    scale:r[11],gradeCount:r[12],gradeRate:r[13],bima:text(r[14]||'No'),bimaCard:r[15],mahangi:r[16]===''?0:r[16],ht:r[17],local:r[18],incentive:r[19],
    epfNo:r[20],epfPercent:r[21],citNo:r[22],citVal:r[23],pan:r[24],account:r[25]}));
  }
- if(out.length>MAX_SALARY_STAFF)throw new RangeError('बढीमा '+MAX_SALARY_STAFF+' जना मात्र');
+ if(out.length>MAX_SALARY_STAFF)throw new RangeError('बढीमा '+toNepaliDigits(MAX_SALARY_STAFF)+' जना मात्र');
  return out;
 }
 export function staffExcelRow(t){
