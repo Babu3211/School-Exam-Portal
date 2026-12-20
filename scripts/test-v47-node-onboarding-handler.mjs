@@ -21,7 +21,7 @@ assert.equal((await request(register,"POST",{verifiedSuperAdmin:true},{authoriza
 assert.equal((await request(invite,"POST",{schoolId:"school_A001",adminEmail:"admin@example.com",roles:["school_admin"]},{authorization:"Bearer token","content-type":"application/json"})).statusCode,400);
 assert.equal((await request("/api/v47/platform/schools/unknown")).statusCode,404);
 assert.equal(verified,0,"Malformed requests must not reach authentication or Firestore");
-const response=await request(register,"POST",{input:{schoolId:"school_A001",name:"Test School",iemisCode:"12345",adminEmail:"admin@example.com"}},{authorization:"Bearer token","content-type":"application/json"});
+const response=await request(register,"POST",{input:{schoolId:"300160001",name:"Test School",iemisCode:"300160001",adminEmail:"admin@example.com"}},{authorization:"Bearer token","content-type":"application/json"});
 assert.equal(response.statusCode,403,"Unconfigured trusted backend must fail closed");
 assert.equal(verified,1);
 console.log("V47 trusted onboarding HTTP boundary tests passed");
