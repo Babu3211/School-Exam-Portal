@@ -1,5 +1,6 @@
 name: V47 assigned Teacher Main Ledger candidate (emulator only)
 # Isolated offline gate: never activates canonical Firebase Rules or deploys.
+# Keep the shared V46 package manifest byte-identical to the current PR base.
 
 on:
   pull_request:
