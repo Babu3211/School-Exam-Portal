@@ -153,7 +153,7 @@ try{
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
  await assert.rejects(save(3,32));
  console.log('PASS exact roster-key enforcement, Teacher direct Save/Edit, Admin correction of same ledger record, Admin/Viewer shared read, no private Teacher Draft, stale CAS, assignment revocation, freeze and no public-result write');
-}catch(error){console.error('FAILED STAGE:',stage,error);throw error stage='71 and 1500 student assigned Teacher Main Ledger';
+ stage='71 and 1500 student assigned Teacher Main Ledger';
  const largeClassId='2',largeSubjectId='nepali',largeId='2_nepali_1st';
  const largeScope={schoolId,classId:largeClassId,subjectId:largeSubjectId,examId};
  const largeSettings={...largeScope,id:largeId,active:true,components};
@@ -182,4 +182,4 @@ try{
  assert.equal(largeStored.draft.rosterCount,1500);
  assert.equal(largeStored.rosterVersion,2);
  console.log('PASS assigned Teacher Main Ledger first Save at 71 students and atomic revision update at 1,500 students; exact roster keys and read-back verified');
-}finally{await env.cleanup()}
+}catch(error){console.error('FAILED STAGE:',stage,error);throw error}finally{await env.cleanup()}
