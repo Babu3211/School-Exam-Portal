@@ -28,7 +28,7 @@ export function sameDraftSnapshot(a,b){
 async function privateReviewRoster({db,api,actor,schoolId,classId,subjectId,check}){
  check();
  const full=await loadDraftRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId});
- check();if(full.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Active full class roster required');
+ check();if(full.count>70)throw new RangeError('Active Firestore Rules permit at most 70 students per private Draft review.');if(full.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Active full class roster required');
  if(!['9','10','11','12'].includes(classId))return full;
  const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'subjects',subjectId));check();
  const sub=snap.data();
