@@ -9,7 +9,7 @@ const iemisTransfer=globalThis.SmssIemisTransfer;
 const studentIdentity=(s,keys)=>keys.map(k=>s[k]).find(v=>typeof v==='string'&&v.trim()||Number.isSafeInteger(v)&&v>=0)??'';
 import {validSchoolClass} from './class-catalog.mjs';
 import {validateExamTerm} from './term-catalog.mjs';
-export function prepareConfiguredMarksReview({schoolId,classNo,term,students,subjects,registeredSubjects=subjects,bySubject,committed=false}){
+export function prepareConfiguredMarksReview({schoolId,classNo,term,students,subjects,registeredSubjects=subjects,bySubject,committed=false,reviewedSavePreview=false}){
  if(!/^\d{5,20}$/.test(schoolId)||!validSchoolClass(classNo)||!(bySubject instanceof Map)||!Array.isArray(students)||!students.length||students.length>1500||!Array.isArray(subjects)||!subjects.length||subjects.length>30)throw Error('Complete verified configured marks scope required');
  validateExamTerm(term);
  const ids=students.map(s=>s.id);
@@ -49,7 +49,7 @@ export function prepareConfiguredMarksReview({schoolId,classNo,term,students,sub
   const extra=mode==='entry'?Array.from({length:6},(_,i)=>'Component '+(i+1)+' (configured maximum / recorded value)'):[];
   return {headers:[...baseHeaders,...extra],rows:data.map(d=>[...d.base,...extra.map((_,i)=>d.columns[i]??'')])};
  };
- const excelFor=mode=>{const t=tableFor(mode);return excelWorkbook(['Notice','School ID','Class','Term',...t.headers],t.rows.map(r=>[committed===true?'COMMITTED MARKS PREVIEW — NOT FOR OFFICIAL USE':'PRIVATE DRAFT — NOT FOR OFFICIAL USE',schoolId,classNo,term,...r]),{sheetName:'Configured marks review'})};
+ const excelFor=mode=>{const t=tableFor(mode);return excelWorkbook(['Notice','School ID','Class','Term',...t.headers],t.rows.map(r=>[reviewedSavePreview===true?'SAVED MAIN MARKS — INTERNAL PREVIEW — NOT FOR OFFICIAL USE':committed===true?'COMMITTED MARKS PREVIEW — NOT FOR OFFICIAL USE':'PRIVATE DRAFT — NOT FOR OFFICIAL USE',schoolId,classNo,term,...r]),{sheetName:'Configured marks review'})};
  // One student per row, with the configured subjects arranged horizontally.
  // Keep the existing detailed tableFor/excelFor audit contract unchanged.
  const ledgerTableFor=mode=>{
@@ -84,7 +84,7 @@ export function prepareConfiguredMarksReview({schoolId,classNo,term,students,sub
  };
  const ledgerExcelFor=mode=>{
   const t=ledgerTableFor(mode);
-  return excelWorkbook(['Notice','School ID','Class','Term',...t.headers],t.rows.map(row=>[committed===true?'COMMITTED MARKS PREVIEW — NOT FOR OFFICIAL USE':'PRIVATE DRAFT — NOT FOR OFFICIAL USE',schoolId,classNo,term,...row]),{sheetName:'Configured marks ledger',maxColumns:256});
+  return excelWorkbook(['Notice','School ID','Class','Term',...t.headers],t.rows.map(row=>[reviewedSavePreview===true?'SAVED MAIN MARKS — INTERNAL PREVIEW — NOT FOR OFFICIAL USE':committed===true?'COMMITTED MARKS PREVIEW — NOT FOR OFFICIAL USE':'PRIVATE DRAFT — NOT FOR OFFICIAL USE',schoolId,classNo,term,...row]),{sheetName:'Configured marks ledger',maxColumns:256});
  };
  return Object.freeze({schoolId,classNo,term,rosterCount:students.length,subjectCount:subjects.length,configuredMarksPreview:true,previewOnly:true,publicationAllowed:false,writeAuthorized:false,tableFor,excelFor,ledgerTableFor,ledgerExcelFor,electiveRosterPreview:sparse,...(sparse?{}:{iemisTransferGridFor:()=>configuredIemisTransferGrid({schoolId,classNo,term,students,subjects,index}),iemisTransferExcelFor:()=>configuredIemisTransferWorkbook({schoolId,classNo,term,students,subjects,index})})});
 }

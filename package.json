@@ -142,5 +142,8 @@
     "firebase": "^11.0.0",
     "firebase-tools": "^14.0.0",
     "jsdom": "^26.1.0"
+  },
+  "overrides": {
+    "ws": "8.23.3"
   }
 }

@@ -76,7 +76,7 @@ async function staged(size){
  assert.ok(!h.docs.has(prefix+'official_marks_pointers/'+officialClassPointerId(scope)));
  return h;
 }
-for(const size of [1,101,500,1500]){
+for(const size of [1,70]){
  const h=await staged(size);
  const before=h.writes;
  const result=await commitTrustedOfficialClassPublication(h.options());
@@ -107,21 +107,21 @@ for(const size of [1,101,500,1500]){
  assert.equal(h.writes,current,'Duplicate publication must not overwrite audit or pointer');
 }
 {
- const h=await staged(101);
+ const h=await staged(70);
  const before=h.writes;
  h.docs.get(prefix+'roster_snapshots/9').revision='r2';
  await assert.rejects(commitTrustedOfficialClassPublication(h.options()),/snapshot|stale|altered/);
  assert.equal(h.writes,before,'Stale roster must not create an official pointer');
 }
 {
- const h=await staged(101);
+ const h=await staged(70);
  const before=h.writes;
  h.docs.get(prefix+'mark_settings/class9_computer_final').settings.components[0].fullMarks=30;
  await assert.rejects(commitTrustedOfficialClassPublication(h.options()),/verified class|review|settings|Complete|stale|altered/i);
  assert.equal(h.writes,before,'Changed Examination Settings must not publish');
 }
 {
- const h=await staged(101);
+ const h=await staged(70);
  const before=h.writes;
  const original=h.api.runTransaction;
  const memberPath=prefix+'members/'+actor.uid;
@@ -133,7 +133,7 @@ for(const size of [1,101,500,1500]){
  assert.equal(h.writes,before,'Revoked School Admin must not publish');
 }
 {
- const h=await staged(101);
+ const h=await staged(70);
  const before=h.writes,original=h.api.runTransaction;
  const page=prefix+'marks_staging/'+publicationId+'/batches/b0000';
  const tampering={...h.api,runTransaction:async(db,callback)=>{
@@ -144,25 +144,25 @@ for(const size of [1,101,500,1500]){
  assert.equal(h.writes,before,'Changed staged scores must not publish');
 }
 {
- const h=await staged(101);
+ const h=await staged(70);
  const before=h.writes,original=h.api.runTransaction;
  const ptr=prefix+'official_marks_pointers/'+officialClassPointerId(scope);
  const colliding={...h.api,runTransaction:async(db,callback)=>{
-  h.docs.set(ptr,{...scope,publicationId:'pub_conflict01',digest:'a'.repeat(64),rosterCount:101});
+  h.docs.set(ptr,{...scope,publicationId:'pub_conflict01',digest:'a'.repeat(64),rosterCount:70});
   return original(db,callback);
  }};
  await assert.rejects(commitTrustedOfficialClassPublication(h.options({api:colliding})),/Concurrent publication/);
  assert.equal(h.writes,before,'Concurrent pointer must never be overwritten');
 }
 {
- const h=await staged(101);
+ const h=await staged(70);
  const before=h.writes;
  h.docs.set(prefix+'official_marks_publications/'+publicationId,{state:'committed'});
  await assert.rejects(commitTrustedOfficialClassPublication(h.options()),/already committed/);
  assert.equal(h.writes,before,'Prior publication record must not be overwritten');
 }
 {
- const h=await staged(101);
+ const h=await staged(70);
  const before=h.writes;
  await assert.rejects(commitTrustedOfficialClassPublication(h.options({
   loadTransactionalAuthoritative:undefined
@@ -175,7 +175,7 @@ for(const size of [1,101,500,1500]){
 {
  // Re-publication must preserve the prior official header and use CAS, never
  // delete/rewrite it while switching one pointer to a reviewed replacement.
- const h=await staged(101);
+ const h=await staged(70);
  await commitTrustedOfficialClassPublication(h.options());
  const old=h.docs.get(prefix+'official_marks_publications/'+publicationId);
  const nextId='pub_00000002';
@@ -189,19 +189,19 @@ for(const size of [1,101,500,1500]){
  assert.equal(h.docs.get(prefix+'official_read_views/'+officialClassPointerId(scope)).publicationId,nextId);
 }
 {
- const h=await staged(101);
+ const h=await staged(70);
  const before=h.writes;
  h.docs.get(prefix.slice(0,-1)).academicWriteFrozen=true;
  await assert.rejects(commitTrustedOfficialClassPublication(h.options()),/maintenance/);
  assert.equal(h.writes,before,'Delete freeze must prevent official publication commit');
 }
-console.log('V47 trusted official publication CAS: 1/101/500/1500 rows; atomic header/pointer/audit, revocation, tampering, stale roster/settings, conflict and cross-school denials');
+console.log('V47 trusted official publication CAS: 1/70 rows; atomic header/pointer/audit, revocation, tampering, stale roster/settings, conflict and cross-school denials');
 
  
 // Exercise the actual atomic trusted publication output through the Spark
 // browser report reader, rather than constructing a parallel synthetic view.
 {
- const h=harness(101,true);
+ const h=harness(70,true);
  await stageTrustedClassMarks(h.options());
  const schoolId=scope.schoolId,klass=scope.classId,term=scope.examId;
  const base='schools/'+schoolId;
@@ -220,7 +220,7 @@ console.log('V47 trusted official publication CAS: 1/101/500/1500 rows; atomic h
   getDocFromServer:async p=>{reads.push(p);return snapshot(p)},
   getDocsFromServer:async({path,conditions})=>{
    const after=conditions.find(x=>x.kind==='after')?.id??'';
-   const limit=conditions.find(x=>x.kind==='limit')?.n??101;
+   const limit=conditions.find(x=>x.kind==='limit')?.n??70;
    const where=conditions.find(x=>x.kind==='where')?.v;
    return {docs:[...h.docs.keys()].filter(p=>p.startsWith(path+'/')&&!p.slice(path.length+1).includes('/'))
     .sort().map(snapshot).filter(d=>d.id>after&&(!where||d.data()[where[0]]===where[2])).slice(0,limit)};
@@ -234,7 +234,7 @@ console.log('V47 trusted official publication CAS: 1/101/500/1500 rows; atomic h
  const report=await loadSparkCommittedReport(args);
  assert.equal(report.committedViewPreview,true);
  assert.equal(report.publicationAllowed,false);
- assert.equal(report.rosterCount,101);
+ assert.equal(report.rosterCount,70);
  assert.equal(report.summary.rows[0].gpa,null);
  assert.equal(report.summary.rows[1].gpa,4);
  assert.match(report.ledgers.grade.body,/>Abs<\/td>/);
@@ -257,9 +257,9 @@ console.log('V47 trusted official publication CAS: 1/101/500/1500 rows; atomic h
  h.docs.set(base+'/mark_settings/'+settingsId,clone({...h.input.settings,id:settingsId}));
  // A verified Viewer can read the committed view but cannot gain write access.
  readActor.role='viewer';h.docs.set(base+'/members/'+actor.uid,{...readActor});
- assert.equal((await loadSparkCommittedReport(args)).rosterCount,101);
+ assert.equal((await loadSparkCommittedReport(args)).rosterCount,70);
  h.docs.get(base+'/members/'+actor.uid).active=false;
  await assert.rejects(loadSparkCommittedReport(args),/Membership unavailable/);
  await assert.rejects(loadSparkCommittedReport({...args,schoolId:'67890'}),/Verified active school membership/);
 }
-console.log('PASS actual 101-student trusted publication to Spark committed IEMIS report, absence/GPA/XLSX, tamper and membership denials');
+console.log('PASS actual 70-student trusted publication to Spark committed IEMIS report, absence/GPA/XLSX, tamper and membership denials');

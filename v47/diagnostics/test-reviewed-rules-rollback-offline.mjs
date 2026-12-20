@@ -22,7 +22,7 @@ const indexes=readFileSync(new URL('../firestore.indexes.json',import.meta.url),
 const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 assert.equal(hash(old),oldHash);
 assert.equal(hash(next),newHash);
-assert.equal(hash(indexes),'1215325722c720586d685b6f1b3197e2d7159a4d');
+assert.equal(hash(indexes),'ebd93a0a86214beb4796eff367161f1a33dbe8c7');
 const activationURL=new URL('./activate-reviewed-subject-attendance-rules.mjs',import.meta.url);
 const source=readFileSync(activationURL,'utf8')
   .replace(/^import .*;$/gm,'')
@@ -104,7 +104,7 @@ if(hash(workingRules)!==newHash){
  assert.equal(rejected.exitCode,1);
  assert.deepEqual(rejected.mutations,[]);
  assert.equal(rejected.active,prior);
- assert.ok(rejected.errors.some(e=>e.includes('Target rules differ from reviewed source')));
+ assert.ok(rejected.errors.some(e=>e.includes('Target rules differ from reviewed source')), 'Unexpected fail-closed reason: '+rejected.errors.join('; '));
  console.log('PASS new candidate cannot use prior activation approval');
 }
 const ok=await scenario('normal');

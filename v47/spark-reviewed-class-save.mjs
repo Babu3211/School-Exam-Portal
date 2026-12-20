@@ -4,10 +4,10 @@ import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs
 import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
 import {verifyStoredTeacherMainLedgerDraft,TEACHER_MAIN_LEDGER_DRAFT_FORMAT} from './teacher-class-draft.mjs';
 const uidOk=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
-// Keep this candidate aligned with the currently activated three-term Firestore Rules.
+// Keep the reader aligned with the canonical bounded ECD–12, six-term Main Ledger Rules.
 function scope({schoolId,classId,subjectId,examId}){
  if(typeof schoolId!=='string'||!/^[0-9]{5,20}$/.test(schoolId))throw Error('Invalid school');
- if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','final'].includes(examId))throw Error('Reviewed class Save supports Classes 1–10 and three terms only');
+ if(!/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test(classId)||!['weekly','monthly','1st','2nd','3rd','final'].includes(examId))throw Error('Main Ledger Save supports ECD–12 and configured terms only');
  return {schoolId,classId,subjectId,examId,id:completeClassDraftId({classId,subjectId,examId})};
 }
 function eligibleRoster(manifest,s){
@@ -39,7 +39,9 @@ function requireEnabled(school,write=false){
 }
 const get=async(tx,ref)=>{const r=await tx.get(ref);return r.exists()?r.data():null};
 export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision,expectedSaveRevision=0,expectedDraftSnapshot=null,assertCurrent=()=>{},...input}){
- const s=scope(input),i=identity(s,actor,auth,true),r=refs(db,api,s,i.uid);
+ const s=scope(input);
+ if(!/^(?:[1-9]|10)$/.test(s.classId)||!['1st','2nd','final'].includes(s.examId))throw Error('Reviewed class Save supports Classes 1–10 and three terms only');
+ const i=identity(s,actor,auth,true),r=refs(db,api,s,i.uid);
  if(!Number.isSafeInteger(expectedDraftRevision)||expectedDraftRevision<1||!Number.isSafeInteger(expectedSaveRevision)||expectedSaveRevision<0||expectedSaveRevision>=1000000000)throw Error('Exact revision required');
  assertCurrent();
  const result=await api.runTransaction(db,async tx=>{
@@ -50,7 +52,8 @@ export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision
   const verified=validateData({s,manifest,settings,stored});
   if(verified.revision!==expectedDraftRevision||(prior?.saveRevision??0)!==expectedSaveRevision)throw Error('Saved marks or Draft changed; reload');
   if(review?.format!=='smss-v47-private-class-review-v1'||review.schoolId!==s.schoolId||review.draftId!==s.id||review.reviewedBy!==i.uid||!same(review.draft,stored)||!same(review.components,settings.components))throw Error('Exact current Admin review required');
-  const data={format:'smss-v47-spark-reviewed-class-save-v1',schoolId:s.schoolId,classId:s.classId,subjectId:s.subjectId,examId:s.examId,rosterVersion:manifest.version,saveRevision:expectedSaveRevision+1,savedBy:i.uid,savedAt:api.serverTimestamp(),draft:stored,components:settings.components};
+  const ledgerDraft={format:'smss-v47-admin-main-ledger-v1',state:'saved',schoolId:s.schoolId,classId:s.classId,subjectId:s.subjectId,examId:s.examId,settingsId:s.id,rosterCount:verified.rosterCount,revision:verified.revision,updatedBy:i.uid,updatedAt:api.serverTimestamp(),entries:Object.fromEntries(verified.entries.map(({studentId,...row})=>[studentId,row]))};
+   const data={format:'smss-v47-spark-reviewed-class-save-v1',schoolId:s.schoolId,classId:s.classId,subjectId:s.subjectId,examId:s.examId,rosterVersion:manifest.version,saveRevision:expectedSaveRevision+1,savedBy:i.uid,savedAt:api.serverTimestamp(),draft:ledgerDraft,components:settings.components};
   if(new TextEncoder().encode(JSON.stringify(data)).length>800000)throw Error('Saved class exceeds safe document size');
   assertCurrent();i.check();tx.set(r.saved,data);
   return {saved:verified.rosterCount,saveRevision:data.saveRevision,official:false,publicationAllowed:false};
@@ -58,7 +61,9 @@ export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision
  assertCurrent();i.check();return Object.freeze(result);
 }
 export async function readReviewedClass({db,api,auth,actor,...input}){
- const s=scope(input),i=identity(s,actor,auth,false),r=refs(db,api,s,i.uid);
+ const s=scope(input);
+ if(!/^(?:[1-9]|10)$/.test(s.classId)||!['1st','2nd','final'].includes(s.examId))throw Error('Reviewed class Save supports Classes 1–10 and three terms only');
+ const i=identity(s,actor,auth,false),r=refs(db,api,s,i.uid);
  const result=await api.runTransaction(db,async tx=>{
   const [school,mem,manifest,settings,saved]=await Promise.all([r.school,r.member,r.manifest,r.settings,r.saved].map(x=>get(tx,x)));
   i.check();member(s,i,school,mem);requireEnabled(school);
@@ -72,7 +77,14 @@ export function verifyReviewedClassSnapshot({manifest,settings,saved,...input}){
  const s=scope(input);
  if(saved?.format!=='smss-v47-spark-reviewed-class-save-v1'||Object.keys(saved).sort().join(',')!=='classId,components,draft,examId,format,rosterVersion,saveRevision,savedAt,savedBy,schoolId,subjectId'||['schoolId','classId','subjectId','examId'].some(k=>saved[k]!==s[k])||saved.rosterVersion!==manifest?.version||!Number.isSafeInteger(saved.saveRevision)||saved.saveRevision<1||!uidOk(saved.savedBy)||!same(saved.components,settings?.components))throw Error('Saved class is missing or stale');
  const teacherSaved=saved.draft?.format===TEACHER_MAIN_LEDGER_DRAFT_FORMAT;
- if(teacherSaved&&saved.draft.updatedBy!==saved.savedBy)throw Error('Teacher saved record identity mismatch');
- const verified=teacherSaved?verifyStoredTeacherMainLedgerDraft({...s,actor:{uid:saved.savedBy,schoolId:s.schoolId,role:'teacher',active:true},settings:{...settings,settingsId:s.id},expectedStudentIds:eligibleRoster(manifest,s),stored:saved.draft}):validateData({s,manifest,settings,stored:saved.draft});
- return {...verified,saveRevision:saved.saveRevision,adminReviewed:!teacherSaved,schoolInternal:true,official:false,publicationAllowed:false};
+ const adminDirectSaved=saved.draft?.format==='smss-v47-admin-main-ledger-v1';
+ if((teacherSaved||adminDirectSaved)&&saved.draft.updatedBy!==saved.savedBy)throw Error('Main Ledger saved record identity mismatch');
+ let verified;
+ if(teacherSaved)verified=verifyStoredTeacherMainLedgerDraft({...s,actor:{uid:saved.savedBy,schoolId:s.schoolId,role:'teacher',active:true},settings:{...settings,settingsId:s.id},expectedStudentIds:eligibleRoster(manifest,s),stored:saved.draft});
+ else if(adminDirectSaved){
+  const rows=Object.entries(saved.draft.entries??{}).map(([studentId,row])=>({studentId,...row})).sort((a,b)=>a.studentId.localeCompare(b.studentId));
+  const normalized={...saved.draft,format:'smss-v47-complete-class-draft-v1',state:'draft',entries:rows};
+  verified=verifyStoredCompleteClassDraft({...s,settings:{...settings,settingsId:s.id},expectedStudentIds:eligibleRoster(manifest,s),stored:normalized});
+ }else verified=validateData({s,manifest,settings,stored:saved.draft});
+ return {...verified,saveRevision:saved.saveRevision,adminReviewed:!teacherSaved&&!adminDirectSaved,adminDirectSaved,schoolInternal:true,official:false,publicationAllowed:false};
 }

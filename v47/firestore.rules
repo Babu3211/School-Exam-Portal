@@ -736,7 +736,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
    match /spark_reviewed_class_saves/{id}{
     function enabled(){
      let school=get(schoolPath(sid)).data;
-     return school.id==sid && school.get('rosterManifestMode','legacy')=='ready' && school.get('sparkReviewedClassSavesEnabled',false)==true;
+     return school.id==sid && school.active==true && school.get('rosterManifestMode','legacy')=='ready' && school.get('sparkReviewedClassSavesEnabled',false)==true && school.get('sparkAdminDirectMainLedgerSaveEnabled',false)==true;
     }
     function current(d){
      let r=get(/databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(d.classId)).data;
@@ -744,9 +744,9 @@ match /accounting_salary_full_profile_review_notes/{pid} {
      let sub=get(/databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId)).data;
      return enabled() && sub.schoolId==sid && sub.class==d.classId && sub.active==true && sub.name is string
        && (!(d.classId in ['9','10']) || !sub.name.matches('.*([Oo][Pp][Tt]|ऐच्छिक).*'))
-       && d.schoolId==sid && d.classId in ['1','2','3','4','5','6','7','8','9','10']
+       && d.schoolId==sid && d.classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
        && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-       && d.examId in ['1st','2nd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
+       && d.examId in ['weekly','monthly','1st','2nd','3rd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
        && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
        && r.ids is list && r.ids.size()>0 && r.ids.size()<=70
        && d.draft.rosterCount==r.ids.size() && d.draft.entries.size()==r.ids.size()
@@ -754,17 +754,23 @@ match /accounting_salary_full_profile_review_notes/{pid} {
        && c.active==true && d.components==c.components;
     }
     function valid(d){
-     let source=get(/databases/$(database)/documents/schools/$(sid)/class_mark_drafts/$(id)).data;
-     let rev='r'+string(d.draft.revision);
-     let review=get(/databases/$(database)/documents/schools/$(sid)/class_mark_draft_reviews/$(id)/revisions/$(rev)).data;
      return d.keys().hasAll(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
       && d.keys().hasOnly(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
-      && d.format=='smss-v47-spark-reviewed-class-save-v1' && d.savedBy==request.auth.uid && d.savedAt==request.time
+      && d.format=='smss-v47-spark-reviewed-class-save-v1'
+      && d.savedBy==request.auth.uid && d.savedAt==request.time
       && d.saveRevision is int && d.saveRevision>=1 && d.saveRevision<=1000000000
-      && d.draft.format=='smss-v47-complete-class-draft-v1' && d.draft.state=='draft'
-      && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId && d.draft.examId==d.examId && d.draft.settingsId==id
-      && d.draft==source && review.format=='smss-v47-private-class-review-v1' && review.schoolId==sid && review.draftId==id
-      && review.reviewedBy==request.auth.uid && review.draft==source && review.components==d.components
+      && d.draft.keys().hasAll(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
+      && d.draft.keys().hasOnly(['format','state','schoolId','classId','subjectId','examId','settingsId','rosterCount','revision','updatedBy','updatedAt','entries'])
+      && d.draft.format=='smss-v47-admin-main-ledger-v1' && d.draft.state=='saved'
+      && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId
+      && d.draft.examId==d.examId && d.draft.settingsId==id
+      && d.draft.updatedBy==request.auth.uid && d.draft.updatedAt==request.time
+      && d.draft.revision is int && d.draft.revision>0 && d.draft.revision<=1000000000
+      && d.draft.rosterCount is int && d.draft.rosterCount>0 && d.draft.rosterCount<=70
+      && d.draft.entries is map && d.draft.entries.size()==d.draft.rosterCount
+      && d.draft.entries.keys().hasAll(get(/databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(d.classId)).data.ids)
+      && d.draft.entries.keys().hasOnly(get(/databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(d.classId)).data.ids)
+      && d.components==get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data.components
       && current(d);
     }
     // Admin may get the prior revision even if roster/settings changed. Supported reader still validates.
@@ -1082,13 +1088,19 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       }
       // Canonical CDC evidence: tenant-scoped, assignment-checked, append-only.
       function cdcAssigned(d) {
-        let assignmentId = sid + ':' + request.auth.uid + ':' + d.className + ':' + d.subjectId;
+        // Legacy/incomplete CDC rows must be safely denied, not make teacher
+        // collection queries fail while evaluating a missing map property.
+        let className = d.get('className', '');
+        let subjectId = d.get('subjectId', '');
+        let assignmentId = sid + ':' + request.auth.uid + ':' + className + ':' + subjectId;
         let assignmentPath = /databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(assignmentId);
-        return memberRole(sid, 'teacher') && exists(assignmentPath)
+        return className is string && className.size() > 0
+          && subjectId is string && subjectId.size() > 0
+          && memberRole(sid, 'teacher') && exists(assignmentPath)
           && get(assignmentPath).data.get('schoolId','') == sid
           && get(assignmentPath).data.get('uid','') == request.auth.uid
-          && get(assignmentPath).data.get('classId','') == d.className
-          && get(assignmentPath).data.get('subjectId','') == d.subjectId
+          && get(assignmentPath).data.get('classId','') == className
+          && get(assignmentPath).data.get('subjectId','') == subjectId
           && get(assignmentPath).data.get('active',false) == true;
       }
       function cdcValidDate(date) {

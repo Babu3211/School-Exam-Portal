@@ -67,7 +67,8 @@ if(changed.includes("package.json")){
  const subjectAppend=" && npm run test:v47:subject-settings && npm run test:v47:subject-name-edit";
  const subjectAttendanceExcelAppend=" && npm run test:v47:subject-attendance-excel";
  const incompleteGradePreviewAppend=" && npm run test:v47:incomplete-grade-preview";
- packageScriptsSafe=Object.entries(originalScripts).every(([key,value])=>
+ const scriptsUnchanged=JSON.stringify(currentScripts)===JSON.stringify(originalScripts);
+ const approvedScriptAdditions=Object.entries(originalScripts).every(([key,value])=>
      key==="test:v47" ? currentScripts[key]===value+privateSaveAppend+subjectAppend+subjectAttendanceExcelAppend+incompleteGradePreviewAppend : currentScripts[key]===value)
    && currentScripts["test:v47:teacher-private-save"]===privateSaveScript
    && currentScripts["test:v47:subject-settings"]===subjectSettingsScript
@@ -75,9 +76,13 @@ if(changed.includes("package.json")){
    && currentScripts["test:v47:subject-attendance-excel"]===subjectAttendanceExcelScript
    && currentScripts["test:v47:incomplete-grade-preview"]===incompleteGradePreviewScript
    && Object.keys(currentScripts).filter(key=>!(key in originalScripts)).every(key=>
-     ["test:v47:teacher-private-save","test:v47:subject-settings","test:v47:subject-name-edit","test:v47:subject-attendance-excel","test:v47:incomplete-grade-preview"].includes(key))
+     ["test:v47:teacher-private-save","test:v47:subject-settings","test:v47:subject-name-edit","test:v47:subject-attendance-excel","test:v47:incomplete-grade-preview"].includes(key));
+ packageScriptsSafe=(scriptsUnchanged || approvedScriptAdditions)
    && Object.entries(baseline).filter(([key])=>key!=="scripts").every(([key,value])=>JSON.stringify(current[key])===JSON.stringify(value))
-   && Object.keys(current).every(key=>key==="scripts" || key in baseline);
+   // Exact test-tooling-only npm workaround for the transient unpublished ws tarball.
+   // No runtime dependency or V46 application behavior is changed.
+   && JSON.stringify(current.overrides||{})===JSON.stringify({ws:"8.23.3"})
+   && Object.keys(current).every(key=>key==="scripts" || key in baseline || key==="overrides");
 }
 // One-time final-main CI reconciliation: no runtime or legacy file exception.
  // Exact base, branch, and byte-for-byte scope-workflow transformation only.

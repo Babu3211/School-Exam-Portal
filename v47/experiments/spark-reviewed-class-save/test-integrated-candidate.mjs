@@ -3,11 +3,14 @@ import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testin
 import * as api from 'firebase/firestore';
 import {tryReadyClassDraftSave} from '../../save-ready-class-draft.mjs';
 import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
-import {integratedCandidateRules} from './integrated-candidate-rules.mjs';
+import {readFileSync} from 'node:fs';
 import {saveReviewedClass,readReviewedClass} from './class-save.mjs';
 import {loadSparkReviewedSaveReport} from './reviewed-save-report.mjs';
 const projectId='demo-v47-spark-reviewed-class-save',schoolId='44331122',foreign='44331123',classId='9',subjectId='math',examId='1st',id='9_math_1st';
-const env=await initializeTestEnvironment({projectId,firestore:{rules:integratedCandidateRules(),host:'127.0.0.1',port:8189}});
+// Preserve the legacy Draft/Review reader compatibility test against the archived prior Rules.
+// The separate Admin direct-save emulator test exercises the new exact canonical Rules.
+const legacyRules=readFileSync(new URL('./legacy-firestore.rules',import.meta.url),'utf8');
+const env=await initializeTestEnvironment({projectId,firestore:{rules:legacyRules,host:'127.0.0.1',port:8189}});
 const path=(db,...p)=>api.doc(db,'schools',schoolId,...p);
 const scope={schoolId,classId,subjectId,examId},actor={uid:'admin',role:'school_admin',active:true,schoolId};
 const ids=Array.from({length:70},(_,i)=>'student_'+String(i).padStart(3,'0'));
@@ -42,7 +45,8 @@ try{
  // Use actual canonical Admin draft and immutable private review write rules.
  // Actual assigned Teacher ready-mode edit path: 70 rows, a single
  // deterministic draft document, 7 precommit + 7 postcommit SDK reads.
- await env.withSecurityRulesDisabled(c=>api.setDoc(path(c.firestore(),'teacher_assignments',schoolId+':teacher:'+classId+':'+subjectId),{schoolId,uid:'teacher',classId,subjectId,active:true}));
+ await api.setDoc(path(admin.db,'teacher_assignments',schoolId+':teacher:'+classId+':'+subjectId),{schoolId,uid:'teacher',classId,subjectId,active:false});
+  await api.updateDoc(path(admin.db,'teacher_assignments',schoolId+':teacher:'+classId+':'+subjectId),{active:true});
  let teacherReads=0,teacherWrites=0,teacherAttempts=0;
  const teacherApi={...api,getDocFromServer:r=>{teacherReads++;return api.getDocFromServer(r)},runTransaction:(db,fn,options)=>{
   assert.equal(options?.maxAttempts,2);
@@ -108,7 +112,7 @@ try{
  assert.equal(afterEdit.entries[2].isAbsent,false);
  assert.deepEqual(afterEdit.entries[2].values,{th:10,pr:5});
  const storedAfter=(await api.getDoc(path(admin.db,'spark_reviewed_class_saves',id))).data();
- assert.equal(storedAfter.saveRevision,2);assert.equal(storedAfter.draft.entries.length,70);
+ assert.equal(storedAfter.saveRevision,2);assert.equal(Object.keys(storedAfter.draft.entries).length,70);
  await assert.rejects(saveReviewedClass({...admin,expectedDraftRevision:2,expectedSaveRevision:1}));
  assert.equal((await api.getDoc(path(admin.db,'spark_reviewed_class_saves',id))).data().saveRevision,2);
  console.log('PASS edited marks replace same class document; absent correction; stale save rejected; 7 SDK reads and 1 SDK write, excluding Rules dependent reads');

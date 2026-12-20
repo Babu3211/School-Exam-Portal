@@ -511,7 +511,7 @@ $('exportExcel').onclick=async()=>{
   const blob=report.configuredMarksPreview===true?report.ledgerExcelFor(reportMode):legacyGradePreviewExcel(report,reportMode);
   const url=URL.createObjectURL(blob),link=document.createElement('a');
   try{
-   link.href=url;link.download=(report.configuredMarksPreview===true?(report.committedViewPreview===true?'smss-v47-CONFIGURED-COMMITTED-PREVIEW-':'smss-v47-CONFIGURED-DRAFT-'):'smss-v47-UNAPPROVED-')+({grade:'grade-ledger',number:'mark-ledger',entry:'mark-entry-ledger'}[reportMode])+'-'+member.schoolId+'-'+klass+'-'+term+(report.examId&&report.examId!==term?'-'+report.examId:'')+'.xlsx';
+   link.href=url;link.download=(report.configuredMarksPreview===true?(report.reviewedSavePreview===true?'smss-v47-CONFIGURED-SAVED-MARKS-':report.committedViewPreview===true?'smss-v47-CONFIGURED-COMMITTED-PREVIEW-':'smss-v47-CONFIGURED-DRAFT-'):'smss-v47-UNAPPROVED-')+({grade:'grade-ledger',number:'mark-ledger',entry:'mark-entry-ledger'}[reportMode])+'-'+member.schoolId+'-'+klass+'-'+term+(report.examId&&report.examId!==term?'-'+report.examId:'')+'.xlsx';
    document.body.append(link);link.click();
   }finally{link.remove();URL.revokeObjectURL(url)}
   status('Excel पूर्वावलोकन निकालियो। यो आधिकारिक Ledger होइन।');

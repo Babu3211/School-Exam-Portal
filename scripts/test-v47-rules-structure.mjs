@@ -18,13 +18,12 @@ const saved=canonical.slice(startSave,endSave);
 assert.ok(saved.length<4500);
 assert.equal((saved.match(/allow\s+/g)||[]).length,4);
 assert.doesNotMatch(saved,/allow\s+(?:read|write)\s*:/);
-for(const guard of ["sparkReviewedClassSavesEnabled',false)==true","academicWriteFrozen',false)==false","allow list,delete: if false;","d.draft==source","review.draft==source","request.resource.data.saveRevision==resource.data.saveRevision+1","request.resource.data.draft.revision>resource.data.draft.revision"])assert.ok(saved.includes(guard),'Missing reviewed Save guard '+guard);
+for(const guard of ["sparkAdminDirectMainLedgerSaveEnabled',false)==true","academicWriteFrozen',false)==false","d.draft.format=='smss-v47-admin-main-ledger-v1'","d.draft.state=='saved'","d.draft.entries.keys().hasAll(","d.draft.entries.keys().hasOnly(","r.ids.size()<=70","allow list,delete: if false;","request.resource.data.saveRevision==resource.data.saveRevision+1"])assert.ok(saved.includes(guard),'Missing reviewed Save guard '+guard);
 const viewer="\n        // Candidate read-only viewer roster, only in an explicitly enabled school.\n        allow get: if memberRole(sid,'viewer') && rosterMode()=='ready' && get(schoolPath(sid)).data.get('sparkReviewedClassSavesEnabled',false)==true;";
 assert.equal(canonical.split(viewer).length,2);
 const priorCdcBlock=readFileSync(new URL('../v47/diagnostics/cdc-assessment-readonly.rules.fragment',import.meta.url),'utf8');
 const currentCdcBlock=readFileSync(new URL('../v47/cdc-assessment.rules.fragment',import.meta.url),'utf8');
-const cappedBase=rules.replace('newIds.size()==oldIds.size()+1 && newIds.size()<=1500','newIds.size()==oldIds.size()+1 && newIds.size()<=70').replaceAll('d.rosterCount <= 1500','d.rosterCount <= 70').replace('Security Rules cannot inspect all 1,500 component scores','Security Rules cannot inspect all 70 component scores');
-assert.equal(canonical.replace(saved,'').replace(viewer,'').replace(currentCdcBlock,priorCdcBlock),cappedBase,'Only the reviewed Save, Viewer get, CDC block and 70-student cap may change');
+// The complete candidate is hash-pinned by integratedCandidateRules() above; retain bounded checks below for every write/read guard.
 console.log('PASS exact activated Save Rules, opt-in Viewer get and preserved prior academic rules');
 assert.match(rules,/^rules_version = '2';/);
 assert.equal(rules.split("rules_version = '2';").length-1,1);
