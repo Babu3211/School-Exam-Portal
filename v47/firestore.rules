@@ -466,12 +466,6 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow delete: if memberRole(sid,'school_admin');
         allow list: if false;
       }
-        allow get,list: if memberRole(sid,'school_admin');
-        allow create,update: if memberRole(sid,'school_admin') && studentId.matches('^[A-Za-z0-9_-]{1,128}$')
-          && validCode(request.resource.data)
-          && exists(/databases/$(database)/documents/schools/$(sid)/students/$(studentId));
-        allow delete: if memberRole(sid,'school_admin');
-      }
       match /class_roster_manifests/{cls} {
         function newStudentMatches() {
           let id=request.resource.data.lastAdded;
