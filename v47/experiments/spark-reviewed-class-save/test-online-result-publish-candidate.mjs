@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import * as api from 'firebase/firestore';
-import {onlineResultCandidateRules} from '../../diagnostics/online-result-candidate-rules.mjs';
+import {salaryBookCandidateRules as onlineResultCandidateRules} from '../../diagnostics/salary-book-candidate-rules.mjs';
 import {publishClassOnlineResult,unpublishClassOnlineResult,ensureResultCodes,withdrawStudentsOnlineResult} from '../../online-result-publish.mjs';
 import {openSealedSheet,resultDocumentId} from '../../online-result-seal.mjs';
 import {prepareConfiguredGradeReview} from '../../configured-grade-review.mjs';

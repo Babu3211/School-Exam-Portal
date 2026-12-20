@@ -466,6 +466,26 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow delete: if memberRole(sid,'school_admin');
         allow list: if false;
       }
+      // V47 Salary Book (Firebase Spark). One private document per school and fiscal
+      // year holds staff salary details, scales and settings: 1 read to open, 1 write
+      // per Save. School Admin only; teachers, viewers and the public cannot read it.
+      match /salary_books/{fy} {
+        function validSalaryBook(d) {
+          return d.keys().size()==6 && d.keys().hasOnly(['schoolId','fiscalYear','version','book','updatedBy','updatedAt'])
+            && d.schoolId==sid && fy.matches('^20[0-9]{2}-[0-9]{2}$') && d.fiscalYear==fy
+            && d.version is int && d.book is map
+            && d.book.keys().hasOnly(['settings','scales','staff','bank','school'])
+            && d.book.settings is map && d.book.scales is map && d.book.scales.size()<=40
+            && d.book.staff is list && d.book.staff.size()<=200
+            && d.updatedBy==request.auth.uid && d.updatedAt==request.time;
+        }
+        allow get,list: if memberRole(sid,'school_admin');
+        allow create: if memberRole(sid,'school_admin') && validSalaryBook(request.resource.data)
+          && request.resource.data.version==1;
+        allow update: if memberRole(sid,'school_admin') && validSalaryBook(request.resource.data)
+          && resource.data.schoolId==sid && request.resource.data.version==resource.data.version+1;
+        allow delete: if false;
+      }
       match /class_roster_manifests/{cls} {
         function newStudentMatches() {
           let id=request.resource.data.lastAdded;
