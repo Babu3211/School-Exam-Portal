@@ -13,7 +13,10 @@ const subtle=()=>{const s=globalThis.crypto?.subtle;if(!s)throw Error('Secure br
 // one class with the same letters get -2, -3 … (BAKH-10-2).
 export function resultCodeBase(name,classId){
  if(typeof classId!=='string'||!/^(?:[1-9]|10)$/.test(classId))throw Error('Class 1–10 required');
- const words=String(name??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z\s]/g,' ').trim().split(/\s+/).filter(Boolean);
+ // Initials such as "B.K", "B. K." or "K.C." form one surname (BK, KC).
+ let words=String(name??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z\s]/g,' ').trim().split(/\s+/).filter(Boolean);
+ let k=words.length;while(k>1&&words[k-1].length===1)k--;
+ if(k<words.length-1||k<words.length&&k>1)words=[...words.slice(0,k),words.slice(k).join('')];
  if(!words.length)throw Object.assign(Error('Result Code बनाउन विद्यार्थीको अङ्ग्रेजी नाम चाहिन्छ'),{code:'smss/result-code-name'});
  const first=words[0],last=words.length>1?words[words.length-1]:'';
  const letters=(first.slice(0,2)+last.slice(0,2)).slice(0,4);

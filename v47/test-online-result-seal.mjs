@@ -4,6 +4,8 @@ import {nextCatalog,nextResultVersion,resultScopeId,planResultCodes} from './onl
 assert.equal(resultCodeBase('Babukrishna Khanal','10'),'BAKH-10');
 assert.equal(resultCodeBase('Sita Kumari Shrestha','9'),'SISH-9');
 assert.equal(resultCodeBase('Ram','3'),'RA-3');
+for(const n of ['Sarita B.K','Sarita B. K.','Sarita BK','sarita b.k.'])assert.equal(resultCodeBase(n,'8'),'SABK-8');
+assert.equal(resultCodeBase('Ram K.C.','5'),'RAKC-5');
 assert.throws(()=>resultCodeBase('राम','3'));assert.throws(()=>resultCodeBase('Ram Thapa','11'));
 for(const [a,b] of [['bakh 10','BAKH-10'],['BAKH10','BAKH-10'],[' Bakh-10-2 ','BAKH-10-2'],['sish-9','SISH-9']])assert.equal(normalizeResultCode(a),b);
 for(const bad of ['','BAKH','BAKH-11','BAKHA-10','12-10'])assert.throws(()=>normalizeResultCode(bad));
