@@ -25,7 +25,7 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
  // Server-only query reads to avoid stale browser cache being treated as verified.
  const serverApi={...api,getDocs:api.getDocsFromServer,getDoc:api.getDocFromServer};
  await verify();
- const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo,maxStudents:1500});check();
+ const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
  if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in published roster');
  const registeredSubjects=await subjectsQuery();
  const subjectScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:registeredSubjects});const subjects=subjectScope.subjects;
@@ -74,7 +74,7 @@ export async function loadSparkCommittedReport({db,api,auth,actor,schoolId,class
   }
   return {school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
  });
- const after=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo,maxStudents:1500});check();
+ const after=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();
  const afterRegistered=await subjectsQuery();
  if(!same(registeredSubjects,afterRegistered))throw Error('Registered subject catalogue changed during report; reload');
  const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:afterRegistered});const afterSubjects=afterScope.subjects;
