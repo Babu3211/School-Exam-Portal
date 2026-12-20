@@ -19,7 +19,8 @@ function setup(subscriptionStatus="free",memberActive=true){
 }
 const valid=setup();
 assert.equal((await activateSchoolFromVerifiedToken({idToken:"token",schoolId:"school_A001",auth:valid.auth,firestore:valid.firestore})).status,"active");
-assert.equal(valid.data.get("schools/school_A001").status,"active");\nassert.equal(valid.data.get("schools/school_A001").active,true);
+assert.equal(valid.data.get("schools/school_A001").status,"active");
+assert.equal(valid.data.get("schools/school_A001").active,true);
 await assert.rejects(()=>activateSchoolFromVerifiedToken({idToken:"token",schoolId:"school_A001",auth:valid.auth,firestore:valid.firestore}),/pending/);
 const unpaid=setup("due");
 await assert.rejects(()=>activateSchoolFromVerifiedToken({idToken:"token",schoolId:"school_A001",auth:unpaid.auth,firestore:unpaid.firestore}),/subscription/);
