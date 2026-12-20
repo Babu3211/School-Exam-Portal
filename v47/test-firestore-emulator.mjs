@@ -45,7 +45,6 @@ try{
    await setDoc(doc(admin,'schools',sid,'attendance','2026-11-18_student_1'),{schoolId:sid,studentId:'student_1',class:'10',date:'2026-11-18',present:true});
    // CDC per-student evidence is read-only until its full V46 schema is reviewed.
    await setDoc(doc(admin,'schools',sid,'cdc_observations','obs_1'),{schoolId:sid,studentId:'student_1',className:'10',section:'A',subjectId:'math',subject:'math',academicYear:'2083',period:'final',level:'Achieved'});
-   await setDoc(doc(admin,'schools',sid,'teacher_assignments',sid+':teacher_'+sid+':10:math'),{schoolId:sid,uid:'teacher_'+sid,classId:'10',subjectId:'math',active:true});
   }
   await setDoc(doc(admin,'schools','11223344'),{id:'11223344',name:'Inactive School',iemisCode:'11223344',active:false});
   await setDoc(doc(admin,'schools','11223344','members','viewer_12345678'),{uid:'viewer_12345678',schoolId:'11223344',role:'viewer',active:true});
