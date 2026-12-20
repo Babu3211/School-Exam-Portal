@@ -193,7 +193,7 @@ assert.match(source,/expectedRevision/);
  const largeIds=Array.from({length:71},(_,i)=>'large_'+String(i).padStart(3,'0'));
  const f=fixture({ids:largeIds});let txCalls=0;const tx=f.api.runTransaction;
  f.api.runTransaction=async(...args)=>{txCalls++;return tx(...args)};
- await assert.rejects(saveVerifiedCompleteClassDraft({...context,drafts:largeIds.map(marks),api:f.api}),/at most 70 students/);
+ await assert.rejects(saveVerifiedCompleteClassDraft({...context,drafts:largeIds.map(marks),api:f.api}),/Class roster changed or exceeds active 70-student Draft Rules/);
  assert.equal(txCalls,0);assert.equal(f.writes.length,0);
 }
 console.log('PASS verified full-class Draft single-transaction save: authorized, bounded, revision-safe, no marks publication');
