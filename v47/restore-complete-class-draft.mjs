@@ -24,7 +24,7 @@ export function verifyStoredCompleteClassDraft({
  if(!Array.isArray(expectedStudentIds)||expectedStudentIds.length<1||expectedStudentIds.length>1500||
     !Number.isSafeInteger(stored.rosterCount)||stored.rosterCount!==expectedStudentIds.length||
     !Array.isArray(stored.entries)||stored.entries.length!==stored.rosterCount)
-  throw Error('Saved Draft no longer matches the full class roster');
+  throw Error('Verified roster required: saved Draft no longer matches the full class roster');
  const drafts=[];
  for(const row of stored.entries){
   if(!row||typeof row!=='object'||Array.isArray(row)||
