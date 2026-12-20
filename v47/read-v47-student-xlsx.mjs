@@ -58,7 +58,7 @@ async function unzip(buffer){
 }
 // Shared, bounded single-worksheet XLSX parser: the V46 Staff preview uses 11
 // columns while the existing Student preview retains its 26-column default.
-export async function readV47StudentXlsx(file,{columns=26,maxDataRows=1500,textColumns=[]}={}){
+export async function readV47StudentXlsx(file,{columns=26,maxDataRows=1500,textColumns=[],formulaValues=false}={}){
  if(!Array.isArray(textColumns)||textColumns.some(i=>!Number.isSafeInteger(i)||i<1||i>columns))throw new RangeError('Invalid text column');
  const strictText=new Set(textColumns);
  if(!Number.isSafeInteger(columns)||columns<1||columns>26||
@@ -84,7 +84,8 @@ export async function readV47StudentXlsx(file,{columns=26,maxDataRows=1500,textC
    let index=0;for(const ch of letters)index=index*26+ch.charCodeAt(0)-64;
    if(index<1||index>columns||index<=previous)throw new Error('Unexpected Excel column');
    while(cells.length<index-1)cells.push('');
-   if(children(cell,'f').length)throw new Error('Formula cells are not supported');
+   // Formulas never run here; with formulaValues the value Excel last calculated is read.
+   if(children(cell,'f').length&&formulaValues!==true)throw new Error('Formula cells are not supported');
    const kind=cell.getAttribute('t'),raw=children(cell,'v')[0]?.textContent??'';
    let value;
    if(kind==='inlineStr')value=descendants(cell,'t').map(t=>t.textContent??'').join('');

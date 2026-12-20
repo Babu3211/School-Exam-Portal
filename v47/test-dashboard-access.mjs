@@ -128,7 +128,7 @@ assert.equal((html.match(/class="module-icon icon-/g)??[]).length,16);
 // Preserve the original academic navigation and access checks. Finance now has
 // two mutually exclusive native disclosures instead of two single links.
 const financeGroups=[
- {id:'salaryMenu',title:'Salary Setup',file:'salary-setup-preview.html',hashes:["#staff","#scale","#reference-import","#monthly","#salary-sheet","#monthly-advance","#paid-period","#restricted-epfFatwari","#restricted-insuranceFatwari","#reference-cit","#reference-tds","#bank-letter","#reference-backup"]},
+ {id:'salaryMenu',title:'Salary Setup',dir:'./',file:'salary.html',hashes:["#staff","#scale","#reference-import","#monthly","#salary-sheet","#monthly-advance","#paid-period","#restricted-epfFatwari","#restricted-insuranceFatwari","#reference-cit","#reference-tds","#bank-letter","#reference-backup"]},
  {id:'accountingMenu',title:'Accounting',file:'dashboard-preview.html',hashes:["#entry","#entry-income","#entry-expense","#entry-advance-issue","#entry-advance-settlement","#entry-deposit-receive","#entry-deposit-refund","#review","#import","#reports","#report-voucher","#report-voucherIncome2076","#report-voucherExpense2076","#report-cash","#report-ledger","#report-budget","#report-advance","#report-advanceLedger","#report-deposit","#report-depositLedger","#income-expense","#report-monthlyIncome","#report-monthlyExpense","#report-incomeExpense","#report-trial","#report-balanceSheetDraft","#audit","#bank","#inventory","#payroll","#settings"]}
 ];
 let academicHtml=html,lastGroup=-1;
@@ -144,9 +144,9 @@ for(const g of financeGroups){
  if(g.id==='accountingMenu'){assert.doesNotMatch(group,/Accounting Dashboard|लेखा ड्यासबोर्ड/);for(const link of links){assert.match(link,/>[A-Za-z][^<]*<span lang="ne" class="accounting-menu-ne">[^<]*[\u0900-\u097f][^<]*<\/span><\/a>/,'English and Nepali label required');}const subgroups=[...group.matchAll(/<details class="accounting-subgroup" name="accountingCategories"(?: open)?><summary><span class="accounting-group-title">([^<]+)<span lang="ne" class="accounting-menu-ne">([^<]+)<\/span><\/span><\/summary>([\s\S]*?)<\/details>/g)];assert.equal(subgroups.length,4);assert.deepEqual(subgroups.map(m=>(m[3].match(/<a\b/g)??[]).length),[9,11,8,3]);assert.equal((group.match(/name="accountingCategories" open/g)??[]).length,1);}
  for(const [i,link] of links.entries()){
   assert.match(link,/data-school-module\b/);assert.match(link,/data-required-role="school_admin"/);assert.match(link,/aria-disabled="true"/);assert.match(link,/tabindex="-1"/);assert.match(link,/class="locked"/);
-  assert.ok(link.includes('href="./accounting/'+g.file+g.hashes[i]+'"'),'Missing exact guarded destination '+g.hashes[i]);
+  assert.ok(link.includes('href="'+(g.dir??'./accounting/')+g.file+g.hashes[i]+'"'),'Missing exact guarded destination '+g.hashes[i]);
  }
- assert.equal((html.match(new RegExp('href="\\./accounting/'+g.file.replace('.','\\.')+'(?:#[^"]*)?"','g'))??[]).length,g.hashes.length);
+ assert.equal((html.match(new RegExp('href="'+(g.dir??'./accounting/').replace(/[./]/g,'\\$&')+g.file.replace('.','\\.')+'(?:#[^"]*)?"','g'))??[]).length,g.hashes.length);
  const position=html.indexOf(group),nav=html.indexOf('id="schoolModuleNavigation"');assert.ok(position>nav&&position<html.indexOf('</nav>',nav)&&position>lastGroup);lastGroup=position;academicHtml=academicHtml.replace(group,'');
 }
 assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,11);
@@ -203,7 +203,7 @@ assert.match(v46css,/color:#2866a6/);
 console.log('PASS matching native finance icons and scoped medium-blue submenu topics');
 
 assert.equal((sidebar.match(/class="finance-menu-icon"/g)??[]).length,44);
-assert.equal([...sidebar.matchAll(/href="\.\/accounting\/salary-setup-preview\.html#[^"]+"/g)].length,13);
+assert.equal([...sidebar.matchAll(/href="\.\/salary\.html#[^"]+"/g)].length,13);
 assert.equal([...sidebar.matchAll(/href="\.\/accounting\/dashboard-preview\.html#[^"]+"/g)].length,31);
 assert.doesNotMatch(sidebar,/href="\.\/accounting\/salary-setup-preview\.html#(?:dashboard|school-information)"/);
 for(const link of sidebar.matchAll(/<a\b[^>]*href="\.\/accounting\/[^"]+"[^>]*>[\s\S]*?<\/a>/g))assert.equal((link[0].match(/class="finance-menu-icon"/g)??[]).length,1);

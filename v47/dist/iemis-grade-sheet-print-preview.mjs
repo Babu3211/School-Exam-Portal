@@ -1,0 +1,118 @@
+// Offline, unapproved grade-sheet HTML print preview. Never fetches or writes school data.
+import {createIemisGradeSheetPreview,previewIemisGradeSheet} from './iemis-grade-sheet-preview.mjs';
+import {iemisGrade,iemisSubjectKey} from './iemis-ledger.js';
+const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+export function renderIemisGradeSheetPrint({school,...args}){
+ if(!school||typeof school.nameEnglish!=='string'||!school.nameEnglish.trim()||school.nameEnglish.length>160)throw Error('Valid school name required');
+ return renderResolvedGradeSheet(school,args,previewIemisGradeSheet(args));
+}
+// Lazily validate the complete snapshot once, then render each requested student.
+export function createIemisGradeSheetPrinter({school,...args}){
+ const snapshot=structuredClone({school,...args});
+ let preview;
+ return studentId=>{
+  if(!preview)preview=createIemisGradeSheetPreview(snapshot);
+  return renderResolvedGradeSheet(snapshot.school,{...snapshot,studentId},preview(studentId));
+ };
+}
+// Only used by the separately verified configured-grade review. Same design and warning.
+export function renderConfiguredGradeSheetPreview({school,students,subjects,student,academicYear,published=false}){
+ if(!student||student.gpa!==null&&(!Number.isFinite(student.gpa)||student.gpa<0||student.gpa>4))throw Error('Valid preview GPA or explicitly missing GPA required');
+ // Online Result publication: complete marks only; same layout without preview watermark.
+ if(published===true&&(student.incomplete===true||!Array.isArray(student.subjects)||!student.subjects.length))throw Error('Complete marks required to publish a Grade Sheet');
+ return renderResolvedGradeSheet(school,{students,subjects,academicYear},{ready:true,student},false,published===true);
+}
+// Blank design only: no real identity, grades, GPA, Firebase access or records.
+export function renderGradeSheetLayoutSample(term){
+ if(!['1st','final'].includes(term))throw Error('Sample layout must be Terminal or Final');
+ const subjects=['Nepali','English','Mathematics','Science and Technology','Social Studies','Health and Physical Education','Optional Subject'].map((name,i)=>({id:'sample'+i,name}));
+ const students=[{id:'sample',nameEnglish:'Sample Student'}];
+ return renderResolvedGradeSheet({nameEnglish:'SAMPLE SCHOOL',nameNepali:'नमुना विद्यालय',addressEnglish:'School Address'},{students,subjects},{ready:true,student:{studentId:'sample',studentName:'Sample Student',classNo:'—',term,subjects:subjects.map(s=>({subjectId:s.id,creditHour:'—',summary:{}})),gpa:null}},true);
+}
+function renderResolvedGradeSheet(school,args,result,layoutOnly=false,published=false){
+ if(!school||typeof school.nameEnglish!=='string'||!school.nameEnglish.trim()||school.nameEnglish.length>160)throw Error('Valid school name required');
+ if(!result.ready)return {ready:false,reason:result.reason,html:null};
+ const student=result.student;
+ const identity=args.students.find(s=>s.id===student.studentId);
+ const reg=identity?.studentIemisNo||identity?.iemisStudentNo||identity?.registrationNo||identity?.iemisNumber||identity?.iemisNo||'';
+ const symbol=identity?.symbolNo||identity?.symbolNumber||identity?.examSymbolNo||'';
+ const dob=identity?.dob||identity?.dateOfBirth||'';
+ const detail=[['Registration No.',reg],['Symbol No.',symbol],['Date of Birth',dob]].filter(([,value])=>value!==''&&value!=null).map(([label,value])=>esc(label)+': '+esc(value)).join(' | ');
+ if(school.addressEnglish!==undefined&&(typeof school.addressEnglish!=='string'||school.addressEnglish.length>250))throw Error('Invalid school address');
+ // Live IEMIS observation 2026-12-06: Grade IX, First Term, 2083 only.
+ // Keep other classes/terms and custom configured maxima unchanged. The
+ // configured reader may pass 2083 only after exact IEMIS schema comparison.
+ const observedIX=!layoutOnly&&String(student.classNo)==='9'&&student.term==='1st'&&args.academicYear==='2083';
+ const sourceName=item=>args.subjects.find(s=>s.id===item.subjectId)?.name??item.subjectId;
+ const order=['nepali','english','mathematics','science & technology','social studies','opt.i environment science','opt.ii computer science'];
+ const orderKey=item=>{const key=iemisSubjectKey(sourceName(item));if(key==='environment science'||key==='environmental science'||key==='opt.i environmental science')return 'opt.i environment science';if(key==='computer'||key==='computer science')return 'opt.ii computer science';return key};
+ const rank=item=>{const i=order.indexOf(orderKey(item));return i<0?order.length:i};
+ const ordered=observedIX?[...student.subjects].sort((a,b)=>rank(a)-rank(b)):student.subjects;
+ // The catalogue stores annual credits. The 2083 First and Second Term
+ // sheets use half of each annual credit through Class VIII. In IX–X the
+ // internal full marks determine the credit used in the existing ledger GPA.
+ const terminalCredits=args.academicYear==='2083'&&['1st','2nd'].includes(student.term)&&/^(?:[1-9]|10)$/.test(String(student.classNo));
+ const credit=item=>{
+  if(!terminalCredits)return item.creditHour;
+  return Number(student.classNo)<=8?item.creditHour/2:item.summary?.inFull?item.creditHour*item.summary.inFull/100:null;
+ };
+ const tableHead=observedIX?'<th>Subjects</th><th>Credit Hour(CH)</th><th>Grade</th><th>Grade Point(GP)</th>':'<th>No.</th><th>Subject</th><th>Credit Hour</th><th>Obtained / Full</th><th>Internal Grade</th><th>Theory Grade</th><th>Total Grade</th><th>Grade Point</th>';
+ const subjects=ordered.map((item,index)=>{
+  const summary=item.summary??{};
+  if(observedIX)return '<tr><td>'+esc(sourceName(item))+'</td><td>'+esc(Number.isFinite(credit(item))?credit(item).toFixed(2):'Missing')+'</td><td>'+esc(summary.absent?'Abs':summary.totalGrade?.grade??'Missing')+'</td><td>'+esc(summary.totalGrade?.point?.toFixed(1)??'Missing')+'</td></tr>';
+  return '<tr><td>'+String(index+1)+'</td><td>'+esc(sourceName(item))+'</td><td>'+esc(Number.isFinite(credit(item))?credit(item):'Missing')+'</td><td>'+esc(summary.absent?'Abs':summary.obtained??'Missing')+' / '+esc(summary.full??'Missing')+'</td><td>'+esc(summary.absent?'Abs':summary.inGrade?.grade??'Missing')+'</td><td>'+esc(summary.theoryFull===0?'—':summary.absent?'Abs':summary.theoryGrade?.grade??'Missing')+'</td><td>'+esc(summary.absent?'Abs':summary.totalGrade?.grade??'Missing')+'</td><td>'+esc(summary.totalGrade?.point??'Missing')+'</td></tr>';
+ }).join('');
+ if(school.nameNepali!==undefined&&(typeof school.nameNepali!=='string'||school.nameNepali.length>160))throw Error('Invalid Nepali school name');
+ if(school.addressNepali!==undefined&&(typeof school.addressNepali!=='string'||school.addressNepali.length>250))throw Error('Invalid Nepali school address');
+ const name=esc(school.nameEnglish),address=esc(school.addressEnglish??'');
+ const nepaliName=school.nameNepali?.trim()?'<p lang="ne">'+esc(school.nameNepali)+'</p>':'';
+ const nepaliAddress=school.addressNepali?.trim()?'<p lang="ne">'+esc(school.addressNepali)+'</p>':'';
+ // Presentation only: use the same physical frame thickness at both sizes.
+ // Final is a full A4 portrait sheet; each terminal print is one A5 portrait card.
+ const finalDesign=student.term==='final';
+ const pageStyle=finalDesign
+  ?'@page{size:A4 portrait;margin:10mm}.sheet{width:190mm;min-height:276mm;padding:11mm}.sheet h1{font-size:19pt}.sheet h2{font-size:17pt}.sheet td,.sheet th{padding:2mm;font-size:10pt}'
+  :'@page{size:A5 portrait;margin:6mm}.sheet{width:136mm;min-height:197mm;padding:6mm}.sheet h1{font-size:13pt}.sheet h2{font-size:12pt}.sheet p,.sheet footer{font-size:8pt;margin:3px}.sheet table{margin-top:10px}.sheet td,.sheet th{padding:1mm;font-size:8pt}.sheet .notice{padding:3px}';
+ let totalCredit='';
+ if(terminalCredits){
+  const total=ordered.some(item=>!Number.isFinite(credit(item)))?'—':ordered.reduce((sum,item)=>sum+credit(item),0).toFixed(2);
+  totalCredit=observedIX
+   ?'<tr><td><b>Total</b></td><td>'+total+'</td><td colspan="2"></td></tr>'
+   :'<tr><td colspan="2"><b>Total Credit Hours</b></td><td>'+total+'</td><td colspan="5"></td></tr>';
+ }
+ const gradeDetails=observedIX?'<p class="scale-note">1. One Credit Hour equals 32 hours</p><p class="scale-title">Details of Grade Sheet</p><table class="grade-scale"><thead><tr><th>S.N.</th><th>Achievement in Percent</th><th>Grade</th><th>Description</th><th>Grade Point</th></tr></thead><tbody>'+[[90,'90 to 100'],[80,'80 to below 90'],[70,'70 to below 80'],[60,'60 to below 70'],[50,'50 to below 60'],[40,'40 to below 50'],[35,'35 to below 40'],[0,'0 to below 35']].map(([min,range],i)=>{const g=iemisGrade(min);return '<tr><td>'+(i+1)+'</td><td>'+range+'</td><td>'+g.grade+'</td><td>'+g.remark+'</td><td>'+(g.point===null?'':g.point.toFixed(1))+'</td></tr>'}).join('')+'</tbody></table><div class="preview-signatures"><span>Class Teacher (Checked by)</span><span>Head Teacher</span></div>':'';
+ const observedCss=observedIX?'.sheet .marks-table td:first-child,.sheet .marks-table th:first-child{width:49%}.sheet .marks-table td:nth-child(2),.sheet .marks-table th:nth-child(2){width:17%}.sheet .marks-table td,.sheet .marks-table th{padding:.65mm;font-size:7.8pt}.sheet .grade-scale{margin-top:2px}.sheet .grade-scale td,.sheet .grade-scale th{padding:.45mm;font-size:6.8pt}.sheet .grade-scale td:nth-child(2),.sheet .grade-scale th:nth-child(2){width:30%}.sheet .grade-scale td:nth-child(4),.sheet .grade-scale th:nth-child(4){width:29%}.sheet .scale-note,.sheet .scale-title{font-size:7.2pt;margin:3px}.sheet .scale-title{font-weight:700}.sheet .preview-signatures{display:flex;justify-content:space-between;margin-top:8px;font-size:7pt}.sheet .preview-signatures span{border-top:1px solid #555;padding-top:2px}.sheet footer{margin-top:5px}':'';
+ let html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Grade Sheet Preview</title><meta name="robots" content="noindex,nofollow"><style>body{font-family:Arial,sans-serif;color:#111;margin:0}.sheet{position:relative;isolation:isolate;box-sizing:border-box;border:1.4mm solid #1000cc;margin:0 auto;overflow-wrap:anywhere}.sheet:after{content:"";position:absolute;inset:1.2mm;border:.55mm solid #1000cc;pointer-events:none;z-index:1}.sheet h1,.sheet th{color:#102b65}.sheet h2{color:#c40000}.sheet table{table-layout:fixed}.sheet td,.sheet th{border-color:#1000cc}.sheet td:nth-child(2),.sheet th:nth-child(2){width:26%}.sheet td:first-child,.sheet th:first-child{width:5%} .sheet:before{-webkit-print-color-adjust:exact;print-color-adjust:exact;content:"";position:absolute;inset:0;z-index:-1;opacity:.16;background-repeat:repeat;background-size:240px 160px;background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27240%27 height=%27160%27%3E%3Ctext x=%2720%27 y=%2780%27 transform=%27rotate(-25 120 80)%27 fill=%27%23555%27 font-size=%2724%27 font-family=%27Arial%27 font-weight=%27bold%27%3EPREVIEW ONLY%3C/text%3E%3C/svg%3E")}h1,h2,p{text-align:center;margin:7px}h1{font-size:20px}h2{font-size:16px}.notice{border:2px solid #555;padding:7px;font-weight:bold}table{border-collapse:collapse;width:100%;margin-top:20px}td,th{border:1px solid #555;padding:8px;text-align:left}footer{margin-top:22px;font-size:12px}'+pageStyle+observedCss+'@media screen{.sheet{max-width:100%}.sheet .marks-table th{overflow-wrap:normal;word-break:normal}.sheet .marks-table td:nth-child(2){overflow-wrap:break-word;word-break:normal}}@media print{.sheet{break-inside:avoid}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><main class="sheet"><h1>'+name+'</h1>'+nepaliName+'<p>'+address+'</p>'+nepaliAddress+'<h2>'+(layoutOnly?'GRADE SHEET — SAMPLE DESIGN ONLY':'GRADE SHEET — UNAPPROVED PREVIEW')+'</h2><p class="notice">NOT VALID FOR OFFICIAL USE</p><p>Student: '+esc(student.studentName)+' | Class: '+esc(student.classNo)+' | Term: '+esc(student.term)+'</p>'+(detail?'<p>'+detail+'</p>':'')+(student.incomplete===true&&!layoutOnly?'<p class="notice">INCOMPLETE MARKS — Missing entries and unavailable grades are marked Missing. GPA remains Missing until all configured subject marks are saved.</p>':student.gpa===null&&!layoutOnly?'<p class="notice">GPA: Missing — this record does not currently have a calculable GPA.</p>':'')+'<table class="marks-table"><thead><tr>'+tableHead+'</tr></thead><tbody>'+subjects+totalCredit+'</tbody></table><p>'+(observedIX?'Grade Point Average = ':'GPA: ')+esc(layoutOnly||!Number.isFinite(student.gpa)?'Missing':student.gpa.toFixed(2))+'</p>'+gradeDetails+'<footer>'+(layoutOnly?'Blank layout only. No student marks or grades.':'Read-only development preview. Verify against official IEMIS before issuing certificates.')+'</footer></main></body></html>';
+ if(published&&!layoutOnly){
+  const swap=(a,b)=>{if(html.split(a).length!==2)throw Error('Grade Sheet layout changed');html=html.replace(a,()=>b)};
+  swap('<title>Grade Sheet Preview</title>','<title>Grade Sheet</title>');
+  swap('GRADE SHEET — UNAPPROVED PREVIEW','GRADE SHEET');
+  swap('<p class="notice">NOT VALID FOR OFFICIAL USE</p>','');
+  swap('Read-only development preview. Verify against official IEMIS before issuing certificates.','Published online by the school. Opened with the student Result Code.');
+  // Drop the PREVIEW ONLY watermark rule entirely (not just hide it).
+  const mark=html.match(/ \.sheet:before\{-webkit-print-color-adjust:exact;[^}]*PREVIEW ONLY[^}]*\}/);
+  if(!mark)throw Error('Grade Sheet layout changed');
+  html=html.replace(mark[0],'');
+  return {ready:true,reason:null,html,published:true};
+ }
+ return {ready:true,reason:null,html};
+}
+
+
+// Compose two existing, verified terminal previews. This copies the original
+// student markup verbatim; no marks, grade, GPA or identity is recomputed.
+export function combineTerminalGradeSheets(printFor,studentIds,term){
+ if(!['1st','2nd','3rd'].includes(term)||typeof printFor!=='function'||!Array.isArray(studentIds)||studentIds.length!==2||new Set(studentIds).size!==2||studentIds.some(id=>typeof id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(id)))throw Error('Two distinct terminal students required');
+ const parts=studentIds.map(id=>{
+  const result=printFor(id);
+  if(!result?.ready)return null;
+  const match=result.html?.match(/^([\s\S]*<\/head><body>)(<main class="sheet">[\s\S]*<\/main>)<\/body><\/html>$/);
+  if(!match||!match[1].includes('@page{size:A5 portrait;margin:6mm}')||!match[2].includes(' | Term: '+term+'</p>')||!match[2].includes('NOT VALID FOR OFFICIAL USE'))throw Error('Original terminal preview required');
+  return {head:match[1],sheet:match[2]};
+ });
+ if(parts.some(p=>!p))return {ready:false,reason:'Both student previews must be ready',html:null};
+ if(parts[0].head!==parts[1].head)throw Error('Terminal preview styles differ');
+ const css='@page{size:A4 landscape;margin:6mm}.terminal-pair{display:grid;grid-template-columns:136mm 136mm;gap:8mm;justify-content:center;align-items:start;width:280mm;margin:0 auto}.terminal-pair>.sheet{width:136mm;max-width:none;min-height:197mm;margin:0;break-inside:avoid}.terminal-pair .sheet{overflow:visible}@media print{.terminal-pair{break-inside:avoid}}';
+ const head=parts[0].head.replace('</style>',''+css+'</style>');
+ return {ready:true,reason:null,html:head+'<div class="terminal-pair">'+parts.map(p=>p.sheet).join('')+'</div></body></html>'};
+}
