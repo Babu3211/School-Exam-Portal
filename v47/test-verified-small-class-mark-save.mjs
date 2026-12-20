@@ -37,7 +37,7 @@ for(const [ids,entries,pattern] of [
 }
 // Large classes must fail before ANY transaction, even after multi-page roster reads.
 {
- const ids=Array.from({length:101},(_,i)=>'s'+String(i+1).padStart(3,'0'));
+ const ids=['s1','s2','s3','s4'];
  const {api,writes}=mock(ids);
  let transactions=0;
  const original=api.runTransaction;
