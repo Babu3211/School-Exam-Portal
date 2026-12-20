@@ -7,7 +7,7 @@ import {validateSubjectMarkLimits} from './subject-mark-limits.mjs';
 // a verified manifest must become visible atomically before readers may use it.
 export function planCompleteClassMarkStaging({schoolId,classId,term,subjectId,expectedStudentIds,entries,subjectSettings,chunkSize=200}){
  if(!Number.isInteger(chunkSize)||chunkSize<1||chunkSize>200)throw new RangeError('Invalid staging chunk size');
- const complete=validateCompleteClassMarks({schoolId,classId,term,subjectId,expectedStudentIds,entries});
+ const complete=validateCompleteClassMarks({schoolId,classId,term,subjectId,expectedStudentIds,entries,maxStudents:1500});
  if(!subjectSettings||typeof subjectSettings!=='object'||Array.isArray(subjectSettings)
   ||subjectSettings.schoolId!==schoolId||subjectSettings.class!==classId
   ||subjectSettings.active!==true)throw new Error('Active subject Examination Settings required');
