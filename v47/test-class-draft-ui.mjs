@@ -24,6 +24,10 @@ assert.match(source,/reviewPackage=null;\$\('saveClassDraft'\)\.disabled=true/);
 assert.match(source,/\$\('saveClassDraft'\)\.onclick=async\(\)=>/);
 assert.match(source,/window\.confirm\(/);
 assert.match(source,/saveVerifiedCompleteClassDraft\(/);
+assert.match(source,/classMarkRoster\.length>70/);
+assert.match(source,/हाल सक्रिय Firestore Rules ले ७० विद्यार्थी सम्मको Draft Save मात्र अनुमति दिन्छ/);
+assert.match(source,/७० भन्दा बढी विद्यार्थीको Draft Save बन्द छ/);
+
 assert.match(source,/savedDraft|saved\.rosterCount/);
 assert.match(source,/let verifiedSavedDraft=null/);
 assert.match(source,/verifiedSavedDraft=saved/);
