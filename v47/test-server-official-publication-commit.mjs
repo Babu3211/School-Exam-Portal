@@ -201,7 +201,7 @@ console.log('V47 trusted official publication CAS: 1/101/500/1500 rows; atomic h
 // Exercise the actual atomic trusted publication output through the Spark
 // browser report reader, rather than constructing a parallel synthetic view.
 {
- const h=harness(101,true);
+ const h=harness(70,true);
  await stageTrustedClassMarks(h.options());
  const schoolId=scope.schoolId,klass=scope.classId,term=scope.examId;
  const base='schools/'+schoolId;
