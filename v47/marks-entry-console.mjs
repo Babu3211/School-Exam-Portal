@@ -757,6 +757,7 @@ $('saveClassDraft').onclick=async()=>{
  const scope={schoolId:selectedSchoolId,classId:selectedClass,subjectId:selectedSubject,examId:selectedTerm};
  const check=()=>{if(!active()||attempt!==epoch||request!==rosterRequest||actor!==selectedActor||schoolId!==selectedSchoolId||auth?.currentUser?.uid!==selectedActor.uid||$('schoolClass').value!==selectedClass||$('subjectId').value!==selectedSubject||$('term').value!==selectedTerm)throw Error('School session or selection changed')};
  if(!confirmSaveReview('Class: '+selectedClass+' | Term: '+selectedTerm+' | Subject: '+($('subjectId').selectedOptions[0]?.textContent??selectedSubject)+'\nStudents: '+entries.length+'\n'+(finalize?'Save verified marks for school-internal ledgers. No public result publication.':'Marks will be saved for review. Ledger Save is unavailable for this subject.'),expectedRevision>0?'Update':'Save'))return;
+ let verifiedSavedDraft=null;
  lock(true);$('classDraftStatus').textContent='अङ्क सुरक्षित गर्न पुनः जाँच भइरहेको छ…';
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login निष्क्रियताका कारण समाप्त भयो');
@@ -771,6 +772,9 @@ $('saveClassDraft').onclick=async()=>{
   if(attempt!==epoch||request!==rosterRequest||actor!==selectedActor||schoolId!==selectedSchoolId||
      auth?.currentUser?.uid!==selectedActor.uid)return;
   if(saved.rosterReverified!==true)throw Error('Saved Draft requires final verification');
+  verifiedSavedDraft=saved;
+  classDraftRevision=saved.revision;setRevisionAction($('saveClassDraft'),classDraftRevision,finalize?'complete subject (school internal)':'complete subject for review');
+  savedFormSnapshot=marksInputSnapshot($('classMarkRows'));
   if(finalize)await finalizeVerifiedAdminSubject({db,api,auth,actor:selectedActor,context:scope,settings,studentIds,drafts:entries,revision:saved.revision,check});
   check();
   classDraftRevision=saved.revision;setRevisionAction($('saveClassDraft'),classDraftRevision,finalize?'complete subject (school internal)':'complete subject for review');savedFormSnapshot=marksInputSnapshot($('classMarkRows'));reviewPackage=null;$('privateClassReviewStatus').textContent='नयाँ Revision सुरक्षित भएको छ। आवश्यक भए नयाँ समीक्षा गर्नुहोस्।';
@@ -781,6 +785,15 @@ $('saveClassDraft').onclick=async()=>{
   status('');
  }catch(error){
   if(attempt===epoch&&request===rosterRequest&&actor===selectedActor){
+   if(verifiedSavedDraft?.savedDraft===true&&verifiedSavedDraft.rosterReverified===true){
+    classDraftRevision=verifiedSavedDraft.revision;
+    setRevisionAction($('saveClassDraft'),classDraftRevision,finalize?'complete subject (school internal)':'complete subject for review');
+    savedFormSnapshot=marksInputSnapshot($('classMarkRows'));reviewPackage=null;$('saveClassDraft').disabled=true;
+    $('downloadClassReview').disabled=true;$('downloadClassReviewExcel').disabled=true;
+    $('classDraftStatus').textContent='Draft Revision '+verifiedSavedDraft.revision+' सुरक्षित र पुनःप्रमाणित भयो। तर पछिल्लो '+(finalize?'Private Review/Internal Ledger':'अर्को जाँच')+' चरण पूर्ण रूपमा पुष्टि भएन। Reload गरेर Draft र Ledger स्थिति जाँच्नुहोस्; जाँच नगरी पुनः Save नगर्नुहोस्। कारण: '+neError(error);
+    status('Draft सुरक्षित भयो। पछिल्लो समीक्षा वा Ledger चरण पुष्टि भएन; Reload गरेर स्थिति जाँच्नुहोस्।');
+    return;
+   }
    reviewPackage=null;$('saveClassDraft').disabled=true;
    classDraftRevision=null;setRevisionAction($('saveClassDraft'),classDraftRevision,'complete subject for review');
    $('classDraftStatus').textContent=error.name==='ClassDraftPostSaveReviewError'
