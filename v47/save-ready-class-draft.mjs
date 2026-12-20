@@ -54,7 +54,9 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   const settings={...c,settingsId:id};
   validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
   if((['11','12'].includes(classId)||['9','10'].includes(classId)&&electiveSlotForSubject(sub.name))&&!elective)throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
-  return {roster:compactDraftRoster(manifest,schoolId,classId),settings,prior};
+  const roster=compactDraftRoster(manifest,schoolId,classId);
+  if(roster.count>70)throw new RangeError('Active Firestore Rules permit at most 70 students per class Draft Save. Nothing was saved.');
+  return {roster,settings,prior};
  };
  // The independent preflight pins the roster version and exact settings.
  // The registry read above is reused, not fetched again before preflight.
