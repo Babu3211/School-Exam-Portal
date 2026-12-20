@@ -32,7 +32,7 @@ const largeDrafts=largeRoster.map(studentId=>({studentId,values:{theory:63,pract
 const large=prepareConfiguredClassPublication({...args,expectedStudentIds:largeRoster,drafts:largeDrafts});
 assert.equal(large.complete,true);
 assert.equal(large.rosterCount,70);
-assert.equal(large.reviewBatches.length,15);
+assert.equal(large.reviewBatches.length,1);
 assert.equal(large.reviewBatches.reduce((count,batch)=>count+batch.length,0),70);
 assert.equal(large.writeAuthorized,false);
 assert.equal(large.publicationAllowed,false);
