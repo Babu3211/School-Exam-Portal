@@ -50,10 +50,10 @@ await assert.rejects(loadCompleteClassRoster({...base,pageSize:0,api:mock()}),/P
 await assert.rejects(loadCompleteClassRoster({...base,pageSize:101,api:mock()}),/Page size/);
 await assert.rejects(loadCompleteClassRoster({...base,pageSize:1.5,api:mock()}),/Page size/);
 await assert.rejects(loadCompleteClassRoster({...base,maxStudents:0,api:mock()}),/Roster cap/);
-await assert.rejects(loadCompleteClassRoster({...base,maxStudents:71,api:mock()}),/Roster cap/);
+await assert.rejects(loadCompleteClassRoster({...base,maxStudents:1501,api:mock()}),/Roster cap/);
 await assert.rejects(loadCompleteClassRoster({...base,actor:{role:'viewer',active:true,schoolId:'87654321'},api:mock()}),/School membership/);
 await assert.rejects(loadCompleteClassRoster({...base,classId:'99',api:mock()}),/Invalid class/);
-// Per-class limit: 70 is supported; the 71st student is rejected.
+// Per-class limit: 1,500 is supported; the 1,501st student is rejected.
 {
  const bounded=Array.from({length:70},(_,i)=>['s'+String(i+1).padStart(3,'0'),{schoolId,class:'9',name:'Student '+(i+1)}]);
  const full=await loadCompleteClassRoster({...base,pageSize:100,api:mock(bounded)});
@@ -63,8 +63,8 @@ await assert.rejects(loadCompleteClassRoster({...base,classId:'99',api:mock()}),
  assert.equal(full.studentIds[0],'s001');
  assert.equal(full.studentIds.at(-1),'s070');
  const overflow=[...bounded,['s071',{schoolId,class:'9',name:'Extra Student'}]];
- await assert.rejects(loadCompleteClassRoster({...base,pageSize:100,api:mock(overflow)}),/exceeds 70/);
- await assert.rejects(loadCompleteClassRoster({...base,pageSize:100,maxStudents:71,api:mock(bounded)}),/Roster cap/);
+ await assert.rejects(loadCompleteClassRoster({...base,pageSize:100,maxStudents:70,api:mock(overflow)}),/exceeds 70/);
+ assert.equal((await loadCompleteClassRoster({...base,pageSize:100,maxStudents:71,api:mock(bounded)})).count,70);
 }
 // A session revoked or reassigned while a page is in flight must not return a usable roster.
 for(const mutation of [
@@ -148,6 +148,14 @@ for(const mutation of [a=>{a.active=false},a=>{a.uid='other-user'},a=>{a.schoolI
 for(const doc of [null,undefined,{id:'s1'},{id:'s1',data:null},{id:'s1',data:123}]){
  const malformed={...mock(),getDocs:async()=>({docs:[doc]})};
  await assert.rejects(loadCompleteClassRoster({...base,api:malformed}),/Invalid or duplicate roster document ID|Malformed roster document/);
+}
+// Full supported class size uses ordered 100-row pages and fails closed at 1,501.
+{
+ const full1500=Array.from({length:1500},(_,i)=>['s'+String(i+1).padStart(4,'0'),{schoolId,class:'9',name:'Student '+(i+1)}]);
+ const loaded=await loadCompleteClassRoster({...base,pageSize:100,api:mock(full1500)});
+ assert.equal(loaded.count,1500);assert.equal(loaded.pages,15);assert.equal(loaded.studentIds[0],'s0001');assert.equal(loaded.studentIds.at(-1),'s1500');
+ const overflow1501=[...full1500,['s1501',{schoolId,class:'9',name:'Student 1501'}]];
+ await assert.rejects(loadCompleteClassRoster({...base,pageSize:100,api:mock(overflow1501)}),/exceeds 1500/);
 }
 const {readFileSync}=await import('node:fs');
 const attendanceUI=readFileSync(new URL('./attendance-console.mjs',import.meta.url),'utf8');
