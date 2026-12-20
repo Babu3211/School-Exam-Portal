@@ -46,6 +46,7 @@ assert.equal(records.has("schools/300160002"),false);
 assert.equal((await call("register",{input})).statusCode,403,"School ID must be unique");
 assert.equal((await call("invite-admin",{schoolId:"300160001",adminEmail:"admin@example.com"},"ordinary")).statusCode,403);
 assert.equal(records.has("schools/300160001/members/teacher_admin"),false);
+assert.equal((await call("approve-free",{schoolId:"300160001"})).statusCode,403,"Free approval requires verified platform admin and invitation");
 const invited=await call("invite-admin",{schoolId:"300160001",adminEmail:"admin@example.com"});
 assert.equal(invited.statusCode,201);
 assert.deepEqual(records.get("schools/300160001/members/teacher_admin").role,"school_admin");
@@ -62,5 +63,5 @@ assert.equal(records.get("v47_user_school_index/teacher_admin").memberships[0].s
 assert.equal((await call("invite-admin",{schoolId:"300160001",adminEmail:"admin@example.com"})).statusCode,403,"Duplicate invitation blocked");
 assert.equal((await call("invite-admin",{schoolId:"300160001",adminEmail:"wrong@example.com"})).statusCode,403,"Registered admin email required");
 assert.equal(records.get("v47_user_school_index/teacher_admin").memberships.length,1);
-assert.equal([...records.keys()].filter(path=>path.startsWith("v47_registration_audit/")).length,2);
+assert.equal([...records.keys()].filter(path=>path.startsWith("v47_registration_audit/")).length,4);
 console.log("V47 school registration and admin invitation full transaction flow passed");
