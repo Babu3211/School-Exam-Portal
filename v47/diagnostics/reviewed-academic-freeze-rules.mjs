@@ -31,7 +31,7 @@ export async function inspectRetiredAcademicFreeze({call,allSchoolsOpen}){
  if((await call('GET',release)).rulesetName!==active)throw Error('Concurrent Rules change');
  return {operation:'inspect',candidateRetired:true,active,activeBlob:promotedBlob,historicalCandidateBlob:candidateBlob,rollbackVerified:true,registry,changed:false};
 }
-const indexesBlob='1215325722c720586d685b6f1b3197e2d7159a4d';
+const indexesBlob='ebd93a0a86214beb4796eff367161f1a33dbe8c7';
 export const blob=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 const valid=n=>typeof n==='string'&&n.startsWith(root+'/rulesets/')&&/^[A-Za-z0-9_-]+$/.test(n.slice((root+'/rulesets/').length));
 export function reviewedSources(){
