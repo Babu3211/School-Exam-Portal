@@ -57,10 +57,12 @@ const entries=Array.from({length:23},(_,i)=>({student:{id:'test-'+i},key:String(
 // Execute the production persistence controller with an isolated in-memory transaction adapter.
 const html=readFileSync('index.html','utf8'),start=html.indexOf('async function saveIemisEntryRecords('),end=html.indexOf('function mountIemisEntryGrid()',start);
 assert.ok(start>0&&end>start);
+// Production helpers for conflict fingerprints and legacy metadata backfill.
+const markHelpers=(()=>{const a=html.indexOf('function markVersion('),b=html.indexOf('function validateCompleteIemisEntryBeforeSave(',a);assert.ok(a>0&&b>a);return new Function(html.slice(a,b)+';return {stableMarkJson,markVersion,missingMarkMetadata};')();})();
 function persistence({failBatch=0,confirm=true,allowed=true,initial=new Map()}={}){
  const saved=new Map(initial);let batches=0,writes=0;
  const students=entries.map(e=>({...e.student,class:'1',section:'A'}));
- const dependencies={roleHas:()=>false,iemisEntryContext:()=> 'context',auth:{currentUser:{uid:'teacher-test'}},marksStudents:students,iemisEntryAllowed:()=>allowed,crypto:globalThis.crypto,TextEncoder,doc:(_db,_collection,id)=>({id}),db:null,currentSchoolSettings:{academicYear:'2083'},smssExamTermKey:()=> 'first',smssTermLabel:()=> 'First Term',window:{confirm:()=>confirm},iemisEntryBatches,runTransaction:async(_db,fn)=>{batches++;if(batches===failBatch)throw new Error('Synthetic transaction failure');const pending=[];await fn({get:async ref=>({exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),set:(ref,data)=>pending.push([ref.id,data]),update:(ref,data)=>pending.push([ref.id,{...saved.get(ref.id),...data}])});for(const [id,data] of pending){saved.set(id,data);writes++;}},serverTimestamp:()=>({seconds:1,nanoseconds:0}),getDocFromServer:async ref=>({id:ref.id,exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),existingMarks:[],writeAuditLog:async()=>true,markVersion:r=>JSON.stringify(r?.scores),safeNoticeError:e=>e.message};
+ const dependencies={roleHas:()=>false,iemisEntryContext:()=> 'context',auth:{currentUser:{uid:'teacher-test'}},marksStudents:students,iemisEntryAllowed:()=>allowed,crypto:globalThis.crypto,TextEncoder,doc:(_db,_collection,id)=>({id}),db:null,currentSchoolSettings:{academicYear:'2083'},smssExamTermKey:()=> 'first',smssTermLabel:()=> 'First Term',window:{confirm:()=>confirm},iemisEntryBatches,runTransaction:async(_db,fn)=>{batches++;if(batches===failBatch)throw new Error('Synthetic transaction failure');const pending=[];await fn({get:async ref=>({exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),set:(ref,data)=>pending.push([ref.id,data]),update:(ref,data)=>pending.push([ref.id,{...saved.get(ref.id),...data}])});for(const [id,data] of pending){saved.set(id,data);writes++;}},serverTimestamp:()=>({seconds:1,nanoseconds:0}),getDocFromServer:async ref=>({id:ref.id,exists:()=>saved.has(ref.id),data:()=>saved.get(ref.id)}),existingMarks:[],writeAuditLog:async()=>true,markVersion:r=>JSON.stringify(r?.scores),missingMarkMetadata:markHelpers.missingMarkMetadata,safeNoticeError:e=>e.message};
  const save=new Function(...Object.keys(dependencies),html.slice(start,end)+';return saveIemisEntryRecords;')(...Object.values(dependencies));
  const plans=entries.map((entry,i)=>({key:entry.key,student:students[i],subject:'Nepali',old:null,data:iemisEntryValues(iemisEntrySchema(1,'first'),{values:{count:'3',obtained:'10'},isAbsent:false})}));
  return {save,plans,saved,cache:dependencies.existingMarks,counts:()=>({batches,writes})};
@@ -143,5 +145,31 @@ assert.ok(readDedup,'Deduplicate overlapping assignment queries by document ID')
 const dedup=new Function('st','let existingMarks;'+readDedup[0]+'return existingMarks;');
 const fakeDoc=id=>({id,data:()=>({...original})});
 assert.equal(dedup({docs:[fakeDoc('a'),fakeDoc('a'),fakeDoc('b')]}).length,2,'Actual duplicate documents are not silently merged');
-assert.ok(html.includes("batch.update(doc(db,'marks',old.id),{scores,totalFullMarks,totalObtained,assessmentType,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid})"),'Original single-subject editor also preserves identity');
+assert.ok(html.includes("batch.update(doc(db,'marks',old.id),{scores,totalFullMarks,totalObtained,assessmentType,...missingMarkMetadata(old,data),updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid})"),'Original single-subject editor also preserves identity (only missing year/term metadata may be added)');
+
+// Regression: a record saved by an older version without year/term metadata
+// stays editable; missing fields are filled, existing ones are never rewritten.
+{const legacy={...structuredClone(original)};delete legacy.academicYear;delete legacy.termKey;delete legacy.termName;
+const run=persistence({initial:new Map([['legacy-record',structuredClone(legacy)]])});const p=run.plans[0];p.old={id:'legacy-record',...structuredClone(legacy)};
+p.data=iemisEntryValues(iemisEntrySchema(1,'first'),{values:{count:'3',obtained:'7'},isAbsent:false});
+await run.save([p],'context',{id:'exam-test',academicYear:'2083',termName:'First Term'},'Class 1','teacher-test');
+const after=run.saved.get('legacy-record');assert.equal(after.totalObtained,7);assert.equal(after.academicYear,'2083');assert.equal(after.termKey,'first');assert.equal(after.termName,'First Term');
+for(const key of ['studentId','examId','className','subject','section','createdAt','createdBy'])assert.deepEqual(after[key],legacy[key],'Preserve '+key);}
+assert.deepEqual(markHelpers.missingMarkMetadata({academicYear:'2082',termKey:'second',termName:'Second'},{academicYear:'2083',termKey:'first',termName:'First'}),{},'Existing metadata is never rewritten');
+assert.equal(markHelpers.markVersion({scores:[{name:'A',fullMarks:4,obtained:3}],isAbsent:false}),markHelpers.markVersion({scores:[{obtained:3,fullMarks:4,name:'A'}],isAbsent:false}),'Field order alone is not a conflict');
+assert.notEqual(markHelpers.markVersion({scores:[{name:'A',fullMarks:4,obtained:3}]}),markHelpers.markVersion({scores:[{name:'A',fullMarks:4,obtained:2}]}),'A changed score is still a conflict');
+
+// Regression: correcting saved marks must not require unrelated blank rows,
+// while a brand-new entry still requires the complete roster.
+{const a=html.indexOf('function validateCompleteIemisEntryBeforeSave('),b=html.indexOf('async function saveIemisEntryRecords(',a);assert.ok(a>0&&b>a);
+const s1={id:'s1',studentName:'One'},s2={id:'s2',studentName:'Two'},sch=iemisEntrySchema(7,'first','Mathematics');
+const full={participation:'4',practical:'30',term:'8'},blank={participation:'',practical:'',term:''};
+const fakeGrid=(d1,d2)=>({options:{examId:'e1',classNo:'7',subjects:['Mathematics'],students:[s1,s2]},selectedSubjects:new Set([0]),schema:()=>sch,allowed:()=>true,key:(si,sj)=>si+':'+sj,draft:si=>({values:si===0?d1:d2,isAbsent:false,incompatible:false})});
+const check=grid=>new Function('iemisEntryGrid','canonicalStudentClass',html.slice(a,b)+';return validateCompleteIemisEntryBeforeSave;')(grid,x=>String(x));
+const exam={id:'e1'};
+check(fakeGrid(full,blank))(exam,'7',[{key:'0:0',old:{id:'saved-1'}}]);
+assert.throws(()=>check(fakeGrid(full,blank))(exam,'7',[{key:'0:0',old:null}]),/सबै विद्यार्थीको/,'New entries still need the whole roster');
+assert.throws(()=>check(fakeGrid({participation:'4',practical:'',term:'8'},blank))(exam,'7',[{key:'0:0',old:{id:'saved-1'}}]),/सच्याइएको/,'A corrected row must itself be complete');
+assert.throws(()=>check(fakeGrid(full,blank))(exam,'7'),/सबै विद्यार्थीको/,'Default call keeps the original rule');}
+console.log('Legacy metadata edit, order-stable conflict check and correction-only completeness regressions passed.');
 console.log('Saved marks re-edit twice, original identity/creator preservation, section protection, authoritative refresh and overlapping assignment document deduplication passed.');
