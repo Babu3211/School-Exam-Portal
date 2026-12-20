@@ -32,10 +32,9 @@ assert.throws(()=>academicFreezeCanonicalMode('inspect','unknown'),/retired/);
 const archivedSource=readFileSync(new URL('./diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
 const currentSource=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
 const inspect=pointer=>inspectRetiredAcademicFreeze({allSchoolsOpen:async()=>({allOpen:true}),call:async(method,name)=>{assert.equal(method,'GET');return name===release?{rulesetName:pointer}:{source:{files:[{content:name===prior?archivedSource:currentSource}]}}}});
-const retired=await inspect(promotedPointer);
-assert.equal(retired.candidateRetired,true);assert.equal(retired.changed,false);assert.equal(retired.activeBlob,promotedBlob);
+await assert.rejects(inspect(promotedPointer),/Unexpected promoted canonical pointer\/source/);
 await assert.rejects(inspect(prior),/Unexpected promoted/);
-console.log('PASS retired Academic Freeze diagnostic verifies exact promoted Rules read-only and refuses obsolete mutations');
+console.log('PASS retired Academic Freeze diagnostic fails closed when repository Rules differ from promoted canonical source');
 console.log('PASS exact academic maintenance Rules activation/rollback, frozen school, race, wrong pointer and denial guards; no live API');
 
 const workflow=readFileSync(new URL('../.github/workflows/v47-reviewed-academic-freeze-rules.yml',import.meta.url),'utf8');
