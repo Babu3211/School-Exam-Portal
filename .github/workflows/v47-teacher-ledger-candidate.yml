@@ -1,0 +1,58 @@
+name: V47 assigned Teacher Main Ledger candidate (emulator only)
+# Isolated offline gate: never activates canonical Firebase Rules or deploys.
+# Keep the shared V46 package manifest byte-identical to the current PR base.
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/v47-teacher-ledger-candidate.yml"
+      - "v47/diagnostics/teacher-internal-candidate-rules.mjs"
+      - "v47/experiments/spark-reviewed-class-save/test-assigned-teacher-candidate.mjs"
+      - "v47/teacher-internal-ledger-plan.mjs"
+      - "v47/teacher-internal-ledger-save.mjs"
+      - "v47/teacher-direct-main-ledger-save.mjs"
+      - "v47/teacher-class-draft.mjs"
+      - "v47/save-ready-class-draft.mjs"
+      - "v47/save-verified-class-draft.mjs"
+      - "v47/save-verified-teacher-class-draft.mjs"
+      - "v47/marks-entry-console.mjs"
+      - "v47/spark-reviewed-class-save.mjs"
+      - "v47/firestore.rules"
+      - "v47/firebase.test.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assigned-teacher-ledger-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Setup Java for Firebase Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install test dependencies
+        run: npm install --no-package-lock
+      - name: Verify Admin and Teacher Draft Save mode boundaries
+        run: >-
+          node v47/test-save-verified-class-draft.mjs
+          && node v47/test-class-mark-ui.mjs
+          && node v47/test-large-class-mark-plan.mjs
+      - name: Run isolated Teacher Main Ledger Rules candidate test
+        run: >-
+          npx firebase emulators:exec
+          --project smss-v47-teacher-internal
+          --config v47/firebase.test.json
+          --only firestore
+          "node v47/experiments/spark-reviewed-class-save/test-assigned-teacher-candidate.mjs"
+# Candidate emulator covers assigned Teacher Save through 1,500 roster rows.

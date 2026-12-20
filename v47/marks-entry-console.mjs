@@ -28,6 +28,7 @@ import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
+// The active canonical Draft Save Rules allow at most 70 students. Larger verified rosters remain read-only for review/export; 1,500-student Teacher Ledger is an emulator-only candidate, not production-enabled.
 import {loadDraftRoster,loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {inspectClassMarkDraft} from './class-mark-draft-inspector.mjs';
@@ -639,14 +640,14 @@ $('inspectClassMarks').onclick=async()=>{
   const result=inspectConfiguredClassMarks({schoolId,classId,examId:term,subjectId,settings:classMarkSettings,expectedStudentIds,drafts});
   $('draftCheckResult').textContent=(result.complete?'All student marks valid.':'Class marks incomplete.')+(result.missing.length?' Missing: '+result.missing.slice(0,8).join(', '):'')+(result.invalid.length?' Invalid: '+result.invalid.slice(0,4).map(x=>x.studentId+': '+x.message).join('; '):'');
   if(result.complete){
-   if(classMarkRoster.length>70)$('classDraftStatus').textContent='कक्षा समीक्षा सफल भयो। हाल सक्रिय Firestore Rules का कारण ७० भन्दा बढी विद्यार्थीको Draft Save बन्द छ; कुनै अङ्क सुरक्षित गरिएको छैन।';
+   if(classMarkRoster.length>70)$('classDraftStatus').textContent='कक्षा समीक्षा सफल भयो। हाल सक्रिय Firestore Rules ले ७० भन्दा बढी विद्यार्थीको Draft Save अनुमति दिँदैन; Excel/review मात्र उपलब्ध छ, कुनै अङ्क सुरक्षित गरिएको छैन।';
    const proposal=prepareConfiguredClassPublication({actor,schoolId,classId,subjectId,examId:term,settings:classMarkSettings,expectedStudentIds,drafts});
    $('draftCheckResult').textContent+=' Read-only publication review: '+proposal.rosterCount+' students; '+proposal.reviewBatches.length+' review groups. No data saved.';
    reviewPackage=buildClassMarksReviewPackage({actor,schoolId,classId,subjectId,examId:term,settings:classMarkSettings,expectedStudentIds,drafts});
    $('downloadClassReview').disabled=false;$('downloadClassReviewExcel').disabled=false;
    $('reviewFile').disabled=false;$('verifyClassReview').disabled=false;
    $('saveClassDraft').disabled=classDraftRevision===null||classMarkRoster.length>70;
-   $('classDraftStatus').textContent='Complete roster validated. Save the marks. Official publication is unavailable.';
+   $('classDraftStatus').textContent=(classMarkRoster.length>70?'७० भन्दा बढी विद्यार्थीको कक्षा जाँच सफल भयो। हाल Excel/review मात्र उपलब्ध छ; Draft Save बन्द छ।':'Complete roster validated. Save the marks. Official publication is unavailable.');
   }
   status(result.complete?'Draft checked. This does not save or publish marks.':'Draft incomplete. No marks saved.');
  }catch(e){$('draftCheckResult').textContent=neError(e);status('अंक जाँच असफल भयो। कुनै अंक Save गरिएको छैन।')}

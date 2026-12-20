@@ -48,7 +48,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   panel.hidden=!useGrid;single.hidden=useGrid;subjectLabel.hidden=useGrid;
   load.disabled=busy||refresh.disabled||!selected().length;
   const j=grid?.selectedSubjects.size===1?[...grid.selectedSubjects][0]:null,scope=j===null?null:grid.options.scopes[j];
-  save.disabled=busy||recovery||!scope;sample.disabled=exportExcel.disabled=file.disabled=busy||recovery||!scope;
+  save.disabled=busy||recovery||!scope||scope.classRosterCount>70;sample.disabled=exportExcel.disabled=file.disabled=busy||recovery||!scope;
   search.closest('label').hidden=!grid;save.parentElement.hidden=!grid;body.inert=busy||recovery;
   setRevisionAction(save,scope?.revision,'Main Mark Ledger (not published)');
  };
@@ -115,7 +115,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
      needsReview=!!(prefill.reason||prefill.skipped);
     }
     await duty(subjectId,classId,check);
-    return {scope:{name:assignedSubject.subjectName,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map((savedLedger?.entries??entries).map(row=>[row.studentId,row])),revision:savedLedger?.saveRevision??0},needsReview};
+    return {scope:{name:assignedSubject.subjectName,context,settings,schema,studentIds:scoped.studentIds,classRosterCount:roster.count,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map((savedLedger?.entries??entries).map(row=>[row.studentId,row])),revision:savedLedger?.saveRevision??0},needsReview};
    },check);
    for(const item of loaded){if(item.skipped!==undefined)skipped.push(item.skipped);else{scopes.push(item.scope);if(item.needsReview)reviewCount++;}}
    status.dataset.loadPhase='final-session-check';await verify(check);if(scopes.length){assertDistinctGridSubjects(scopes);if(roster.count*scopes.length>12000)throw Error('Grid too large; use Single Subject');}
@@ -169,6 +169,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  save.onclick=async()=>{
   if(busy||recovery||!grid)return;const current=grid,n=seq,classId=filters[0].value,examId=filters[1].value,check=scopeCheck(n,classId,examId);let plan;
   try{check();plan=current.prepareSubject()}catch(e){status.textContent=neError(e);return}
+  if(plan.scope.classRosterCount>70){status.textContent='हालका Firestore Rules ले ७० भन्दा बढी विद्यार्थीको Save अनुमति दिँदैन। समीक्षा/Excel मात्र उपलब्ध छ।';return}
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;await duty(s.context.subjectId,classId,check);check();
    if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+s.name+'\nStudents: '+s.studentIds.length+'\nSave directly to the shared Main Mark Ledger. Online Result publication is separate.',s.revision>0?'Update':'Save'))return;
