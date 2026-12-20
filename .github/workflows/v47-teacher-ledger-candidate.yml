@@ -30,14 +30,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - name: Setup Java for Firebase Emulator
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
       - name: Install test dependencies
-        run: npm ci
+        run: npm install --no-package-lock
       - name: Run isolated Teacher Main Ledger Rules candidate test
         run: >-
           npx firebase emulators:exec
