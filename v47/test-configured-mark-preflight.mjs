@@ -37,6 +37,14 @@ for(const values of [[],null,{unexpected:''}]){
  assert.equal(malformed.complete,false);
  assert.match(malformed.invalid[0].message,/Invalid absent/);
 }
+// Configured marks accept the full supported roster, and reject row 1,501.
+{
+ const ids=Array.from({length:1500},(_,i)=>'s'+String(i+1).padStart(4,'0'));
+ const rows=ids.map(studentId=>({studentId,isAbsent:true}));
+ const large=inspectConfiguredClassMarks({...base,expectedStudentIds:ids,settings,drafts:rows});
+ assert.equal(large.complete,true);assert.equal(large.rosterCount,1500);assert.equal(large.ready.length,1500);
+ assert.throws(()=>inspectConfiguredClassMarks({...base,expectedStudentIds:[...ids,'s1501'],settings,drafts:[...rows,{studentId:'s1501',isAbsent:true}]}),/Complete authoritative class roster/);
+}
 console.log('V47 dynamic subject examination settings marks tests passed');
 
 // Missing or malformed context must never be accepted even when settings share the same missing value.
