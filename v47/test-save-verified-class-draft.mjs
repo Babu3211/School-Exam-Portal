@@ -12,12 +12,13 @@ const otherSubject={schoolId,class:classId,active:true,name:'Computer'};
 const ids=['s1','s2','s3','s4'];
 const marks=id=>({studentId:id,values:{participation:7,practical:63,term:30}});
 function fixture(opts={}){
+ const rosterIds=opts.ids??ids;
  const store=new Map([
   ['schools/'+schoolId,{id:schoolId,active:true}],
   ['schools/'+schoolId+'/members/'+uid,{uid,schoolId,role:'school_admin',active:true}],
   ['schools/'+schoolId+'/subjects/'+subjectId,otherSubject],
   ['schools/'+schoolId+'/mark_settings/9_computer_final',settings],
-  ...ids.map(id=>['schools/'+schoolId+'/students/'+id,{schoolId,class:classId,active:true,name:id}])
+  ...rosterIds.map(id=>['schools/'+schoolId+'/students/'+id,{schoolId,class:classId,active:true,name:id}])
  ]);
  if(opts.existing)store.set('schools/'+schoolId+'/class_mark_drafts/9_computer_final',opts.existing);
  const writes=[];
@@ -29,7 +30,7 @@ function fixture(opts={}){
   startAfter:x=>({cursor:x}),query:(...args)=>args,
   getDocs:async q=>{
    const after=q.find(x=>x?.cursor)?.cursor?.id??null;
-   const page=ids.filter(id=>after===null||id>after);
+   const page=rosterIds.filter(id=>after===null||id>after);
    return {docs:page.map(id=>({id,ref:{path:'schools/'+schoolId+'/students/'+id},
     data:()=>store.get('schools/'+schoolId+'/students/'+id)}))};
   },
@@ -178,6 +179,14 @@ const source=readFileSync(new URL('./save-verified-class-draft.mjs',import.meta.
 assert.doesNotMatch(source,/['"]marks['"]|['"]component_marks['"]|publishedAt|gradeSheet/);
 assert.match(source,/runTransaction/);
 assert.match(source,/expectedRevision/);
+// Legacy roster mode also fails closed above the active Rules limit before transaction.
+{
+ const largeIds=Array.from({length:71},(_,i)=>'large_'+String(i).padStart(3,'0'));
+ const f=fixture({ids:largeIds});let txCalls=0;const tx=f.api.runTransaction;
+ f.api.runTransaction=async(...args)=>{txCalls++;return tx(...args)};
+ await assert.rejects(saveVerifiedCompleteClassDraft({...context,drafts:largeIds.map(marks),api:f.api}),/at most 70 students/);
+ assert.equal(txCalls,0);assert.equal(f.writes.length,0);
+}
 console.log('PASS verified full-class Draft single-transaction save: authorized, bounded, revision-safe, no marks publication');
 
 {
