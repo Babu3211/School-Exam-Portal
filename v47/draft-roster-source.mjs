@@ -3,6 +3,7 @@
 // audit. Keep the existing legacy scans and existing Draft document schema.
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {materializeDisplayRoster} from './display-roster-candidate.mjs';
+import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 const idOK=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 function mode(snapshot,schoolId){
  if(!snapshot?.exists?.()||snapshot.data()?.id!==schoolId||snapshot.data()?.active!==true)throw Error('School unavailable');
@@ -18,7 +19,10 @@ export function compactDraftRoster(snapshot,schoolId,classId){
 }
 export async function loadDraftRoster({db,api,actor,schoolId,classId}){
  const registry=await (api.getDocFromServer??api.getDoc)(api.doc(db,'schools',schoolId));
- if(mode(registry,schoolId)==='legacy')return {...await loadCompleteClassRoster({db,api,actor,schoolId,classId,maxStudents:1500}),mode:'legacy'};
+ if(mode(registry,schoolId)==='legacy'){
+  const rosterApi={...api,getDocs:api.getDocsFromServer??api.getDocs};
+  return {...await loadCompleteClassRoster({db,api:rosterApi,actor,schoolId,classId,maxStudents:1500}),mode:'legacy'};
+ }
  if(typeof api.getDocFromServer!=='function')throw Error('Server roster read required');
  return compactDraftRoster(await api.getDocFromServer(api.doc(db,'schools',schoolId,'class_roster_manifests',classId)),schoolId,classId);
 }
@@ -30,6 +34,23 @@ export async function recheckDraftRosterTransaction({tx,api,db,school,schoolId,c
  if(roster.mode==='ready'){
   const fresh=compactDraftRoster(await tx.get(api.doc(db,'schools',schoolId,'class_roster_manifests',classId)),schoolId,classId);
   if(!sameDraftRoster(roster,fresh))throw Error('Class roster changed before Draft commit');
+ }
+ else{
+  // Legacy mode has no pinned manifest. Re-read the entire bounded roster
+  // through the SAME Firestore transaction as the Draft write, so a concurrent
+  // enrollment/withdrawal cannot commit a stale class Draft.
+  for(const method of ['collection','query','where','orderBy','limit'])if(typeof api?.[method]!=='function')throw Error('Transactional server roster query required');
+  const q=api.query(api.collection(db,'schools',schoolId,'students'),api.where('class','==',classId),api.orderBy('__name__'),api.limit(71));
+  const snap=await tx.get(q),docs=snap?.docs;
+  if(!Array.isArray(docs)||docs.length>70)throw Error('Class roster changed or exceeds active 70-student Draft Rules');
+  const ids=[];let previous=null;
+  for(const doc of docs){
+   if(!doc||typeof doc.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(doc.id)||previous!==null&&doc.id<=previous||typeof doc.data!=='function')throw Error('Invalid transactional class roster');
+   const student=doc.data();
+   if(!student||student.schoolId!==schoolId||student.class!==classId||!isActiveEnrolledStudent({...student,id:doc.id}))throw Error('Inactive or cross-school student in transactional class roster');
+   ids.push(doc.id);previous=doc.id;
+  }
+  if(ids.length!==roster.studentIds.length||ids.some((id,i)=>id!==roster.studentIds[i]))throw Error('Class roster changed before Draft commit');
  }
 }
 
