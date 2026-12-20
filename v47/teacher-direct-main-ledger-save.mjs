@@ -1,7 +1,7 @@
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {prepareTeacherMainLedgerDraft,TEACHER_MAIN_LEDGER_DRAFT_FORMAT} from './teacher-class-draft.mjs';
 import {teacherInternalScope,planTeacherInternalLedger} from './teacher-internal-ledger-plan.mjs';
-import {loadDraftRoster,compactDraftRoster,sameDraftRoster} from './draft-roster-source.mjs';
+import {loadDraftRoster} from './draft-roster-source.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
@@ -54,18 +54,18 @@ export async function saveTeacherMarksToMainLedger({db,api,auth,actor,schoolId,c
  const planned=prepareTeacherMainLedgerDraft({actor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:expectedIds,drafts,expectedRevision});
  // Firestore Rules re-verify membership, assignment, subject, Settings and the
  // elective roster at commit, so the transaction reads only the documents it
- // must pin (school controls, class roster, ledger CAS). This keeps the commit
+ // must pin (the ledger CAS); a changed school control, roster version or
+ // elective roster makes the commit fail in Rules. This keeps the commit
  // within the Rules 1000-expression budget.
  const electiveDoc=elective?await read(electiveRef):undefined;
  assertSession(auth,actor,schoolId,uid,check);
  const result=await api.runTransaction(db,async tx=>{
-  const [schoolSnap,manifestSnap,savedSnap]=await Promise.all([tx.get(refs.school),tx.get(refs.manifest),tx.get(refs.saved)]);
+  const savedSnap=await tx.get(refs.saved);
   assertSession(auth,actor,schoolId,uid,check);
-  const s=schoolSnap.exists()?schoolSnap.data():null,ro=manifestSnap.exists()?manifestSnap.data():null,old=savedSnap.exists()?savedSnap.data():null;
+  const s=school,ro=manifest,old=savedSnap.exists()?savedSnap.data():null;
   const m=member,st=settings,sub=subject,duty=assignment;
   if(!teacherInternalScope({actor,school:s,...scope,subjectName:sub?.name,loadedContext:{rosterVersion:ro?.version,...(elective?{electiveStudentIds:expectedIds}:{})}}))throw Error('School Save permission changed');
   if(ro?.version!==loadedContext.rosterVersion||!same(st?.components,loadedContext.components)||st?.active!==true)throw Error('Roster or Subject Settings changed');
-  if(!sameDraftRoster(roster,compactDraftRoster(manifestSnap,schoolId,classId)))throw Error('Class roster changed before Draft commit');
   if((old?.saveRevision??0)!==expectedSaveRevision)throw Error('Main Ledger revision changed; reload');
   const plan=planTeacherInternalLedger({actor,school:s,manifest:ro,elective:electiveDoc??null,settings:st,subject:sub,assignment:duty,stored:{...planned.data,updatedAt:api.serverTimestamp()},prior:old,expectedSaveRevision,expectedDraftRevision:expectedRevision+1,...scope});
   if(m?.uid!==uid)throw Error('Teacher membership revoked');
