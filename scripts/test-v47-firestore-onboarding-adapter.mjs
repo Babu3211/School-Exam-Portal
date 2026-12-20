@@ -31,7 +31,7 @@ assert.equal([...docs.keys()].filter(k=>k.startsWith("v47_registration_audit/"))
 await assert.rejects(registerSchoolTransaction({actor,input,firestore}),/School ID already registered/);
 assert.equal([...docs.keys()].filter(k=>k.startsWith("v47_registration_audit/")).length,1);
 const {firestore:other}=fakeFirestore({...initial,"v47_iemis_index/300160001":{schoolId:"300160001"}});
-await assert.rejects(registerSchoolTransaction({actor,input:{...input,schoolId:"300160002"},firestore:other}),/IEMIS code already registered/);
+await assert.rejects(registerSchoolTransaction({actor,input,firestore:other}),/IEMIS code already registered/);
 const {firestore:revoked}=fakeFirestore({"platform_admins/super1":{active:false}});
 await assert.rejects(registerSchoolTransaction({actor,input,firestore:revoked}),/permission revoked/);
 await assert.rejects(registerSchoolTransaction({actor:{uid:"user",verifiedSuperAdmin:false},input,firestore}),/super admin/);
