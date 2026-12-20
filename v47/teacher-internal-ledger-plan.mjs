@@ -13,7 +13,7 @@ export function planTeacherInternalLedger({actor,school,manifest,settings,subjec
  const id=completeClassDraftId(scope);
  const uid=actor?.uid;
  if(typeof uid!=='string'||!teacherInternalScope({actor,school,classId,examId,subjectName:subject?.name,loadedContext:{rosterVersion:manifest?.version}})||actor.schoolId!==schoolId||subject?.schoolId!==schoolId||subject.class!==classId||subject.active!==true||assignment?.uid!==uid||assignment.schoolId!==schoolId||assignment.classId!==classId||assignment.subjectId!==subjectId||assignment.active!==true)throw Error('Current assigned teacher and enabled school Save required');
- if(manifest?.schoolId!==schoolId||manifest.classId!==classId||!Array.isArray(manifest.ids)||!manifest.ids.length||manifest.ids.length>70||new Set(manifest.ids).size!==manifest.ids.length)throw Error('Verified full class roster required');
+ if(manifest?.schoolId!==schoolId||manifest.classId!==classId||!Array.isArray(manifest.ids)||!manifest.ids.length||manifest.ids.length>1500||new Set(manifest.ids).size!==manifest.ids.length)throw Error('Verified full class roster required');
  if(settings?.id!==id||settings.active!==true)throw Error('Current subject settings required');
  if(!Number.isSafeInteger(expectedSaveRevision)||expectedSaveRevision<0||expectedSaveRevision>=1000000000||(prior?.saveRevision??0)!==expectedSaveRevision)throw Error('Ledger revision changed; reload before saving');
  if(!Number.isSafeInteger(expectedDraftRevision)||expectedDraftRevision<1||stored?.revision!==expectedDraftRevision)throw Error('Teacher record changed; reload');
