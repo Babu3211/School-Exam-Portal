@@ -25,6 +25,17 @@ assert.match(source,/\$\('saveClassDraft'\)\.onclick=async\(\)=>/);
 assert.match(source,/window\.confirm\(/);
 assert.match(source,/saveVerifiedCompleteClassDraft\(/);
 assert.match(source,/savedDraft|saved\.rosterCount/);
+assert.match(source,/let verifiedSavedDraft=null/);
+assert.match(source,/verifiedSavedDraft=saved/);
+assert.match(source,/if\(verifiedSavedDraft\?\.savedDraft===true&&verifiedSavedDraft\.rosterReverified===true\)/);
+assert.match(source,/classDraftRevision=verifiedSavedDraft\.revision/);
+assert.match(source,/Draft Revision .* सुरक्षित र पुनःप्रमाणित भयो/);
+assert.match(source,/पछिल्लो समीक्षा वा Ledger चरण पुष्टि भएन/);
+const internal=readFileSync(new URL('./admin-internal-subject-save.mjs',import.meta.url),'utf8');
+assert.match(internal,/sameDraftSnapshot/);
+assert.match(internal,/prior\?\.draft\?\.revision===revision/);
+assert.match(internal,/Existing internal Ledger revision does not match/);
+
 assert.match(source,/\$\('saveClassMarks'\)\.onclick=\(\)=>status\('अङ्क सुरक्षित गर्ने वा प्रकाशन गर्ने आधिकारिक सुविधा बन्द छ। कुनै अङ्क सुरक्षित भएको छैन।'\)/);
 assert.match(safety,/match \/class_mark_drafts\/\{id\}/);
 const draftStart=safety.indexOf('match /class_mark_drafts/{id} {');
