@@ -25,5 +25,5 @@ await assert.rejects(inviteSchoolAdminFromVerifiedToken({idToken:"bad",schoolId:
 assert.equal(docs.has("schools/school_A001/members/admin1"),false);
 const invited=await inviteSchoolAdminFromVerifiedToken({idToken:"good",schoolId:"school_A001",adminEmail:"admin@example.com",auth,firestore});
 assert.equal(invited.adminUid,"admin1");
-assert.deepEqual(docs.get("schools/school_A001/members/admin1").roles,["school_admin"]);
+assert.deepEqual(docs.get("schools/school_A001/members/admin1").role,"school_admin");
 console.log("V47 verified-token onboarding integration mock tests passed");
