@@ -202,7 +202,7 @@ function lockTeacherDraft(value){
  $('loadLegacyMarks').disabled=value||!actor||!$('subjectId').value||!['1st','2nd','3rd','final'].includes($('draftTerm').value);
  $('loadTeacherDraft').disabled=value||!actor||!$('subjectId').value;
  $('inspectTeacherDraft').disabled=value||!draftContext||draftRecoveryRequired;
- $('saveTeacherDraft').disabled=value||!draftContext||!draftInspected||draftRecoveryRequired;
+ $('saveTeacherDraft').disabled=value||!draftContext||draftContext.students.length>70||!draftInspected||draftRecoveryRequired;
  $('teacherExcelFile').disabled=value||!draftContext||draftRecoveryRequired;$('teacherExcelSample').disabled=value||!draftContext||draftRecoveryRequired;$('teacherExcelImport').disabled=value||!draftContext||draftRecoveryRequired||!$('teacherExcelFile').files?.length;
  for(const input of $('teacherDraftRows').querySelectorAll('input')){input.readOnly=draftRecoveryRequired;input.disabled=value||(draftRecoveryRequired&&input.matches('input[data-absent]'))||
   (input.matches('input[data-component]')&&input.closest('tr')?.querySelector('input[data-absent]')?.checked===true);}
@@ -373,7 +373,7 @@ $('loadTeacherDraft').onclick=async()=>{
    const reason=({'No original marks':'पुराना अङ्क भेटिएनन्।','Multiple original exams; no automatic copy':'एकभन्दा बढी मूल परीक्षा भेटिए।','Original academic year not verified':'मूल शैक्षिक वर्ष प्रमाणित भएन।','Saved Draft retained':'पहिलेका अङ्क सुरक्षित छन्।'})[prefill.reason]??(prefill.reason?'पुराना अभिलेख जाँच आवश्यक छ।':'');
    status.title=full;
    status.textContent=roster.count+' विद्यार्थी · '+prefill.loaded+' पुराना अङ्क भरिए · '+(roster.count-prefill.loaded)+' बाँकी। '+(prefill.skipped?prefill.skipped+' पुराना अभिलेख जाँच आवश्यक। ':'')+(reason?reason+' ':'')+(roster.count>prefill.loaded?'प्रमाणित अङ्क मात्र भर्नुहोस्।':'');
-  }else status.textContent=roster.count+' विद्यार्थी · '+(savedLedger?'Main Mark Ledger Revision '+savedLedger.saveRevision+' सुरक्षित छ।':restored?'Draft Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Mark Entry।');
+  }else status.textContent=roster.count+' विद्यार्थी · '+(savedLedger?'Main Mark Ledger Revision '+savedLedger.saveRevision+' सुरक्षित छ।':restored?'Draft Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Mark Entry।')+(students.length>70?' हालका Firestore Rules ले ७० भन्दा बढी विद्यार्थीको Save अनुमति दिँदैन; समीक्षा/Excel मात्र उपलब्ध छ।':'');
  }catch(e){if(current===draftEpoch&&request===epoch){clearTeacherDraft();$('teacherDraftStatus').textContent='Mark Entry खोल्न सकिएन ('+stage+'): '+neError(e)}}
  finally{if(request===epoch)lock(false)}
 };
@@ -449,7 +449,7 @@ $('inspectTeacherDraft').onclick=()=>{
  lockTeacherDraft(false);
 };
 $('saveTeacherDraft').onclick=async()=>{
- if(busy||!draftContext||!draftInspected||draftRecoveryRequired||actor?.role!=='teacher')return;
+ if(busy||!draftContext||!draftInspected||draftRecoveryRequired||actor?.role!=='teacher')return;\n if(draftContext.students.length>70){$('teacherDraftStatus').textContent='हालका Firestore Rules ले ७० भन्दा बढी विद्यार्थीको Save अनुमति दिँदैन। समीक्षा/Excel मात्र उपलब्ध छ; कुनै अङ्क सुरक्षित गरिएको छैन।';return;}
  const c=draftContext,request=epoch,current=draftEpoch,selectedActor=actor;
  
  let drafts;
