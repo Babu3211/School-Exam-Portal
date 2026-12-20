@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
+import {compactDraftRoster} from './draft-roster-source.mjs';
 const schoolId='12345678',actor={uid:'admin-1',role:'school_admin',active:true,schoolId},classId='9';
 const base={db:{},actor,schoolId,classId,pageSize:2};
 const docs=[['s1',{schoolId,class:'9',name:'A'}],['s2',{schoolId,class:'9',name:'B'}],['s3',{schoolId,class:'9',name:'C'}]];
@@ -148,6 +149,15 @@ for(const mutation of [a=>{a.active=false},a=>{a.uid='other-user'},a=>{a.schoolI
 for(const doc of [null,undefined,{id:'s1'},{id:'s1',data:null},{id:'s1',data:123}]){
  const malformed={...mock(),getDocs:async()=>({docs:[doc]})};
  await assert.rejects(loadCompleteClassRoster({...base,api:malformed}),/Invalid or duplicate roster document ID|Malformed roster document/);
+}
+// Ready manifests and compact Draft roster accept the same 1,500 canonical IDs.
+{
+ const ids=Array.from({length:1500},(_,i)=>'s'+String(i+1).padStart(4,'0'));
+ const snapshot={exists:()=>true,data:()=>({schoolId,classId:'9',version:7,ids})};
+ const compact=compactDraftRoster(snapshot,schoolId,'9');
+ assert.equal(compact.count,1500);assert.equal(compact.version,7);assert.deepEqual(compact.studentIds,ids);
+ const tooMany={exists:()=>true,data:()=>({schoolId,classId:'9',version:8,ids:[...ids,'s1501']})};
+ assert.throws(()=>compactDraftRoster(tooMany,schoolId,'9'),/manifest missing or invalid/);
 }
 // Full supported class size uses ordered 100-row pages and fails closed at 1,501.
 {
