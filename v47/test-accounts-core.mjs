@@ -1,0 +1,51 @@
+// Offline: V47 school accounts core (2076 manual) — every report must agree with the journal.
+import assert from 'node:assert/strict';
+import {DEFAULT_INCOME_HEADS,DEFAULT_EXPENSE_HEADS,normaliseVoucher,journalLines,trialBalance,cashBook,headMatrix,periodStatement,budgetLedger,advanceRegister,depositRegister,bankReconciliation,balanceSheet,parseBsDate,toPaisa,QUARTERS} from './accounts-core.mjs';
+const fyKey='2083-84';
+const book={heads:{income:[...DEFAULT_INCOME_HEADS],expense:[...DEFAULT_EXPENSE_HEADS]},banks:[{id:'main',name:'राष्ट्रिय वाणिज्य बैंक',accountNo:'0110'}],
+ opening:{cash:500000,banks:{main:10000000},advances:[{party:'हरि',amount:200000}],deposits:[{party:'ABC Suppliers',amount:300000}],tds:15000},
+ budget:{e_stationery:{internal:5000000},e_salary:{federal:100000000},e_building:{local:20000000}},incomeEstimate:{i_grant_cur:{federal:100000000}}};
+let no=0;const V=x=>({...normaliseVoucher(x,{fyKey,heads:book.heads,banks:book.banks}),no:++no,status:'active'});
+const vs=[
+ V({type:'income',date:'२०८३-०४-०५',headId:'i_grant_cur',source:'federal',amount:'500000',mode:'bank',party:'नगरपालिका'}),
+ V({type:'expense',date:'2083-04-10',headId:'e_salary',source:'federal',amount:'300000',tds:'3000',mode:'bank',party:'शिक्षक तलब',chequeNo:'111'}),
+ V({type:'cash_withdraw',date:'2083-04-11',amount:'10000'}),
+ V({type:'expense',date:'2083-04-12',headId:'e_stationery',source:'internal',amount:'2500.50',mode:'cash',party:'पसल'}),
+ V({type:'advance_issue',date:'2083-05-01',party:'सीता',amount:'20000',mode:'bank'}),
+ V({type:'advance_settle',date:'2083-05-20',party:'सीता',lines:[{headId:'e_stationery',amount:'15000'}],returned:'5000',mode:'cash'}),
+ V({type:'advance_settle',date:'2083-06-02',party:'हरि',lines:[{headId:'e_misc',amount:'2000'}],returned:'0',mode:'bank'}),
+ V({type:'deposit_in',date:'2083-06-03',party:'XYZ Builders',amount:'50000',mode:'bank'}),
+ V({type:'deposit_out',date:'2083-06-04',party:'abc suppliers',amount:'3000',mode:'bank'}),
+ V({type:'tds_pay',date:'2083-06-05',amount:'3000'}),
+ V({type:'expense',date:'2084-01-15',headId:'e_building',source:'local',amount:'100000',mode:'bank'})
+];
+const cancelled={...V({type:'expense',date:'2083-07-01',headId:'e_misc',amount:'99999',mode:'bank'}),status:'cancelled'};
+const all=[...vs,cancelled];
+// validation
+assert.throws(()=>normaliseVoucher({type:'expense',date:'2082-03-01',headId:'e_misc',amount:'1'},{fyKey,heads:book.heads,banks:book.banks}),/आर्थिक वर्ष/);
+assert.throws(()=>normaliseVoucher({type:'expense',date:'2083-04-01',headId:'nope',amount:'1'},{fyKey,heads:book.heads,banks:book.banks}),/शीर्षक/);
+assert.throws(()=>normaliseVoucher({type:'expense',date:'2083-04-01',headId:'e_misc',amount:'10',tds:'11'},{fyKey,heads:book.heads,banks:book.banks}),/कर कट्टी/);
+assert.throws(()=>toPaisa('12.345'));assert.equal(toPaisa('१,२३४.५'),123450);
+assert.deepEqual(parseBsDate('२०८४-३-३२',fyKey),{date:'2084-03-32',month:3});
+for(const v of vs){const L=journalLines(v);assert.equal(L.reduce((a,l)=>a+l.dr,0),L.reduce((a,l)=>a+l.cr,0))}
+// trial balance balances
+const tb=trialBalance(book,all);assert.equal(tb.dr,tb.cr);assert.ok(tb.dr>0);
+// cash book running balances equal ledger balances
+const cb=cashBook(book,all);
+assert.equal(cb.cash,500000+1000000-250050+500000);   // opening + withdraw - stationery + returned
+assert.equal(cb.bank,10000000+50000000-29700000-1000000-2000000+5000000-300000-300000-10000000);
+const bs=balanceSheet(book,all);assert.equal(bs.assets.total,bs.liabilities.total);assert.equal(bs.assets.cash,cb.cash);assert.equal(bs.assets.bank,cb.bank);
+assert.equal(bs.capital,10000000);
+// advances: Hari 2000 prior → 0 after settle 2000? opening 2000.00 (200000 paisa), settled 2000 → 0
+const adv=advanceRegister(book,all);assert.equal(adv.list.find(a=>a.party==='हरि').balance,0);assert.equal(adv.list.find(a=>a.party==='सीता').balance,0);assert.equal(adv.outstanding,bs.assets.advances);
+const dep=depositRegister(book,all);assert.equal(dep.total,bs.liabilities.deposits);assert.equal(dep.list.find(d=>d.key==='abc suppliers').balance,0);
+// registers & budget
+const exp=headMatrix(book,all,'expense');assert.equal(exp.find(r=>r.head.id==='e_stationery').total,250050+1500000);assert.equal(exp.find(r=>r.head.id==='e_misc').total,200000); // cancelled excluded
+const bl=budgetLedger(book,all).find(r=>r.head.id==='e_stationery');assert.equal(bl.remaining,5000000-1750050);
+const q1=periodStatement(book,all,QUARTERS[0].months);assert.equal(q1.expenseTotal.toDate,exp.reduce((a,r)=>a+r.total,0)-10000000);
+const year=periodStatement(book,all,[4,5,6,7,8,9,10,11,12,1,2,3]);assert.equal(year.incomeTotal.toDate-year.expenseTotal.toDate,bs.liabilities.surplus);
+const m5=periodStatement(book,all,[5]);assert.equal(m5.expense.find(r=>r.head.id==='e_stationery').before,250050);assert.equal(m5.expense.find(r=>r.head.id==='e_stationery').during,1500000);
+// bank reconciliation
+const unc=vs.find(v=>v.chequeNo==='111');const rec=bankReconciliation(book,all.map(v=>v===unc?v:{...v,cleared:true}),{bankId:'main',statementBalance:cb.bank+29700000,uptoMonth:3});
+assert.equal(rec.outSum,29700000);assert.equal(rec.difference,0);
+console.log('PASS V47 accounts core: balanced journal, cash book, trial balance, balance sheet, budget, advances, deposits, bank reconciliation');

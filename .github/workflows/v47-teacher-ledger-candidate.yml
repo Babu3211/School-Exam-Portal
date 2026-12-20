@@ -25,6 +25,11 @@ on:
       - "v47/test-online-result-seal.mjs"
       - "v47/diagnostics/online-result-candidate-rules.mjs"
       - "v47/diagnostics/salary-book-candidate-rules.mjs"
+      - "v47/diagnostics/accounts-book-candidate-rules.mjs"
+      - "v47/accounts*.mjs"
+      - "v47/accounts.html"
+      - "v47/test-accounts-core.mjs"
+      - "v47/experiments/spark-reviewed-class-save/test-accounts-book-candidate.mjs"
       - "v47/salary*.mjs"
       - "v47/salary.html"
       - "v47/test-salary-calc.mjs"
@@ -98,6 +103,13 @@ jobs:
           --config v47/firebase.test.json
           --only firestore
           "node v47/experiments/spark-reviewed-class-save/test-salary-book-candidate.mjs"
+      - name: Run V47 school accounts Rules candidate test
+        run: >-
+          npx firebase emulators:exec
+          --project demo-v47-accounts
+          --config v47/firebase.test.json
+          --only firestore
+          "node v47/experiments/spark-reviewed-class-save/test-accounts-book-candidate.mjs"
       - name: Measure Firestore read budget of main school workflows (emulator only)
         run: >-
           npx firebase emulators:exec
@@ -106,5 +118,5 @@ jobs:
           --only firestore
           "node v47/diagnostics/read-budget-emulator.mjs"
       - name: Rules structure contract and Online Result sealing
-        run: node scripts/test-v47-rules-structure.mjs && node v47/test-salary-calc.mjs && node v47/test-online-result-seal.mjs && node v47/test-online-result.mjs
+        run: node scripts/test-v47-rules-structure.mjs && node v47/test-salary-calc.mjs && node v47/test-accounts-core.mjs && node v47/test-online-result-seal.mjs && node v47/test-online-result.mjs
 # Candidate emulator covers assigned Teacher Save through 1,500 roster rows.

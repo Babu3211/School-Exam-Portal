@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import * as api from 'firebase/firestore';
-import {salaryBookCandidateRules as electiveRosterCandidateRules} from '../../diagnostics/salary-book-candidate-rules.mjs';
+import {accountsBookCandidateRules as electiveRosterCandidateRules} from '../../diagnostics/accounts-book-candidate-rules.mjs';
 import {saveTeacherMarksToMainLedger} from '../../teacher-direct-main-ledger-save.mjs';
 import {readReviewedClass,saveReviewedClass} from '../../spark-reviewed-class-save.mjs';
 import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';

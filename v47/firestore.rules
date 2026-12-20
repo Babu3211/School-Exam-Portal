@@ -486,6 +486,45 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && resource.data.schoolId==sid && request.resource.data.version==resource.data.version+1;
         allow delete: if false;
       }
+      // V47 school accounts (विद्यालय लेखाङ्कन दिग्दर्शन, २०७६). School Admin only; auditors
+      // receive printouts. One settings document per fiscal year plus one document of
+      // vouchers per month. Closed months cannot change.
+      match /account_books/{fy} {
+        function validAccountBook(d) {
+          return d.keys().size()==6 && d.keys().hasOnly(['schoolId','fiscalYear','version','book','updatedBy','updatedAt'])
+            && d.schoolId==sid && fy.matches('^20[0-9]{2}-[0-9]{2}$') && d.fiscalYear==fy
+            && d.version is int && d.book is map
+            && d.book.keys().hasOnly(['heads','banks','budget','incomeEstimate','opening','school','nextNo','closedMonths'])
+            && d.book.nextNo is int && d.book.nextNo>=1 && d.book.closedMonths is list && d.book.closedMonths.size()<=12
+            && d.updatedBy==request.auth.uid && d.updatedAt==request.time;
+        }
+        allow get,list: if memberRole(sid,'school_admin');
+        allow create: if memberRole(sid,'school_admin') && validAccountBook(request.resource.data)
+          && request.resource.data.version==1;
+        allow update: if memberRole(sid,'school_admin') && validAccountBook(request.resource.data)
+          && resource.data.schoolId==sid && request.resource.data.version==resource.data.version+1
+          && request.resource.data.book.nextNo>=resource.data.book.nextNo;
+        allow delete: if false;
+        match /months/{mm} {
+          function closedAfter(m) {
+            return m in getAfter(/databases/$(database)/documents/schools/$(sid)/account_books/$(fy)).data.book.closedMonths;
+          }
+          function validMonth(d) {
+            return d.keys().size()==7 && d.keys().hasOnly(['schoolId','fiscalYear','month','version','vouchers','updatedBy','updatedAt'])
+              && d.schoolId==sid && d.fiscalYear==fy && d.month is int && d.month>=1 && d.month<=12
+              && mm==(d.month<10 ? '0'+string(d.month) : string(d.month))
+              && d.version is int && d.vouchers is list && d.vouchers.size()<=600
+              && d.updatedBy==request.auth.uid && d.updatedAt==request.time;
+          }
+          allow get,list: if memberRole(sid,'school_admin');
+          allow create: if memberRole(sid,'school_admin') && validMonth(request.resource.data)
+            && request.resource.data.version==1 && !closedAfter(request.resource.data.month);
+          allow update: if memberRole(sid,'school_admin') && validMonth(request.resource.data)
+            && resource.data.month==request.resource.data.month
+            && request.resource.data.version==resource.data.version+1 && !closedAfter(request.resource.data.month);
+          allow delete: if false;
+        }
+      }
       match /class_roster_manifests/{cls} {
         function newStudentMatches() {
           let id=request.resource.data.lastAdded;
