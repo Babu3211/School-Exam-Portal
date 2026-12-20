@@ -1,0 +1,32 @@
+name: V47 and V46 read-only collection counts (no writes)
+on:
+  push:
+    branches: [ops/v47-readonly-inventory]
+    paths:
+      - 'v47/diagnostics/inventory-counts-readonly.mjs'
+      - '.github/workflows/v47-readonly-inventory.yml'
+permissions:
+  contents: read
+concurrency:
+  group: v47-readonly-inventory
+  cancel-in-progress: false
+jobs:
+  counts:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/ops/v47-readonly-inventory'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Refuse any write call in the inventory script
+        run: "! grep -nE '\\.(set|update|delete|add|create|batch|runTransaction|recursiveDelete|deleteUser|updateUser)\\(' v47/diagnostics/inventory-counts-readonly.mjs"
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Count collections and Auth users (counts only, no field values)
+        env:
+          SOURCE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+          TARGET_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: node v47/diagnostics/inventory-counts-readonly.mjs
