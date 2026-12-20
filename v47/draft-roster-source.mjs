@@ -18,7 +18,7 @@ export function compactDraftRoster(snapshot,schoolId,classId){
 }
 export async function loadDraftRoster({db,api,actor,schoolId,classId}){
  const registry=await (api.getDocFromServer??api.getDoc)(api.doc(db,'schools',schoolId));
- if(mode(registry,schoolId)==='legacy')return {...await loadCompleteClassRoster({db,api,actor,schoolId,classId}),mode:'legacy'};
+ if(mode(registry,schoolId)==='legacy')return {...await loadCompleteClassRoster({db,api,actor,schoolId,classId,maxStudents:1500}),mode:'legacy'};
  if(typeof api.getDocFromServer!=='function')throw Error('Server roster read required');
  return compactDraftRoster(await api.getDocFromServer(api.doc(db,'schools',schoolId,'class_roster_manifests',classId)),schoolId,classId);
 }
@@ -43,7 +43,7 @@ export async function loadDisplayClassRoster({db,api,actor,schoolId,classId}){
   // Admin Mark Entry must read the authoritative live roster, not a stale
   // cache snapshot, when the dashboard reuses its authenticated connection.
   const rosterApi={...api,getDocs:api.getDocsFromServer??api.getDocs};
-  return {...await loadCompleteClassRoster({...args,api:rosterApi}),mode:'legacy'};
+  return {...await loadCompleteClassRoster({...args,api:rosterApi,maxStudents:1500}),mode:'legacy'};
  }
  if(typeof api.getDocFromServer!=='function')throw Error('Server roster read required');
  const ref=api.doc(db,'schools',schoolId,'class_roster_manifests',classId);
@@ -53,7 +53,7 @@ export async function loadDisplayClassRoster({db,api,actor,schoolId,classId}){
   return {...display,mode:'ready',compactDisplay:true};
  }
  // Older ID-only ready manifests still need a verified profile scan.
- const roster=await loadCompleteClassRoster({...args,api:{...api,getDocs:api.getDocsFromServer??api.getDocs}});
+ const roster=await loadCompleteClassRoster({...args,api:{...api,getDocs:api.getDocsFromServer??api.getDocs},maxStudents:1500});
  const fresh=compactDraftRoster(await api.getDocFromServer(ref),schoolId,classId);
  if(!sameDraftRoster(identity,fresh)||roster.studentIds.length!==identity.count||roster.studentIds.some((id,i)=>id!==identity.studentIds[i]))throw Error('Class roster changed during display load');
  return {...roster,mode:'ready',version:identity.version,compactDisplay:false};
