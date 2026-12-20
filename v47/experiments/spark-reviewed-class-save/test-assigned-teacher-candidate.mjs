@@ -118,4 +118,33 @@ try{
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
  await assert.rejects(save(3,32));
  console.log('PASS exact roster-key enforcement, Teacher direct Save/Edit, Admin correction of same ledger record, Admin/Viewer shared read, no private Teacher Draft, stale CAS, assignment revocation, freeze and no public-result write');
-}catch(error){console.error('FAILED STAGE:',stage,error);throw error}finally{await env.cleanup()}
+}catch(error){console.error('FAILED STAGE:',stage,error);throw error stage='71 and 1500 student assigned Teacher Main Ledger';
+ const largeClassId='2',largeSubjectId='nepali',largeId='2_nepali_1st';
+ const largeScope={schoolId,classId:largeClassId,subjectId:largeSubjectId,examId};
+ const largeSettings={...largeScope,id:largeId,active:true,components};
+ const ids71=Array.from({length:71},(_,i)=>'student_'+String(i+1).padStart(4,'0'));
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore(),set=(parts,data)=>api.setDoc(p(db,...parts),data);
+  await set(['teacher_assignments',schoolId+':teacherA:'+largeClassId+':'+largeSubjectId],{schoolId,uid:'teacherA',classId:largeClassId,subjectId:largeSubjectId,active:true});
+  await set(['subjects',largeSubjectId],{schoolId,class:largeClassId,name:'Nepali',active:true});
+  await set(['class_roster_manifests',largeClassId],{schoolId,classId:largeClassId,version:1,ids:ids71});
+  await set(['mark_settings',largeId],largeSettings);
+  await api.updateDoc(p(db),{academicWriteFrozen:false});
+ });
+ const makeRows=ids=>ids.map(studentId=>({studentId,values:{th:20}}));
+ const largeArgs={...args,...largeScope,loadedContext:{rosterVersion:1,components}};
+ const firstLarge=await saveTeacherMarksToMainLedger({...largeArgs,drafts:makeRows(ids71),expectedSaveRevision:0});
+ assert.equal(firstLarge.mainLedgerSaved,true);assert.equal(firstLarge.rosterCount,71);
+ const largeLedger=p(teacherDb,'spark_reviewed_class_saves',largeId);
+ let largeStored=(await api.getDocFromServer(largeLedger)).data();
+ assert.equal(Object.keys(largeStored.draft.entries).length,71);
+ const ids1500=Array.from({length:1500},(_,i)=>'student_'+String(i+1).padStart(4,'0'));
+ await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'class_roster_manifests',largeClassId),{version:2,ids:ids1500}));
+ const secondLarge=await saveTeacherMarksToMainLedger({...largeArgs,loadedContext:{rosterVersion:2,components},drafts:makeRows(ids1500),expectedSaveRevision:1});
+ assert.equal(secondLarge.mainLedgerSaved,true);assert.equal(secondLarge.saveRevision,2);assert.equal(secondLarge.rosterCount,1500);
+ largeStored=(await api.getDocFromServer(largeLedger)).data();
+ assert.equal(Object.keys(largeStored.draft.entries).length,1500);
+ assert.equal(largeStored.draft.rosterCount,1500);
+ assert.equal(largeStored.rosterVersion,2);
+ console.log('PASS assigned Teacher Main Ledger first Save at 71 students and atomic revision update at 1,500 students; exact roster keys and read-back verified');
+}finally{await env.cleanup()}
