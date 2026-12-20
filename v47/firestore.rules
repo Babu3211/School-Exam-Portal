@@ -422,10 +422,11 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.exams is list && d.exams.size()<=240 && d.versions is map && d.versions.size()<=240
             && d.updatedBy==request.auth.uid && d.updatedAt==request.time;
         }
-        allow get: if doc=='current' && activeSchool(sid)
+        // Missing catalog reads as "not published"; School Admin also reads an inactive one.
+        allow get: if doc=='current' && (resource==null || memberRole(sid,'school_admin') || (activeSchool(sid)
           && resource.data.keys().hasOnly(['schoolId','active','expiresAt','exams','versions','updatedBy','updatedAt'])
           && resource.data.schoolId==sid && resource.data.active==true
-          && resource.data.expiresAt>request.time && resource.data.exams is list && resource.data.versions is map;
+          && resource.data.expiresAt>request.time && resource.data.exams is list && resource.data.versions is map));
         allow create,update: if doc=='current' && onlineResultAdmin() && validCatalog(request.resource.data);
         allow list,delete: if false;
       }
