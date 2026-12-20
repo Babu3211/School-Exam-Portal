@@ -18,6 +18,9 @@ on:
       - "v47/marks-entry-console.mjs"
       - "v47/spark-reviewed-class-save.mjs"
       - "v47/firestore.rules"
+      - "v47/test-v46-v47-grade-parity.mjs"
+      - "v47/configured-grade-review.mjs"
+      - "v47/configured-marks-review.mjs"
       - "v47/firebase.test.json"
       - "package-lock.json"
   workflow_dispatch:
@@ -48,6 +51,7 @@ jobs:
           node v47/test-save-verified-class-draft.mjs
           && node v47/test-class-mark-ui.mjs
           && node v47/test-large-class-mark-plan.mjs
+          && node v47/test-v46-v47-grade-parity.mjs
       - name: Run isolated Teacher Main Ledger Rules candidate test
         run: >-
           npx firebase emulators:exec

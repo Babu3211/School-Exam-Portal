@@ -4,7 +4,7 @@ import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testin
 import * as api from 'firebase/firestore';
 import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
 import {saveReviewedClass,readReviewedClass} from './class-save.mjs';
-// The reviewed-save candidate enforces the operational 70-student class limit and three configured terms.
+// The reviewed-save candidate enforces the 100-student class limit and three configured terms.
 const projectId='demo-v47-spark-reviewed-class-save',schoolId='44331122',classId='9',subjectId='math',examId='1st',id='9_math_1st';
 const env=await initializeTestEnvironment({projectId,firestore:{rules:readFileSync(new URL('./firestore.rules',import.meta.url),'utf8'),host:'127.0.0.1',port:8189}});
 const path=(db,...p)=>api.doc(db,'schools',schoolId,...p);
@@ -30,7 +30,7 @@ try{
   await assert.rejects(saveReviewedClass({...args,...invalid,expectedDraftRevision:1}),/three terms only/);
   await assert.rejects(readReviewedClass({...args,...invalid}),/three terms only/);
  }
- // 71 students must be rejected before any reviewed class Save.
+ // A roster that differs from the saved Draft (here 71 vs 70) must be rejected before any reviewed class Save.
  await env.withSecurityRulesDisabled(async c=>{
   const db=c.firestore();
   await api.setDoc(path(db,'class_roster_manifests',classId),{schoolId,classId,version:2,ids:[...ids,'student_070']});

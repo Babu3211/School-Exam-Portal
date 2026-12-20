@@ -1,5 +1,6 @@
+import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 // Assigned teacher's school-internal Save, never official publication.
-// Ready-mode manifests are bounded at 1,500 students; legacy fallback remains separately capped.
+// Ready-mode manifests are bounded by the 100-student class limit (MAX_CLASS_STUDENTS).
 // Only the exact current teacher record can enter the ledger. Admin-reviewed
 // records and other teachers' records must not be overwritten by this route.
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
@@ -14,13 +15,13 @@ export function planTeacherInternalLedger({actor,school,manifest,settings,subjec
  const id=completeClassDraftId(scope);
  const uid=actor?.uid;
  if(typeof uid!=='string'||!teacherInternalScope({actor,school,classId,examId,subjectName:subject?.name,loadedContext:{rosterVersion:manifest?.version}})||actor.schoolId!==schoolId||subject?.schoolId!==schoolId||subject.class!==classId||subject.active!==true||assignment?.uid!==uid||assignment.schoolId!==schoolId||assignment.classId!==classId||assignment.subjectId!==subjectId||assignment.active!==true)throw Error('Current assigned teacher and enabled school Save required');
- if(manifest?.schoolId!==schoolId||manifest.classId!==classId||!Array.isArray(manifest.ids)||!manifest.ids.length||manifest.ids.length>1500||new Set(manifest.ids).size!==manifest.ids.length)throw Error('Verified full class roster required');
+ if(manifest?.schoolId!==schoolId||manifest.classId!==classId||!Array.isArray(manifest.ids)||!manifest.ids.length||manifest.ids.length>MAX_CLASS_STUDENTS||new Set(manifest.ids).size!==manifest.ids.length)throw Error('Verified full class roster required');
  if(settings?.id!==id||settings.active!==true)throw Error('Current subject settings required');
  if(!Number.isSafeInteger(expectedSaveRevision)||expectedSaveRevision<0||expectedSaveRevision>=1000000000||(prior?.saveRevision??0)!==expectedSaveRevision)throw Error('Ledger revision changed; reload before saving');
  if(!Number.isSafeInteger(expectedDraftRevision)||expectedDraftRevision<1||stored?.revision!==expectedDraftRevision)throw Error('Teacher record changed; reload');
  const verified=verifyStoredTeacherMainLedgerDraft({actor,...scope,settings:{...settings,settingsId:id},expectedStudentIds:manifest.ids,stored});
  if(prior){
-  if(prior.format!=='smss-v47-spark-reviewed-class-save-v1'||prior.schoolId!==schoolId||prior.classId!==classId||prior.subjectId!==subjectId||prior.examId!==examId||prior.savedBy!==uid||prior.draft?.format!==TEACHER_MAIN_LEDGER_DRAFT_FORMAT||prior.draft.updatedBy!==uid)throw Error('Existing Admin or other teacher ledger retained; Admin must resolve');
+  if(prior.format!=='smss-v47-spark-reviewed-class-save-v1'||prior.schoolId!==schoolId||prior.classId!==classId||prior.subjectId!==subjectId||prior.examId!==examId)throw Error('Existing Main Ledger belongs to another class, subject or term; reload');
   if(prior.draft.revision===stored.revision&&same(prior.draft,stored)&&prior.rosterVersion===manifest.version&&same(prior.components,settings.components))return {unchanged:true,saveRevision:prior.saveRevision,rosterCount:verified.rosterCount};
   if(!Number.isSafeInteger(prior.draft.revision)||prior.draft.revision>=stored.revision)throw Error('Ledger source is stale or different; reload');
  }

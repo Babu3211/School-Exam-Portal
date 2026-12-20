@@ -1,3 +1,4 @@
+import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 import {createReadyGridData} from './ready-grid-data.mjs';
 import {boundedReadBatch} from './bounded-read-batch.mjs';
 // Same V46 configured entry renderer and Excel tools as Admin, but a separate
@@ -48,7 +49,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   panel.hidden=!useGrid;single.hidden=useGrid;subjectLabel.hidden=useGrid;
   load.disabled=busy||refresh.disabled||!selected().length;
   const j=grid?.selectedSubjects.size===1?[...grid.selectedSubjects][0]:null,scope=j===null?null:grid.options.scopes[j];
-  save.disabled=busy||recovery||!scope||scope.classRosterCount>70;sample.disabled=exportExcel.disabled=file.disabled=busy||recovery||!scope;
+  save.disabled=busy||recovery||!scope||scope.classRosterCount>MAX_CLASS_STUDENTS;sample.disabled=exportExcel.disabled=file.disabled=busy||recovery||!scope;
   search.closest('label').hidden=!grid;save.parentElement.hidden=!grid;body.inert=busy||recovery;
   setRevisionAction(save,scope?.revision,'Main Mark Ledger (not published)');
  };
@@ -169,7 +170,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  save.onclick=async()=>{
   if(busy||recovery||!grid)return;const current=grid,n=seq,classId=filters[0].value,examId=filters[1].value,check=scopeCheck(n,classId,examId);let plan;
   try{check();plan=current.prepareSubject()}catch(e){status.textContent=neError(e);return}
-  if(plan.scope.classRosterCount>70){status.textContent='हालका Firestore Rules ले ७० भन्दा बढी विद्यार्थीको Save अनुमति दिँदैन। समीक्षा/Excel मात्र उपलब्ध छ।';return}
+  if(plan.scope.classRosterCount>MAX_CLASS_STUDENTS){status.textContent='एउटा कक्षामा अधिकतम १०० विद्यार्थी मात्र Save गर्न मिल्छ। समीक्षा/Excel मात्र उपलब्ध छ।';return}
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;await duty(s.context.subjectId,classId,check);check();
    if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+s.name+'\nStudents: '+s.studentIds.length+'\nSave directly to the shared Main Mark Ledger. Online Result publication is separate.',s.revision>0?'Update':'Save'))return;

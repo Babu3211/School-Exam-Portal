@@ -86,9 +86,26 @@ try{
  assert.equal(corrected.saveRevision,3);assert.equal(corrected.publicationAllowed,false);
  const afterAdmin=await readReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...scope});
  assert.equal(afterAdmin.entries[0].values.th,29);assert.equal(afterAdmin.adminReviewed,true);assert.equal(afterAdmin.official,false);
- stage='1500-student Teacher Main Ledger save and readback';
+ stage='revoked Teacher cannot correct after Admin save';
+ // The assignment is still revoked from the earlier stage: must stay denied.
+ await assert.rejects(save(3,28));
+ assert.equal((await api.getDocFromServer(p(adminDb,'spark_reviewed_class_saves',id))).data().saveRevision,3);
+ stage='assigned Teacher correction after Admin save (shared ledger until Term lock)';
+ // Re-activate the assignment (the earlier gap was this test never restoring it).
+ await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'teacher_assignments',schoolId+':teacherA:'+classId+':'+subjectId),{active:true}));
+ const teacherAfterAdmin=await save(3,28);
+ assert.equal(teacherAfterAdmin.saveRevision,4);assert.equal(teacherAfterAdmin.publicationAllowed,false);
+ const afterTeacher=await readReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...scope});
+ assert.equal(afterTeacher.entries[0].values.th,28);assert.equal(afterTeacher.adminReviewed,false);assert.equal(afterTeacher.official,false);
+ console.log('PASS assigned Teacher corrects a subject last saved by Admin; revoked Teacher stays denied');
+ stage='Term lock blocks Teacher correction';
+ await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
+ await assert.rejects(save(4,27));
+ assert.equal((await api.getDocFromServer(p(adminDb,'spark_reviewed_class_saves',id))).data().draft.entries.a.values.th,28);
+ await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:false}));
+ stage='100-student Teacher Main Ledger save and readback';
  const largeClassId='2',largeSubjectId='nepali2',largeId='2_nepali2_1st';
- const largeStudentIds=Array.from({length:1500},(_,i)=>'s'+String(i+1).padStart(4,'0'));
+ const largeStudentIds=Array.from({length:100},(_,i)=>'s'+String(i+1).padStart(4,'0'));
  const largeScope={schoolId,classId:largeClassId,subjectId:largeSubjectId,examId};
  const largeSettings={...largeScope,id:largeId,active:true,components};
  await env.withSecurityRulesDisabled(async c=>{
@@ -101,22 +118,22 @@ try{
  const large=await saveTeacherMarksToMainLedger({
   db:teacherDb,api,auth,actor,...largeScope,loadedContext:{rosterVersion:1,components},
   expectedSaveRevision:0,
-  drafts:largeStudentIds.map((studentId,index)=>index===1499?{studentId,isAbsent:true}:{studentId,values:{th:30}})
+  drafts:largeStudentIds.map((studentId,index)=>index===99?{studentId,isAbsent:true}:{studentId,values:{th:30}})
  });
  assert.equal(large.mainLedgerSaved,true);
- assert.equal(large.rosterCount,1500);
+ assert.equal(large.rosterCount,100);
  const largeLedger=p(teacherDb,'spark_reviewed_class_saves',largeId);
  const largeStored=(await api.getDocFromServer(largeLedger)).data();
- assert.equal(largeStored.draft.rosterCount,1500);
- assert.equal(Object.keys(largeStored.draft.entries).length,1500);
- assert.equal(largeStored.draft.entries.s1500.isAbsent,true);
+ assert.equal(largeStored.draft.rosterCount,100);
+ assert.equal(Object.keys(largeStored.draft.entries).length,100);
+ assert.equal(largeStored.draft.entries.s0100.isAbsent,true);
  const largeRead=await readReviewedClass({db:teacherDb,api,auth,actor,...largeScope});
- assert.equal(largeRead.rosterCount,1500);
+ assert.equal(largeRead.rosterCount,100);
  assert.equal(largeRead.publicationAllowed,false);
- console.log('PASS 1500-student Teacher Main Ledger Save, exact roster readback and non-publication guard');
- stage='1500-student Admin Draft, review and shared Ledger save';
+ console.log('PASS 100-student Teacher Main Ledger Save, exact roster readback and non-publication guard');
+ stage='100-student Admin Draft, review and shared Ledger save';
  const adminLargeClassId='3',adminLargeSubjectId='nepali3',adminLargeId='3_nepali3_1st';
- const adminLargeStudentIds=Array.from({length:1500},(_,i)=>'a'+String(i+1).padStart(4,'0'));
+ const adminLargeStudentIds=Array.from({length:100},(_,i)=>'a'+String(i+1).padStart(4,'0'));
  const adminLargeScope={schoolId,classId:adminLargeClassId,subjectId:adminLargeSubjectId,examId};
  const adminLargeSettings={...adminLargeScope,id:adminLargeId,active:true,components};
  await env.withSecurityRulesDisabled(async c=>{
@@ -128,7 +145,7 @@ try{
  const adminLargeDraft=prepareCompleteClassDraft({
   actor:adminActor,...adminLargeScope,settings:{...adminLargeSettings,settingsId:adminLargeId},
   expectedStudentIds:adminLargeStudentIds,
-  drafts:adminLargeStudentIds.map((studentId,index)=>index===1499?{studentId,isAbsent:true}:{studentId,values:{th:30}}),
+  drafts:adminLargeStudentIds.map((studentId,index)=>index===99?{studentId,isAbsent:true}:{studentId,values:{th:30}}),
   expectedRevision:0
  }).data;
  await api.setDoc(p(adminDb,'class_mark_drafts',adminLargeId),{...adminLargeDraft,updatedAt:api.serverTimestamp()});
@@ -144,16 +161,16 @@ try{
  assert.equal(adminLargeSaved.saveRevision,1);
  assert.equal(adminLargeSaved.publicationAllowed,false);
  const adminLargeRead=await readReviewedClass({db:adminDb,api,auth:{currentUser:{uid:'admin'}},actor:adminActor,...adminLargeScope});
- assert.equal(adminLargeRead.rosterCount,1500);
+ assert.equal(adminLargeRead.rosterCount,100);
  assert.equal(adminLargeRead.adminReviewed,true);
  assert.equal(adminLargeRead.official,false);
  assert.equal(adminLargeRead.publicationAllowed,false);
- console.log('PASS 1500-student Admin Draft, immutable review, shared Ledger save and non-publication guard');
+ console.log('PASS 100-student Admin Draft, immutable review, shared Ledger save and non-publication guard');
  stage='school write freeze';
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));
- await assert.rejects(save(3,32));
+ await assert.rejects(save(4,32));
  console.log('PASS exact roster-key enforcement, Teacher direct Save/Edit, Admin correction of same ledger record, Admin/Viewer shared read, no private Teacher Draft, stale CAS, assignment revocation, freeze and no public-result write');
- stage='71 and 1500 student assigned Teacher Main Ledger';
+ stage='71 and 100 student assigned Teacher Main Ledger';
  const teacherLargeClassId='2',teacherLargeSubjectId='nepali',teacherLargeId='2_nepali_1st';
  const teacherLargeScope={schoolId,classId:teacherLargeClassId,subjectId:teacherLargeSubjectId,examId};
  const teacherLargeSettings={...teacherLargeScope,id:teacherLargeId,active:true,components};
@@ -173,13 +190,13 @@ try{
  const teacherLargeLedger=p(teacherDb,'spark_reviewed_class_saves',teacherLargeId);
  let teacherLargeStored=(await api.getDocFromServer(teacherLargeLedger)).data();
  assert.equal(Object.keys(teacherLargeStored.draft.entries).length,71);
- const teacherIds1500=Array.from({length:1500},(_,i)=>'student_'+String(i+1).padStart(4,'0'));
- await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'class_roster_manifests',teacherLargeClassId),{version:2,ids:teacherIds1500}));
- const secondTeacherLarge=await saveTeacherMarksToMainLedger({...teacherLargeArgs,loadedContext:{rosterVersion:2,components},drafts:makeTeacherRows(teacherIds1500),expectedSaveRevision:1});
- assert.equal(secondTeacherLarge.mainLedgerSaved,true);assert.equal(secondTeacherLarge.saveRevision,2);assert.equal(secondTeacherLarge.rosterCount,1500);
+ const teacherIds100=Array.from({length:100},(_,i)=>'student_'+String(i+1).padStart(4,'0'));
+ await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'class_roster_manifests',teacherLargeClassId),{version:2,ids:teacherIds100}));
+ const secondTeacherLarge=await saveTeacherMarksToMainLedger({...teacherLargeArgs,loadedContext:{rosterVersion:2,components},drafts:makeTeacherRows(teacherIds100),expectedSaveRevision:1});
+ assert.equal(secondTeacherLarge.mainLedgerSaved,true);assert.equal(secondTeacherLarge.saveRevision,2);assert.equal(secondTeacherLarge.rosterCount,100);
  teacherLargeStored=(await api.getDocFromServer(teacherLargeLedger)).data();
- assert.equal(Object.keys(teacherLargeStored.draft.entries).length,1500);
- assert.equal(teacherLargeStored.draft.rosterCount,1500);
+ assert.equal(Object.keys(teacherLargeStored.draft.entries).length,100);
+ assert.equal(teacherLargeStored.draft.rosterCount,100);
  assert.equal(teacherLargeStored.rosterVersion,2);
- console.log('PASS assigned Teacher Main Ledger first Save at 71 students and atomic revision update at 1,500 students; exact roster keys and read-back verified');
+ console.log('PASS assigned Teacher Main Ledger first Save at 71 students and atomic revision update at 100 students; exact roster keys and read-back verified');
 }catch(error){console.error('FAILED STAGE:',stage,error);throw error}finally{await env.cleanup()}

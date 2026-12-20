@@ -122,11 +122,11 @@ try{
  await assert.rejects(readReviewedClass(admin));
  await assert.rejects(readReviewedClass(viewer));
  console.log('PASS actual V47 Rules candidate: real Admin draft/review writes, atomic 70-student Save, gated rollout, stale refresh, freeze and tenant/role guards');
- // Read-only configured-mark preparation supports up to 1,500 rows; Firestore Save remains capped at 70.
- const overIds=Array.from({length:71},(_,i)=>'over_'+String(i+1).padStart(3,'0'));
+ // Read-only configured-mark preparation supports up to 1,500 rows; Firestore Save is capped at the 100-student class limit.
+ const overIds=Array.from({length:101},(_,i)=>'over_'+String(i+1).padStart(3,'0'));
  const overDrafts=overIds.map(studentId=>({studentId,values:{th:10,pr:5}}));
  const prepareReadOnly=studentIds=>prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId:id},expectedStudentIds:studentIds,drafts:studentIds.map(studentId=>({studentId,values:{th:10,pr:5}})),expectedRevision:3});
- assert.equal(prepareReadOnly(overIds).rosterCount,71);
+ assert.equal(prepareReadOnly(overIds).rosterCount,101);
  const maxReadOnlyIds=Array.from({length:1500},(_,i)=>'max_'+String(i+1).padStart(4,'0'));
  assert.equal(prepareReadOnly(maxReadOnlyIds).rosterCount,1500);
  const tooManyIds=Array.from({length:1501},(_,i)=>'too_many_'+String(i+1).padStart(4,'0'));
@@ -138,6 +138,6 @@ try{
  });
  await assert.rejects(saveReviewedClass({...admin,expectedDraftRevision:1,expectedSaveRevision:0}),/Verified roster required/);
  await assertFails(api.setDoc(path(viewer.db,'spark_reviewed_class_saves',id),{schoolId}));
- console.log('PASS 70-student reviewed class cap: 70 accepted; 71 rejected before save; Viewer write denied');
+ console.log('PASS 100-student reviewed class cap: 70 accepted; 101 rejected before save; Viewer write denied');
 
 }finally{await env.cleanup()}

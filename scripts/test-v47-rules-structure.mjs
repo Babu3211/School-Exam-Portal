@@ -3,11 +3,14 @@ import {readFileSync} from 'node:fs';
 import {integratedCandidateRules} from '../v47/experiments/spark-reviewed-class-save/integrated-candidate-rules.mjs';
 import {readAcademicRulesBase,extractAcademicRulesBase} from '../v47/accounting/read-academic-rules-base.mjs';
 // The exact reviewed finance fragment has its own bounded structural and emulator tests.
-const {baseRules:canonical}=readAcademicRulesBase();
+// Academic structure is checked on the reviewed baseline before the Teacher direct-Save addition.
+const {baseRules:canonical}=extractAcademicRulesBase(readFileSync(new URL('../v47/diagnostics/academic-rules-before-teacher.rules',import.meta.url),'utf8'),JSON.parse(readFileSync(new URL('../v47/firestore.indexes.json',import.meta.url),'utf8')));
 // The only new allowances are the exact activated reviewed Save block and
 // opted-in Viewer roster get. Check the full canonical bytes before removing
 // those two separately bounded additions for the unchanged legacy assertions.
-assert.equal(integratedCandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
+assert.equal(integratedCandidateRules(),readFileSync(new URL('../v47/diagnostics/academic-rules-before-teacher.rules',import.meta.url),'utf8'));
+// Canonical Rules = academic baseline + assignment-scoped Teacher direct Main Ledger Save.
+assert.equal((await import('../v47/diagnostics/teacher-internal-candidate-rules.mjs')).teacherInternalCandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
 const archived=readFileSync(new URL('../v47/diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
 const indexes=JSON.parse(readFileSync(new URL('../v47/firestore.indexes.json',import.meta.url),'utf8'));
 const {baseRules:rules}=extractAcademicRulesBase(archived,indexes);
@@ -23,8 +26,8 @@ const viewer="\n        // Candidate read-only viewer roster, only in an explici
 assert.equal(canonical.split(viewer).length,2);
 const priorCdcBlock=readFileSync(new URL('../v47/diagnostics/cdc-assessment-readonly.rules.fragment',import.meta.url),'utf8');
 const currentCdcBlock=readFileSync(new URL('../v47/cdc-assessment.rules.fragment',import.meta.url),'utf8');
-const cappedBase=rules.replace('newIds.size()==oldIds.size()+1 && newIds.size()<=1500','newIds.size()==oldIds.size()+1 && newIds.size()<=70').replaceAll('d.rosterCount <= 1500','d.rosterCount <= 70').replace('Security Rules cannot inspect all 1,500 component scores','Security Rules cannot inspect all 70 component scores');
-assert.equal(canonical.replace(saved,'').replace(viewer,'').replace(currentCdcBlock,priorCdcBlock),cappedBase,'Only the reviewed Save, Viewer get, CDC block and 70-student cap may change');
+const cappedBase=rules.replace('newIds.size()==oldIds.size()+1 && newIds.size()<=1500','newIds.size()==oldIds.size()+1 && newIds.size()<=100').replaceAll('d.rosterCount <= 1500','d.rosterCount <= 100').replace('Security Rules cannot inspect all 1,500 component scores','Security Rules cannot inspect all 100 component scores');
+assert.equal(canonical.replace(saved,'').replace(viewer,'').replace(currentCdcBlock,priorCdcBlock),cappedBase,'Only the reviewed Save, Viewer get, CDC block and 100-student cap may change');
 console.log('PASS exact activated Save Rules, opt-in Viewer get and preserved prior academic rules');
 assert.match(rules,/^rules_version = '2';/);
 assert.equal(rules.split("rules_version = '2';").length-1,1);

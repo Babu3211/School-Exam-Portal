@@ -1,8 +1,9 @@
+import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 import {loadClassRoster} from './attendance-roster.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 // Reads every page from the verified school/class collection. Do not use
 // a manually selected subset as the authoritative roster.
-export async function loadCompleteClassRoster({db,api,actor,schoolId,classId,pageSize=100,maxStudents=70,activeOnly=false,allowEmpty=false}){
+export async function loadCompleteClassRoster({db,api,actor,schoolId,classId,pageSize=100,maxStudents=MAX_CLASS_STUDENTS,activeOnly=false,allowEmpty=false}){
  if(typeof allowEmpty!=='boolean')throw new TypeError('Allow-empty roster option must be boolean');
  if(typeof activeOnly!=='boolean')throw new TypeError('Active-only roster option must be boolean');
  if(!Number.isInteger(maxStudents)||maxStudents<1||maxStudents>1500)throw new RangeError('Roster cap must be 1–1500');

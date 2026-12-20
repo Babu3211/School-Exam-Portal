@@ -1,3 +1,4 @@
+import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 // Compact roster is available only for a privileged ready registry. It is
 // authoritative only after a complete bootstrap and atomic enrollment writer
 // audit. Keep the existing legacy scans and existing Draft document schema.
@@ -13,7 +14,8 @@ function mode(snapshot,schoolId){
 }
 export function compactDraftRoster(snapshot,schoolId,classId){
  const d=snapshot?.data?.();
- if(!snapshot?.exists?.()||d?.schoolId!==schoolId||d.classId!==classId||!Number.isSafeInteger(d.version)||d.version<1||!Array.isArray(d.ids)||d.ids.length<1||d.ids.length>1500||d.ids.some(id=>!idOK(id))||new Set(d.ids).size!==d.ids.length)throw Error('Verified roster manifest missing or invalid');
+ if(Array.isArray(d?.ids)&&d.ids.length>MAX_CLASS_STUDENTS)throw new RangeError('A class may have at most 100 students. Nothing was saved.');
+ if(!snapshot?.exists?.()||d?.schoolId!==schoolId||d.classId!==classId||!Number.isSafeInteger(d.version)||d.version<1||!Array.isArray(d.ids)||d.ids.length<1||d.ids.length>MAX_CLASS_STUDENTS||d.ids.some(id=>!idOK(id))||new Set(d.ids).size!==d.ids.length)throw Error('Verified roster manifest missing or invalid');
  const studentIds=[...d.ids].sort();
  return {mode:'ready',version:d.version,studentIds,students:studentIds.map(id=>({id,schoolId,class:classId,active:true})),count:studentIds.length};
 }
@@ -40,9 +42,9 @@ export async function recheckDraftRosterTransaction({tx,api,db,school,schoolId,c
   // through the SAME Firestore transaction as the Draft write, so a concurrent
   // enrollment/withdrawal cannot commit a stale class Draft.
   for(const method of ['collection','query','where','orderBy','limit'])if(typeof api?.[method]!=='function')throw Error('Transactional server roster query required');
-  const q=api.query(api.collection(db,'schools',schoolId,'students'),api.where('class','==',classId),api.orderBy('__name__'),api.limit(71));
+  const q=api.query(api.collection(db,'schools',schoolId,'students'),api.where('class','==',classId),api.orderBy('__name__'),api.limit(MAX_CLASS_STUDENTS+1));
   const snap=await tx.get(q),docs=snap?.docs;
-  if(!Array.isArray(docs)||docs.length>70)throw Error('Class roster changed or exceeds active 70-student Draft Rules');
+  if(!Array.isArray(docs)||docs.length>MAX_CLASS_STUDENTS)throw Error('Class roster changed or exceeds the 100-student class limit');
   const ids=[];let previous=null;
   for(const doc of docs){
    if(!doc||typeof doc.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(doc.id)||previous!==null&&doc.id<=previous||typeof doc.data!=='function')throw Error('Invalid transactional class roster');

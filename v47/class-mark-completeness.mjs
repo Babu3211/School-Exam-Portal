@@ -1,10 +1,11 @@
+import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 import {validateMarkEntry} from './marks-service.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 
 // All roster students must have a valid entry before the caller starts ANY writes.
 // expectedStudentIds must come from the authoritative school/class roster, not UI rows.
-// Save callers default to the active 70-row Rules limit. Read-only staging may opt into 1,500.
-export function validateCompleteClassMarks({schoolId,classId,term,subjectId,expectedStudentIds,entries,maxStudents=70}){
+// Save callers default to the 100-student class limit. Read-only staging may opt into 1,500.
+export function validateCompleteClassMarks({schoolId,classId,term,subjectId,expectedStudentIds,entries,maxStudents=MAX_CLASS_STUDENTS}){
  validateSchoolId(schoolId);
  if(!Number.isInteger(maxStudents)||maxStudents<1||maxStudents>1500)throw new RangeError('Invalid class mark validation limit');
  if(!Array.isArray(expectedStudentIds)||expectedStudentIds.length===0||expectedStudentIds.length>maxStudents)throw new Error('Class roster required');

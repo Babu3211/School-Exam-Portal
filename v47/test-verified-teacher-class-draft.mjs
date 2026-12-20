@@ -31,12 +31,13 @@ function fixture({beforeTransaction,existing,rosterIds=ids}={}){
   orderBy:x=>({orderBy:x}),limit:n=>({limit:n}),
   startAfter:ref=>({after:ref}),query:(...args)=>args,
   getDocs:async query=>{
-   const cursor=query.find(x=>x?.after)?.after?.id;
+   const a=query.find(x=>x&&typeof x==='object'&&'after' in x)?.after,cursor=typeof a==='string'?a:a?.id;
    const rows=[...data.entries()].filter(([key,row])=>key.startsWith('schools/'+schoolId+'/students/')&&row.class===classId)
      .map(([key,row])=>({id:key.split('/').at(-1),data:()=>row}));
    rows.sort((a,b)=>a.id.localeCompare(b.id));
    const start=cursor?rows.findIndex(row=>row.id===cursor)+1:0;
-   return {docs:rows.slice(start,start+100)};
+   const lim=query.find(x=>x&&typeof x==='object'&&'limit' in x)?.limit??100;
+   return {docs:rows.slice(start,start+lim)};
   },
   serverTimestamp:()=>({now:true}),
   runTransaction:async(_db,fn)=>{
@@ -139,10 +140,10 @@ for(const issue of ['network','post-enrollment','post-name-change','post-active-
 }
 // Legacy Teacher Draft Save must fail before any transaction above the active Rules limit.
 {
- const largeIds=Array.from({length:71},(_,i)=>'large_'+String(i).padStart(3,'0'));
+ const largeIds=Array.from({length:101},(_,i)=>'large_'+String(i).padStart(3,'0'));
  const f=fixture({rosterIds:largeIds});let txCalls=0;const original=f.api.runTransaction;
  f.api.runTransaction=async(...args)=>{txCalls++;return original(...args)};
- await assert.rejects(saveVerifiedTeacherClassDraft({...source,api:f.api,drafts:largeIds.map(marks)}),/at most 70 students/);
+ await assert.rejects(saveVerifiedTeacherClassDraft({...source,api:f.api,drafts:largeIds.map(marks)}),/at most 100 students/);
  assert.equal(txCalls,0);assert.equal(f.writes.length,0);
 }
 console.log('PASS teacher mark Draft: complete configured class, assigned duty, isolated CAS, post-commit review; official marks disabled');

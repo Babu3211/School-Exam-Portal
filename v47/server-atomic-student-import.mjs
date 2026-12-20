@@ -1,3 +1,4 @@
+import {MAX_CLASS_STUDENTS,classLimitMessage} from './class-size-limit.mjs';
 import {assertAcademicWritesOpen} from './server-academic-write-fence.mjs';
 // Trusted Admin SDK only. No migration, update or overwrite. Review and
 // commit use the same authoritative transaction; caller verifies the ID token.
@@ -67,7 +68,7 @@ export async function reviewOrImportStudents({firestore,schoolId,actorUid,cells,
   for(const cls of classes){
    const active=[...existing.values()].filter(s=>s.class===cls&&isActiveEnrolledStudent(s));
    const added=requested.filter(s=>s.data.class===cls).map(s=>({...s.data,id:s.id}));
-   if(active.length+added.length>1500)throw Error('Class roster exceeds 1500 students');
+   if(active.length+added.length>MAX_CLASS_STUDENTS)throw Error(classLimitMessage()+' (Class '+cls+': '+(active.length+added.length)+')');
    if(mode==='ready'){
     const target=ref('class_roster_manifests',cls),current=getValue(await tx.get(target));
     if(!current||current.schoolId!==schoolId||current.classId!==cls||!Number.isSafeInteger(current.version)||current.version<1||current.version>=Number.MAX_SAFE_INTEGER||!Array.isArray(current.ids)||JSON.stringify(current.ids)!==JSON.stringify(active.map(s=>s.id).sort()))throw Error('Verified roster manifest mismatch; no import');

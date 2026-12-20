@@ -1,3 +1,4 @@
+import {MAX_CLASS_STUDENTS,classLimitMessage} from './class-size-limit.mjs';
 // Shared transaction for a pre-audited compact roster. Production callers
 // require a privileged ready registry state; the isolated emulator wrapper
 // explicitly selects its own test collection. No bootstrap or publication.
@@ -28,7 +29,8 @@ export async function createStudentWithRosterManifest({db,api,auth,actor,schoolI
   const [schoolSnap,memberSnap,rosterSnap,studentSnap]=await Promise.all([school,member,roster,studentRef].map(ref=>tx.get(ref)));
   const s=schoolSnap.data(),m=memberSnap.data(),r=rosterSnap.data();
   if(!schoolSnap.exists()||s?.id!==schoolId||s.active!==true||(!experimental&&s.rosterManifestMode!=='ready')||!memberSnap.exists()||m?.schoolId!==schoolId||m.uid!==uid||m.role!=='school_admin'||m.active!==true)throw Error('School Admin permission changed');
-  if(!rosterSnap.exists()||r?.schoolId!==schoolId||r.classId!==cls||!Number.isSafeInteger(r.version)||r.version<1||r.version>=Number.MAX_SAFE_INTEGER||!Array.isArray(r.ids)||r.ids.length>=1500||r.ids.some(x=>!safeId(x))||new Set(r.ids).size!==r.ids.length||r.ids.includes(id)||studentSnap.exists())throw Error('Verified roster manifest missing, invalid or full');
+  if(rosterSnap.exists()&&Array.isArray(r?.ids)&&r.ids.length>=MAX_CLASS_STUDENTS)throw RangeError(classLimitMessage());
+  if(!rosterSnap.exists()||r?.schoolId!==schoolId||r.classId!==cls||!Number.isSafeInteger(r.version)||r.version<1||r.version>=Number.MAX_SAFE_INTEGER||!Array.isArray(r.ids)||r.ids.length>=MAX_CLASS_STUDENTS||r.ids.some(x=>!safeId(x))||new Set(r.ids).size!==r.ids.length||r.ids.includes(id)||studentSnap.exists())throw Error('Verified roster manifest missing, invalid or full');
   current();
   const next={schoolId,classId:cls,version:r.version+1,ids:[...r.ids,id].sort(),lastAdded:id};
   if(!experimental&&Object.hasOwn(r,'names')){
