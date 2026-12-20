@@ -1,3 +1,4 @@
+import {MAX_CLASS_STUDENTS,classLimitMessage} from './class-size-limit.mjs';
 // Trusted bootstrap candidate, NOT a browser write service. Reuses the
 // canonical roster document and existing exact-name candidate builder.
 import {SCHOOL_CLASSES,validSchoolClass} from './class-catalog.mjs';
@@ -18,6 +19,7 @@ export function prepareNamedRosterBootstrap({schoolId,students}){
   if(Object.keys(p).some(k=>!allowed.has(k))||typeof p.name!=='string'||p.name!==studentDisplayName(p)||p.name!==validateStudent(p).name||Object.entries(STUDENT_OPTIONAL_FIELDS).some(([k,max])=>Object.hasOwn(p,k)&&(typeof p[k]!=='string'||p[k].length>max)))throw Error('Student schema requires operator reconciliation');
   seen.add(id);buckets.get(p.class).push({...p,id});
  }
+ for(const [classId,list] of buckets)if(list.length>MAX_CLASS_STUDENTS)throw RangeError(classLimitMessage()+' (Class '+classId+': '+list.length+')');
  return SCHOOL_CLASSES.map(classId=>buildDisplayRosterCandidate({schoolId,classId,students:buckets.get(classId)}));
 }
 // Explicit emulator-only execution. Production operators have NO callable

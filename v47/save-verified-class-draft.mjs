@@ -1,3 +1,4 @@
+import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
 import {verifyStoredTeacherClassDraft} from './teacher-class-draft.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
@@ -84,7 +85,7 @@ export async function saveVerifiedCompleteClassDraft({
  try{roster=await loadDraftRoster({db,api,actor,schoolId,classId})}
  catch(error){check();throw error}
  check();
- if(roster.count>70)throw new RangeError('Active Firestore Rules permit at most 70 students per class Draft Save. Nothing was saved.');
+ if(roster.count>MAX_CLASS_STUDENTS)throw new RangeError('A class may have at most 100 students. Nothing was saved.');
  if(roster.students.some(student=>!isActiveEnrolledStudent(student)))
   throw Error('Inactive student in complete class roster');
  await verify();

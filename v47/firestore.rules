@@ -353,7 +353,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && oldIds is list && newIds is list
           && oldSet.size()==oldIds.size()
           && newSet.size()==newIds.size()
-          && newIds.size()==oldIds.size()+1 && newIds.size()<=70
+          && newIds.size()==oldIds.size()+1 && newIds.size()<=100
           && !oldIds.hasAny([id])
           && newSet.difference(oldSet)==[id].toSet()
           && oldSet.difference(newSet).size()==0;
@@ -577,7 +577,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
               && id == d.classId + '_' + d.subjectId + '_' + d.examId
               && id.size() <= 128 && d.settingsId == id
-              && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 70
+              && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 100
               && d.entries is list && d.entries.size() == d.rosterCount
               && d.revision is int && d.revision >= 1 && d.revision <= 1000000001
               && d.updatedBy == teacherUid
@@ -663,7 +663,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         }
       }
       // Complete-class DRAFT only. These rows are NOT official marks or grades.
-      // Security Rules cannot inspect all 70 component scores; independent
+      // Security Rules cannot inspect all 100 component scores; independent
       // authoritative review remains required before any future publication.
       match /class_mark_drafts/{id} {
         function validClassDraft() {
@@ -681,7 +681,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.examId in ['weekly','monthly','1st','2nd','3rd','final']
             && id == d.classId + '_' + d.subjectId + '_' + d.examId
             && id.size() <= 128 && d.settingsId == id
-            && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 70
+            && d.rosterCount is int && d.rosterCount >= 1 && d.rosterCount <= 100
             && d.entries is list && d.entries.size() == d.rosterCount
             && d.revision is int && d.revision >= 1 && d.revision <= 1000000001
             && d.updatedBy == request.auth.uid
@@ -748,7 +748,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
        && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
        && d.examId in ['1st','2nd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
        && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
-       && r.ids is list && r.ids.size()>0 && r.ids.size()<=70
+       && r.ids is list && r.ids.size()>0 && r.ids.size()<=100
        && d.draft.rosterCount==r.ids.size() && d.draft.entries.size()==r.ids.size()
        && c.schoolId==sid && c.id==id && c.classId==d.classId && c.subjectId==d.subjectId && c.examId==d.examId
        && c.active==true && d.components==c.components;

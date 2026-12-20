@@ -1,3 +1,4 @@
+import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 import {validateCompleteClassMarks} from './class-mark-completeness.mjs';
 import {markEntryId} from './marks-service.mjs';
 
@@ -6,7 +7,7 @@ import {markEntryId} from './marks-service.mjs';
 // must be implemented before allowing multi-group writes in production.
 export function planLargeClassMarks({actor,schoolId,classId,term,subjectId,expectedStudentIds,entries}){
  if(actor?.active!==true||actor?.role!=='school_admin'||actor?.schoolId!==schoolId)throw new Error('School Admin permission required');
- if(!Array.isArray(expectedStudentIds)||expectedStudentIds.length>70)throw new Error('Class roster required');
+ if(!Array.isArray(expectedStudentIds)||expectedStudentIds.length>MAX_CLASS_STUDENTS)throw new Error('Class roster required');
  const complete=validateCompleteClassMarks({schoolId,classId,term,subjectId,expectedStudentIds,entries});
  const groups=[];
  for(let offset=0;offset<complete.count;offset+=3){

@@ -1,3 +1,4 @@
+import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
 import {readElectiveDraftCatalogue,recheckElectiveDraftRoster} from './elective-draft-transaction.mjs';
 // Ready-mode compact save. Existing draft preparation, stored format,
@@ -55,7 +56,7 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
   if((['11','12'].includes(classId)||['9','10'].includes(classId)&&electiveSlotForSubject(sub.name))&&!elective)throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
   const roster=compactDraftRoster(manifest,schoolId,classId);
-  if(roster.count>70)throw new RangeError('Active Firestore Rules permit at most 70 students per class Draft Save. Nothing was saved.');
+  if(roster.count>MAX_CLASS_STUDENTS)throw new RangeError('A class may have at most 100 students. Nothing was saved.');
   return {roster,settings,prior};
  };
  // The independent preflight pins the roster version and exact settings.

@@ -13,8 +13,8 @@ assert.throws(()=>validateCompleteClassMarks({...args,entries:[mark('student-1')
 assert.throws(()=>validateCompleteClassMarks({...args,expectedStudentIds:['student-1','student-1'],entries:[mark('student-1')]}),/duplicate roster/);
 assert.throws(()=>validateCompleteClassMarks({...args,expectedStudentIds:[],entries:[]}),/Class roster required/);
 assert.throws(()=>validateCompleteClassMarks({...args,schoolId:'../other',entries:[mark('student-1')]}),/School ID must be an IEMIS number string|Invalid school ID/);
-assert.throws(()=>validateCompleteClassMarks({...args,expectedStudentIds:Array.from({length:71},(_,i)=>'s'+i),entries:[]}),/Class roster required/);
-assert.throws(()=>validateCompleteClassMarks({...args,entries:Array.from({length:71},(_,i)=>mark('s'+i))}),/Mark entries required/);
+assert.throws(()=>validateCompleteClassMarks({...args,expectedStudentIds:Array.from({length:101},(_,i)=>'s'+i),entries:[]}),/Class roster required/);
+assert.throws(()=>validateCompleteClassMarks({...args,entries:Array.from({length:101},(_,i)=>mark('s'+i))}),/Mark entries required/);
 for(const invalid of ['   ',true,false,[],{},'0x10','1e2','Infinity','NaN','-1']){
  assert.throws(()=>validateCompleteClassMarks({...args,entries:[mark('student-1'),mark('student-2',{theory:invalid})]}),/Marks must/,'Invalid theory score: '+String(invalid));
  assert.throws(()=>validateCompleteClassMarks({...args,entries:[mark('student-1'),mark('student-2',{practical:invalid})]}),/Marks must/,'Invalid practical score: '+String(invalid));
@@ -25,18 +25,18 @@ for(const value of ['0','100','101','350','10.5','.5',' 20 ','00.50']){
  assert.equal(validated.count,2,'Valid decimal string should be accepted: '+value);
 }
 
-// Direct class-save validation remains aligned with the active 70-row Rules.
-const classIds=Array.from({length:70},(_,i)=>'student_'+String(i+1));
+// Direct class-save validation remains aligned with the 100-student class limit.
+const classIds=Array.from({length:100},(_,i)=>'student_'+String(i+1));
 const classEntries=classIds.map(id=>mark(id));
 const classArgs={...args,expectedStudentIds:classIds,entries:classEntries};
 const classResult=validateCompleteClassMarks(classArgs);
-assert.equal(classResult.count,70);
-assert.equal(new Set(classResult.entries.map(entry=>entry.studentId)).size,70);
+assert.equal(classResult.count,100);
+assert.equal(new Set(classResult.entries.map(entry=>entry.studentId)).size,100);
 assert.throws(()=>validateCompleteClassMarks({...classArgs,expectedStudentIds:[...classIds,'student_71'],entries:[...classEntries,mark('student_71')]}),/Class roster required/);
 assert.throws(()=>validateCompleteClassMarks({...classArgs,entries:[...classEntries,mark('student_71')]}),/Mark entries required/);
 assert.throws(()=>validateCompleteClassMarks({...classArgs,entries:classEntries.slice(0,-1)}),/Cannot save: 1 students/);
 assert.throws(()=>validateCompleteClassMarks({...classArgs,entries:[...classEntries.slice(0,-1),mark('student_1')]}),/Duplicate student/);
-assert.throws(()=>validateCompleteClassMarks({...classArgs,entries:classEntries.map((entry,i)=>i===69?{...entry,theory:' '}:entry)}),/Marks must/);
+assert.throws(()=>validateCompleteClassMarks({...classArgs,entries:classEntries.map((entry,i)=>i===99?{...entry,theory:' '}:entry)}),/Marks must/);
 
 // Additional fail-closed regression matrix for full-class roster and mark identity.
 const invalidRosterIds=[
@@ -90,4 +90,4 @@ const largeIds=Array.from({length:1500},(_,i)=>'large_'+i);
 const large=validateCompleteClassMarks({schoolId,classId,term,subjectId,expectedStudentIds:largeIds,entries:largeIds.map(mark),maxStudents:1500});
 assert.equal(large.count,1500);
 assert.throws(()=>validateCompleteClassMarks({schoolId,classId,term,subjectId,expectedStudentIds:[...largeIds,'large_1500'],entries:[...largeIds,'large_1500'].map(mark),maxStudents:1500}),/Class roster required/);
-console.log('V47 70-row save validation and explicit 1,500-row read-only staging validation passed');
+console.log('V47 100-row save validation and explicit 1,500-row read-only staging validation passed');

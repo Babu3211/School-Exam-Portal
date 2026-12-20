@@ -29,8 +29,8 @@ function fixture(opts={}){
   where:(k,o,v)=>({where:[k,o,v]}),orderBy:x=>({orderBy:x}),limit:x=>({limit:x}),
   startAfter:x=>({cursor:x}),query:(...args)=>args,
   getDocs:async q=>{
-   const after=q.find(x=>x?.cursor)?.cursor?.id??null;
-   const page=rosterIds.filter(id=>after===null||id>after);
+   const c=q.find(x=>x&&typeof x==='object'&&'cursor' in x)?.cursor,after=typeof c==='string'?c:c?.id??null;
+   const lim=q.find(x=>x?.limit)?.limit??Infinity,page=[...rosterIds].sort().filter(id=>after===null||id>after).slice(0,lim);
    return {docs:page.map(id=>({id,ref:{path:'schools/'+schoolId+'/students/'+id},
     data:()=>store.get('schools/'+schoolId+'/students/'+id)}))};
   },
@@ -188,12 +188,12 @@ const source=readFileSync(new URL('./save-verified-class-draft.mjs',import.meta.
 assert.doesNotMatch(source,/['"]marks['"]|['"]component_marks['"]|publishedAt|gradeSheet/);
 assert.match(source,/runTransaction/);
 assert.match(source,/expectedRevision/);
-// An already-verified 71-student roster is rejected before opening a write transaction.
+// An already-verified 101-student roster is rejected before opening a write transaction.
 {
- const largeIds=Array.from({length:71},(_,i)=>'large_'+String(i).padStart(3,'0'));
+ const largeIds=Array.from({length:101},(_,i)=>'large_'+String(i).padStart(3,'0'));
  const f=fixture({ids:largeIds});let txCalls=0;const tx=f.api.runTransaction;
  f.api.runTransaction=async(...args)=>{txCalls++;return tx(...args)};
- await assert.rejects(saveVerifiedCompleteClassDraft({...context,drafts:largeIds.map(marks),api:f.api}),/at most 70 students per class Draft Save/);
+ await assert.rejects(saveVerifiedCompleteClassDraft({...context,drafts:largeIds.map(marks),api:f.api}),/at most 100 students/);
  assert.equal(txCalls,0,'oversized verified roster must be rejected before a transaction');assert.equal(f.writes.length,0,'oversized class must never write a Draft');
 }
 console.log('PASS verified full-class Draft single-transaction save: authorized, bounded, revision-safe, no marks publication');

@@ -1,3 +1,4 @@
+import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 // Firebase-only school-internal saved marks candidate. No Admin SDK/server.
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
@@ -11,7 +12,7 @@ function scope({schoolId,classId,subjectId,examId}){
  return {schoolId,classId,subjectId,examId,id:completeClassDraftId({classId,subjectId,examId})};
 }
 function eligibleRoster(manifest,s){
- if(manifest?.schoolId!==s.schoolId||manifest.classId!==s.classId||!Number.isSafeInteger(manifest.version)||manifest.version<1||!Array.isArray(manifest.ids)||!manifest.ids.length||manifest.ids.length>1500||manifest.ids.some(x=>!uidOk(x))||new Set(manifest.ids).size!==manifest.ids.length)throw Error('Verified roster required');
+ if(manifest?.schoolId!==s.schoolId||manifest.classId!==s.classId||!Number.isSafeInteger(manifest.version)||manifest.version<1||!Array.isArray(manifest.ids)||!manifest.ids.length||manifest.ids.length>MAX_CLASS_STUDENTS||manifest.ids.some(x=>!uidOk(x))||new Set(manifest.ids).size!==manifest.ids.length)throw Error('Verified roster required');
  return [...manifest.ids].sort();
 }
 function validateData({s,manifest,settings,stored}){

@@ -17,9 +17,9 @@ assert.ok(canonicalWorkflow.includes("V47_TEACHER_INTERNAL_CANDIDATE: 'false'"),
 assert.ok(canonicalWorkflow.includes('v47/firebase.browser-test.json'),'Full push E2E must continue using canonical Rules');
 assert.ok(!canonicalWorkflow.includes('firebase.teacher-internal-browser-test.json'),'Full push E2E must not substitute candidate Rules for canonical Rules');
 assert.ok(!canonicalRules.includes('sparkAssignedTeacherInternalSaveEnabled'),'Candidate Teacher permissions must not be present in canonical Rules before separate activation');
-assert.ok(candidateBuilder.includes("const privateTeacherEnd='      // Complete-class DRAFT only.'"),'Candidate must preserve the private Teacher Draft Rules boundary');
-assert.ok(candidateBuilder.includes('sections[0]+privateTeacherEnd+sections[1].replaceAll(roster70,roster1500)'),'Only Admin Draft Rules after the private Teacher boundary may be widened');
-assert.ok(candidateBuilder.includes("r.ids.size()>0 && r.ids.size()<=1500"),'Shared internal Ledger must validate the 1,500-student manifest');
+assert.ok(candidateBuilder.includes('const expanded=baseline;'),'Teacher candidate must not widen any class-size cap');
+assert.ok(candidateBuilder.includes("r.ids.size()>0 && r.ids.size()<=100"),'Shared internal Ledger must validate the 100-student manifest');
+assert.ok(!/<=\s?1500/.test(candidateBuilder),'No 1,500-student candidate cap may remain');
 assert.ok(candidateConfig.includes('teacher-internal-candidate.rules'),'Candidate emulator config must point to the generated candidate Rules file');
 assert.ok(assigned.includes("sparkAssignedTeacherInternalSaveEnabled===true&&roster.mode==='ready'"),'Assigned Teacher direct Save requires both flags and a ready roster');
 assert.ok(grid.includes("sparkAssignedTeacherInternalSaveEnabled===true&&roster.mode==='ready'"),'All-subject grid direct Save requires both flags and a ready roster');
