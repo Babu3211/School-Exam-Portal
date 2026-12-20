@@ -39,4 +39,12 @@ for(const [change,re] of [
  [{settings:{...settings,settingsId:'x'}},/Settings/],
  [{stored:{...stored,entries:stored.entries.map((x,i)=>i?{...x,studentId:'alien'}:x)}},/incomplete|out-of-roster/i]
  ])assert.throws(()=>verifyStoredCompleteClassDraft({...args,...change}),re);
+// A complete 1,500-student draft can be restored from the legacy single-document format.
+{
+ const ids=Array.from({length:1500},(_,i)=>'s'+String(i+1).padStart(4,'0'));
+ const rows=ids.map(studentId=>({studentId,isAbsent:true}));
+ const large=prepareCompleteClassDraft({actor,schoolId,classId,subjectId,examId,settings,expectedStudentIds:ids,drafts:rows});
+ const restored=verifyStoredCompleteClassDraft({schoolId,classId,subjectId,examId,settings,expectedStudentIds:ids,stored:{...large.data,updatedAt:{seconds:1790000000}}});
+ assert.equal(restored.rosterCount,1500);assert.equal(restored.entries.length,1500);assert.equal(restored.publicationAllowed,false);
+}
 console.log('PASS verified stored Draft restore: exact school/roster/settings, 4/36/10 dynamic marks, integrity, no official results');
