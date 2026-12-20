@@ -189,6 +189,6 @@ assert.match(teacherGrid,/spark_reviewed_class_saves/);
 assert.doesNotMatch(teacherGrid,/teacher_mark_drafts/);
 assert.match(teacherGrid,/grid\.prepareSubject|current\.prepareSubject/);
 assert.match(teacherGrid,/scope\.classRosterCount>70/,'Teacher all-subject Save must be disabled above the full-class canonical Rules cap');
-assert.match(teacherGrid,/current\.rosterCount>70/,'Teacher grid Save handler must fail closed above 70');
+assert.match(teacherGrid,/plan\.scope\.classRosterCount>70/,'Teacher grid Save handler must fail closed above 70');
 assert.ok(native.includes('mountTeacherV46Grid'));
 console.log('PASS teacher uses the same configured IEMIS renderer with teacher-only data and save service');
