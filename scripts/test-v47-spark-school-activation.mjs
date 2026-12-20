@@ -8,5 +8,5 @@ await assert.rejects(activateSparkSchool({...args,projectId:"exam-portal-smss-95
 await assert.rejects(activateSparkSchool({...args,auth:{currentUser:null}}),/Authentication/);
 await assert.rejects(activateSparkSchool({...args,schoolId:"bad"}),/Invalid immutable school ID/);
 assert.deepEqual(await activateSparkSchool(args),{schoolId:"school_A001",status:"active"});
-assert.deepEqual(writes,[{path:"schools/school_A001",data:{status:"active"}}]);
+assert.deepEqual(writes,[{path:"schools/school_A001",data:{active:true}}]);
 console.log("V47 Spark school activation unit checks passed");
