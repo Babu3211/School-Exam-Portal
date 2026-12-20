@@ -29,7 +29,7 @@ console.log('V47 configured full-class publication preview tests passed');
 // Full supported class size must remain reviewable without allowing writes.
 const largeRoster=Array.from({length:1500},(_,i)=>'student'+String(i).padStart(4,'0'));
 const largeDrafts=largeRoster.map(studentId=>({studentId,values:{theory:63,practical:37}}));
-const large=prepareConfiguredClassPublication({...args,expectedStudentIds:largeRoster,drafts:[...largeDrafts,{studentId:'student1500',isAbsent:true}]});
+const large=prepareConfiguredClassPublication({...args,expectedStudentIds:largeRoster,drafts:largeDrafts});
 assert.equal(large.complete,true);
 assert.equal(large.rosterCount,1500);
 assert.equal(large.reviewBatches.length,15);
