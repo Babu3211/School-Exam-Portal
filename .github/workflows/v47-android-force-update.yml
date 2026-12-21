@@ -1,0 +1,83 @@
+name: V47 Android force update (owner approved 2026-12-22)
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type PUBLISH V47 APK AND FORCE UPDATE'
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: smss-production-hosting
+  cancel-in-progress: false
+jobs:
+  force-update:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && inputs.confirm == 'PUBLISH V47 APK AND FORCE UPDATE' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 20
+    env:
+      CANDIDATE_RUN: '50033018313'
+      VERSION_CODE: '470010'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # The exact signed bytes already built and upgrade-tested in run 50033018313
+      # (package, certificate, versionCode 10007 -> 470010, in-place install, V47 URL). Not rebuilt.
+      - uses: actions/download-artifact@v4
+        with:
+          name: V47-APK-CANDIDATE-NOT-FOR-DISTRIBUTION
+          run-id: ${{ env.CANDIDATE_RUN }}
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Verify candidate APK identity
+        run: |
+          set -euo pipefail
+          apk=candidate/SMSS-Exam-Portal-V47-CANDIDATE.apk
+          test -f "$apk"
+          aapt="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt"
+          info="$("$aapt" dump badging "$apk" | head -1)"
+          echo "$info"
+          echo "$info" | grep -q "package: name='com.smss.examportal' versionCode='$VERSION_CODE'"
+          unzip -p "$apk" assets/capacitor.config.json | grep -q '"url": *"https://smss-exam-portal-v47.web.app/"'
+          cp "$apk" SMSS-Exam-Portal-V47.apk
+          echo "SHA=$(sha256sum SMSS-Exam-Portal-V47.apk | cut -d' ' -f1)" >> "$GITHUB_ENV"
+      - name: Publish GitHub release v47-android-470010
+        run: |
+          set -euo pipefail
+          tag="v47-android-$VERSION_CODE"
+          sha256sum SMSS-Exam-Portal-V47.apk > SHA256SUMS.txt
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Release exists; verifying asset"; else
+            gh release create "$tag" SMSS-Exam-Portal-V47.apk SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SMSS Exam Portal V47 (Android $VERSION_CODE)" --notes "V47 app. Install over the old app; data and login stay. Opens https://smss-exam-portal-v47.web.app/"
+          fi
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/SMSS-Exam-Portal-V47.apk"
+          curl -fLsS --retry 5 "$url" -o check.apk
+          test "$(sha256sum check.apk | cut -d' ' -f1)" = "$SHA"
+          echo "APK_URL=$url" >> "$GITHUB_ENV"
+      - name: Build required-update page for the old V46 site
+        run: |
+          set -euo pipefail
+          node -e 'const fs=require("fs");fs.writeFileSync("policy.json",JSON.stringify({schema:1,active:true,productionVerified:true,deviceUpgradeVerified:true,portal:"https://smss-exam-portal-v47.web.app/",versionCode:Number(process.env.VERSION_CODE),apk:process.env.APK_URL,sha256:process.env.SHA},null,2))'
+          cat policy.json
+          node v47/cutover/build-update-hosting.mjs policy.json SMSS-Exam-Portal-V47.apk "$RUNNER_TEMP/update-bundle"
+      - name: Deploy required-update page to V46 Hosting only (Rules stay frozen)
+        env:
+          V46_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          f="$(mktemp "$RUNNER_TEMP/v46.XXXXXX")"; trap 'rm -f "$f"' EXIT
+          printf '%s' "$V46_SERVICE_ACCOUNT" > "$f"; unset V46_SERVICE_ACCOUNT
+          export GOOGLE_APPLICATION_CREDENTIALS="$f"
+          cd "$RUNNER_TEMP/update-bundle"
+          npx --yes firebase-tools@14.21.0 deploy --only hosting --project exam-portal-smss-95016 --config firebase.json --non-interactive
+          sleep 10
+          curl -fsS "https://exam-portal-smss-95016.web.app/update-policy.json?c=$(date +%s)" | grep -q "$SHA"
+          echo "V46 site now serves the required V47 update page; APK $APK_URL sha256 $SHA" >> "$GITHUB_STEP_SUMMARY"
