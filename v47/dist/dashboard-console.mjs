@@ -1,4 +1,4 @@
-import {installResult} from './online-result.mjs?build=f42d29eedeeae5adb9f8b2aad9de6a7daa5295bb';
+import {installResult} from './online-result.mjs?build=b6b7a3f167fb7f9ebc09be5953a53e33e5b824e5';
 let publicResult;
 import {readAcademicWorkspaceHint} from './academic-workspace-route.mjs';
 import {nepalGregorianDate} from './nepal-date.mjs';
@@ -15,18 +15,18 @@ import {schoolProfileView,schoolBannerPhoto} from './school-settings-profile.mjs
 import {schoolSatelliteMapLinks} from './dashboard-school-map.mjs';
 import {createActivityGate,recordDashboardActivity,readRecentDashboardActivity} from './dashboard-activity.mjs';
 import {loadVerifiedSchoolStats,loadDashboardClassCounts,loadViewerDashboardClassCounts,dashboardStatsText,createForegroundStatsGate} from './dashboard-stats.mjs';
-import {mountNativeReportView} from './native-report-view.mjs?build=f42d29eedeeae5adb9f8b2aad9de6a7daa5295bb';
+import {mountNativeReportView} from './native-report-view.mjs?build=b6b7a3f167fb7f9ebc09be5953a53e33e5b824e5';
 import {mountNativeSchoolProfile} from './native-school-profile.mjs';
 import {mountNativeStudents} from './native-students-view.mjs';
-import {mountNativeMarksEntry} from './native-marks-entry-view.mjs?build=f42d29eedeeae5adb9f8b2aad9de6a7daa5295bb';
+import {mountNativeMarksEntry} from './native-marks-entry-view.mjs?build=b6b7a3f167fb7f9ebc09be5953a53e33e5b824e5';
 import {mountNativeTeacherAssignedClass} from './native-teacher-assigned-class-view.mjs';
 import {mountNativeExams} from './native-exams-view.mjs';
 import {mountNativeAttendance} from './native-attendance-view.mjs';
-import {mountNativeGradeReport} from './native-grade-report-view.mjs?build=f42d29eedeeae5adb9f8b2aad9de6a7daa5295bb';
+import {mountNativeGradeReport} from './native-grade-report-view.mjs?build=b6b7a3f167fb7f9ebc09be5953a53e33e5b824e5';
 import {mountNativeSubjectWorkspace} from './native-subject-workspace.mjs';
 import {mountNativeStaff} from './native-staff-view.mjs';
 import {mountNativeReviewWorkspace} from './native-review-workspace.mjs';
-import {mountNativePrimaryAssessment} from './native-primary-assessment-view.mjs?build=f42d29eedeeae5adb9f8b2aad9de6a7daa5295bb';
+import {mountNativePrimaryAssessment} from './native-primary-assessment-view.mjs?build=b6b7a3f167fb7f9ebc09be5953a53e33e5b824e5';
 
 import {mountNativeSchoolAdmin} from './native-school-admin-view.mjs';
 import {installNativeAcademicPresentation} from './native-academic-presentation.mjs';

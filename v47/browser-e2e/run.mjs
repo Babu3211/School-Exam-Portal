@@ -3222,6 +3222,7 @@ try{
       await view.locator('#portfolioStudent option[value="'+savedStudentId+'"]').waitFor({state:'attached'});
       await view.locator('#portfolioStudent').selectOption(savedStudentId);
       const annualToggle=view.locator('#cdcAnnualPanel > button.cdc-panel-toggle');
+      const reviewToggle=view.locator('#cdcTeacherReview > button.cdc-panel-toggle');
       if(await annualToggle.count()&&await annualToggle.getAttribute('aria-expanded')==='false')await annualToggle.click();
       await view.locator('#annualReviewRead').click();
       try{await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'})}catch(error){throw new Error('Annual review did not open: '+(await view.locator('#annualReviewStatus').textContent())+' | read visible='+(await view.locator('#annualReviewRead').isVisible()),{cause:error})}
