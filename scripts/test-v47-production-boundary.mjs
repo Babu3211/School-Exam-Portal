@@ -11,7 +11,7 @@ const changed=output.trim().split("\n").filter(Boolean);
 // push commit. A package change remains subject to the strict allowlist below.
 const packageBaseline=process.env.GITHUB_BASE_REF?.startsWith("smss-v47-")
  ? "origin/"+process.env.GITHUB_BASE_REF
- : process.env.GITHUB_EVENT_NAME==="push"&&process.env.GITHUB_REF_NAME?.startsWith("smss-v47-")
+ : ["push","workflow_dispatch"].includes(process.env.GITHUB_EVENT_NAME)&&process.env.GITHUB_REF_NAME?.startsWith("smss-v47-")
   ? "HEAD^" : null;
 if(packageBaseline){
  try{
