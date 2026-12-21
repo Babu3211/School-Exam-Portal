@@ -473,7 +473,7 @@ try{
   assert.match(await page.frameLocator('#sheetFrame').locator('body').textContent(),/NOT VALID FOR OFFICIAL USE/);
   assert.equal(await page.locator('#gradeOutput tbody tr td').last().textContent(),'4.00');
   const sheetBody=page.frameLocator('#sheetFrame').locator('body');
-  assert.match(await sheetBody.textContent(),/GPA: 4\.00/);
+  assert.match(await sheetBody.textContent(),/GPA\)?: 4\.00/);
   const watermark=await page.frameLocator('#sheetFrame').locator('.sheet').evaluate(el=>({repeat:getComputedStyle(el,':before').backgroundRepeat,adjust:getComputedStyle(el,':before').printColorAdjust}));
   assert.equal(watermark.repeat,'repeat');assert.equal(watermark.adjust,'exact');
   const downloadPromise=page.waitForEvent('download',{timeout:30000});
@@ -658,7 +658,7 @@ try{
    assert.equal(await p.locator('#gradeOutput tbody tr td').last().textContent(),'3.60');
    await wait(p,()=>!document.getElementById('printSheet').disabled);
    const body=p.frameLocator('#sheetFrame').locator('body');
-   assert.match(await body.textContent(),/40 \/ 50/);assert.match(await body.textContent(),/GPA: 3\.60/);
+   assert.match(await body.textContent(),/40 \/ 50/);assert.match(await body.textContent(),/GPA\)?: 3\.60/);
    assert.match(await body.textContent(),/NOT VALID FOR OFFICIAL USE/);
    assert.match(await p.locator('#sheetFrame').getAttribute('srcdoc'),/@page\{size:A5 portrait/);
    const download=p.waitForEvent('download',{timeout:30000});await p.locator('#exportExcel').click();const file=await download;
@@ -3284,7 +3284,7 @@ try{
     await page.locator('#sampleTerminal').click();
     const sample=page.frameLocator('#sampleFrame').locator('body');
     await sample.getByText('GRADE SHEET — SAMPLE DESIGN ONLY',{exact:true}).waitFor();
-    assert.match(await sample.textContent(),/GPA: Missing/);
+    assert.match(await sample.textContent(),/GPA\)?: Missing/);
     assert.ok((await page.locator('#sampleFrame').getAttribute('srcdoc')).includes('@page{size:A5 portrait'));
     await page.locator('#sampleFinal').click();
     await wait(page,()=>document.getElementById('sampleFrame').srcdoc.includes('@page{size:A4 portrait'));
@@ -3440,7 +3440,7 @@ try{
     assert.doesNotMatch(await page.locator('#gradeOutput').textContent(),/Beta Student/);
     await wait(page,()=>!document.getElementById('printSheet').disabled);
     assert.match(await page.frameLocator('#sheetFrame').locator('body').textContent(),/NOT VALID FOR OFFICIAL USE/);
-    assert.match(await page.frameLocator('#sheetFrame').locator('body').textContent(),/GPA: 4\.00/);
+    assert.match(await page.frameLocator('#sheetFrame').locator('body').textContent(),/GPA\)?: 4\.00/);
    }
    await draftRef.update({revision:2});
    await page.locator('#load').click();
@@ -4179,7 +4179,7 @@ try{
     const content=sheet.frameLocator('#sheetFrame').locator('body');
     assert.match(await content.textContent(),/Synthetic Direct Save/);
     assert.match(await content.textContent(),/12 \/ 20/);
-    assert.match(await content.textContent(),/GPA: 2\.80/);
+    assert.match(await content.textContent(),/GPA\)?: 2\.80/);
     assert.match(await content.textContent(),/NOT VALID FOR OFFICIAL USE/);
     await sheet.locator('#saveSheetJpeg:enabled').waitFor({state:'visible'});
     const jpegDownload=p.waitForEvent('download',{timeout:30000});await sheet.locator('#saveSheetJpeg').click();const jpeg=await jpegDownload;
@@ -4225,7 +4225,7 @@ try{
      const historicalHtml=await sheet.locator('#sheetFrame').getAttribute('srcdoc');
      assert.ok(historicalHtml,'Historical Grade Sheet should render for configured subjects even when no marks exist');
      assert.match(historicalHtml,/Missing/);
-     assert.match(historicalHtml,/GPA: Missing/);
+     assert.match(historicalHtml,/GPA\)?: Missing/);
      assert.equal((await db.collection(base+'/marks').get()).size,0);
     }finally{await draft.set(stored1);await saved.set(ledger1)}
     assert.deepEqual(sheetSession.errors,[]);
