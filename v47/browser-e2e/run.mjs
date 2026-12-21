@@ -3169,6 +3169,9 @@ try{
      });
      assert.deepEqual(paint,{mounted:true,hidden:true,teacherHidden:true,adminHidden:true});
      const view=page.locator('#nativePrimaryAssessment');
+     // V46-style page: entry first, other sections in collapsed "थप" boxes; open them to inspect.
+     await view.locator('details[data-for="referenceArea"]').waitFor({state:'visible'});
+     await view.locator('details.pa-more').evaluateAll(ds=>ds.forEach(d=>{d.open=true}));
      await view.locator('#referenceArea').waitFor({state:'visible'});
      assert.match(await view.locator('#identity').textContent(),new RegExp(school.sid));
      assert.equal(await view.locator('#teacherWorksheet').isVisible(),['teacher','school_admin'].includes(role));
@@ -3177,11 +3180,11 @@ try{
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      if(role==='teacher'){
       await view.locator('#teacherGrade').selectOption('1');
-      await view.locator('#teacherLoadSubjects').click();
+      await view.locator('#teacherLoadSubjects').evaluate(b=>b.click());
       await view.locator('#teacherSubject option[value="math"]').waitFor({state:'attached'});
       await view.locator('#teacherSubject').selectOption('math');
       await view.locator('#teacherEntryMode').selectOption('class');
-      await view.locator('#teacherOpenWorksheet').click();
+      await view.locator('#teacherOpenWorksheet').evaluate(b=>b.click());
       await view.locator('#teacherMatrixSave:enabled').waitFor({state:'visible'});
       const rating=view.locator('#teacherMatrixRows select').first();
       const changed=(await rating.inputValue())==='3'?'2':'3';
@@ -3194,16 +3197,16 @@ try{
      }
      if(role==='school_admin'&&school.sid===schools[0].sid){
       await view.locator('#teacherGrade').selectOption('1');
-      await view.locator('#teacherLoadSubjects').click();
+      await view.locator('#teacherLoadSubjects').evaluate(b=>b.click());
       await view.locator('#teacherSubject option[value="math"]').waitFor({state:'attached'});
       await view.locator('#teacherSubject').selectOption('math');
       await view.locator('#teacherEntryMode').selectOption('single');
-      await view.locator('#teacherOpenWorksheet').click();
+      await view.locator('#teacherOpenWorksheet').evaluate(b=>b.click());
       await view.locator('#teacherSaveDraft:enabled').waitFor({state:'visible'});
       const rating=view.locator('#teacherDraftRows select').first();await rating.selectOption('3');
       await view.locator('#teacherSaveDraft').click();
       await wait(page,()=>document.getElementById('nativePrimaryAssessment')?.shadowRoot?.getElementById('teacherDraftSaveStatus').textContent.includes('Revision 1'));
-      await view.locator('#teacherOpenWorksheet').click();
+      await view.locator('#teacherOpenWorksheet').evaluate(b=>b.click());
       await view.locator('#teacherSaveDraft:enabled').waitFor({state:'visible'});
       assert.equal(await view.locator('#teacherDraftRows select').first().inputValue(),'3');
       const adminDrafts=await db.collectionGroup('themes').get();

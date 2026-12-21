@@ -45,11 +45,12 @@ export function reviewAnnualAchievement(regular,support,count){
 export function formatAnnualAchievement(result){return 'Annual date-order review: '+formatAssessmentStagePercentage(result)+' · '+(result.grade?.letter??'Grade pending')+' · '+result.conflicts+' unresolved same-date conflicts · '+result.different+' differences from stage-priority review';}
 
 // CDC 2076 PDF pp.10,14: lower-primary letters are not upper-primary GPA.
-// Annex 2 resolves the D interval; exactly 90 is not explicitly covered.
+// Annex 2 resolves the D interval; exactly 90 follows V46: A* (≥90%).
 export function lowerAssessmentGrade(sum,count){
  if(!Number.isInteger(count)||count<1||!Number.isInteger(sum)||sum<0||sum>4*count)throw Error('Invalid lower assessment score');
  const n=sum*100,d=count*4;
- return n===90*d?null:n>90*d?'A*':n>=75*d?'A':n>=60*d?'B':n>=45*d?'C':n>=30*d?'D':'E';
+ // V46 (cdcLower2076Grade) and its printed key use A* for ≥90%; exactly 90 is A*, never blank.
+ return n>=90*d?'A*':n>=75*d?'A':n>=60*d?'B':n>=45*d?'C':n>=30*d?'D':'E';
 }
 // Compare complete regular/remedial blocks only. Never fill missing indicators
 // from the other stage. Date-order versus remedial preference disagreements

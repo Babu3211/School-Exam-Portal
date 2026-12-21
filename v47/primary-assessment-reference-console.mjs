@@ -26,6 +26,50 @@ export function mountPrimaryAssessment({root=document,connection=null,requestedS
 let disposed=false,unsubscribe=null;
 const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id);
+// V46-style simple page: CDC entry first; reference, local curriculum, portfolio and reports
+// stay available in collapsed "थप" sections (same controls and ids, only the arrangement changes).
+(function arrangeSimpleLayout(){
+ const work=$('teacherWorksheet');if(!work||$('paMore'))return;
+ const main=work.parentElement,status=$('status');
+ if(status&&status.parentElement===main)status.after(work);else main.prepend(work);
+ const more=document.createElement('section');more.id='paMore';
+ const title=document.createElement('h2');title.textContent='थप: सन्दर्भ, स्थानीय पाठ्यक्रम र प्रतिवेदन';more.append(title);
+ const labels={portfolioArea:'विद्यार्थी अभिलेख, वार्षिक प्रगति र प्रतिवेदन',referenceArea:'विषयक्षेत्र, सिकाइ उपलब्धि र पूर्णाङ्क (CDC सन्दर्भ)',localSourceArea:'स्थानीय पाठ्यक्रम (२०८३)'};
+ for(const id of ['portfolioArea','referenceArea','localSourceArea']){
+  const section=$(id);if(!section)continue;
+  const box=document.createElement('details');box.className='pa-more';box.dataset.for=id;
+  const summary=document.createElement('summary');summary.textContent=labels[id];
+  box.append(summary);section.before(box);box.append(section);more.append(box);
+  const sync=()=>{box.hidden=section.hidden};sync();new MutationObserver(sync).observe(section,{attributes:true,attributeFilter:['hidden']});
+ }
+ work.after(more);
+ // Word / Excel variants of the same records: one small "अन्य Export" box (Print / PDF stays visible).
+ const extra=['teacherDraftWord','teacherDraftExcel','teacherClassWord','teacherClassExcel'].map(id=>$(id)).filter(Boolean);
+ if(extra.length){const box=document.createElement('details');box.className='pa-export';const sum=document.createElement('summary');sum.textContent='Word / Excel';box.append(sum);extra[0].before(box);box.append(...extra);}
+ // Class entry: the Default Date fills empty dates, so per-student date boxes stay hidden unless asked for.
+ const matrix=$('teacherMatrixArea');
+ if(matrix){
+  const toggleLabel=document.createElement('label');toggleLabel.className='pa-date-toggle';
+  const toggle=document.createElement('input');toggle.type='checkbox';toggle.id='paShowRowDates';
+  toggleLabel.append(toggle,document.createTextNode(' प्रत्येक विद्यार्थीको छुट्टै मिति राख्ने'));
+  let placed=false;
+  const apply=()=>{
+   const def=$('teacherMatrixDefaultDate');if(def&&!placed){(def.closest('label')||def).after(toggleLabel);placed=true}
+   const show=toggle.checked;
+   for(const table of matrix.querySelectorAll('table')){
+    const rows=table.tHead?.rows;if(!rows||rows.length<2)continue;
+    const dateHeads=[...rows[1].cells].filter(th=>/^Date/.test(th.textContent.trim()));if(!dateHeads.length)continue;
+    for(const th of dateHeads)th.hidden=!show;
+    for(const th of [...rows[0].cells].slice(1))th.colSpan=show?2:1;
+    for(const input of table.querySelectorAll('[data-matrix-date]')){const td=input.closest('td');if(td)td.hidden=!show}
+   }
+  };
+  toggle.onchange=apply;new MutationObserver(apply).observe(matrix,{childList:true,subtree:true});
+ }
+ const style=document.createElement('style');
+ style.textContent='#paMore>h2{font-size:1rem;margin:18px 0 6px}.pa-more{border:1px solid #d6e2ee;border-radius:8px;margin:8px 0;padding:4px 10px;background:#fff}.pa-more>summary{cursor:pointer;font-weight:600;padding:8px 0}.pa-more>section{border:0;margin:0;padding:0}.pa-more>section>h2{display:none}.pa-more[hidden]{display:none}#teacherLoadSubjects,#teacherOpenWorksheet{display:none!important}.pa-date-toggle{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;align-items:center;gap:8px;margin:6px 0;font-weight:400}.pa-date-toggle input{width:auto!important;margin:0}.pa-export{display:inline-block;margin:4px 0}.pa-export>summary{cursor:pointer;padding:6px 0}';
+ main.append(style);
+})();
 // One explicit source selector, for both standalone and native workspaces.
 const annualSourceLabel=document.createElement('label'),annualSource=document.createElement('select');
 annualSourceLabel.textContent='Draft Source';annualSource.id='annualDraftSource';
@@ -102,13 +146,14 @@ function clearTeacherModel(){
  for(const id of ['teacherStudent','teacherTheme']){$(id).replaceChildren();$(id).disabled=true}
  $('teacherDate').disabled=true;
 }
-$('teacherGrade').onchange=()=>{if(allowClassEntryChange())resetTeacherWorksheet()};
+// V46-style: choosing a class loads its subjects; choosing a ready subject opens its form.
+$('teacherGrade').onchange=()=>{if(allowClassEntryChange()){resetTeacherWorksheet();queueMicrotask(()=>{if(active()&&actor)$('teacherLoadSubjects').click()})}};
 function updateTeacherSubjectAvailability(){
  const selected=$('teacherSubject').selectedOptions[0],ready=selected?.dataset.sourceReady==='true';
  $('teacherOpenWorksheet').disabled=!ready;
  $('teacherWorksheetStatus').textContent=selected&&!ready?'यस विषयको प्रमाणित मूल्याङ्कन स्रोत उपलब्ध छैन। Subject Settings मा विषय सुरक्षित छ।':selected?'विषय छानेर Open Worksheet थिच्नुहोस्।':'यस कक्षामा तोकिएका सक्रिय विषय छैनन्।';
 }
-$('teacherSubject').onchange=()=>{if(!allowClassEntryChange())return;clearTeacherModel();updateTeacherSubjectAvailability()};
+$('teacherSubject').onchange=()=>{if(!allowClassEntryChange())return;clearTeacherModel();updateTeacherSubjectAvailability();if(!$('teacherOpenWorksheet').disabled)$('teacherOpenWorksheet').click()};
 $('teacherLoadSubjects').onclick=async()=>{
  if(!allowClassEntryChange())return;
  resetTeacherWorksheet();const request=teacherEpoch,member=actor,grade=$('teacherGrade').value;
@@ -119,6 +164,7 @@ $('teacherLoadSubjects').onclick=async()=>{
  $('teacherSubject').disabled=!list.length;
  const firstReady=list.find(s=>s.sourceReady);if(firstReady)$('teacherSubject').value=firstReady.id;
  updateTeacherSubjectAvailability();
+ if(firstReady&&!$('teacherOpenWorksheet').disabled)$('teacherOpenWorksheet').click();
  }catch(e){if(request===teacherEpoch)$('teacherWorksheetStatus').textContent='विषय खोल्न सकिएन: '+neError(e)}
 };
 async function renderTeacherDraft(){
@@ -273,7 +319,7 @@ $('teacherOpenWorksheet').onclick=async()=>{
  $('teacherStudent').replaceChildren(...result.students.map(s=>new Option(s.name+(s.section?' / '+s.section:''),s.id)));
  $('teacherTheme').replaceChildren(...result.themes.map((t,i)=>new Option([t.theme,t.en&&t.en!==t.theme?t.en:''].filter(Boolean).join(' / '),String(i))));
  $('teacherStudent').disabled=false;$('teacherTheme').disabled=false;$('teacherDate').disabled=false;
- renderTeacherDraft();$('teacherWorksheetStatus').textContent=result.students.length+' विद्यार्थी र '+result.themes.length+' थिम उपलब्ध छन्। '+(result.key==='hamrodhunibeshi'?'विद्यालयले सुरक्षित गरेको स्थानीय पाठ्यक्रम स्रोत उपलब्ध छ। ':result.themes.every(t=>t.sourceRows)?'V46 को उपलब्धि पाठ उपलब्ध छ; शब्दशः प्रमाणीकरण बाँकी। ':'सबै थिमको शब्दशः पाठ अझै उपलब्ध छैन। ')+'अस्थायी फाराम मात्र।';
+ renderTeacherDraft();$('teacherWorksheetStatus').textContent=result.students.length+' विद्यार्थी · '+result.themes.length+' विषयक्षेत्र। विषयक्षेत्र छान्नुहोस्, मिति र अङ्कन भरेर Save गर्नुहोस्।'+(result.key!=='hamrodhunibeshi'&&!result.themes.every(t=>t.sourceRows)?' (केही विषयक्षेत्रको उपलब्धि पाठ बाँकी)':'');
  }catch(e){if(request===teacherEpoch){clearTeacherModel();$('teacherWorksheetStatus').textContent='फाराम खोल्न सकिएन: '+neError(e)}}
 };
 async function outputTeacherDraft(kind){
@@ -560,7 +606,7 @@ async function initialize(){try{
  await fill();
  if(actor!==member||auth.currentUser?.uid!==member.uid)throw Error('School session changed');
  bindVerifiedModuleActivity(member,()=>active()&&actor===member);
- $('identity').textContent='Academic Year 2083 · V47 · '+sid;$('referenceArea').hidden=false;$('adminDraftArea').hidden=actor.role!=='school_admin';$('localSourceArea').hidden=actor.role!=='school_admin';$('portfolioArea').hidden=!['school_admin','viewer'].includes(actor.role);$('teacherWorksheet').hidden=!['teacher','school_admin'].includes(actor.role);if(actor.role==='school_admin'){$('teacherWorksheet').querySelector('h2').textContent='CDC मूल्याङ्कन — Admin Direct Entry (Private Draft)';$('teacherLoadSubjects').textContent='Load Subjects';const note=$('teacherWorksheet').querySelector('.cdc-access');if(note)note.textContent='Admin को आफ्नै निजी Draft मात्र। शिक्षक र पुराना अभिलेख परिवर्तन हुँदैनन्। Annual Review मा शिक्षकका Draft अलग छन्।';}$('status').textContent='विद्यालयको अनुमति पुष्टि भयो।';
+ $('identity').textContent='Academic Year 2083 · V47 · '+sid;$('referenceArea').hidden=false;$('adminDraftArea').hidden=actor.role!=='school_admin';$('localSourceArea').hidden=actor.role!=='school_admin';$('portfolioArea').hidden=!['school_admin','viewer'].includes(actor.role);$('teacherWorksheet').hidden=!['teacher','school_admin'].includes(actor.role);if(!$('teacherWorksheet').hidden)queueMicrotask(()=>{if(active()&&actor)$('teacherLoadSubjects').click()});if(actor.role==='school_admin'){$('teacherWorksheet').querySelector('h2').textContent='CDC मूल्याङ्कन — Admin Direct Entry (Private Draft)';$('teacherLoadSubjects').textContent='Load Subjects';const note=$('teacherWorksheet').querySelector('.cdc-access');if(note)note.textContent='Admin को आफ्नै निजी Draft मात्र। शिक्षक र पुराना अभिलेख परिवर्तन हुँदैनन्। Annual Review मा शिक्षकका Draft अलग छन्।';}$('status').textContent='विद्यालयको अनुमति पुष्टि भयो।';
  if(requestedHash==='#portfolioArea'&&actor.role==='school_admin')$('portfolioArea').scrollIntoView({block:'start'});
 }catch(e){if(active()){clear();$('status').textContent='Dashboard बाट प्रमाणित विद्यालयमा लगइन गरी पुनः खोल्नुहोस्: '+neError(e)}}}
 
