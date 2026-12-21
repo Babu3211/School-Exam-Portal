@@ -11,7 +11,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   force-update:
-    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event.head_commit.message == 'cutover(v47): owner approved V47 APK release and force update 2026-12-22' && github.run_attempt == 1
+    if: >-
+      github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event.head_commit.message == 'cutover(v47): owner approved V47 APK release and force update 2026-12-22' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 20
