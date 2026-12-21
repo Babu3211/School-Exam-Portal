@@ -425,8 +425,16 @@ export function makeClient({fetchImpl=globalThis.fetch,token}){
   if(![SOURCE,TARGET].includes(project))throw Error('Wrong project');
   if(project===SOURCE&&!readOnlySource(method,url))throw Error('V46 write blocked');
   for(let attempt=0;;attempt++){
-   const r=await fetchImpl(url,{method,headers:{Authorization:'Bearer '+tok(),'x-goog-user-project':project,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),redirect:'error'});
-   if(r.status===200)return r.json();
+   let r;
+   try{
+    r=await fetchImpl(url,{method,headers:{Authorization:'Bearer '+tok(),'x-goog-user-project':project,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(120e3)});
+    if(r.status===200)return await r.json();
+   }catch(e){
+    // Network error or 2-minute timeout. Reads are retried; a write's outcome is unknown.
+    if(!retry)throw Error('Write result unknown (network/timeout). Rerun: create-only resume will check what exists.');
+    if(attempt<5){await new Promise(x=>setTimeout(x,2000*2**attempt));continue}
+    throw Error('Network timeout after retries');
+   }
    if(retry&&[429,500,503].includes(r.status)&&attempt<5){await new Promise(x=>setTimeout(x,1000*2**attempt));continue}
    let reason='';try{const j=await r.json();reason=String(j?.error?.status??'').replace(/[^A-Z_]/g,'')}catch{}
    throw Error('API HTTP '+r.status+(reason?' '+reason:''));
@@ -477,10 +485,11 @@ export async function snapshotProject(call,p,log){
  docs.sort((a,b)=>a.name<b.name?-1:1);
  return {readTime,documents:docs,missingAncestors:missing.sort(),collectionCounts:counts,users,hashConfig};
 }
-async function batchGet(call,names){
+async function batchGet(call,names,log){
  const res=new Map();
  for(let i=0;i<names.length;i+=100){
   const chunk=names.slice(i,i+100);
+  if(log&&i%500===0)log('READING V47: '+i+' / '+names.length);
   const r=await call(TARGET,'POST',FS+root(TARGET)+':batchGet',{documents:chunk});
   for(const x of r){const n=x.found?.name??x.missing;if(!chunk.includes(n)||res.has(n))throw Error('Unexpected read identity');res.set(n,x.found?{fields:x.found.fields??{},updateTime:x.found.updateTime}:null)}
  }
@@ -545,7 +554,8 @@ export async function run({call,ask,askHidden,log,writeBackup,repoRulesBlob,gene
 
  // Live create-only state check (resume support)
  const names=[...plan.out.keys()];
- const live=await batchGet(call,[BASE,...names]);
+ log('CHECKING CURRENT V47 STATE...');
+ const live=await batchGet(call,[BASE,...names],log);
  const school=live.get(BASE);
  if(!school||dec(school.fields.id)!==SID||dec(school.fields.active)!==true)throw Error('V47 school not active');
  const missing=[],differ=new Tally();
