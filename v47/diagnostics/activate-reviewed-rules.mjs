@@ -8,8 +8,10 @@ const releaseName=root+'/releases/cloud.firestore';
 // Exact live Rules API GET evidence: workflow 46255741298, Nov 29.
 // Unknown previous source cannot be overwritten. New rules blob is the
 // same tested source as publication/browser head 7afe880.
-const expectedPreviousBlob='7233b17c6848e1623597db554a811f472835df99';
-const reviewedTargetBlob='3ddde1309650e53819501946acb2dfa426ec9264';
+// Live Rules verified 2026-12-21 (migration preflight): reviewed blob 3ddde1309650e53819501946acb2dfa426ec9264.
+// Target adds the School Admin subject/setting manager (edit and cascade delete).
+const expectedPreviousBlob='3ddde1309650e53819501946acb2dfa426ec9264';
+const reviewedTargetBlob='ed4426721392269d4b4875515eda5150d7a38303';
 if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'||process.env.V47_RULES_APPROVAL!=='ACTIVATE REVIEWED V47 RULES'||process.env.V47_EXPECTED_RULES_BLOB!==reviewedTargetBlob)throw Error('Explicit owner-approved V47 Rules workflow required');
 const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
 const {cert}=requireAdmin('firebase-admin/app');
