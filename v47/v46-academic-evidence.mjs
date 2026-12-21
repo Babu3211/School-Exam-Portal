@@ -14,7 +14,7 @@ function pinned(name,id){
 export function compareAcademicSources(load=read){
  const entry=pinned('iemis-entry.js','df567220381040f8393e3f6039c52d6a6ebb8c9a');
  const ledger=pinned('iemis-ledger.js','319775e473f716ed16134e39a88114139a42fddd');
- const html=pinned('index.html','3b74501b4e0923d606cbd7dc9b29ed9d5a1642a2');
+ const html=pinned('index.html','593450b88be2b8fee8b79ab033ca3d1fd9984089');
  for(const [file,expected] of [
   ['iemis-entry.js',entry.replace('?v=20261115-class6-ledger','')],
   ['iemis-ledger.js',ledger],['v46-iemis-ledger.js',ledger]

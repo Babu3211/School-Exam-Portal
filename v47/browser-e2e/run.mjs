@@ -4189,7 +4189,7 @@ try{
       await p.setViewportSize({width,height:812});
       const geometry=await sheet.locator('#gradeSheetPaperScroll').evaluate(el=>{el.scrollLeft=1000;const frame=el.querySelector('iframe'),paper=frame.contentDocument.querySelector('.sheet');return {width:el.clientWidth,scrollWidth:el.scrollWidth,scrollLeft:el.scrollLeft,paperWidth:paper.getBoundingClientRect().width,frameWidth:frame.getBoundingClientRect().width,docFits:document.documentElement.scrollWidth<=innerWidth+2};});
       // Phone: the sheet is scaled down (not below 75%, so a little sideways scroll inside the sheet box only); print/JPG keep A4.
-      await p.waitForFunction(w=>{const f=document.querySelector('#nativeGradeReport')?.shadowRoot?.getElementById('sheetFrame');return f&&Number(f.dataset.fitZoom)<1},width).catch(()=>{});
+      await p.waitForFunction(w=>{const f=document.querySelector('#nativeGradeReport')?.shadowRoot?.getElementById('sheetFrame'),box=f?.parentElement;return f&&box&&Number(f.dataset.fitZoom)<1&&f.getBoundingClientRect().width<=Math.ceil(box.clientWidth*1.8)},width,{timeout:10000}).catch(()=>{});
       const fitted=await sheet.locator('#gradeSheetPaperScroll').evaluate(el=>{const f=el.querySelector('iframe');return {width:el.clientWidth,scrollWidth:el.scrollWidth,zoom:Number(f.dataset.fitZoom),frameWidth:f.getBoundingClientRect().width,styled:!!f.contentDocument.getElementById('smssFitToScreen'),docFits:document.documentElement.scrollWidth<=innerWidth+2}});
       assert.ok(fitted.docFits&&fitted.zoom>=0.6&&fitted.zoom<1&&fitted.styled&&fitted.scrollWidth<=Math.ceil(fitted.width*1.8),JSON.stringify({geometry,fitted}));
      }
