@@ -435,7 +435,9 @@ try {
   await assertSucceeds(setDoc(settingsPath('admin-a'),settings));
   await assertSucceeds(getDoc(settingsPath('viewer-a')));
   await assertFails(updateDoc(settingsPath('admin-a'),{active:false}));
-  await assertFails(deleteDoc(settingsPath('admin-a')));
+  // School Admin may delete a setting through the subject manager (covered by v47/test-subject-manager-rules-emulator.mjs);
+  // Viewer, Teacher and another school's Admin may not.
+  await assertFails(deleteDoc(settingsPath('viewer-a')));await assertFails(deleteDoc(settingsPath('teacher-a')));await assertFails(deleteDoc(settingsPath('admin-b')));
   await assertFails(setDoc(settingsPath('admin-a'),settings));
   await assertFails(setDoc(settingsPath('admin-a','9_math_1st'),{...settings,id:'9_math_1st',examId:'1st',subjectId:'missing'}));
   await assertSucceeds(setDoc(settingsPath('admin-a','9_math_1st'),{...settings,id:'9_math_1st',examId:'1st'}));
