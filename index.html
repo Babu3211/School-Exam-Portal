@@ -3,6 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+(function(){
+ const legacyHost='exam-portal-smss-95016.web.app';
+ const v47='https://smss-exam-portal-v47.web.app/';
+ // Browser/PWA users move directly to V47. A native V46 APK first checks
+ // the uncached update manifest: if a signed update is published, its modal
+ // stays on the legacy origin; until then, the existing APK still opens V47.
+ const moveToV47=()=>{const target=new URL(v47);target.search=location.search;target.hash=location.hash;location.replace(target.href);};
+ if(location.hostname===legacyHost){
+  const routeLegacyEntry=()=>{
+   if(window.Capacitor?.isNativePlatform?.()===true){
+    fetch('./android-update.json',{cache:'no-store',credentials:'same-origin',redirect:'error'})
+     .then(response=>response.ok?response.json():null)
+     .then(manifest=>{if(manifest?.enabled!==true)moveToV47();})
+     .catch(()=>{}); // Offline legacy shell remains available.
+   }else moveToV47();
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',routeLegacyEntry,{once:true});
+  else routeLegacyEntry();
+ }
+})();
+</script>
 <title>Mahadevasthan Secondary School | Exam Portal</title>
 <script src="https://cdn.jsdelivr.net/npm/@remotemerge/nepali-date-converter@1/ndc-browser.js"></script>
 <style>

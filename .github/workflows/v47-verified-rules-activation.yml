@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verified-rules:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/smss-v47-multischool-work' && inputs.approval == 'ACTIVATE REVIEWED V47 RULES' && inputs.reviewed_blob == '089874e0e441a5555de2d1142e7a180841faf6d7'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/smss-v47-multischool-work' && inputs.approval == 'ACTIVATE REVIEWED V47 RULES' && inputs.reviewed_blob == '3ddde1309650e53819501946acb2dfa426ec9264'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -42,7 +42,7 @@ jobs:
           node v47/test-production-marks-guard.mjs
           node v47/test-super-admin-session-guard.mjs
           node --check v47/diagnostics/activate-reviewed-rules.mjs
-          test "$(git hash-object v47/firestore.rules)" = '089874e0e441a5555de2d1142e7a180841faf6d7'
+          test "$(git hash-object v47/firestore.rules)" = '3ddde1309650e53819501946acb2dfa426ec9264'
           node scripts/test-v47-production-boundary.mjs
           node --check v47/diagnostics/check-live-access.mjs
           npm run test:v47:rules-iemis-syntax

@@ -3,8 +3,11 @@
   "appName": "SMSS Exam Portal",
   "webDir": "www",
   "server": {
-    "url": "https://exam-portal-smss-95016.web.app/",
-    "cleartext": false
+    "url": "https://smss-exam-portal-v47.web.app/",
+    "cleartext": false,
+    "allowNavigation": [
+      "smss-exam-portal-v47.web.app"
+    ]
   },
   "android": {
     "allowMixedContent": false

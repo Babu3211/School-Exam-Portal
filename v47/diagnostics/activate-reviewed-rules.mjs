@@ -9,7 +9,7 @@ const releaseName=root+'/releases/cloud.firestore';
 // Unknown previous source cannot be overwritten. New rules blob is the
 // same tested source as publication/browser head 7afe880.
 const expectedPreviousBlob='174dbb914674c4389695d808a083a2784a251217';
-const reviewedTargetBlob='089874e0e441a5555de2d1142e7a180841faf6d7';
+const reviewedTargetBlob='3ddde1309650e53819501946acb2dfa426ec9264';
 if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'||process.env.V47_RULES_APPROVAL!=='ACTIVATE REVIEWED V47 RULES'||process.env.V47_EXPECTED_RULES_BLOB!==reviewedTargetBlob)throw Error('Explicit owner-approved V47 Rules workflow required');
 const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
 const {cert}=requireAdmin('firebase-admin/app');
