@@ -27,7 +27,7 @@ assert.match(activation,/workflow_dispatch:/);
 assert.ok(activation.includes("github.event_name == 'workflow_dispatch'"));
 assert.ok(activation.includes("inputs.approval == 'ACTIVATE REVIEWED V47 RULES'"));
 assert.ok(activation.includes('3ddde1309650e53819501946acb2dfa426ec9264'));
-assert.ok(activationScript.includes("expectedPreviousBlob='174dbb914674c4389695d808a083a2784a251217'"));
+assert.ok(activationScript.includes("expectedPreviousBlob='7233b17c6848e1623597db554a811f472835df99'"));
 assert.ok(activationScript.includes("reviewedTargetBlob='3ddde1309650e53819501946acb2dfa426ec9264'"));
 assert.ok(activationScript.includes("process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'"));
 assert.ok(activationScript.includes("process.env.V47_RULES_APPROVAL!=='ACTIVATE REVIEWED V47 RULES'"));
