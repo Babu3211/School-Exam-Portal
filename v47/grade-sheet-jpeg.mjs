@@ -8,7 +8,9 @@ export function gradeSheetJpegSupported(doc,paired=false){
  const cards=doc?.querySelectorAll?.('.sheet');
  return !!cards&&cards.length===(paired?2:1)&&Array.from(cards).every(card=>
   card.textContent.includes('NOT VALID FOR OFFICIAL USE')&&card.textContent.includes('GRADE SHEET — UNAPPROVED PREVIEW')&&
-  !card.querySelector('img,svg,canvas,video,iframe,input,script')&&
+  // Only the school logo (data: image) and the vector Progress Report Card ribbon are drawn as pictures.
+  !card.querySelector('img:not(.school-logo),svg:not(.ribbon),canvas,video,iframe,input,script,foreignObject,image,use')&&
+  Array.from(card.querySelectorAll('img.school-logo')).every(img=>/^data:image\/(?:png|jpeg|webp);base64,/.test(img.getAttribute('src')||''))&&
   // The IEMIS-style school-name watermark must be present (drawn again in the JPG).
   !!card.dataset.watermark&&doc.defaultView.getComputedStyle(card,'::before').backgroundImage.includes('svg'));
 }
@@ -45,10 +47,17 @@ async function renderA4Jpeg(doc,term,paired){
   const tw=ctx.measureText(mark).width+6*px/3.78,row=13*px/3.78;
   for(let i=0,y=bounds.y+10*px/3.78;y<bounds.y+bounds.h+row;i++,y+=row)for(let x=bounds.x+(i%2?-tw/2:0);x<bounds.x+bounds.w;x+=tw)ctx.fillText(mark,x+4*px/3.78,y);
   ctx.restore();}
+  for(const el of card.querySelectorAll('img.school-logo,svg.ribbon')){
+   const cs=win.getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden')continue;
+   const r=box(el.getBoundingClientRect());if(!r.w||!r.h)continue;
+   const src=el.tagName.toLowerCase()==='img'?el.getAttribute('src'):'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new win.XMLSerializer().serializeToString(el));
+   const pic=new win.Image();await new Promise((ok,bad)=>{pic.onload=ok;pic.onerror=()=>bad(Error('Grade Sheet picture unavailable'));pic.src=src});
+   ctx.drawImage(pic,r.x,r.y,r.w,r.h);
+  }
   const inset=1.2*px+parseFloat(win.getComputedStyle(card).borderTopWidth);ctx.strokeStyle='#1000cc';ctx.lineWidth=.55*px;ctx.strokeRect(bounds.x+inset,bounds.y+inset,bounds.w-2*inset,bounds.h-2*inset);
   const walker=doc.createTreeWalker(card,4),range=doc.createRange();
   for(let node=walker.nextNode();node;node=walker.nextNode()){
-   const cs=win.getComputedStyle(node.parentElement);if(cs.visibility==='hidden'||cs.display==='none'||!node.data.trim())continue;
+   if(node.parentElement.closest('svg'))continue;const cs=win.getComputedStyle(node.parentElement);if(cs.visibility==='hidden'||cs.display==='none'||!node.data.trim())continue;
    ctx.font=cs.fontStyle+' '+cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;ctx.fillStyle=cs.color;ctx.textAlign='left';ctx.textBaseline='alphabetic';
    const segments=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(node.data)]:Array.from(node.data).reduce((arr,segment)=>{arr.push({segment,index:arr.length?arr.at(-1).index+arr.at(-1).segment.length:0});return arr},[]);
    let line=null;
