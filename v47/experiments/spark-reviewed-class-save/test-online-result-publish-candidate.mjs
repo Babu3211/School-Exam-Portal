@@ -47,14 +47,17 @@ try{
  stage='Result Codes (name letters + class) are private to School Admin';
  const {codes}=await ensureResultCodes({db:adminDb,api,auth,actor:admin,schoolId,classId,students});
  assert.deepEqual(Object.fromEntries(codes),{s1:'BAKH-7',s2:'BAKH-7-2',s3:'GIRA-7'});
- await assertFails(api.getDoc(p(teacherDb,'result_codes','s1')));
- await assertFails(api.getDoc(p(publicDb,'result_codes','s1')));
- await assertFails(api.setDoc(p(teacherDb,'result_codes','s1'),{schoolId,studentId:'s1',code:'BAKH-7',updatedBy:'teacherA',updatedAt:api.serverTimestamp()}));
- await assertFails(api.setDoc(p(adminDb,'result_codes','ghost'),{schoolId,studentId:'ghost',code:'GHOS-7',updatedBy:'admin',updatedAt:api.serverTimestamp()}));
- await assertFails(api.setDoc(p(adminDb,'result_codes','s1'),{schoolId,studentId:'s1',code:'bad code',updatedBy:'admin',updatedAt:api.serverTimestamp()}));
+ const codeDoc=c=>({schoolId,classId:c,codes:{s1:'BAKH-7'},updatedBy:'admin',updatedAt:api.serverTimestamp()});
+ await assertFails(api.getDoc(p(teacherDb,'result_codes',classId)));
+ await assertFails(api.getDoc(p(publicDb,'result_codes',classId)));
+ await assertFails(api.setDoc(p(teacherDb,'result_codes',classId),{...codeDoc(classId),updatedBy:'teacherA'}));
+ await assertFails(api.setDoc(p(adminDb,'result_codes','11'),codeDoc('11')));                     // not Class 1–10
+ await assertFails(api.setDoc(p(adminDb,'result_codes','6'),codeDoc('7')));                       // class mismatch
+ await assertFails(api.getDocs(api.collection(adminDb,'schools',schoolId,'result_codes')));       // no listing
+ assert.deepEqual((await api.getDoc(p(adminDb,'result_codes',classId))).data().codes,{s1:'BAKH-7',s2:'BAKH-7-2',s3:'GIRA-7'});
  const again=await ensureResultCodes({db:adminDb,api,auth,actor:admin,schoolId,classId,students});
  assert.equal(again.created.length,0);assert.deepEqual([...again.codes],[...codes]);
- console.log('PASS Result Codes: BAKH-7 style, clash gets -2, Admin-only, existing students only, stable');
+ console.log('PASS Result Codes: BAKH-7 style, clash gets -2, one Admin-only document per class, stable');
 
  stage='Admin publishes the verified class Grade Sheets';
  const r1=await publish();

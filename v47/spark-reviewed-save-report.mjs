@@ -14,7 +14,13 @@ import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
 import {convertVerifiedSubjectPreview} from './iemis-verified-subject-preview.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {electiveManifestRef,verifyElectiveManifest} from './elective-roster-manifest.mjs';
-export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,classNo,term,assertCurrent,onProgress=()=>{},configuredMarks=false,configuredGrade=false}){
+// Spark read budget: the full class roster (~100 reads; IEMIS ledgers need DOB,
+// Symbol No., IEMIS No. …) is kept in memory for this page session for a few
+// minutes and reused while the class roster manifest version is unchanged
+// (1 read to check). Nothing is stored on disk.
+const ROSTER_TTL_MS=5*60*1000,rosterCache=new Map();
+export function clearReportRosterCache(){rosterCache.clear()}
+export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,classNo,term,assertCurrent,onProgress=()=>{},configuredMarks=false,configuredGrade=false,reuseRoster=true}){
  validateSchoolId(schoolId);
  const uid=auth?.currentUser?.uid;
  if(!uid||actor?.uid!==uid||actor?.schoolId!==schoolId||actor?.active!==true||!['school_admin','teacher','viewer'].includes(actor?.role)||typeof assertCurrent!=='function')
@@ -28,7 +34,21 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
  // Server-only query reads to avoid stale browser cache being treated as verified.
  const serverApi={...api,getDocs:api.getDocsFromServer,getDoc:api.getDocFromServer};
  await verify();
- const [roster,registeredSubjects]=await boundedReadBatch([async()=>{const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in reviewed roster');return roster;},subjectsQuery],2,read=>read(),check);
+ const fullRoster=async()=>{const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in reviewed roster');return roster;};
+ const cacheKey=schoolId+'|'+classNo+'|'+uid;
+ const cachedRoster=async()=>{
+  const hit=reuseRoster===true?rosterCache.get(cacheKey):null;
+  if(hit&&Date.now()-hit.at<ROSTER_TTL_MS){
+   const m=await api.getDocFromServer(api.doc(db,'schools',schoolId,'class_roster_manifests',classNo));check();
+   const d=m.exists()?m.data():null;
+   if(d&&d.version===hit.version&&Array.isArray(d.ids)&&d.ids.length===hit.roster.studentIds.length&&[...d.ids].sort().join('\n')===[...hit.roster.studentIds].sort().join('\n'))return structuredClone(hit.roster);
+  }
+  const roster=await fullRoster();
+  const m=await api.getDocFromServer(api.doc(db,'schools',schoolId,'class_roster_manifests',classNo));check();
+  if(m.exists()&&Number.isSafeInteger(m.data().version))rosterCache.set(cacheKey,{version:m.data().version,roster:structuredClone(roster),at:Date.now()});
+  return roster;
+ };
+ const [roster,registeredSubjects]=await boundedReadBatch([cachedRoster,subjectsQuery],2,read=>read(),check);
  const subjectScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:registeredSubjects});const subjects=subjectScope.subjects;
  const configured=configuredMarks===true||configuredGrade===true;
  if(!configured)assertFullClassReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects:registeredSubjects,configuredSubjects:subjects});
@@ -78,10 +98,14 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
   if(missing.length&&(configuredGrade!==true||missing.length===subjects.length))throw Object.assign(Error('Reviewed class Save missing'),{code:'smss/report-reviewed-save-missing',missingSubjectName:missing.length===subjects.length?undefined:missing[0],missingSubjectNames:missing,missingSubjectCount:missing.length,allReviewedSavesMissing:role==='school_admin'&&missing.length===subjects.length});
   return {missingSubjects:missing,school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
  });
- const [after,afterRegistered]=await boundedReadBatch([()=>loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo}),subjectsQuery],2,read=>read(),check);
+ // Spark read budget: the roster is NOT read a second time (100+ reads). The
+ // transaction above already pinned the class roster manifest (ids + version)
+ // and every subject, Settings and saved ledger; only the small subject and
+ // Settings catalogue is re-checked for subjects added or removed meanwhile.
+ const afterRegistered=await subjectsQuery();check();
  if(!same(registeredSubjects,afterRegistered))throw Error('Registered subject catalogue changed during report; reload');
  const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:afterRegistered});const afterSubjects=afterScope.subjects;
- if(!same(after.students,roster.students)||!same(afterSubjects,subjects)||subjectScope.unconfiguredCount!==afterScope.unconfiguredCount||!same(subjectScope.settings,afterScope.settings))throw Error('Roster or subjects changed during reviewed Save report; reload');
+ if(!same(afterSubjects,subjects)||subjectScope.unconfiguredCount!==afterScope.unconfiguredCount||!same(subjectScope.settings,afterScope.settings))throw Error('Subjects changed during reviewed Save report; reload');
  await verify();
  const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,registeredSubjects,bySubject:snapshot.bySubject};
  const result=configuredMarks===true?prepareConfiguredMarksReview(input):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
