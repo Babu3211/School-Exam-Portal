@@ -49,6 +49,9 @@ try{
  for(const x of ['mark_settings/5_soc_1st','spark_reviewed_class_saves/5_soc_1st','class_mark_drafts/5_soc_1st','teacher_mark_drafts/teacher/class_drafts/5_soc_1st','marks/m1'])b.delete(admin.doc(p(x)));
  await assertSucceeds(b.commit());
  await assertFails(admin.doc(p('marks/m2')).delete()); // 2nd term setting still exists
+ // A mark whose setting never existed (e.g. migrated V46 marks) is not deletable through a setting.
+ await env.withSecurityRulesDisabled(async ctx=>{await ctx.firestore().doc(p('marks/m9')).set({schoolId:S,studentId:'st1',subjectId:'sci',class:'5',term:'3rd'})});
+ await assertFails(admin.doc(p('marks/m9')).delete());
  // Subject delete, then cleanup of what remains
  await assertFails(teacher.doc(p('subjects/soc')).delete());
  const c=admin.batch();

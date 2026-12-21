@@ -11,7 +11,7 @@ const releaseName=root+'/releases/cloud.firestore';
 // Live Rules verified 2026-12-21 (migration preflight): reviewed blob 3ddde1309650e53819501946acb2dfa426ec9264.
 // Target adds the School Admin subject/setting manager (edit and cascade delete).
 const expectedPreviousBlob='3ddde1309650e53819501946acb2dfa426ec9264';
-const reviewedTargetBlob='ed4426721392269d4b4875515eda5150d7a38303';
+const reviewedTargetBlob='86c9d52440fd34943096fa87e34d7ff3825c4d0f';
 if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'||process.env.V47_RULES_APPROVAL!=='ACTIVATE REVIEWED V47 RULES'||process.env.V47_EXPECTED_RULES_BLOB!==reviewedTargetBlob)throw Error('Explicit owner-approved V47 Rules workflow required');
 const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
 const {cert}=requireAdmin('firebase-admin/app');

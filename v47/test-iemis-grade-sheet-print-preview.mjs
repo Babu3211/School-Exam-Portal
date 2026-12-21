@@ -101,8 +101,8 @@ const printer=createIemisGradeSheetPrinter(cachedArgs);
 const initial=printer('s1');
 // Terminal Progress Report Card head: dotted NAME/GRADE/SYMBOL NO./REG. NO. lines.
 assert.match(initial.html,/PROGRESS REPORT CARD/);
-assert.match(initial.html,/REG\. NO\.:<\/td><td class="fill">0000123</);
-assert.match(initial.html,/SYMBOL NO\.:<\/td><td class="fill">SYM&lt;1&gt;</);
+assert.match(initial.html,/IEMIS REG\. NO\.:<\/td><td class="fill">0000123</);
+assert.match(initial.html,/ROLL NO\.:<\/td><td class="fill"><\/td>/);
 // Terminal sheets omit Date of Birth; the Final sheet keeps it. Both carry the exam title and issue date.
 assert.doesNotMatch(initial.html,/Date of Birth/);
 assert.match(initial.html,/FIRST TERMINAL EXAMINATION/);
