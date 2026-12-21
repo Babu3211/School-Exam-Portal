@@ -70,4 +70,15 @@ assert.equal(inspection(stock).find(r=>r.item.id==='pen').diff,-1000);
 assert.throws(()=>itemLedger({...stock,moves:[...stock.moves,M({type:'out',itemId:'desk',date:'2083-06-02',qty:'5'})]},'desk'),/मौज्दातभन्दा बढी/);
 for(const id of ['stock_receipts','stock_consumable','stock_nonconsumable','stock_annual','stock_inspection']){const t=buildReport(id,{book,vouchers:all,stock,period:'year'});for(const row of [...t.rows,...(t.foot?[t.foot]:[])])assert.equal(row.length,t.headers.length,id)}
 console.log('PASS V47 stock registers (forms 31–33, 36, 37)');
+// other manual forms and the full 40-form map
+const {REGISTER_FORMS,cleanRegisterRow,computedRows,registerTable,budgetForm,salaryDemandForm,MANUAL_FORMS}=await import('./accounts-registers.mjs');
+assert.deepEqual(MANUAL_FORMS.map(f=>f[0]),Array.from({length:40},(_,i)=>i+1));
+const tb23=[cleanRegisterRow('f23',{staffName:'राम',fare:'1500',days:'3',rate:'800',misc:'200'},fyKey)];assert.equal(computedRows('f23',tb23)[0].total,150000+240000+20000);
+const pc=[{received:500000,paid:0},{received:0,paid:120000}].map(r=>cleanRegisterRow('f24',{...r,detail:'x'},fyKey));assert.equal(computedRows('f24',pc).at(-1).balance,380000);
+assert.throws(()=>cleanRegisterRow('f29',{},fyKey),/खाली/);assert.throws(()=>cleanRegisterRow('f29',{qty:'abc',item:'x'},fyKey),/संख्या/);
+for(const id of Object.keys(REGISTER_FORMS)){const t=registerTable(id,[cleanRegisterRow(id,{[REGISTER_FORMS[id].cols[0].key]:REGISTER_FORMS[id].cols[0].type==='date'?'2083-04-01':'1'},fyKey)]);for(const row of [...t.rows,...(t.foot?[t.foot]:[])])assert.equal(row.length,t.headers.length,id)}
+const f1=budgetForm(book);assert.ok(f1.rows.length>=4);for(const r of f1.rows)assert.equal(r.length,f1.headers.length);
+const {calculateBook}=await import('./salary-calc.mjs');const sc=calculateBook({settings:{fromMonth:4,toMonth:6,festivalOption:'festival',dressAmount:5000},staff:[{name:'क',scale:48058,gradeCount:2,gradeRate:1602,appType:'स्थायी',epfPercent:10}]});
+const f2=salaryDemandForm(sc,sc.months);assert.equal(f2.rows[0].length,f2.headers.length);assert.equal(f2.rows[0][5].money,48058*3*100);
+console.log('PASS all 40 forms of the 2076 manual are mapped; registers, budget (फा. १) and salary demand (फा. २)');
 console.log('PASS V47 accounts core: balanced journal, cash book, trial balance, balance sheet, budget, advances, deposits, bank reconciliation');

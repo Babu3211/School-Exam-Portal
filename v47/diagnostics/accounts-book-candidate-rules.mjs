@@ -56,6 +56,21 @@ const add=[
 "            && request.resource.data.version==resource.data.version+1;\n",
 "          allow list,delete: if false;\n",
 "        }\n",
+"        // Other 2076 manual registers (forms 4, 8, 22–24, 29, 30, 34, 35, 38–40): one document each.\n",
+"        match /registers/{form} {\n",
+"          function validRegister(d) {\n",
+"            return form.matches('^f(4|8|22|23|24|29|30|34|35|38|39|40)$')\n",
+"              && d.keys().size()==7 && d.keys().hasOnly(['schoolId','fiscalYear','form','version','rows','updatedBy','updatedAt'])\n",
+"              && d.schoolId==sid && d.fiscalYear==fy && d.form==form && d.version is int\n",
+"              && d.rows is list && d.rows.size()<=1000\n",
+"              && d.updatedBy==request.auth.uid && d.updatedAt==request.time;\n",
+"          }\n",
+"          allow get,list: if memberRole(sid,'school_admin');\n",
+"          allow create: if memberRole(sid,'school_admin') && validRegister(request.resource.data) && request.resource.data.version==1;\n",
+"          allow update: if memberRole(sid,'school_admin') && validRegister(request.resource.data)\n",
+"            && request.resource.data.version==resource.data.version+1;\n",
+"          allow delete: if false;\n",
+"        }\n",
 "      }\n"].join('');
 export const accountsBookEdits=Object.freeze([[anchor,anchor+add]]);
 export function accountsBookCandidateRules(){

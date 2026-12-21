@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import * as api from 'firebase/firestore';
 import {accountsBookCandidateRules} from '../../diagnostics/accounts-book-candidate-rules.mjs';
-import {emptyAccountBook,saveAccountSettings,loadAccountYear,addVoucher,editVoucher,cancelVoucher,setCleared,listAccountYears,loadStock,updateStock,addStockMove,cancelStockMove} from '../../accounts-store.mjs';
+import {emptyAccountBook,saveAccountSettings,loadAccountYear,addVoucher,editVoucher,cancelVoucher,setCleared,listAccountYears,loadStock,updateStock,addStockMove,cancelStockMove,loadRegisters,saveRegister} from '../../accounts-store.mjs';
 import {cleanItem,itemLedger} from '../../accounts-stock.mjs';
 import {trialBalance,balanceSheet} from '../../accounts-core.mjs';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
@@ -85,5 +85,15 @@ try{
  for(const db of [teacherDb,viewerDb,publicDb])await assertFails(api.getDoc(sRef(db)));
  await assertFails(api.setDoc(api.doc(adminDb,'schools',schoolId,'account_books',fy,'stock','other'),{schoolId,fiscalYear:fy,version:1,stock:{items:[],moves:[],nextNo:1,inspection:{}},updatedBy:'admin',updatedAt:api.serverTimestamp()}));
  console.log('PASS stock registers: Admin only, no negative stock, version-checked');
+
+ stage='Other manual registers';
+ const r1=await saveRegister({...A,form:'f22',rows:[{number:'1',date:'2083-04-20',staffName:'राम',destination:'धादिङ',advance:'2000'}],expectedVersion:0});
+ assert.equal(r1.version,1);assert.equal((await loadRegisters(A)).f22.rows[0].advance,200000);
+ await assert.rejects(saveRegister({...A,form:'f22',rows:[],expectedVersion:0}),e=>e.code==='smss/accounts-conflict');
+ const regDoc=(db,form)=>api.doc(db,'schools',schoolId,'account_books',fy,'registers',form);
+ await assertFails(api.setDoc(regDoc(adminDb,'f5'),{schoolId,fiscalYear:fy,form:'f5',version:1,rows:[],updatedBy:'admin',updatedAt:api.serverTimestamp()}));
+ await assertFails(api.setDoc(regDoc(adminDb,'f24'),{schoolId,fiscalYear:fy,form:'f22',version:1,rows:[],updatedBy:'admin',updatedAt:api.serverTimestamp()}));
+ for(const db of [teacherDb,viewerDb,publicDb])await assertFails(api.getDoc(regDoc(db,'f22')));
+ console.log('PASS other 2076 registers: Admin only, allowed forms only, version-checked');
  console.log('PASS V47 school accounts Rules candidate');
 }catch(e){console.error('FAILED stage:',stage);throw e}finally{await env.cleanup()}

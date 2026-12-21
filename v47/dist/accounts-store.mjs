@@ -157,3 +157,24 @@ export function cancelStockMove(args){
  }});
 }
 export {emptyStock};
+
+// ---------- other manual registers (forms 4, 8, 22–24, 29, 30, 34, 35, 38–40) ----------
+import {REGISTER_FORMS,cleanRegisterRow} from './accounts-registers.mjs';
+const regRef=({db,api,schoolId,fy,form})=>{if(!REGISTER_FORMS[form])throw new RangeError('फाराम भेटिएन');return api.doc(db,'schools',schoolId,'account_books',fiscalKey(fy),'registers',form)};
+export async function loadRegisters({db,api,schoolId,fy}){
+ validateSchoolId(schoolId);
+ const s=await api.getDocsFromServer(api.collection(db,'schools',schoolId,'account_books',fiscalKey(fy),'registers'));
+ const out={};for(const d of s.docs){const x=d.data();if(REGISTER_FORMS[d.id]&&x.schoolId===schoolId&&x.fiscalYear===fy)out[d.id]={version:x.version,rows:x.rows??[]}}
+ return out;
+}
+export async function saveRegister({db,api,auth,schoolId,fy,form,rows,expectedVersion}){
+ const uid=auth?.currentUser?.uid;if(!uid)throw new Error('Login आवश्यक छ');
+ const clean=rows.map(r=>cleanRegisterRow(form,r,fy));if(clean.length>1000)throw new RangeError('बढीमा १००० पङ्क्ति');
+ const ref=regRef({db,api,schoolId,fy,form});
+ return api.runTransaction(db,async tx=>{
+  const s=await tx.get(ref),cur=s.exists()?s.data().version:0;
+  if(cur!==expectedVersion)throw conflict();
+  tx.set(ref,{schoolId,fiscalYear:fy,form,version:cur+1,rows:clean,updatedBy:uid,updatedAt:api.serverTimestamp()});
+  return {version:cur+1,rows:clean};
+ });
+}

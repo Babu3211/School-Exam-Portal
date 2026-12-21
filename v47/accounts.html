@@ -50,7 +50,7 @@ dialog{border:0;border-radius:12px;max-width:760px;width:96vw;padding:16px}dialo
 <button id="reload" class="light">Refresh</button><button id="signOutTop" class="light">Sign out</button></div></div>
 <nav class="tabs" id="tabs">
 <button data-tab="home">ड्यासबोर्ड</button><button data-tab="entry">नयाँ प्रविष्टि</button><button data-tab="vouchers">भौचर सूची</button>
-<button data-tab="reports">रिपोर्ट / फाराम</button><button data-tab="stock">जिन्सी</button><button data-tab="audit">लेखापरीक्षण प्रिन्ट</button><button data-tab="settings">सेटिङ र बजेट</button><button data-tab="backup">Backup</button></nav>
+<button data-tab="reports">रिपोर्ट / फाराम</button><button data-tab="stock">जिन्सी</button><button data-tab="registers">अन्य फाराम</button><button data-tab="audit">लेखापरीक्षण प्रिन्ट</button><button data-tab="settings">सेटिङ र बजेट</button><button data-tab="backup">Backup</button></nav>
 
 <div data-panel="home"><div class="cards" id="homeCards"></div><p id="homeWarn"></p>
 <h3>हालका भौचर</h3><div class="scroll"><table><thead><tr><th>नं.</th><th>मिति</th><th>प्रकार</th><th>विवरण</th><th>रकम</th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
@@ -81,7 +81,7 @@ dialog{border:0;border-radius:12px;max-width:760px;width:96vw;padding:16px}dialo
 <label id="editReasonWrap" hidden>सच्याउनुको कारण *<input id="editReason" maxlength="200"></label></form>
 <datalist id="partyList"></datalist></div>
 
-<div data-panel="vouchers"><div class="grid"><label>महिना<select id="vMonth"></select></label><label>प्रकार<select id="vType"></select></label><label>खोज्नुहोस्<input id="vSearch" placeholder="नाम, चेक नं., विवरण"></label></div>
+<div data-panel="vouchers"><div class="grid"><label>महिना<select id="vMonth"></select></label><label>&nbsp;<button id="printMonthVouchers" class="light" type="button">छानिएका भौचर एकैपटक प्रिन्ट</button></label><label>प्रकार<select id="vType"></select></label><label>खोज्नुहोस्<input id="vSearch" placeholder="नाम, चेक नं., विवरण"></label></div>
 <div class="scroll"><table><thead><tr><th>नं.</th><th>मिति</th><th>प्रकार</th><th>शीर्षक</th><th>विवरण</th><th>रकम</th><th>बैंकमा देखियो</th><th>कार्य</th></tr></thead><tbody id="voucherRows"></tbody></table></div></div>
 
 <div data-panel="reports"><div class="grid"><label>फाराम / रिपोर्ट<select id="reportSelect"></select></label>
@@ -101,6 +101,12 @@ dialog{border:0;border-radius:12px;max-width:760px;width:96vw;padding:16px}dialo
 <h3>सामानको सूची</h3><div class="scroll"><table><thead><tr><th>संकेत</th><th>सामानको नाम</th><th>एकाइ</th><th>प्रकार</th><th>स्थान</th><th>शुरु परिमाण</th><th>शुरु दर</th><th>हालको मौज्दात</th><th>निरीक्षणमा भेटिएको</th><th></th></tr></thead><tbody id="itemRows"></tbody></table></div>
 <button id="addItem" class="light">+ नयाँ सामान</button> <button id="saveItems">सामान सूची Save</button> <span id="itemState"></span>
 <h3>जिन्सी कारोबार</h3><div class="scroll"><table><thead><tr><th>नं.</th><th>मिति</th><th>प्रकार</th><th>सामान</th><th>परिमाण</th><th>दर</th><th>व्यक्ति / संस्था</th><th>सन्दर्भ</th><th></th></tr></thead><tbody id="moveRows"></tbody></table></div></div>
+
+<div data-panel="registers"><div class="grid"><label>फाराम<select id="regSelect"></select></label></div>
+<p class="hint" id="regNote"></p>
+<div><button id="regAdd" class="light">+ नयाँ पङ्क्ति</button><button id="regSave">Save</button><button id="regPrint" class="light">प्रिन्ट</button><button id="regExcel" class="light">Excel</button> <span id="regState"></span></div>
+<div class="scroll" id="regHost"></div>
+<h3>विद्यालय लेखाङ्कन दिग्दर्शन, २०७६ का सबै ४० फाराम — V47 मा कहाँ छ</h3><div class="scroll"><table><thead><tr><th>फा. नं.</th><th>फाराम</th><th>V47 मा</th></tr></thead><tbody id="formMap"></tbody></table></div></div>
 
 <div data-panel="audit"><p>लेखापरीक्षक र सामाजिक परीक्षणका लागि वर्षभरका सबै मुख्य फाराम एकैपटक प्रिन्ट वा Excel मा निकाल्नुहोस्। (आय व्यय विवरण, वासलात, सन्तुलन परीक्षण, बजेट खाता, आम्दानी/खर्च खाता, बैंक नगदी किताब, पेश्की, धरौटी, बैंक मिलान, परिवर्तनको अभिलेख र भौचर किताब)</p>
 <label style="max-width:320px">बैंक स्टेटमेन्ट अनुसार असार मसान्तको मौज्दात (रु.)<input id="auditStatement" inputmode="decimal" placeholder="0.00"></label>

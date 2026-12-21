@@ -136,7 +136,7 @@ export function balances(book,vouchers,{uptoMonth=null}={}){
 export function accountName(acct,book){
  const [k,...r]=acct.split(':'),id=r.join(':');
  if(k==='cash')return 'नगद मौज्दात';
- if(k==='bank'){const b=(book.banks||[]).find(x=>x.id===id);return 'बैंक मौज्दात'+(b?' — '+b.name+(b.accountNo?' ('+b.accountNo+')':''):'')}
+ if(k==='bank'){const b=(book.banks||[]).find(x=>x.id===id),label=[b?.name,b?.accountNo&&'('+b.accountNo+')'].filter(Boolean).join(' ');return 'बैंक मौज्दात'+(label?' — '+label:'')}
  if(k==='inc'){const h=book.heads.income.find(x=>x.id===id);return (h?.code?h.code+' ':'')+(h?.name||id)}
  if(k==='exp'){const h=book.heads.expense.find(x=>x.id===id);return (h?.code?h.code+' ':'')+(h?.name||id)}
  if(k==='adv')return 'पेश्की — '+displayParty(id,book);
