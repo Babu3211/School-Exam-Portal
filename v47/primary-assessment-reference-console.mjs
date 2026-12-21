@@ -9,10 +9,10 @@ import {readObservationPortfolio,exportObservationPortfolio,readIndicatorPortfol
 import {parseLocalAssessmentSource,readLocalAssessmentSource,saveLocalAssessmentSource} from './primary-assessment-local-source.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
 import {loadPrimaryEntrySubjects,loadPrimaryEntryWorksheet,loadAdminAssessmentWorksheet,primarySubjectKey,draftThemeSlots} from './primary-assessment-teacher-worksheet.mjs';
-import {assessmentStagePercentage,formatAssessmentStagePercentage,reviewCombinedAchievement,formatCombinedAchievement,formatAnnualAchievement} from './primary-assessment-percentage.mjs';
+import {assessmentStagePercentage,formatAssessmentStagePercentage,reviewCombinedAchievement,formatCombinedAchievement,formatAnnualAchievement,upperAssessmentGrade,lowerAssessmentGrade} from './primary-assessment-percentage.mjs';
 import {scoreSeroferoDraft,v46SeroferoPrintedNumber} from './primary-assessment-v46-serofero-text.mjs';
 import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
-import {readCanonicalCdcWorksheet} from './primary-assessment-canonical-reader.mjs';
+import {readCanonicalCdcWorksheet,readCanonicalCdcSubjectSummary} from './primary-assessment-canonical-reader.mjs';
 import {buildCanonicalCdcRecords} from './primary-assessment-canonical-record-builder.mjs';
 import {saveCanonicalCdcAssessment} from './primary-assessment-canonical-save.mjs';
 import {validateMathDraftValues,hasAssessmentStages} from './primary-assessment-math-draft.mjs';
@@ -52,22 +52,38 @@ const $=id=>root.getElementById(id);
   const toggleLabel=document.createElement('label');toggleLabel.className='pa-date-toggle';
   const toggle=document.createElement('input');toggle.type='checkbox';toggle.id='paShowRowDates';
   toggleLabel.append(toggle,document.createTextNode(' प्रत्येक विद्यार्थीको छुट्टै मिति राख्ने'));
-  let placed=false;
   const apply=()=>{
-   const def=$('teacherMatrixDefaultDate');if(def&&!placed){(def.closest('label')||def).after(toggleLabel);placed=true}
+   const def=$('teacherMatrixDefaultDate'),anchor=def?.closest('label')||def;if(anchor&&!matrix.closest('[hidden]')&&!matrix.hidden&&anchor.nextSibling!==toggleLabel)anchor.after(toggleLabel);
    const show=toggle.checked;
    for(const table of matrix.querySelectorAll('table')){
     const rows=table.tHead?.rows;if(!rows||rows.length<2)continue;
     const dateHeads=[...rows[1].cells].filter(th=>/^Date/.test(th.textContent.trim()));if(!dateHeads.length)continue;
-    for(const th of dateHeads)th.hidden=!show;
-    for(const th of [...rows[0].cells].slice(1))th.colSpan=show?2:1;
-    for(const input of table.querySelectorAll('[data-matrix-date]')){const td=input.closest('td');if(td)td.hidden=!show}
+    for(const th of dateHeads)if(th.hidden!==!show)th.hidden=!show;
+    for(const th of [...rows[0].cells].slice(1))if(th.colSpan!==(show?2:1))th.colSpan=show?2:1;
+    // Short headings so the whole row fits on a phone.
+    const setText=(el,v)=>{if(el.textContent!==v)el.textContent=v};
+    for(const th of [...rows[0].cells].slice(1)){if(/Regular/i.test(th.textContent))setText(th,'Regular');else if(/Remedial|support/i.test(th.textContent))setText(th,'After support')}
+    for(const th of rows[1].cells)if(/^Rating/.test(th.textContent.trim()))setText(th,'Rating');
+    for(const input of table.querySelectorAll('[data-matrix-date]')){const td=input.closest('td');if(td&&td.hidden!==!show)td.hidden=!show}
    }
   };
-  toggle.onchange=apply;new MutationObserver(apply).observe(matrix,{childList:true,subtree:true});
+  // Individual form (CDC record layout): the same date toggle keeps one row on a phone screen.
+  const single=$('teacherDraftHead')?.closest('table');
+  const applySingle=()=>{
+   if(!single)return;const sd=$('teacherDate'),sa=sd?.closest('label')||sd;if(sa&&!single.closest('[hidden]')&&sa.nextSibling!==toggleLabel)sa.after(toggleLabel);
+   const head=single.tHead?.rows;if(!head||head.length!==3||!/^S\.N\./.test(head[1].cells[0]?.textContent.trim()))return;
+   const show=toggle.checked,setText=(el,v)=>{if(el.textContent!==v)el.textContent=v},setHidden=(el,v)=>{if(el&&el.hidden!==v)el.hidden=v},setSpan=(el,v)=>{if(el&&el.colSpan!==v)el.colSpan=v};
+   const dateCols=[];[...head[2].cells].forEach((th,i)=>{if(/^Date/.test(th.textContent.trim())){dateCols.push(3+i);setHidden(th,!show)}else if(/^Rating/.test(th.textContent.trim()))setText(th,'Rating')});
+   for(const th of [...head[1].cells].filter(th=>th.colSpan>1||/Assessment|Remedial|support/i.test(th.textContent))){if(/Regular/i.test(th.textContent))setText(th,'Regular');else if(/Remedial|support/i.test(th.textContent))setText(th,'After support');setSpan(th,show?2:1)}
+   setSpan(head[0].cells[0],4+head[2].cells.length-(show?0:dateCols.length));
+   for(const tr of single.tBodies[0]?.rows??[])if(tr.cells.length===head[2].cells.length+4)for(const c of dateCols)setHidden(tr.cells[c],!show);
+  };
+  const both=()=>{apply();applySingle()};
+  toggle.onchange=both;new MutationObserver(apply).observe(matrix,{childList:true,subtree:true});
+  if(single)new MutationObserver(applySingle).observe(single,{childList:true,subtree:true});
  }
  const style=document.createElement('style');
- style.textContent='#paMore>h2{font-size:1rem;margin:18px 0 6px}.pa-more{border:1px solid #d6e2ee;border-radius:8px;margin:8px 0;padding:4px 10px;background:#fff}.pa-more>summary{cursor:pointer;font-weight:600;padding:8px 0}.pa-more>section{border:0;margin:0;padding:0}.pa-more>section>h2{display:none}.pa-more[hidden]{display:none}#teacherLoadSubjects,#teacherOpenWorksheet{display:none!important}.pa-date-toggle{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;align-items:center;gap:8px;margin:6px 0;font-weight:400}.pa-date-toggle input{width:auto!important;margin:0}.pa-export{display:inline-block;margin:4px 0}.pa-export>summary{cursor:pointer;padding:6px 0}';
+ style.textContent='#paMore>h2{font-size:1rem;margin:18px 0 6px}.pa-more{border:1px solid #d6e2ee;border-radius:8px;margin:8px 0;padding:4px 10px;background:#fff}.pa-more>summary{cursor:pointer;font-weight:600;padding:8px 0}.pa-more>section{border:0;margin:0;padding:0}.pa-more>section>h2{display:none}.pa-more[hidden]{display:none}#teacherLoadSubjects,#teacherOpenWorksheet{display:none!important}table:has(>#teacherDraftRows){font-size:.86em;width:100%;min-width:0!important;border-collapse:collapse}table:has(>#teacherDraftRows) th,table:has(>#teacherDraftRows) td{padding:5px 3px;vertical-align:top}#teacherDraftRows select{width:3.8em!important;min-width:0!important;padding:4px 2px!important}#teacherDraftRows input{width:6.4em!important;min-width:0!important;font-size:.95em}#teacherDraftRows .assessment-remark{width:5em!important}#teacherTheme{max-width:100%;width:100%}@media (max-width:520px){.pa-summary{font-size:.78em}.pa-summary th,.pa-summary td{padding:4px 3px}.pa-summary td:nth-child(2){min-width:7.5em}.pa-summary th{font-size:.92em}}#teacherMatrixArea div:has(>table){overflow-x:auto;-webkit-overflow-scrolling:touch}#teacherMatrixArea table{width:100%;table-layout:auto;border-collapse:collapse}#teacherMatrixArea th,#teacherMatrixArea td{padding:6px 4px;vertical-align:middle}#teacherMatrixArea tbody td:first-child{max-width:42vw;white-space:normal;word-break:normal}#teacherMatrixArea select{width:3.8em!important;min-width:0!important;padding:4px 2px!important}#teacherMatrixArea thead th{white-space:nowrap;font-size:.9em}.pa-summary-scroll{overflow-x:auto}.pa-summary{border-collapse:collapse;width:100%;font-size:.9em}.pa-summary th,.pa-summary td{border:1px solid #9fb3c8;padding:5px 6px;text-align:center}.pa-summary td:nth-child(2){text-align:left}.pa-summary-total td{font-weight:700;background:#f2f6fb}.pa-summary-note{font-size:.85em;color:#465e78}.pa-date-toggle{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;align-items:center;gap:8px;margin:6px 0;font-weight:400}.pa-date-toggle input{width:auto!important;margin:0}.pa-export{display:inline-block;margin:4px 0}.pa-export>summary{cursor:pointer;padding:6px 0}';
  main.append(style);
 })();
 // One explicit source selector, for both standalone and native workspaces.
@@ -187,16 +203,19 @@ async function renderTeacherDraft(){
  const digits=n=>ne?String(n).replace(/[0-9]/g,d=>'०१२३४५६७८९'[Number(d)]):String(n);
  const nepaliForm=lower&&key==='nepali',englishForm=lower&&key==='english',mathForm=lower&&key==='mathematics',upperMath=!lower&&key==='mathematics',methodMode=mathForm&&['2','3'].includes(worksheet.grade);
  const sourceReady=slots.every(s=>s.sourceText),indicatorForm=binary&&sourceReady;
+ // Classes 4–5 (CDC 2083 Annex 3): S.N. | skill/area | CDC learning outcome text — as in the printed form.
+ const upperCdcForm=!lower&&!upperMath&&slots.length>0&&slots.every(s=>typeof s.cdcReference?.text==='string'&&s.cdcReference.text);
+ const unitTitle=upperCdcForm&&slots[0].cdcReference.unit?slots[0].cdcReference.unit:[theme.theme,theme.en&&theme.en!==theme.theme?theme.en:''].filter(Boolean).join(' / ');
  const staged=usesLanguageStages(worksheet)&&sourceReady,activeStage=$('teacherStage').value,peerStage=activeStage==='regular'?'support':'regular';
  const showPercentage=!lower&&staged&&!binary;let peerSaved=null;
  const feedbackMode=mathForm&&worksheet.grade==='1',showRemarks=(staged&&!binary)||feedbackMode,remarksEditable=feedbackMode||(showRemarks&&activeStage==='regular'),remarksLabel=ne?'कैफियत':'Remarks';
  const stageLabel=usesLanguageStages(worksheet)?($('teacherStage').value==='regular'?(ne?'नियमित मूल्याङ्कन':'Regular Assessment'):(ne?'थप सहायतापछिको मूल्याङ्कन':'Assessment after Remedial Class')):(ne?'मूल्याङ्कन':'Assessment');
- const labels=indicatorForm?['थिम','मुख्य सिकाइ उपलब्धि','उपलब्धि सूचक','सकेको / नसकेको','मिति','अङ्कन / ४','मूल्याङ्कन साधन']:nepaliForm?['सिकाइ उपलब्धि','परीक्षण गर्ने पक्ष','साधन','मिति','अङ्कन / ४']:englishForm?['SN','Areas / Skills','Learning outcomes','Date (BS)','Achievement / 4']:upperMath?['SN / क्र.सं.','Content / विषयवस्तु','Learning achievement / सिकाइ उपलब्धि','Date (BS) / मिति','Achievement / 4']:mathForm?['Learning achievement / सिकाइ उपलब्धि','Criteria / अङ्कन आधार','Date (BS) / मिति','Achievement / 4',...(methodMode?['प्रयोग गरिएका मूल्याङ्कनका साधन / Assessment tools used']:feedbackMode?['कैफियत / Remarks']:[])]:ne?['सिकाइ उपलब्धि','मिति','अङ्कन / ४']:['Learning achievement','Date (BS)','Achievement / 4'];
- const head=$('teacherDraftHead');head.replaceChildren();const top=document.createElement('tr');const th=document.createElement('th');th.colSpan=labels.length;th.textContent=stageLabel+' — '+[theme.theme,theme.en&&theme.en!==theme.theme?theme.en:''].filter(Boolean).join(' / ');top.append(th);head.append(top);const heading=document.createElement('tr');
+ const labels=upperCdcForm?(ne?['क्र.सं.','क्षेत्र / सीप','सिकाइ उपलब्धि सूचक','मिति','अङ्कन / ४']:['S.N.',key==='english'?'Language skills':'Area','Learning outcome indicators','Date (BS)','Rating / 4']):indicatorForm?['थिम','मुख्य सिकाइ उपलब्धि','उपलब्धि सूचक','सकेको / नसकेको','मिति','अङ्कन / ४','मूल्याङ्कन साधन']:nepaliForm?['सिकाइ उपलब्धि','परीक्षण गर्ने पक्ष','साधन','मिति','अङ्कन / ४']:englishForm?['SN','Areas / Skills','Learning outcomes','Date (BS)','Achievement / 4']:upperMath?['SN / क्र.सं.','Content / विषयवस्तु','Learning achievement / सिकाइ उपलब्धि','Date (BS) / मिति','Achievement / 4']:mathForm?['Learning achievement / सिकाइ उपलब्धि','Criteria / अङ्कन आधार','Date (BS) / मिति','Achievement / 4',...(methodMode?['प्रयोग गरिएका मूल्याङ्कनका साधन / Assessment tools used']:feedbackMode?['कैफियत / Remarks']:[])]:ne?['सिकाइ उपलब्धि','मिति','अङ्कन / ४']:['Learning achievement','Date (BS)','Achievement / 4'];
+ const head=$('teacherDraftHead');head.replaceChildren();const top=document.createElement('tr');const th=document.createElement('th');th.colSpan=labels.length;th.textContent=stageLabel+' — '+unitTitle;top.append(th);head.append(top);const heading=document.createElement('tr');
  if(staged){
   const count=indicatorForm?3:2,lead=indicatorForm?labels.slice(0,3):labels.slice(0,-2),stageColumns=indicatorForm?['सकेको / नसकेको','मिति','अङ्कन / ४']:labels.slice(-2);
   th.colSpan=lead.length+2*count+(indicatorForm||showRemarks?1:0);
-  th.textContent=[theme.theme,theme.en&&theme.en!==theme.theme?theme.en:''].filter(Boolean).join(' / ');
+  th.textContent=unitTitle;
   const sub=document.createElement('tr');
   const headingCell=(tr,label,span=1,rows=1)=>{const el=document.createElement('th');el.textContent=label;el.colSpan=span;el.rowSpan=rows;tr.append(el);return el};
   for(const label of lead)headingCell(heading,label,1,2);
@@ -213,7 +232,9 @@ async function renderTeacherDraft(){
  const scoreCells=[],peerRatings=[],peerDates=[],peerScores=[],remarkCells=[],methodFields=[];
  const peerCell=(tr,list,span=1)=>{const td=cell(tr,'—');td.rowSpan=span;td.className='assessment-peer-value';list.push(td);return td};
  const showPeer=saved=>{peerSaved=saved;const values=saved?.ratings??'';peerRatings.forEach((td,i)=>{const v=values[i];td.textContent=!v||v==='_'?'—':indicatorForm?(v==='1'?'सकेको':'नसकेको'):digits(v)});peerDates.forEach((td,i)=>{const used=indicatorForm?/[01]/.test(values.slice(i*4,i*4+4)):/[1-4]/.test(values[i]??'');td.textContent=saved&&used?(saved.rowDates?.slice(i*10,i*10+10)||saved.date):'—'});if(indicatorForm&&saved){const result=scoreSeroferoDraft(values);peerScores.forEach((td,i)=>td.textContent=result.blocks[i]===null?'—':digits(result.blocks[i])+' / ४')}};
- const update=()=>{const fields=[...$('teacherDraftRows').querySelectorAll('select')];if(indicatorForm&&fields.length&&fields.length%4===0){const score=scoreSeroferoDraft(fields.map(el=>el.value||'_').join(''));scoreCells.forEach((el,i)=>el.textContent=score.blocks[i]===null?'—':digits(score.blocks[i])+' / ४');$('teacherDraftTotal').textContent='पूरा सूचक समूह: '+digits(score.completed)+'/'+digits(score.blocks.length)+' · '+digits(score.total)+' / '+digits(theme.fullMarks);return;}if(showPercentage){const current=assessmentStagePercentage(fields.map(el=>el.value||'_').join('')),other=assessmentStagePercentage(peerSaved?.ratings??'_'.repeat(fields.length));const labels=ne?['नियमित','थप सहायतापछि']:['Regular','Remedial'];const summaries=activeStage==='regular'?[current,other]:[other,current],values=fields.map(el=>el.value||'_').join(''),peer=peerSaved?.ratings??'_'.repeat(fields.length),combined=activeStage==='regular'?reviewCombinedAchievement(values,peer):reviewCombinedAchievement(peer,values);$('teacherDraftTotal').textContent=labels.map((label,i)=>label+': '+formatAssessmentStagePercentage(summaries[i],ne)).join(' | ')+' | '+formatCombinedAchievement(combined,ne)+(ne?' — समीक्षा मात्र, आधिकारिक ग्रेड होइन।':' — review only, not official grade.');return}const used=fields.filter(el=>el.value!=='');$('teacherDraftTotal').textContent='Draft: '+used.length+'/'+fields.length+' · '+used.reduce((n,el)=>n+Number(el.value),0)+' / '+theme.fullMarks};
+ const update=()=>{const fields=[...$('teacherDraftRows').querySelectorAll('select')];if(indicatorForm&&fields.length&&fields.length%4===0){const score=scoreSeroferoDraft(fields.map(el=>el.value||'_').join(''));scoreCells.forEach((el,i)=>el.textContent=score.blocks[i]===null?'—':digits(score.blocks[i])+' / ४');$('teacherDraftTotal').textContent='पूरा सूचक समूह: '+digits(score.completed)+'/'+digits(score.blocks.length)+' · '+digits(score.total)+' / '+digits(theme.fullMarks);return;}if(showPercentage){const current=assessmentStagePercentage(fields.map(el=>el.value||'_').join('')),other=assessmentStagePercentage(peerSaved?.ratings??'_'.repeat(fields.length));const labels=ne?['नियमित','थप सहायतापछि']:['Regular','Remedial'];const summaries=activeStage==='regular'?[current,other]:[other,current],values=fields.map(el=>el.value||'_').join(''),peer=peerSaved?.ratings??'_'.repeat(fields.length),combined=activeStage==='regular'?reviewCombinedAchievement(values,peer):reviewCombinedAchievement(peer,values);// CDC 2083 form footer: rating after additional support if given, otherwise the regular rating.
+if(upperCdcForm){const n=combined.expected,d=v=>digits(v);$('teacherDraftTotal').textContent=combined.count===0?(ne?'जम्मा प्राप्ताङ्क: — (अङ्कन बाँकी)':'Total obtained marks: — (not yet rated)'):(ne?'जम्मा प्राप्ताङ्क: '+d(combined.sum)+' · उपलब्धि प्रतिशत = ('+d(combined.sum)+' / (४ × '+d(n)+')) × १०० = ':'Total obtained marks: '+combined.sum+' · Achieved percentage = ('+combined.sum+' / (4 × '+n+')) × 100 = ')+(combined.complete?d((combined.sum/(4*n)*100).toFixed(2))+'% ('+combined.grade.letter+(ne?' ग्रेड)':' Grade)'):(ne?'— ('+d(combined.count)+' / '+d(n)+' उपलब्धि मात्र अङ्कित; सबै भरेपछि ग्रेड)':'— ('+combined.count+' / '+n+' rated; grade after all outcomes)'));}
+else $('teacherDraftTotal').textContent=labels.map((label,i)=>label+': '+formatAssessmentStagePercentage(summaries[i],ne)).join(' | ')+' | '+formatCombinedAchievement(combined,ne)+(ne?' — समीक्षा मात्र, आधिकारिक ग्रेड होइन।':' — review only, not official grade.');return}const used=fields.filter(el=>el.value!=='');$('teacherDraftTotal').textContent='Draft: '+used.length+'/'+fields.length+' · '+used.reduce((n,el)=>n+Number(el.value),0)+' / '+theme.fullMarks};
  const rating=(tr,slot)=>{const td=cell(tr,'');const input=document.createElement('select');input.setAttribute('aria-label','Draft rating '+slot.number);input.append(new Option('—',''));for(let n=slot.min;n<=slot.max;n++)input.append(new Option(digits(n),String(n)));input.onchange=update;td.append(input);return input};
  const addText=(td,values)=>{for(const value of values.filter(Boolean)){const el=document.createElement('div');el.textContent=value;td.append(el)}};
  for(const [index,slot] of slots.entries()){
@@ -239,6 +260,7 @@ async function renderTeacherDraft(){
   const tr=document.createElement('tr');
   if(upperMath){cell(tr,String(slot.number));addText(cell(tr,''),[row?.title,row?.titleEn]);const achievementCell=cell(tr,row?.achievement??'Source text unavailable');if(slot.cdcReference)addText(achievementCell,['CDC २०८३ मूल पाठ (PDF पृष्ठ '+digits(slot.cdcReference.page)+') — '+slot.cdcReference.text,slot.cdcReference.sourceNote,'पहिलेको Draft अङ्क माथिको कार्यगत उपलब्धिसँग सम्बन्धित छ।'].filter(Boolean))}
   else if(englishForm){cell(tr,String(slot.number));cell(tr,row?.aspect??'—');cell(tr,row?.title??'Source text unavailable')}
+  else if(upperCdcForm){cell(tr,digits(slot.number));cell(tr,slot.cdcReference.skill??row?.aspect??'—');const t=cell(tr,slot.cdcReference.text);if(slot.cdcReference.reviewRequired)addText(t,[ne?'पहिलेको अङ्क अर्कै अर्थको उपलब्धिमा दिइएको हुन सक्छ; फेरि जाँच्नुहोस्।':'An earlier rating may refer to a different outcome; please re-check.'])}
   else{
    const label=cell(tr,digits(slot.number)+'.');addText(label,row?[row.title,row.titleEn,row.achievement]:[ne?'स्रोत पाठ उपलब्ध छैन':'Source text unavailable']);
    if(nepaliForm){cell(tr,row?.aspect??'—');cell(tr,row?.tool??'—')}
@@ -344,6 +366,47 @@ async function outputTeacherDraft(kind){
  }
  }catch(e){if(request===worksheetRequest)$('teacherDraftSaveStatus').textContent='फाइल तयार भएन: '+neError(e)}
 }
+// CDC "Summative Learning Achievement Assessment Record": one student, one subject, all units.
+const summaryButton=document.createElement('button');summaryButton.type='button';summaryButton.id='teacherSubjectSummary';summaryButton.textContent='Subject Summary — all units';
+const summaryArea=document.createElement('div');summaryArea.id='teacherSubjectSummaryArea';summaryArea.hidden=true;
+$('teacherDraftPrint').after(summaryButton);$('teacherDraftSaveStatus').after(summaryArea);
+let lastSummary=null;
+function summaryModel(summary,model,student){
+ const upper=['4','5'].includes(String(model.grade)),pct=v=>v===null?'—':v.toFixed(2)+'%';
+ const pctCell=r=>r.obtained===null?'':r.complete?pct(r.percentage):pct(r.percentage)+' ('+r.rated+'/'+r.nla+')';
+ const rows=summary.units.map(u=>[String(u.number),u.name,String(u.nla),String(u.fullMarks),u.obtained===null?'':String(u.obtained),pctCell(u),u.grade]);
+ const t=summary.total;
+ rows.push(['','Total',String(t.nla),String(t.fullMarks),t.obtained===null?'':String(t.obtained),t.obtained===null?'':pctCell(t),t.grade]);
+ return {title:'Grade '+model.grade+': '+model.subjectName+': Summative Learning Achievement Assessment Record',
+  metadataLines:['Student: '+(student?.name||summary.studentName)+(summary.section?' · Section: '+summary.section:'')+' · Academic Year 2083',
+   'Rating after additional support is used where given; otherwise the regular rating. Grade appears when every learning achievement of the unit is rated.'],
+  notice:'',headers:['S.N.','Name of the Unit / Lesson','Number of Learning Achievement (NLA)','Full Marks (NLA × 4)','Obtained Marks','Percentage','Grade'],rows,
+  footerLines:["Teacher's Signature: ____________   Date: ________","Parent's Signature: ____________   Date: ________"],upper};
+}
+summaryButton.onclick=async()=>{
+ const args=worksheetSelection();if(!args.model||!args.studentId){$('teacherDraftSaveStatus').textContent='विद्यार्थी र विषय छान्नुहोस्।';return}
+ summaryButton.disabled=true;summaryArea.hidden=true;summaryArea.replaceChildren();lastSummary=null;
+ try{
+  await verify();args.assertCurrent();
+  const upper=['4','5'].includes(String(args.model.grade));
+  const gradeFor=(sum,n)=>upper?upperAssessmentGrade(sum/(4*n)*100).letter:lowerAssessmentGrade(sum,n);
+  const summary=await readCanonicalCdcSubjectSummary({...args,gradeFor});args.assertCurrent();
+  const student=args.model.students.find(s=>s.id===args.studentId);
+  const model=summaryModel(summary,args.model,student);lastSummary=model;
+  const h=document.createElement('h3');h.textContent=model.title;
+  const meta=document.createElement('p');meta.textContent=model.metadataLines[0];
+  const wrap=document.createElement('div');wrap.className='pa-summary-scroll';
+  const table=document.createElement('table');table.className='pa-summary';const head=table.createTHead().insertRow();
+  const shortHeads=['S.N.','Unit / Lesson','NLA','Full Marks (NLA×4)','Obtained','%','Grade'];
+  model.headers.forEach((v,i)=>{const th=document.createElement('th');th.textContent=shortHeads[i]??v;th.title=v;head.append(th)});
+  const body=table.createTBody();for(const row of model.rows){const tr=body.insertRow();for(const v of row){const td=tr.insertCell();td.textContent=v}}
+  body.rows[body.rows.length-1].className='pa-summary-total';wrap.append(table);
+  const note=document.createElement('p');note.className='pa-summary-note';note.textContent=model.metadataLines[1];
+  const print=document.createElement('button');print.type='button';print.textContent='Print / PDF';print.onclick=()=>{if(lastSummary)renderSavedPrintModel(lastSummary)};
+  summaryArea.append(h,meta,wrap,note,print);summaryArea.hidden=false;
+ }catch(e){$('teacherDraftSaveStatus').textContent='Subject Summary खुलेन: '+neError(e)}
+ finally{summaryButton.disabled=false}
+};
 $('teacherDraftPrint').onclick=()=>void outputTeacherDraft('print');$('teacherDraftWord').onclick=()=>void outputTeacherDraft('word');$('teacherDraftExcel').onclick=()=>void outputTeacherDraft('excel');
 async function classDraftOutput(args,kind,statusId){
  const ids=statusId==='teacherDraftSaveStatus'?['teacherClassPrint','teacherClassWord','teacherClassExcel']:['adminClassPrint','adminClassWord','adminClassExcel'];
