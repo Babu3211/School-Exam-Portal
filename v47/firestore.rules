@@ -1523,6 +1523,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         // delete is a cascade (saved marks/drafts of this class/subject/term go with it).
         allow update: if smOpen() && resource.data.get('schoolId','') == sid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['components'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasAny(['components'])
           && validComponents(request.resource.data.components)
           && !exists(/databases/$(database)/documents/schools/$(sid)/spark_reviewed_class_saves/$(id))
           && !exists(/databases/$(database)/documents/schools/$(sid)/class_mark_drafts/$(id));
