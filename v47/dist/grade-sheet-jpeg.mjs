@@ -33,10 +33,12 @@ export async function renderGradeSheetJpeg(doc,term,paired=false){
   const bounds=box(card.getBoundingClientRect());ctx.save();ctx.beginPath();ctx.rect(bounds.x,bounds.y,bounds.w,bounds.h);ctx.clip();
   const elems=[card,...card.querySelectorAll('*')];
   for(const el of elems){const cs=win.getComputedStyle(el),r=box(el.getBoundingClientRect());if(cs.display==='none'||cs.visibility==='hidden')continue;if(cs.backgroundColor!=='rgba(0, 0, 0, 0)'&&cs.backgroundColor!=='transparent'){ctx.fillStyle=cs.backgroundColor;ctx.fillRect(r.x,r.y,r.w,r.h)}borders(el,cs,r)}
-  // Same repeated visible safety watermark as the preview; never omit it in a JPG.
-  ctx.save();ctx.globalAlpha=.16;ctx.fillStyle='#555';ctx.font='bold 24px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
-  for(let y=80;y<bounds.h+80;y+=160)for(let x=120;x<bounds.w+120;x+=240){ctx.save();ctx.translate(bounds.x+x,bounds.y+y);ctx.rotate(-25*Math.PI/180);ctx.fillText('PREVIEW ONLY',0,0);ctx.restore()}
-  ctx.restore();
+  // Same IEMIS-style school-name background as the sheet (small light text, alternate rows shifted).
+  {const mark=String(card.dataset.watermark||'').replace(/\s+/g,' ').trim().slice(0,160)||'SCHOOL';
+  ctx.save();ctx.globalAlpha=.2;ctx.fillStyle='#5a5a5a';ctx.font=(10.5*px/3.78).toFixed(2)+'px Arial';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  const tw=ctx.measureText(mark).width+6*px/3.78,row=13*px/3.78;
+  for(let i=0,y=bounds.y+10*px/3.78;y<bounds.y+bounds.h+row;i++,y+=row)for(let x=bounds.x+(i%2?-tw/2:0);x<bounds.x+bounds.w;x+=tw)ctx.fillText(mark,x+4*px/3.78,y);
+  ctx.restore();}
   const inset=1.2*px+parseFloat(win.getComputedStyle(card).borderTopWidth);ctx.strokeStyle='#1000cc';ctx.lineWidth=.55*px;ctx.strokeRect(bounds.x+inset,bounds.y+inset,bounds.w-2*inset,bounds.h-2*inset);
   const walker=doc.createTreeWalker(card,4),range=doc.createRange();
   for(let node=walker.nextNode();node;node=walker.nextNode()){
