@@ -3185,7 +3185,7 @@ try{
       await view.locator('#teacherLoadSubjects').evaluate(b=>b.click());
       await view.locator('#teacherSubject option[value="math"]').waitFor({state:'attached'});
       await view.locator('#teacherSubject').selectOption('math');
-      await view.locator('#teacherEntryMode').selectOption('class');
+      await view.locator('[data-pa-mode=class]').click();
       await view.locator('#teacherOpenWorksheet').evaluate(b=>b.click());
       await view.locator('#teacherMatrixSave:enabled').waitFor({state:'visible'});
       const rating=view.locator('#teacherMatrixRows select').first();
@@ -3202,7 +3202,7 @@ try{
       await view.locator('#teacherLoadSubjects').evaluate(b=>b.click());
       await view.locator('#teacherSubject option[value="math"]').waitFor({state:'attached'});
       await view.locator('#teacherSubject').selectOption('math');
-      await view.locator('#teacherEntryMode').selectOption('single');
+      await view.locator('[data-pa-mode=single]').click();
       await view.locator('#teacherOpenWorksheet').evaluate(b=>b.click());
       await view.locator('#teacherSaveDraft:enabled').waitFor({state:'visible'});
       const rating=view.locator('#teacherDraftRows select').first();await rating.selectOption('3');
