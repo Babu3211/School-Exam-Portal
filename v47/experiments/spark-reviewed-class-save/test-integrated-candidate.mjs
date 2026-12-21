@@ -78,7 +78,7 @@ try{
   const read=await readReviewedClass(role);assert.equal(read.entries.length,70);assert.equal(read.entries[2].isAbsent,true);assert.equal(read.official,false);
  }
  const reportArgs={...viewer,classNo:classId,term:examId,assertCurrent:()=>{},configuredMarks:true};
- const report=await loadSparkReviewedSaveReport(reportArgs);assert.equal(report.reviewedSavePreview,true);assert.equal(report.official,false);assert.equal(report.rosterCount,70);assert.equal(report.ledgerTableFor('number').rows.length,70);assert.equal(report.ledgerTableFor('number').rows[2][3],'Abs');
+ const report=await loadSparkReviewedSaveReport(reportArgs);assert.equal(report.reviewedSavePreview,true);assert.equal(report.official,false);assert.equal(report.rosterCount,70);assert.equal(report.ledgerTableFor('number').rows.length,70);assert.equal(report.ledgerTableFor('number').rows[2][5],'Abs');// V46 Markwise: 5 identity columns, then the subject
  await assert.rejects(saveReviewedClass({...teacher,expectedDraftRevision:1}));
  await assert.rejects(saveReviewedClass({...viewer,expectedDraftRevision:1}));
  await assertFails(api.getDoc(path(env.authenticatedContext('otheradmin').firestore(),'spark_reviewed_class_saves',id)));
@@ -101,7 +101,8 @@ try{
  const countedApi={...api,runTransaction:(db,fn,opts)=>api.runTransaction(db,tx=>{attempts++;return fn({get:r=>{clientReads++;return tx.get(r)},set:(r,v)=>{clientWrites++;return tx.set(r,v)}})},opts)};
  const updated=await saveReviewedClass({...admin,api:countedApi,expectedDraftRevision:2,expectedSaveRevision:1});
  assert.equal(updated.saveRevision,2);
- assert.equal(attempts,1);assert.equal(clientReads,7);assert.equal(clientWrites,1);
+ // 8 reads: school, member, manifest, settings, Draft, prior Save, review and the class subject (elective-aware Save).
+ assert.equal(attempts,1);assert.equal(clientReads,8);assert.equal(clientWrites,1);
  const afterEdit=await readReviewedClass(viewer);
  assert.equal(afterEdit.entries.length,70);
  assert.deepEqual(afterEdit.entries[0].values,{th:42,pr:19});

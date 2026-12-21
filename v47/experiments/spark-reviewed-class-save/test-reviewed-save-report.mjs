@@ -43,7 +43,8 @@ console.log('PASS Spark reviewed Save reports: 30 class/term combinations, two s
 
 const last={...args,classNo:'10',term:'final',configuredMarks:true};
 const key=base+'/spark_reviewed_class_saves/10_math_final',original=docs.get(key);
-docs.delete(key);await assert.rejects(loadSparkReviewedSaveReport(last),{code:'smss/report-reviewed-save-missing'});docs.set(key,original);
+// As in V46, the Mark Ledger opens with '—' for a subject not yet saved; it is refused only when nothing is saved.
+docs.delete(key);{const partial=await loadSparkReviewedSaveReport(last);const t=partial.ledgerTableFor('number');const col=t.headers.findIndex(h=>/— /.test(h)&&t.headers.indexOf(h)>=5&&t.rows.every(r=>r[t.headers.indexOf(h)]==='—'));assert.ok(col>=5,'missing subject shown as —');}docs.set(key,original);
 const bad=structuredClone(original);bad.draft.entries[0].totalObtained=999;docs.set(key,bad);await assert.rejects(loadSparkReviewedSaveReport(last));docs.set(key,original);
 await assert.rejects(loadSparkReviewedSaveReport({...last,assertCurrent:()=>{throw Error('session changed')}}));
 console.log('PASS missing, altered and cancelled reviewed Save report rejection');
@@ -54,7 +55,8 @@ console.log('PASS missing, altered and cancelled reviewed Save report rejection'
  const adminArgs={...last,actor:admin};
  const second=base+'/spark_reviewed_class_saves/10_computer_final',secondOriginal=docs.get(second);
  docs.delete(key);
- await assert.rejects(loadSparkReviewedSaveReport(adminArgs),e=>e.code==='smss/report-reviewed-save-missing'&&e.allReviewedSavesMissing===false&&e.missingSubjectCount===1);
+ // Partial: the ledger opens with the saved subjects (V46 behaviour) and never selects history.
+ {const partial=await loadSparkReviewedSaveReport(adminArgs);assert.equal(partial.reviewedSavePreview,true);}
  docs.delete(second);
  await assert.rejects(loadSparkReviewedSaveReport(adminArgs),e=>e.code==='smss/report-reviewed-save-missing'&&e.allReviewedSavesMissing===true&&e.missingSubjectCount===2);
  docs.set(key,original);docs.set(second,secondOriginal);docs.set(base+'/members/'+uid,actor);

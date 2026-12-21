@@ -15,6 +15,8 @@ service cloud.firestore {
    match /members/{uid}{allow get: if active(sid)&&uid==request.auth.uid;}
    match /class_roster_manifests/{cls}{allow get: if active(sid);}
    match /mark_settings/{id}{allow get: if active(sid);}
+   // Save/read verify the active class subject (and, for Classes 9/10 optional subjects, the elective roster).
+   match /subjects/{id}{allow get: if active(sid);}
    match /class_mark_drafts/{id}{allow get: if admin(sid);}
    match /class_mark_draft_reviews/{id}/revisions/{rev}{allow get: if admin(sid);}
    match /spark_reviewed_class_saves/{id}{

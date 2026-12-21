@@ -112,7 +112,8 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
     const electiveDoc=ledgerSnap?.exists()&&scoped.elective?await readElectiveManifest({db,api:serverApi,schoolId,classId,subjectId,get:r=>serverApi.getDoc(r)}):undefined;check();
     const savedLedger=ledgerSnap?.exists()?verifyReviewedClassSnapshot({schoolId,...context,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data(),elective:electiveDoc}):null;
     let entries=restored?.entries??[],needsReview=false;
-    if(!restored){
+    // Already in the Main Ledger: nothing to fill from older marks.
+    if(!restored&&!savedLedger){
      status.dataset.loadPhase='load-legacy-marks';const history=await loadAssignedLegacyMarks({db,api:serverApi,actor,schoolId,classId,subjectId,term:examId,assertCurrent:check,studentReader});check();
      const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:scoped.studentIds});entries=prefill.entries;
      needsReview=!!(prefill.reason||prefill.skipped);
@@ -153,7 +154,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
    const applicable=(student,name)=>scopes.find(s=>s.name===name)?.studentIds.includes(student.id)===true;
    grid=new ConfiguredV46Grid(body,{classNo:classId,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===uid&&applicable(student,name),message:s=>{status.textContent=s}});
    grid.selectedSubjects.add(0);grid.render();
-   status.textContent=roster.count+' विद्यार्थी · '+scopes.length+' विषय'+(skipped.length?' · Single Subject: '+skipped.join(', '):'')+(reviewCount?' · पुराना अङ्क जाँच्नुहोस्।':'');
+   status.textContent=roster.count+' विद्यार्थी · '+scopes.length+' विषय'+(skipped.length?' · Single Subject: '+skipped.join(', '):'')+(reviewCount?' · '+reviewCount+' विषयका अङ्क भर्न बाँकी।':'');
   }catch(e){if(n===seq&&!disposed){const phase=status.dataset.loadPhase??'unknown';status.dataset.errorCode=String(e?.code??'unknown');status.dataset.errorMessage=String(e?.message??e).slice(0,240);clear();status.dataset.loadPhase=phase;status.dataset.errorCode=String(e?.code??'unknown');status.dataset.errorMessage=String(e?.message??e).slice(0,240);status.textContent='अङ्क खोल्न सकिएन: '+neError(e)}}
   finally{setBusy(false)}
  };

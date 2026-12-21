@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {renderIemisGradeSheetPrint,createIemisGradeSheetPrinter,combineTerminalGradeSheets} from './iemis-grade-sheet-print-preview.mjs';
+import {renderIemisGradeSheetPrint,createIemisGradeSheetPrinter,combineTerminalGradeSheets,schoolWatermarkTile} from './iemis-grade-sheet-print-preview.mjs';
 import {iemisEntrySchema} from '../iemis-entry.js';
 import {previewIemisGradeSheet} from './iemis-grade-sheet-preview.mjs';
 const students=[{id:'s1',nameEnglish:'<script>alert(1)</script>'}];
@@ -23,11 +23,16 @@ if(Number.isFinite(sheet.gpa))assert.match(result.html,new RegExp('GPA: '+sheet.
 assert.match(result.html,new RegExp('<td>'+summary.inGrade.grade+'</td>'));
 assert.match(result.html,new RegExp('<td>'+sourceGrade.replace('+','\\+')+'</td>'));
 assert.match(result.html,/<td>—<\/td>/); // Primary class has no theory grade.
-assert.match(result.html,/PREVIEW ONLY/);assert.match(result.html,/NOT VALID FOR OFFICIAL USE/);assert.match(result.html,/@page/);
+assert.doesNotMatch(result.html,/PREVIEW ONLY/);
+// IEMIS-style background: the school name from School Settings, repeated across the sheet.
+assert.match(result.html,/\.sheet:before\{[^}]*background-repeat:repeat;[^}]*data:image\/svg\+xml,/);
+assert.match(result.html,/<main class="sheet" data-watermark="[^"]+">/);
+{const tile=schoolWatermarkTile('A & B <School>');assert.match(tile.svg,/A &amp; B &lt;School&gt;/);assert.ok(tile.width>60&&tile.height===26);}
+assert.match(result.html,/NOT VALID FOR OFFICIAL USE/);assert.match(result.html,/@page/);
 assert.match(result.html,/Obtained \/ Full/);assert.match(result.html,/Grade Point/);
 assert.match(result.html,/Internal Grade/);assert.match(result.html,/Theory Grade/);assert.match(result.html,/Total Grade/);
 assert.match(result.html,/noindex,nofollow/);
-assert.match(result.html,/background-repeat:repeat/);assert.match(result.html,/background-size:240px 160px/);
+assert.match(result.html,/background-repeat:repeat/);assert.match(result.html,/background-size:[0-9]+px 26px/);
 assert.match(result.html,/&lt;script&gt;/);assert.match(result.html,/&lt;img/);assert.match(result.html,/English &amp; &lt;Science&gt;/);
 assert.doesNotMatch(result.html,/<script>|<img/);
 const incomplete=renderIemisGradeSheetPrint({...args,draftsBySubject:{english:{}}});assert.equal(incomplete.ready,true);assert.match(incomplete.html,/INCOMPLETE MARKS/);assert.match(incomplete.html,/GPA: Missing/);assert.match(incomplete.html,/Missing/);
@@ -110,7 +115,7 @@ console.log('PASS cached grade-sheet printing: verified roster, immutable snapsh
  assert.equal(pair.ready,true);
  assert.match(pair.html,/@page\{size:A4 landscape;margin:6mm\}/);
  assert.match(pair.html,/grid-template-columns:136mm 136mm;gap:8mm/);
- assert.equal((pair.html.match(/<main class="sheet">/g)||[]).length,2);
+ assert.equal((pair.html.match(/<main class="sheet"[^>]*>/g)||[]).length,2);
  assert.equal((pair.html.match(/NOT VALID FOR OFFICIAL USE/g)||[]).length,2);
  for(const id of ['s1','s2']){
   const original=print(id).html.split('<body>')[1].split('</body>')[0];

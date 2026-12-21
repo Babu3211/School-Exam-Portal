@@ -183,7 +183,7 @@ assert.deepEqual(reviewAnnualAchievement(regularAnnual,supportAnnual,4),{sum:13,
 assert.equal(reviewAnnualAchievement({ratings:'4',date:'2083-08-11'},{ratings:'2',date:'2083-08-11'},1).grade,null);assert.equal(reviewAnnualAchievement({ratings:'4',date:'2083-08-11'},{ratings:'2',date:'2083-08-11'},1).conflicts,1);assert.equal(reviewAnnualAchievement(null,null,3).percentage,null);assert.equal(reviewAnnualAchievement({ratings:'4',date:'2083-08-11'},{ratings:'4',date:'2083-08-11'},1).percentage,100);
 
 import {lowerAssessmentGrade,reviewLowerAchievement,summarizeLowerAchievement} from './primary-assessment-percentage.mjs';
-for(const [sum,grade] of [[0,'E'],[11,'E'],[12,'D'],[18,'C'],[24,'B'],[30,'A'],[35,'A'],[36,null],[37,'A*'],[40,'A*']])assert.equal(lowerAssessmentGrade(sum,10),grade);
+for(const [sum,grade] of [[0,'E'],[11,'E'],[12,'D'],[18,'C'],[24,'B'],[30,'A'],[35,'A'],[36,'A*'],[37,'A*'],[40,'A*']])assert.equal(lowerAssessmentGrade(sum,10),grade);
 const lowerReview=(r,s,count,binary=false)=>reviewLowerAchievement(r===null?null:{ratings:r,date:'2083-08-11'},s===null?null:{ratings:s,date:'2083-08-12'},count,binary);
 const lowerSummary=(review,expected)=>summarizeLowerAchievement([{expected,review}]);
 assert.equal(lowerSummary(lowerReview('0000',null,1,true),1).grade,'E');
@@ -229,7 +229,8 @@ import {reviewLocalAnnualGrade} from './primary-assessment-annual-review.mjs';
 const localAnnualRow=(total,entered,scoreSum,sourceAvailable=true)=>({stage:'assessment',total,entered,scoreSum,sourceAvailable});
 assert.equal(reviewLocalAnnualGrade({grade:'1',expected:2,rows:[localAnnualRow(2,2,7)]}).grade,'A');
 assert.equal(reviewLocalAnnualGrade({grade:'5',expected:2,rows:[localAnnualRow(2,2,7)]}).grade,'A (3.6)');
-assert.equal(reviewLocalAnnualGrade({grade:'2',expected:10,rows:[localAnnualRow(10,10,36)]}).grade,'');
+// Exactly 90% in Classes 1–3 is A* (V46 rule ≥90%).
+assert.equal(reviewLocalAnnualGrade({grade:'2',expected:10,rows:[localAnnualRow(10,10,36)]}).grade,'A*');
 assert.equal(reviewLocalAnnualGrade({grade:'4',expected:10,rows:[localAnnualRow(10,10,36)]}).grade,'A+ (4.0)');
 assert.equal(reviewLocalAnnualGrade({grade:'4',expected:2,rows:[localAnnualRow(2,1,4)]}).grade,'');
 assert.equal(reviewLocalAnnualGrade({grade:'4',expected:2,rows:[localAnnualRow(2,0,null,false)]}).grade,'');

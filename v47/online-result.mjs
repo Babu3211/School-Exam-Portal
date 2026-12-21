@@ -70,6 +70,15 @@ export function installResult(root,read){
     const frame=root.createElement('iframe');
     frame.setAttribute('sandbox','allow-same-origin allow-modals');frame.setAttribute('referrerpolicy','no-referrer');
     frame.title='Grade Sheet';frame.style.cssText='width:100%;min-height:900px;border:1px solid #ccc;background:#fff';
+    // Phone screens: scale the whole A4 sheet to the screen width (screen only; Print keeps A4).
+    const fit=()=>{try{const d=frame.contentDocument,paper=d?.querySelector('.terminal-pair,.sheet');if(!paper)return;d.getElementById('smssFitToScreen')?.remove();
+     // Lay the sheet out at its paper width (as on the school's Grade Sheet screen), then scale it down.
+     const paperWidth=d.querySelector('.terminal-pair')?1080:d.querySelector('.grade-scale')?740:530;
+     const st=d.createElement('style');st.id='smssFitToScreen';st.textContent='@media screen{html{min-width:'+paperWidth+'px}}';d.head.append(st);
+     const natural=Math.ceil(d.documentElement.scrollWidth),height=Math.ceil(paper.getBoundingClientRect().height)+24,avail=Math.floor(frame.clientWidth)-2,zoom=avail>0&&natural>avail?Math.max(avail<300?.6:.75,avail/natural):1;
+     if(zoom<1)st.textContent='@media screen{html{min-width:'+paperWidth+'px;zoom:'+zoom.toFixed(4)+'}}';
+     frame.style.minHeight='0';frame.style.height=Math.max(300,Math.ceil(height*zoom))+'px';}catch{}};
+    frame.onload=fit;let fitWidth=0;window.addEventListener('resize',()=>{if(frame.isConnected&&frame.clientWidth!==fitWidth){fitWidth=frame.clientWidth;fit()}});
     frame.srcdoc=sheet.html;
     const print=root.createElement('button');print.type='button';print.textContent='Print / Save PDF';
     print.onclick=()=>{try{frame.contentWindow.focus();frame.contentWindow.print()}catch{status.textContent='Print खुल्न सकेन; browser को Print प्रयोग गर्नुहोस्।'}};

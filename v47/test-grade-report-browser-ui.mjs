@@ -209,7 +209,8 @@ assert.equal(partial.missingSubjectCount,1);
 assert.equal(partial.summary.rows[0].gpa,null);
 assert.equal(partial.summary.rows[1].gpa,null);
 assert.equal(partial.summary.rows[1].subjects[0].summary.missing,true);
-assert.match(partial.ledger.body,/Missing/);
+// V46 Gradewise layout: marks not yet saved show '—' (as in V46), GPA '—'.
+assert.match(partial.ledger.body,/<td>—<\/td>/);
 const partialSheet=partial.printFor('s1');
 assert.equal(partialSheet.ready,true);
 assert.match(partialSheet.html,/INCOMPLETE MARKS/);

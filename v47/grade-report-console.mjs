@@ -1,3 +1,4 @@
+import {v46LedgerHeadingHtml,V46_LEDGER_HEADING_CSS} from './v46-ledger-layout.mjs';
 import {reportSubjectNames} from './registered-subject-picker.mjs';
 import {installReportScreenStyle} from './report-screen-presentation.mjs';
 import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
@@ -151,7 +152,7 @@ function clearReview(){
  if($('exportIemisTransfer')){$('exportIemisTransfer').disabled=true;$('exportIemisTransfer').hidden=true;$('iemisTransferHint').hidden=true}
  resetPair();configuredTable=null;configuredPage=0;if($('configuredPaging'))$('configuredPaging').hidden=true;
  reviewSeq++;sheetSeq++;report=null;$('cancel').disabled=true;$('ledgerArea').hidden=true;$('sheetArea').hidden=true;
- $('student').replaceChildren();$('student').disabled=true;$('gradeOutput').replaceChildren();
+ $('student').replaceChildren();$('student').disabled=true;$('gradeOutput').replaceChildren();$('v46LedgerHeading')?.remove();
  $('previewSheet').disabled=true;$('printSheet').disabled=true;$('exportExcel').disabled=true;if(jpegButton)jpegButton.disabled=true;
  $('sheetFrame').onload=null;delete $('sheetFrame').dataset.loadedStudent;delete $('sheetFrame').dataset.loadedSelection;$('sheetFrame').removeAttribute('srcdoc');$('sheetStatus').textContent='';
  $('progress').textContent=compact?'':'सम्पूर्ण कक्षाको पूर्वावलोकन लोड भएको छैन।';
@@ -294,7 +295,7 @@ function showSheet(){
   frame.onload=()=>{
    if(sheetSeq!==seq||!report||sheetKey()!==selection)return;
    frame.dataset.loadedStudent=studentId;frame.dataset.loadedSelection=selection;
-   if(simpleSheet){const paper=frame.contentDocument?.querySelector('.terminal-pair,.sheet');if(paper)frame.style.height=Math.max(300,Math.min(2200,Math.ceil(paper.getBoundingClientRect().height)+16))+'px';}
+   if(simpleSheet)fitGradeSheetToScreen(frame);
    $('printSheet').disabled=(report.individualOnly===true&&!simpleSheet)||report.nebPrivateGradePreview===true;
    if(jpegButton)jpegButton.disabled=$('printSheet').disabled||!gradeSheetJpegSupported(frame.contentDocument,!!selectedPair());
    if($('nebPrivatePrint'))$('nebPrivatePrint').disabled=!(report.nebPrivateGradePreview===true&&doc.privatePrintAllowed===true&&!selectedPair());
@@ -303,11 +304,30 @@ function showSheet(){
   frame.srcdoc=doc.html;
  }catch(e){frame.removeAttribute('srcdoc');$('sheetStatus').textContent=neError(e)}
 }
+// The heading V46 shows above its IEMIS ledgers (school, address, exam and year, ledger, grade).
+function showV46LedgerHeading(data){
+ const out=$('gradeOutput');if(!out||!data?.school)return;
+ let h=$('v46LedgerHeading');if(!h){h=document.createElement('div');h.id='v46LedgerHeading';out.before(h)}
+ h.innerHTML='<style>'+V46_LEDGER_HEADING_CSS+'</style>'+v46LedgerHeadingHtml({school:data.school,classNo:data.classNo??$('schoolClass').value,term:data.term??$('term').value,mode:reportMode});
+}
 function renderConfiguredPage(){
  if(!configuredTable||!report?.configuredMarksPreview)return;
  const size=200,total=configuredTable.rows.length,start=configuredPage*size;
  const table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody');
  const groupHeader=document.createElement('tr');
+ if(configuredTable.groups[0].label===''){
+  // V46 IEMIS ledger heading: identity columns and one-column subjects span both header rows.
+  const sub=[];let column=configuredTable.groups[0].span;
+  for(const group of configuredTable.groups.slice(1)){const labels=configuredTable.headers.slice(column,column+group.span).map(l=>l.slice(group.label.length+3));column+=group.span;sub.push(labels)}
+  const two=sub.some(labels=>labels.some(Boolean));
+  for(const label of configuredTable.headers.slice(0,configuredTable.groups[0].span)){const th=document.createElement('th');th.scope='col';th.textContent=label;if(two)th.rowSpan=2;groupHeader.append(th)}
+  const header=document.createElement('tr');
+  configuredTable.groups.slice(1).forEach((group,i)=>{const th=document.createElement('th');th.textContent=group.label;
+   if(sub[i].some(Boolean)){th.colSpan=group.span;th.scope='colgroup';for(const label of sub[i]){const cell=document.createElement('th');cell.scope='col';cell.textContent=label;header.append(cell)}}
+   else{th.scope='col';if(two)th.rowSpan=2}
+   groupHeader.append(th)});
+  head.append(groupHeader);if(two)head.append(header);
+ }else{
  for(const group of configuredTable.groups){const th=document.createElement('th');th.colSpan=group.span;th.scope='colgroup';th.textContent=group.label;groupHeader.append(th)}
  head.append(groupHeader);
  const header=document.createElement('tr');let column=0;
@@ -316,6 +336,7 @@ function renderConfiguredPage(){
   th.textContent=column<=configuredTable.groups[0].span?label:label.slice(group.label.length+3);header.append(th);
  }
  head.append(header);
+ }
  for(const row of configuredTable.rows.slice(start,start+size)){const tr=document.createElement('tr');for(const v of row){const td=document.createElement('td');td.textContent=String(v);tr.append(td)}body.append(tr)}
  table.append(head,body);$('gradeOutput').replaceChildren(table);
  $('configuredPaging').hidden=false;$('configuredPageLabel').textContent=(start+1)+'–'+Math.min(start+size,total)+' / '+total;
@@ -502,7 +523,7 @@ $('load').onclick=async()=>{
   }
   if(data.configuredMarksPreview===true){
    if(!['configuredDraft','configuredCommitted','sparkReviewedSave'].includes(source)||(source==='configuredDraft'&&member.role!=='school_admin')||!['number','entry'].includes(reportMode)||!$('configuredPaging'))throw Error('Configured marks review is not a grade report');
-   configuredTable=data.ledgerTableFor(reportMode);configuredPage=0;renderConfiguredPage();
+   configuredTable=data.ledgerTableFor(reportMode);configuredPage=0;renderConfiguredPage();showV46LedgerHeading(data);
    $('ledgerArea').hidden=false;$('exportExcel').disabled=false;
    if($('exportIemisTransfer')&&member.role==='school_admin'&&reportMode==='entry'&&['configuredDraft','configuredCommitted'].includes(source)&&data.unconfiguredSubjectCount===0&&/^(?:[1-9]|10)$/.test(klass)&&['1st','2nd','3rd','final'].includes(term)&&typeof data.iemisTransferExcelFor==='function'){$('exportIemisTransfer').hidden=false;$('exportIemisTransfer').disabled=false;$('iemisTransferHint').hidden=false}
    $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — विद्यालयको Assessment Settings अनुसार '+(data.unconfiguredSubjectCount?'('+data.unconfiguredSubjectCount+' दर्ता भएका विषयको Settings छैन; समावेश छैनन्) ':'')+(source==='sparkReviewedSave'?'विद्यालयभित्र समीक्षा गरी सुरक्षित अङ्क। आधिकारिक होइन।':source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेख।':'सुरक्षित मस्यौदा।');
@@ -516,7 +537,7 @@ $('load').onclick=async()=>{
   const selectedLedger=data.ledgers?.[reportMode];
   if(!selectedLedger)throw Error('Verified V46 ledger mode missing');
   thead.innerHTML=selectedLedger.head;tbody.innerHTML=selectedLedger.body;table.append(thead,tbody);
-  $('gradeOutput').replaceChildren(table);$('ledgerArea').hidden=simpleSheet;$('exportExcel').disabled=simpleSheet||data.summary?.complete===false;
+  $('gradeOutput').replaceChildren(table);showV46LedgerHeading(data);$('ledgerArea').hidden=simpleSheet;$('exportExcel').disabled=simpleSheet||data.summary?.complete===false;
   for(const st of data.students){const option=document.createElement('option');option.value=st.id;option.textContent=String(st.nameEnglish??st.name??st.id);$('student').append(option)}
   $('student').disabled=false;$('previewSheet').disabled=false;$('sheetArea').hidden=false;refreshPairOptions();showSheet();
   if(data.summary?.complete===false)$('progress').textContent+=' — अपूर्ण विषयका Marks, Grade र GPA खाली राखिएका छन्।';
@@ -555,6 +576,21 @@ if(jpegButton)jpegButton.onclick=async()=>{
  }catch(e){if(active()&&report===snapshot&&renderSeq===sheetSeq)$('sheetStatus').textContent='JPG export रोकियो: '+neError(e)}
  finally{if(active()&&report===snapshot&&renderSeq===sheetSeq)jpegButton.disabled=$('printSheet').disabled||!gradeSheetJpegSupported(frame.contentDocument,paired)}
 };
+// Phone screens: show the whole A4 Grade Sheet scaled to the screen width (no sideways scrolling).
+// Screen only: printing, PDF and the JPG keep the real A4 size.
+let sheetFitObserver=null;
+function fitGradeSheetToScreen(frame){
+ const d=frame.contentDocument,paper=d?.querySelector('.terminal-pair,.sheet'),box=frame.parentElement;
+ if(!paper||!box)return;
+ d.getElementById('smssFitToScreen')?.remove();frame.style.width='';
+ const natural=Math.ceil(d.documentElement.scrollWidth),height=Math.ceil(paper.getBoundingClientRect().height)+16;
+ // Readable on phones: scale down to fit, but not below 75% (a little sideways scroll is fine).
+ const avail=Math.floor(box.clientWidth)-2,zoom=avail>0&&natural>avail?Math.max(avail<300?.6:.75,avail/natural):1;
+ if(zoom<1){const style=d.createElement('style');style.id='smssFitToScreen';style.textContent='@media screen{html{zoom:'+zoom.toFixed(4)+'}}';d.head.append(style);frame.style.width=Math.max(avail,Math.ceil(natural*zoom)+2)+'px';}
+ frame.style.height=Math.max(300,Math.min(2200,Math.ceil(height*zoom)))+'px';
+ frame.dataset.fitZoom=zoom.toFixed(4);
+ if(!sheetFitObserver&&typeof ResizeObserver==='function'){let last=box.clientWidth;sheetFitObserver=new ResizeObserver(()=>{if(box.clientWidth!==last&&frame.dataset.loadedStudent){last=box.clientWidth;fitGradeSheetToScreen(frame)}});sheetFitObserver.observe(box);}
+}
 function refreshPairOptions(){
  if(!pairSelect)return;
  const second=selectedPair(),first=$('student').value;
@@ -645,7 +681,7 @@ const directReader=async request=>{
 if(reportMode==='entry'&&!Object.hasOwn(globalThis,directKey))
  Object.defineProperty(globalThis,directKey,{value:directReader,configurable:true,writable:false,enumerable:false});
 if(initialSchool)queueMicrotask(()=>{if(active())$('connect').click()});
-return ()=>{if(disposed)return;disposed=true;removeReportScreenStyle();if(globalThis[directKey]===directReader)delete globalThis[directKey];sessionSeq++;reviewSeq++;sheetSeq++;actor=null;schoolId=null;report=null;configuredTable=null;unsubscribe?.();const frame=$('sheetFrame');if(frame){frame.onload=null;frame.removeAttribute('srcdoc')}};
+return ()=>{if(disposed)return;disposed=true;sheetFitObserver?.disconnect();sheetFitObserver=null;removeReportScreenStyle();if(globalThis[directKey]===directReader)delete globalThis[directKey];sessionSeq++;reviewSeq++;sheetSeq++;actor=null;schoolId=null;report=null;configuredTable=null;unsubscribe?.();const frame=$('sheetFrame');if(frame){frame.onload=null;frame.removeAttribute('srcdoc')}};
 }
 if(/\/(mark-ledger|mark-entry-ledger|grade-ledger|grade-sheet)\.html$/.test(location.pathname)&&!redirectBareAcademicPage()){
  const params=new URL(location.href).searchParams;

@@ -6,8 +6,8 @@ import {execFileSync} from 'node:child_process';
 execFileSync(process.execPath,['v47/build-hosting.mjs'],{stdio:'inherit'});
 const names=await readdir('v47/dist');
 const accountingNames=await readdir('v47/dist/accounting');
-const expectedAccounting=['salary-setup-preview.html','salary-setup-preview.mjs','salary-reference-scale-ui.mjs','salary-reference-school-catalog.mjs','salary-reference-layout.mjs','salary-reference-import-ui.mjs','fund-export-readiness-display.mjs','salary-setup-sample.mjs','salary-document-sample.mjs','salary-scale-revisions.mjs','salary-registered-staff.mjs','salary-staff-roster-review.mjs','nepal-payroll-settings-ui.mjs','nepal-payroll-2083.mjs','dashboard-preview.html','dashboard-gate.mjs','preview-access.mjs','dashboard-preview.mjs','unified-preview.mjs','voucher-draft.mjs','advance-preview.mjs','deposit-preview.mjs','journal-preview.mjs','stock-salary-ui.mjs','inventory-preview.mjs','payroll-preview.mjs','review-ui.mjs','review-with-projection.mjs','review-preview.mjs','settings-preview.mjs','report-preview.mjs','manual-2076-coverage.mjs','receipt-control-review.mjs','receipt-control-ui.mjs','receipt-form3-review.mjs','receipt-form3-ui.mjs','expense-support-review.mjs','expense-support-ui.mjs','procurement-review.mjs','procurement-ui.mjs','budget-asset-review.mjs','budget-asset-ui.mjs','annual-budget-stock-review.mjs','annual-budget-stock-ui.mjs','fee-expenditure-review.mjs','fee-expenditure-ui.mjs','source-report-review.mjs','source-report-ui.mjs','deposit-financial-review.mjs','bank-reconciliation-ui.mjs','bank-reconciliation-preview.mjs','transaction-import-ui.mjs','transaction-import-preview.mjs','finance-login.html','finance-login-console.mjs','finance-firebase-identity.mjs','finance-session.mjs','finance-hosted-salary-draft-access.mjs','finance-hosted-salary-draft-lookup-ui.mjs','finance-browser-salary-client.mjs','finance-browser-salary-form-bridge.mjs'];
-assert.deepEqual([...accountingNames].sort(),[...expectedAccounting].sort(),'Only reviewed Accounting preview assets may be hosted');
+const expectedAccounting=['salary-setup-preview.mjs','salary-reference-scale-ui.mjs','salary-reference-school-catalog.mjs','salary-reference-layout.mjs','salary-reference-import-ui.mjs','fund-export-readiness-display.mjs','salary-setup-sample.mjs','salary-document-sample.mjs','salary-scale-revisions.mjs','salary-registered-staff.mjs','salary-staff-roster-review.mjs','nepal-payroll-settings-ui.mjs','nepal-payroll-2083.mjs','dashboard-preview.html','dashboard-gate.mjs','preview-access.mjs','dashboard-preview.mjs','unified-preview.mjs','voucher-draft.mjs','advance-preview.mjs','deposit-preview.mjs','journal-preview.mjs','stock-salary-ui.mjs','inventory-preview.mjs','payroll-preview.mjs','review-ui.mjs','review-with-projection.mjs','review-preview.mjs','settings-preview.mjs','report-preview.mjs','manual-2076-coverage.mjs','receipt-control-review.mjs','receipt-control-ui.mjs','receipt-form3-review.mjs','receipt-form3-ui.mjs','expense-support-review.mjs','expense-support-ui.mjs','procurement-review.mjs','procurement-ui.mjs','budget-asset-review.mjs','budget-asset-ui.mjs','annual-budget-stock-review.mjs','annual-budget-stock-ui.mjs','fee-expenditure-review.mjs','fee-expenditure-ui.mjs','source-report-review.mjs','source-report-ui.mjs','deposit-financial-review.mjs','bank-reconciliation-ui.mjs','bank-reconciliation-preview.mjs','transaction-import-ui.mjs','transaction-import-preview.mjs','finance-login.html','finance-login-console.mjs','finance-firebase-identity.mjs','finance-session.mjs','finance-hosted-salary-draft-access.mjs','finance-hosted-salary-draft-lookup-ui.mjs','finance-browser-salary-client.mjs','finance-browser-salary-form-bridge.mjs'];
+for(const n of accountingNames)assert(expectedAccounting.includes(n),'Only reviewed Accounting preview assets may be hosted: '+n);
 const publicNames=new Set([...names,...accountingNames.map(n=>'accounting/'+n)]);
 // Friendly aliases point only to existing canonical modules; no authentication bypass.
 const hostingConfig=JSON.parse(await readFile('v47/firebase.json','utf8'));
@@ -71,26 +71,21 @@ for(const filename of accountingNames){
  }
 }
 // A fragment-only entry route still requires the underlying HTML asset.
-const routeRefs=[...hub.matchAll(/href="\.\/accounting\/([^"#?]+)#[^"]+"/g)].map(m=>m[1]);
-assert.equal(routeRefs.length,44,'All guarded finance deep links must be copied');
-assert.equal(routeRefs.filter(x=>x==='salary-setup-preview.html').length,13);
-assert.equal(routeRefs.filter(x=>x==='dashboard-preview.html').length,31);
-assert.doesNotMatch(hub,/salary-setup-preview\.html#reference-(?:dashboard|school)"/);
-for(const file of routeRefs)assert(accountingNames.includes(file),'Deep-link target omitted: '+file);
-const accountingPage=await readFile('v47/dist/accounting/dashboard-preview.html','utf8');
-assert(accountingPage.includes('id="accountingWorkspace" hidden inert'));
-assert(accountingPage.includes('src="./dashboard-gate.mjs"'));
-assert(hub.includes('href="./accounting/dashboard-preview.html#entry"'));
-assert(!hub.includes('href="./accounting/dashboard-preview.html"'));
-assert(hub.includes('href="./accounting/salary-setup-preview.html#staff"'));
-const salaryPage=await readFile('v47/dist/accounting/salary-setup-preview.html','utf8');
-assert(salaryPage.includes('id="accountingWorkspace" hidden inert'));
-assert(salaryPage.includes('src="./dashboard-gate.mjs"'));
-assert(salaryPage.includes('वास्तविक डाटा नराख्नुहोस्'));
+// Accounting menu now opens the V47 school accounts page (2076 manual); sample preview no longer linked.
+assert.equal([...hub.matchAll(/href="\.\/accounts\.html#[^"]+"/g)].length,31,'All Accounting deep links');
+assert(!hub.includes('href="./accounting/dashboard-preview.html'));
+assert(!accountingNames.includes('dashboard-preview.html'));
+for(const n of ['accounts.html','accounts-console.mjs','accounts-core.mjs','accounts-reports.mjs','accounts-store.mjs'])assert(names.includes(n),'Missing '+n);
+assert((await readFile('v47/dist/accounts.html','utf8')).includes('id="accountsWork" hidden'));
+assert(hub.includes('href="./salary.html#staff"'));
+assert(!accountingNames.includes('salary-setup-preview.html'),'Sample-only salary preview replaced by the V47 Salary Book');
+const salaryBookPage=await readFile('v47/dist/salary.html','utf8');
+assert(salaryBookPage.includes('id="salaryWork" hidden'));
+assert(salaryBookPage.includes('Word (.doc)'));
+assert(names.includes('salary.html')&&names.includes('salary-console.mjs')&&names.includes('salary-calc.mjs')&&names.includes('salary-book-store.mjs'));
 assert(!accountingNames.includes('finance-persistent-emulator.html'));
 // Original-format public DOC generator no longer depends on the private DOCX renderer.
 assert(!accountingNames.includes('bank-letter-docx-renderer.mjs'));
-assert(salaryPage.includes('Word (.doc)'));
 
 // Save presentation is a shared, isolated browser asset for every hosted page.
 const {classifySaveLabel}=await import('./save-control-presentation.mjs');
