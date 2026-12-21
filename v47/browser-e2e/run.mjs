@@ -3219,12 +3219,12 @@ try{
       console.log('PASS native Admin direct assessment saves to the main CDC record and reloads');
       await view.locator('#portfolioGrade').selectOption('1');
       await view.locator('#portfolioRoster').click();
-      await view.locator('#portfolioStudent option[value="s1"]').waitFor({state:'attached'});
-      await view.locator('#portfolioStudent').selectOption('s1');
+      await view.locator('#portfolioStudent option[value="'+savedStudentId+'"]').waitFor({state:'attached'});
+      await view.locator('#portfolioStudent').selectOption(savedStudentId);
       const annualToggle=view.locator('#cdcAnnualPanel > button.cdc-panel-toggle');
       if(await annualToggle.count()&&await annualToggle.getAttribute('aria-expanded')==='false')await annualToggle.click();
       await view.locator('#annualReviewRead').click();
-      await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'});
+      try{await view.locator('#annualReviewRows tr').first().waitFor({state:'visible'})}catch(error){throw new Error('Annual review did not open: '+(await view.locator('#annualReviewStatus').textContent())+' | read visible='+(await view.locator('#annualReviewRead').isVisible()),{cause:error})}
       assert.match(await view.locator('#annualReviewStatus').textContent(),/^Teacher Draft/);
       console.log('PASS Class 1 annual progress opens for the selected student');
       const geometry=await view.locator('#annualReviewHead th').evaluateAll(th=>th.map(x=>({whiteSpace:getComputedStyle(x).whiteSpace,wordBreak:getComputedStyle(x).wordBreak})));
