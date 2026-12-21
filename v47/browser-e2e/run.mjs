@@ -527,7 +527,7 @@ try{
   await wait(page,()=>!document.getElementById('ledgerArea').hidden);
   const configuredText=await page.locator('#gradeOutput').textContent();assert.ok(configuredText.includes(school.student));assert.ok(!configuredText.includes(school.sid===schools[0].sid?schools[1].student:schools[0].student));
   assert.equal(await page.locator('#sheetArea').isVisible(),false);assert.equal(await page.locator('#printSheet').isDisabled(),true);
-  assert.match(await page.locator('#gradeOutput thead').textContent(),/Full Marks/);
+  assert.match(await page.locator('#gradeOutput thead').textContent(),/School Name.*Symbol Number/);// V46 IEMIS Markwise layout
   // Explicit marks-only historical review must remain usable when no
   // complete historical results exist; exercise the actual authenticated DOM.
   await page.locator('#term').selectOption('1st');
