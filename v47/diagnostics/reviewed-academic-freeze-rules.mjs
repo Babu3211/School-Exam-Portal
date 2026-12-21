@@ -36,7 +36,7 @@ export const blob=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').up
 const valid=n=>typeof n==='string'&&n.startsWith(root+'/rulesets/')&&/^[A-Za-z0-9_-]+$/.test(n.slice((root+'/rulesets/').length));
 export function reviewedSources(){
  const baseline=readFileSync(new URL('./reviewed-save-prior-firestore.rules',import.meta.url),'utf8'),candidate=readFileSync(new URL('./academic-delete-firestore.rules',import.meta.url),'utf8');
- if(blob(baseline)!==baselineBlob||blob(candidate)!==candidateBlob||blob(readFileSync(new URL('../firestore.indexes.json',import.meta.url),'utf8'))!==indexesBlob)throw Error('Exact reviewed source or indexes changed');
+ if(blob(baseline)!==baselineBlob||blob(candidate)!==candidateBlob||blob(readFileSync(new URL('./reviewed-rules-firestore.indexes.json',import.meta.url),'utf8'))!==indexesBlob)throw Error('Exact reviewed source or indexes changed');
  return candidate;
 }
 export function authorize(env,op){
