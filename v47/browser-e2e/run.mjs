@@ -3170,8 +3170,10 @@ try{
      assert.deepEqual(paint,{mounted:true,hidden:true,teacherHidden:true,adminHidden:true});
      const view=page.locator('#nativePrimaryAssessment');
      // V46-style page: entry first, other sections in collapsed "थप" boxes; open them to inspect.
-     await view.locator('details[data-for="referenceArea"]').waitFor({state:'visible'});
-     await view.locator('details.pa-more').evaluateAll(ds=>ds.forEach(d=>{d.open=true}));
+     await view.locator('details[data-for="referenceArea"]').waitFor({state:'attached'});
+     await wait(page,()=>{const r=document.getElementById('nativePrimaryAssessment')?.shadowRoot;return !!r&&!r.getElementById('referenceArea').hidden});
+     // The dashboard shows each collapsed box as a button panel; open them all to inspect.
+     await view.locator('details.pa-more').evaluateAll(ds=>ds.forEach(d=>{d.open=true;d.hidden=false}));
      await view.locator('#referenceArea').waitFor({state:'visible'});
      assert.match(await view.locator('#identity').textContent(),new RegExp(school.sid));
      assert.equal(await view.locator('#teacherWorksheet').isVisible(),['teacher','school_admin'].includes(role));

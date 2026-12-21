@@ -78,7 +78,7 @@ try{
   const read=await readReviewedClass(role);assert.equal(read.entries.length,70);assert.equal(read.entries[2].isAbsent,true);assert.equal(read.official,false);
  }
  const reportArgs={...viewer,classNo:classId,term:examId,assertCurrent:()=>{},configuredMarks:true};
- const report=await loadSparkReviewedSaveReport(reportArgs);assert.equal(report.reviewedSavePreview,true);assert.equal(report.official,false);assert.equal(report.rosterCount,70);assert.equal(report.ledgerTableFor('number').rows.length,70);assert.equal(report.ledgerTableFor('number').rows[2][3],'Abs');
+ const report=await loadSparkReviewedSaveReport(reportArgs);assert.equal(report.reviewedSavePreview,true);assert.equal(report.official,false);assert.equal(report.rosterCount,70);assert.equal(report.ledgerTableFor('number').rows.length,70);assert.equal(report.ledgerTableFor('number').rows[2][5],'Abs');// V46 Markwise: 5 identity columns, then the subject
  await assert.rejects(saveReviewedClass({...teacher,expectedDraftRevision:1}));
  await assert.rejects(saveReviewedClass({...viewer,expectedDraftRevision:1}));
  await assertFails(api.getDoc(path(env.authenticatedContext('otheradmin').firestore(),'spark_reviewed_class_saves',id)));
