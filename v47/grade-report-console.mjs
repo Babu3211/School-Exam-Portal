@@ -585,7 +585,7 @@ function fitGradeSheetToScreen(frame){
  d.getElementById('smssFitToScreen')?.remove();frame.style.width='';
  const natural=Math.ceil(d.documentElement.scrollWidth),height=Math.ceil(paper.getBoundingClientRect().height)+16;
  // Readable on phones: scale down to fit, but not below 75% (a little sideways scroll is fine).
- const avail=Math.floor(box.clientWidth)-2,zoom=avail>0&&natural>avail?Math.max(.75,avail/natural):1;
+ const avail=Math.floor(box.clientWidth)-2,zoom=avail>0&&natural>avail?Math.max(avail<300?.6:.75,avail/natural):1;
  if(zoom<1){const style=d.createElement('style');style.id='smssFitToScreen';style.textContent='@media screen{html{zoom:'+zoom.toFixed(4)+'}}';d.head.append(style);frame.style.width=Math.max(avail,Math.ceil(natural*zoom)+2)+'px';}
  frame.style.height=Math.max(300,Math.min(2200,Math.ceil(height*zoom)))+'px';
  frame.dataset.fitZoom=zoom.toFixed(4);

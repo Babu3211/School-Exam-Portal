@@ -75,7 +75,7 @@ export function installResult(root,read){
      // Lay the sheet out at its paper width (as on the school's Grade Sheet screen), then scale it down.
      const paperWidth=d.querySelector('.terminal-pair')?1080:d.querySelector('.grade-scale')?740:530;
      const st=d.createElement('style');st.id='smssFitToScreen';st.textContent='@media screen{html{min-width:'+paperWidth+'px}}';d.head.append(st);
-     const natural=Math.ceil(d.documentElement.scrollWidth),height=Math.ceil(paper.getBoundingClientRect().height)+24,avail=Math.floor(frame.clientWidth)-2,zoom=avail>0&&natural>avail?Math.max(.75,avail/natural):1;
+     const natural=Math.ceil(d.documentElement.scrollWidth),height=Math.ceil(paper.getBoundingClientRect().height)+24,avail=Math.floor(frame.clientWidth)-2,zoom=avail>0&&natural>avail?Math.max(avail<300?.6:.75,avail/natural):1;
      if(zoom<1)st.textContent='@media screen{html{min-width:'+paperWidth+'px;zoom:'+zoom.toFixed(4)+'}}';
      frame.style.minHeight='0';frame.style.height=Math.max(300,Math.ceil(height*zoom))+'px';}catch{}};
     frame.onload=fit;let fitWidth=0;window.addEventListener('resize',()=>{if(frame.isConnected&&frame.clientWidth!==fitWidth){fitWidth=frame.clientWidth;fit()}});
