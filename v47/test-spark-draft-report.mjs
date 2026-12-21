@@ -299,8 +299,8 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
   assert.deepEqual(number.rows,[[1,'',schoolId,'Alpha','',60,60],[2,'',schoolId,'Beta','','Abs','Abs']]);
   assert.deepEqual(entry.rows,[[1,'Alpha','','','No',40,20,'No',40,20],[2,'Beta','','','Yes','—','—','Yes','—','—']]);
   assert.deepEqual(entry.headers.slice(0,4),['S.N','Student Name','Regd. No.','Symbol No.']);
-  assert.ok(entry.headers.includes('गणित — Project (50)'));
-  assert.ok(entry.headers.includes('Local subject — Project (75)'));
+  assert.ok(entry.headers.includes('गणित — Project'));
+  assert.ok(entry.headers.includes('Local subject — Project'));
   assert.equal(report.tableFor('number').rows.length,4);
   assert.throws(()=>report.ledgerTableFor('grade'),/marks only/);
   assert.equal(report.publicationAllowed,false);
@@ -308,7 +308,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
   assert.deepEqual([...bytes.slice(0,2)],[80,75]);
   const content=new TextDecoder().decode(bytes);
   assert.match(content,/NOT FOR OFFICIAL USE/);
-  assert.match(content,/गणित — Project \(50\)/);
+  assert.match(content,/गणित — Project/);
   // A 30-subject, six-component class must not hit the old 100-column export cap.
   const wide=Array.from({length:30},(_,i)=>({id:'sub'+i,schoolId,class:klass,active:true,name:'Subject '+i}));
   const bySubject=new Map(wide.map(sub=>[sub.id,{components:Array.from({length:6},(_,i)=>({key:'part'+i,name:'Part '+i,fullMarks:10})),entries:roster.map(st=>({studentId:st.id,isAbsent:false,values:Object.fromEntries(Array.from({length:6},(_,i)=>['part'+i,5])),totalObtained:30}))}]));
@@ -329,7 +329,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.deepEqual(r.ledgerTableFor('entry').rows,[[1,'Alpha','','','No',10,40,32],[2,'Beta','','','Yes','—','—','—']]);
  // V46 Markwise (Classes 1–5): one obtained value per subject.
  assert.deepEqual(r.ledgerTableFor('number').rows,[[1,'',schoolId,'Alpha','',32],[2,'',schoolId,'Beta','','Abs']]);
- assert.ok(r.ledgerTableFor('entry').headers.includes('गणित — Full Marks (derived)'));
+ assert.ok(r.ledgerTableFor('entry').headers.includes('गणित — Full Marks'));
  console.log('PASS primary horizontal ledger preserves achievement count × 4 and does not invent absent scores');
 }
 

@@ -1420,7 +1420,7 @@ try{
       // V46 IEMIS ledger heading: identity columns span both rows; Class 1 First Term Markwise has one column per subject.
       assert.deepEqual(groupHeaders,mode==='entry'?['S.N','Student Name','Regd. No.','Symbol No.','गणित']:['S.No.','School Name','School Code','Student Name','Symbol Number','Mathematics']);
       const columnHeaders=await review.page.locator('#gradeOutput thead tr').last().locator('th').allTextContents();
-      assert.deepEqual(columnHeaders,mode==='entry'?['IsAbsent','Assessment (137.5)','Project (62.5)']:['S.No.','School Name','School Code','Student Name','Symbol Number','Mathematics']);
+      assert.deepEqual(columnHeaders,mode==='entry'?['IsAbsent','Assessment','Project']:['S.No.','School Name','School Code','Student Name','Symbol Number','Mathematics']);
       if(mode==='entry'){assert.deepEqual(row.slice(0,2),['1','Alpha Student']);assert.equal(row.length,7);assert.deepEqual(row.slice(4),['No','137.5','62.5']);}else{assert.equal(row.length,6);assert.deepEqual([row[0],row[2],row[3],row[5]],['1',sid,'Alpha Student','200']);}
       assert.equal(await review.page.locator('#gradeOutput thead tr').first().locator('th').last().getAttribute('colspan'),mode==='entry'?'3':null);
       assert.match(await review.page.locator('#progress').textContent(),/1 दर्ता भएका विषयको Settings छैन/);
@@ -1434,7 +1434,7 @@ try{
       const bytes=(await readFile(await file.path())).toString();
       assert.match(bytes,/PRIVATE DRAFT — NOT FOR OFFICIAL USE/);
       if(mode==='entry'){
-       assert.match(bytes,/गणित — Assessment \(137\.5\)/);assert.match(bytes,/गणित — Project \(62\.5\)/);
+       assert.match(bytes,/गणित — Assessment/);assert.match(bytes,/गणित — Project/);
        assert.match(bytes,/<v>137\.5<\/v>/);assert.match(bytes,/<v>62\.5<\/v>/);
       }else{
        assert.match(bytes,/School Name/);assert.match(bytes,/Mathematics — /);

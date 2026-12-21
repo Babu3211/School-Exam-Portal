@@ -71,7 +71,7 @@ export function prepareConfiguredMarksReview({schoolId,school=null,classNo,term,
   for(const sub of entrySubjects){
    if(missingIds.has(sub.id)){const labels=mode==='number'?markCols:['IsAbsent'];headers.push(...labels.map(label=>sub.name+' — '+label));groups.push({label:sub.name,span:labels.length});continue}
    const {parts,pair}=index.get(sub.id);
-   const labels=mode==='number'?markCols:pair?['IsAbsent','No. of Learning Achievement','Full Marks (derived)','Obtained Learning Achievement']:['IsAbsent',...parts.map(c=>c.name+' ('+c.fullMarks+')')];
+   const labels=mode==='number'?markCols:pair?['IsAbsent','No. Of Learning Achievement','Full Marks','Obtained Learning Achievement']:['IsAbsent',...parts.map(c=>c.name)];// V46 IEMIS Mark Entry Ledger labels
    headers.push(...labels.map(label=>sub.name+' — '+label));
    groups.push({label:sub.name,span:labels.length});
   }
