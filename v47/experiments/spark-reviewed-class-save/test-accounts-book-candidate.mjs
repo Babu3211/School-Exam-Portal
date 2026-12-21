@@ -87,8 +87,8 @@ try{
  console.log('PASS stock registers: Admin only, no negative stock, version-checked');
 
  stage='Other manual registers';
- const r1=await saveRegister({...A,form:'f22',rows:[{number:'1',date:'2083-04-20',staffName:'राम',destination:'धादिङ',advance:'2000'}],expectedVersion:0});
- assert.equal(r1.version,1);assert.equal((await loadRegisters(A)).f22.rows[0].advance,200000);
+ const reg1=await saveRegister({...A,form:'f22',rows:[{number:'1',date:'2083-04-20',staffName:'राम',destination:'धादिङ',advance:'2000'}],expectedVersion:0});
+ assert.equal(reg1.version,1);assert.equal((await loadRegisters(A)).f22.rows[0].advance,200000);
  await assert.rejects(saveRegister({...A,form:'f22',rows:[],expectedVersion:0}),e=>e.code==='smss/accounts-conflict');
  const regDoc=(db,form)=>api.doc(db,'schools',schoolId,'account_books',fy,'registers',form);
  await assertFails(api.setDoc(regDoc(adminDb,'f5'),{schoolId,fiscalYear:fy,form:'f5',version:1,rows:[],updatedBy:'admin',updatedAt:api.serverTimestamp()}));
