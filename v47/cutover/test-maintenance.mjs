@@ -10,7 +10,7 @@ try{
  assert.deepEqual(readdirSync(join(out,'public')).sort(),['index.html','maintenance.html','maintenance.js','sw.js']);
  assert.equal(readFileSync(join(out,'public/index.html'),'utf8'),readFileSync(join(out,'public/maintenance.html'),'utf8'));
  const html=readFileSync(join(out,'public/index.html'),'utf8'),sw=readFileSync(join(out,'public/sw.js'),'utf8');
- assert.match(html,/smss-v46-maintenance/);assert.match(html,/महत्वपूर्ण सूचना/);assert.doesNotMatch(html,/<form|firebaseConfig|apiKey|https?:\/\//);
+ assert.match(html,/smss-v46-maintenance/);assert.match(html,/महत्वपूर्ण सूचना/);assert.doesNotMatch(html,/<form|firebaseConfig|apiKey/);assert.match(html,/http-equiv="refresh" content="3;url=https:\/\/smss-exam-portal-v47\.web\.app\/"/);assert.doesNotMatch(html.replaceAll('https://smss-exam-portal-v47.web.app/',''),/https?:\/\//);
  assert.match(sw,/cache:'no-store'/);assert.doesNotMatch(sw,/caches\.|indexedDB|firebase/);
  assert.match(freezeRules,/allow read, write: if false;/);assert.doesNotMatch(freezeRules,/if true/);
  assert.throws(()=>buildMaintenance(out));

@@ -10,7 +10,7 @@ const root='projects/'+site,release=root+'/releases/cloud.firestore';
 const host='https://firebasehosting.googleapis.com/v1beta1/',rules='https://firebaserules.googleapis.com/v1/';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const clean=s=>String(s??'').replace(/\r\n/g,'\n').trim();
-if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/.github/workflows/v47-v46-maintenance.yml@refs/heads/smss-v47-multischool-work'||process.env.V46_MAINTENANCE_APPROVAL!=='OWNER-APPROVED-2026-12-02'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Exact owner-approved production maintenance workflow required');
+if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_REPOSITORY!=='Babu3211/School-Exam-Portal'||process.env.GITHUB_REF!=='refs/heads/smss-v47-multischool-work'||process.env.GITHUB_WORKFLOW_REF!=='Babu3211/School-Exam-Portal/.github/workflows/v47-v46-maintenance.yml@refs/heads/smss-v47-multischool-work'||process.env.V46_MAINTENANCE_APPROVAL!=='OWNER-APPROVED-2026-12-22'||process.env.FIRESTORE_EMULATOR_HOST||process.env.FIREBASE_AUTH_EMULATOR_HOST)throw Error('Exact owner-approved production maintenance workflow required');
 const credential=JSON.parse(readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,'utf8'));
 if(credential.project_id!==site||credential.type!=='service_account')throw Error('Wrong V46 credential');
 const {cert}=createRequire(new URL('../../v47-runtime/package.json',import.meta.url))('firebase-admin/app');

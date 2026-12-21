@@ -12,7 +12,7 @@ concurrency:
 jobs:
   maintenance:
     if: >-
-      github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event.head_commit.message == 'cutover(v47): owner approved temporary V46 maintenance 2026-12-02'
+      github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.event.head_commit.message == 'cutover(v47): owner approved V46 freeze and redirect to V47 2026-12-22'
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 15
@@ -32,7 +32,7 @@ jobs:
       - name: Activate temporary notice and freeze only after production environment approval
         env:
           V46_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
-          V46_MAINTENANCE_APPROVAL: OWNER-APPROVED-2026-12-02
+          V46_MAINTENANCE_APPROVAL: OWNER-APPROVED-2026-12-22
         run: |
           set -eu
           test "$(git ls-remote origin refs/heads/smss-v47-multischool-work | cut -f1)" = "$GITHUB_SHA"
