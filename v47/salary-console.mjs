@@ -1,6 +1,7 @@
 // V47 Salary Book page: simple, like the school's earlier salary system.
 // School Admin only. Open = 1 read, Save = 1 transaction (1 read + 1 write).
 import {neError} from './nepali-feedback.mjs';
+import {openPrintable} from './print-preview.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
@@ -204,9 +205,7 @@ function bankLetterHtml(c){
 
 // ---------------- print / files ----------------
 function printHtml(title,body,landscape=false){
- const w=open('','_blank');if(!w){message('Pop-up रोकियो। Browser मा यो साइटको Pop-up खोल्न दिनुहोस्।','err');return}
- w.document.write('<!doctype html><html lang="ne"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:10mm}body{font:'+(landscape?'9px':'12px')+' system-ui,"Noto Sans Devanagari",sans-serif;color:#000}table{border-collapse:collapse;width:100%}th,td{border:1px solid #333;padding:2px 3px}th{background:#eee}td.n{text-align:right;white-space:nowrap}h2,h3{margin:2px}</style></head><body>'+body+'<script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>');
- w.document.close();
+ openPrintable('<!doctype html><html lang="ne"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:10mm}body{font:'+(landscape?'9px':'12px')+' system-ui,"Noto Sans Devanagari",sans-serif;color:#000}table{border-collapse:collapse;width:100%}th,td{border:1px solid #333;padding:2px 3px}th{background:#eee}td.n{text-align:right;white-space:nowrap}h2,h3{margin:2px}</style></head><body>'+body+'</body></html>',title);
 }
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 const fileBase=()=>(book.school.nameEn||'School').replace(/[^A-Za-z0-9]+/g,'_').slice(0,40)+'_'+fyKey;
