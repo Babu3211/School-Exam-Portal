@@ -14,7 +14,9 @@ assert.match(native,/short\.textContent='आन्तरिक समीक्�
 assert.match(native,/details\.append\(\$\('historicalReference'\)/);
 assert.match(native,/errorDetail\.id='reportErrorDetail'/);
 assert.match(native,/\['printSheet','Print \/ PDF'\]/);
-assert.match(native,/filters\.after\(buttons\);buttons\.after\(\$\('progress'\),details\)/);
+assert.match(native,/filters\.after\(buttons\);buttons\.after\(\$\('progress'\),errorDetail,details\)/);
+// Daily use: Class + Term + one button; report-source controls stay in the DOM but are not shown.
+assert.match(native,/main #reportAdvanced,main #reportArea>button\[aria-controls=reportAdvanced\],main \.sheet-source-actions,main #sheetSourceNotice,main #sheetPreviousOptions\{display:none!important\}/);
 console.log('PASS compact report presentation and screen-only horizontal scroll; warning retained');
 
 assert.match(native,/if\(name==='grade-sheet'\)\{[\s\S]*?sourceLabel\.hidden=true;[\s\S]*?details\.hidden=true;/);

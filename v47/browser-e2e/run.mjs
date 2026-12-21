@@ -27,6 +27,11 @@ import {bootstrapNamedRostersInEmulator,previewLegacyRosterPlan,activateReviewed
 // Match the two-step confirmation wording exactly before acknowledging each dialog.
 // Handle each native dialog through one listener so rapid confirm/alert
 // transitions cannot leave overlapping one-shot handlers on the same page.
+// Daily report screens hide the report-source controls (source is chosen automatically).
+// Tests that exercise a specific source reveal the same, still-present controls.
+async function revealReportOptions(view){
+ await view.evaluate(el=>{const root=el.shadowRoot||document;if(root.querySelector('style[data-test-report-options]'))return;const s=document.createElement('style');s.dataset.testReportOptions='';s.textContent='main #reportAdvanced,main #reportArea>button[aria-controls=reportAdvanced],main .sheet-source-actions,main #sheetSourceNotice,main #sheetPreviousOptions:not([hidden]){display:revert!important}';(root.host?root:document.head).append(s)});
+}
 const activeSaveDialogHandlers=new WeakMap();
 // Playwright emits a dialog to every registered listener. A stale one-shot
 // listener may already have accepted the same native dialog before this
@@ -2701,7 +2706,7 @@ try{
       await view.locator('#reportArea').waitFor({state:'visible'});
       assert.equal(await view.locator('#nativeAcademicPresentation').count(),1);
       assert.equal(await view.locator('#load').isVisible(),true);
-      assert.equal(await view.locator('#historicalReference').isVisible(),route==='grade-sheet');
+      assert.equal(await view.locator('#historicalReference').isVisible(),false);
       assert.equal(await view.locator('#reportSource').isVisible(),false);
       assert.equal(await view.locator('.report-filters select:visible').count(),2);
       assert.equal(await view.locator('#reportCurrentSource,#reportSavedSource').count(),route==='grade-sheet'?1:0);
@@ -2765,6 +2770,7 @@ try{
         assert.equal(await view.locator('#reportSource').isVisible(),false);
         console.log('PASS one-click daily report refuses unconfigured class/term without showing historical marks: '+school.sid);
        }
+       await revealReportOptions(view);
        await view.locator('button.academic-action-button').filter({hasText:'Options'}).click();
        assert.equal(await view.locator('#historicalReference').isVisible(),true);
        assert.equal(await view.locator('#reportSource').isVisible(),true);
@@ -3392,6 +3398,7 @@ try{
     assert.equal((await ask(session.page,request)).ok,false,'No transfer before an explicit saved-report load');
     await native.locator('#schoolClass').selectOption('1');
     await native.locator('#term').selectOption('final');
+    await revealReportOptions(native);
     await native.locator('button.academic-action-button').filter({hasText:'Options'}).click();
     await native.locator('#reportSource').selectOption('configuredCommitted');
     await native.locator('#load').click();
@@ -4217,6 +4224,7 @@ try{
     try{
      await sheet.locator('#term').selectOption('final');
      await saved.delete();
+     await revealReportOptions(sheet);
      await sheet.locator('#reportCurrentSource').click();
      await sheet.locator('#progress').waitFor({state:'visible'});
      await sheet.locator('#load:enabled').waitFor({state:'visible',timeout:30000});
