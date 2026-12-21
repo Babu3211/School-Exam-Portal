@@ -119,7 +119,7 @@ const GROUP=cls=>['1','2','3'].includes(cls)?'1-3':['4','5'].includes(cls)?'4-5'
 // ---------- Plan (pure; no network) ----------
 class Tally{constructor(){this.m=new Map()}add(k,n=1){this.m.set(k,(this.m.get(k)??0)+n)}obj(){return Object.fromEntries([...this.m].sort())}get size(){return this.m.size}}
 export function buildPlan(backup){
- const blockers=new Tally(),held=new Tally(),notes=new Tally();
+ const blockers=new Tally(),held=new Tally(),notes=new Tally(),details=[];
  const src=backup[SOURCE],dst=backup[TARGET];
  if(!src||!dst||Object.keys(backup).sort().join()!==[SOURCE,TARGET].sort().join())throw Error('Wrong backup scope');
  const prefix=root(SOURCE)+'/',groups={};
@@ -292,7 +292,7 @@ export function buildPlan(backup){
    if(s.id!==id)throw Error('identity');
    put('mark_settings/'+id,encFields({id:s.id,schoolId:s.schoolId,classId:s.classId,subjectId:s.subjectId,examId:s.examId,active:true,components:s.components.map(c=>({key:c.key,name:c.name,fullMarks:c.fullMarks}))}),'canonical settings');
    notes.add('settings: V47 term settings created from V46');
-  }catch(e){held.add('settings: Admin must set in V47 ('+String(e.message).slice(0,60)+')')}
+  }catch(e){held.add('settings: Admin must set in V47 ('+String(e.message).slice(0,60)+')');details.push({type:'settings',class:cls,subject:(subjectsByClass.get(cls)??[]).find(x=>x.id===subjectId)?.name,term,reason:e.message})}
  }
 
  // --- attendance and CDC: original documents + schoolId ---
@@ -323,7 +323,7 @@ export function buildPlan(backup){
   if(u.disabled){held.add('accounts: V46 account disabled');continue}
   const same=v47ByUid.get(uid),byEmail=v47ByEmail.get(u.email.toLowerCase());
   if(same||byEmail){
-   if(!(same&&same===byEmail&&!supers.has(uid))){held.add('accounts: email/UID already used by another V47 account');continue}
+   if(!(same&&same===byEmail&&!supers.has(uid))){held.add('accounts: email/UID already used by another V47 account');details.push({type:'account',email:u.email,v46Roles:[...roles],v47Uid:byEmail?.localId??same?.localId,v47IsSuper:supers.has(byEmail?.localId??'')});continue}
    notes.add('accounts: already in V47 Auth (not re-imported)');
   }else{
    const payload=authPayload(u);
@@ -338,14 +338,14 @@ export function buildPlan(backup){
   if(role!=='teacher')continue;
   const assign=(cls,subjectId)=>{const id=SID+':'+uid+':'+cls+':'+subjectId;const name=BASE+'/teacher_assignments/'+id;if(out.has(name))return;put('teacher_assignments/'+id,{schoolId:S(SID),uid:S(uid),classId:S(cls),subjectId:S(subjectId),active:B(true)},'assignment');notes.add('assignments: created')};
   if(roles.has('class_teacher'))for(const a of p.classTeacherClasses??[]){
-   try{if(String(a?.section??'').trim())throw Error('section');assign(canonicalClass(a?.className),'attendance')}catch(e){held.add(e.message==='section'?'assignments: section-specific class teacher':'assignments: invalid class teacher class')}
+   try{if(String(a?.section??'').trim())throw Error('section');assign(canonicalClass(a?.className),'attendance')}catch(e){held.add(e.message==='section'?'assignments: section-specific class teacher':'assignments: invalid class teacher class');details.push({type:'assignment',teacher:u.email,kind:'class teacher',class:a?.className,section:a?.section,reason:e.message})}
   }
   if(roles.has('subject_teacher'))for(const a of p.subjectAssignments??[]){
    try{
     if(String(a?.section??'').trim())throw Error('section');
     const cls=canonicalClass(a?.className),id=catalog.get(cls+'\0'+subjectKey(a?.subject??''));
     if(!id)throw Error('subject');assign(cls,id);
-   }catch(e){held.add(e.message==='section'?'assignments: section-specific subject':e.message==='subject'?'assignments: subject not in catalogue':'assignments: invalid class')}
+   }catch(e){held.add(e.message==='section'?'assignments: section-specific subject':e.message==='subject'?'assignments: subject not in catalogue':'assignments: invalid class');details.push({type:'assignment',teacher:u.email,kind:'subject',class:a?.className,subject:a?.subject,section:a?.section,reason:e.message})}
   }
  }
  const hc=src.hashConfig??{};
@@ -376,7 +376,7 @@ export function buildPlan(backup){
  const summary=Object.fromEntries(collections.map(c=>[c,{v46:c==='members'||c==='teacher_assignments'?null:g(c).length,planned:count(c)}]));
  const byClass=Object.fromEntries(manifests.filter(m=>m.ids.length).map(m=>[m.classId,m.ids.length]));
  const digest=sha({src:src.readTime,dst:dst.readTime,out:[...out].sort((a,b)=>a[0]<b[0]?-1:1).map(([n,f])=>[n,canon(f)]),manifests,auth:authImport.map(u=>u.localId).sort()});
- return {out,manifests,rosterStep,authImport,hashConfig:hc,summary,byClass,blockers:blockers.obj(),held:held.obj(),notes:notes.obj(),digest,schoolUpdateTime:null};
+ return {out,manifests,rosterStep,authImport,hashConfig:hc,summary,byClass,blockers:blockers.obj(),held:held.obj(),notes:notes.obj(),details,digest,schoolUpdateTime:null};
 }
 function b64std(v,allowEmpty=false){
  if(typeof v!=='string'||v.toUpperCase()==='REDACTED')throw Error('missing');
