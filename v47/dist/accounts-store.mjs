@@ -1,0 +1,117 @@
+// V47 school accounts storage (Firebase Spark):
+//  schools/{sid}/account_books/{fy}            settings, heads, budget, opening, nextNo, closed months (School Admin only;
+//                                               auditors receive printouts, not system access)
+//  schools/{sid}/account_books/{fy}/months/{mm} that month's vouchers (one document per month)
+// Opening a full year = 13 reads. Saving a voucher = 1 transaction (2 reads + 2 writes).
+import {DEFAULT_INCOME_HEADS,DEFAULT_EXPENSE_HEADS,FISCAL_MONTHS,normaliseVoucher,partyKey,toPaisa,SOURCES} from './accounts-core.mjs';
+import {validateSchoolId} from './school-paths.mjs';
+
+export const MAX_MONTH_VOUCHERS=600;
+const text=(v,max=120)=>String(v??'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,max);
+const paisa=v=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?v:toPaisa(v);
+const id=v=>/^[A-Za-z0-9_-]{1,40}$/.test(String(v??''))?String(v):'h_'+Math.random().toString(36).slice(2,10);
+
+export function fiscalKey(fy){const m=/^(20\d{2})-(\d{2})$/.exec(String(fy));if(!m||Number(m[2])!==(Number(m[1])+1)%100)throw new RangeError('आर्थिक वर्ष मिलेन');return fy}
+export const monthKey=m=>String(m).padStart(2,'0');
+
+export function emptyAccountBook(){
+ return {school:{name:'',address:'',code:'',headTeacher:'',accountant:'',smcChair:''},
+  banks:[{id:'main',name:'',branch:'',accountNo:''}],
+  heads:{income:DEFAULT_INCOME_HEADS.map(h=>({...h})),expense:DEFAULT_EXPENSE_HEADS.map(h=>({...h}))},
+  budget:{},incomeEstimate:{},opening:{cash:0,banks:{main:0},advances:[],deposits:[],tds:0},
+  nextNo:1,closedMonths:[]};
+}
+export function cleanAccountBook(b){
+ const e=emptyAccountBook(),src=b??{};
+ const banks=(Array.isArray(src.banks)&&src.banks.length?src.banks:e.banks).slice(0,10).map(x=>({id:id(x.id),name:text(x.name),branch:text(x.branch),accountNo:text(x.accountNo,40)}));
+ const head=(h,kind)=>({id:id(h.id),code:text(h.code,12),name:text(h.name,120)||'शीर्षक',...(kind?{kind:h.kind==='capital'?'capital':'recurrent'}:{})});
+ const heads={income:(src.heads?.income??e.heads.income).slice(0,150).map(h=>head(h)),expense:(src.heads?.expense??e.heads.expense).slice(0,150).map(h=>head(h,true))};
+ const money=(o)=>{const r={};for(const [h,v] of Object.entries(o??{})){const s={};for(const [k,a] of Object.entries(v??{}))if(SOURCES[k]&&paisa(a))s[k]=paisa(a);if(Object.keys(s).length)r[id(h)]=s}return r};
+ const op=src.opening??{};
+ const parties=list=>(list??[]).slice(0,300).map(a=>({party:text(a.party),amount:paisa(a.amount),note:text(a.note)})).filter(a=>a.party&&a.amount);
+ return {school:Object.fromEntries(Object.keys(e.school).map(k=>[k,text(src.school?.[k],160)])),banks,heads,
+  budget:money(src.budget),incomeEstimate:money(src.incomeEstimate),
+  opening:{cash:paisa(op.cash??0),banks:Object.fromEntries(banks.map(x=>[x.id,paisa(op.banks?.[x.id]??0)])),advances:parties(op.advances),deposits:parties(op.deposits),tds:paisa(op.tds??0)},
+  nextNo:Number.isSafeInteger(src.nextNo)&&src.nextNo>0?src.nextNo:1,
+  closedMonths:[...new Set((src.closedMonths??[]).map(Number).filter(m=>FISCAL_MONTHS.includes(m)))]};
+}
+
+const bookRef=({db,api,schoolId,fy})=>{validateSchoolId(schoolId);return api.doc(db,'schools',schoolId,'account_books',fiscalKey(fy))};
+const monthRef=({db,api,schoolId,fy,month})=>api.doc(db,'schools',schoolId,'account_books',fiscalKey(fy),'months',monthKey(month));
+
+export async function listAccountYears({db,api,schoolId}){
+ validateSchoolId(schoolId);
+ const s=await api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'account_books'),api.limit(20)));
+ return s.docs.map(d=>d.id).filter(x=>/^20\d{2}-\d{2}$/.test(x)).sort().reverse();
+}
+export async function loadAccountYear({db,api,schoolId,fy}){
+ const snap=await api.getDocFromServer(bookRef({db,api,schoolId,fy}));
+ if(!snap.exists())return {exists:false,version:0,book:null,months:{},vouchers:[]};
+ const d=snap.data();if(d.schoolId!==schoolId||d.fiscalYear!==fy)throw new Error('अर्को विद्यालयको लेखा अस्वीकृत');
+ const ms=await api.getDocsFromServer(api.collection(db,'schools',schoolId,'account_books',fy,'months'));
+ const months={};for(const m of ms.docs){const x=m.data();if(x.schoolId===schoolId&&x.fiscalYear===fy)months[Number(m.id)]={version:x.version,vouchers:x.vouchers??[]}}
+ return {exists:true,version:d.version,book:cleanAccountBook(d.book),months,vouchers:Object.values(months).flatMap(m=>m.vouchers)};
+}
+// Admin-only: settings, heads, budget, opening balances, closing months.
+export async function saveAccountSettings({db,api,auth,schoolId,fy,book,expectedVersion}){
+ const uid=auth?.currentUser?.uid;if(!uid)throw new Error('Login आवश्यक छ');
+ const ref=bookRef({db,api,schoolId,fy});let clean=cleanAccountBook(book);
+ return api.runTransaction(db,async tx=>{
+  const s=await tx.get(ref),cur=s.exists()?s.data().version:0;
+  if(cur!==expectedVersion)throw conflict();
+  if(s.exists())clean={...clean,nextNo:Math.max(clean.nextNo,s.data().book.nextNo)};
+  tx.set(ref,{schoolId,fiscalYear:fy,version:cur+1,book:clean,updatedBy:uid,updatedAt:api.serverTimestamp()});
+  return {version:cur+1,book:clean};
+ });
+}
+function conflict(){const e=new Error('अर्को प्रयोगकर्ताले भर्खर परिवर्तन गर्नुभयो। Refresh गरेर फेरि गर्नुहोस्; तपाईंको परिवर्तन सुरक्षित भएको छैन।');e.code='smss/accounts-conflict';return e}
+
+// Add, edit or cancel one voucher. `change(vouchers, book)` returns the new month list.
+async function writeMonth({db,api,auth,schoolId,fy,month,bumpNo,change}){
+ const uid=auth?.currentUser?.uid;if(!uid)throw new Error('Login आवश्यक छ');
+ const bRef=bookRef({db,api,schoolId,fy}),mRef=monthRef({db,api,schoolId,fy,month});
+ return api.runTransaction(db,async tx=>{
+  const [bs,ms]=await Promise.all([tx.get(bRef),tx.get(mRef)]);
+  if(!bs.exists())throw new Error('पहिले यो आर्थिक वर्षको लेखा सेटिङ Admin ले Save गर्नुपर्छ');
+  const b=bs.data(),book=cleanAccountBook(b.book);
+  if(book.closedMonths.includes(month))throw new Error('यो महिना बन्द गरिसकिएको छ। Admin ले महिना खोलेपछि मात्र परिवर्तन गर्न मिल्छ।');
+  const cur=ms.exists()?ms.data():{version:0,vouchers:[]};
+  const no=book.nextNo;
+  const vouchers=change(cur.vouchers??[],{no,uid,book});
+  if(vouchers.length>MAX_MONTH_VOUCHERS)throw new RangeError('एक महिनामा बढीमा '+MAX_MONTH_VOUCHERS+' भौचर');
+  tx.set(mRef,{schoolId,fiscalYear:fy,month,version:cur.version+1,vouchers,updatedBy:uid,updatedAt:api.serverTimestamp()});
+  if(bumpNo)tx.update(bRef,{'book.nextNo':no+1,version:b.version+1,updatedBy:uid,updatedAt:api.serverTimestamp()});
+  return {no,vouchers,monthVersion:cur.version+1};
+ });
+}
+export function addVoucher({db,api,auth,schoolId,fy,input,book}){
+ const v0=normaliseVoucher(input,{fyKey:fy,heads:book.heads,banks:book.banks});
+ return writeMonth({db,api,auth,schoolId,fy,month:v0.month,bumpNo:true,change:(list,{no,uid,book:live})=>{
+  const v=normaliseVoucher(input,{fyKey:fy,heads:live.heads,banks:live.banks});
+  const now=Date.now();
+  return [...list,{...v,id:'v'+no+'_'+now.toString(36),no,status:'active',cleared:false,createdBy:uid,createdAt:now,history:[{at:now,by:uid,action:'create'}]}];
+ }});
+}
+export function editVoucher({db,api,auth,schoolId,fy,original,input,book,reason}){
+ const next=normaliseVoucher(input,{fyKey:fy,heads:book.heads,banks:book.banks});
+ if(next.month!==original.month)throw new RangeError('अर्को महिनामा सार्न मिल्दैन; यो भौचर रद्द गरी नयाँ बनाउनुहोस्।');
+ if(!text(reason))throw new RangeError('सच्याउनुको कारण लेख्नुहोस्');
+ return writeMonth({db,api,auth,schoolId,fy,month:original.month,change:(list,{uid,book:live})=>{
+  const i=list.findIndex(v=>v.id===original.id);if(i<0)throw new Error('भौचर भेटिएन');
+  const old=list[i];if(old.status==='cancelled')throw new Error('रद्द भएको भौचर सच्याउन मिल्दैन');
+  if(JSON.stringify(old)!==JSON.stringify(original))throw conflict();
+  const v=normaliseVoucher(input,{fyKey:fy,heads:live.heads,banks:live.banks}),now=Date.now();
+  const copy=[...list];copy[i]={...v,id:old.id,no:old.no,status:'active',cleared:old.cleared,createdBy:old.createdBy,createdAt:old.createdAt,
+   history:[...(old.history??[]),{at:now,by:uid,action:'edit',note:text(reason,200),before:{date:old.date,amount:old.amount,headId:old.headId??'',party:old.party??'',type:old.type}}].slice(-30)};
+  return copy;
+ }});
+}
+export function cancelVoucher({db,api,auth,schoolId,fy,voucher,reason}){
+ if(!text(reason))throw new RangeError('रद्द गर्नुको कारण लेख्नुहोस्');
+ return writeMonth({db,api,auth,schoolId,fy,month:voucher.month,change:(list,{uid})=>list.map(v=>v.id!==voucher.id?v:{...v,status:'cancelled',cancelReason:text(reason,200),
+  history:[...(v.history??[]),{at:Date.now(),by:uid,action:'cancel',note:text(reason,200)}].slice(-30)})});
+}
+export function setCleared({db,api,auth,schoolId,fy,voucher,cleared}){
+ return writeMonth({db,api,auth,schoolId,fy,month:voucher.month,change:list=>list.map(v=>v.id!==voucher.id?v:{...v,cleared:!!cleared})});
+}
+export {partyKey};

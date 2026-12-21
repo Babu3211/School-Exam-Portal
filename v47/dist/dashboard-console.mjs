@@ -1,4 +1,4 @@
-import {installResult} from './online-result.mjs?build=b0ea7eccff40b6ebe82d2563ff2189459eab1032';
+import {installResult} from './online-result.mjs?build=e1d420598b4b5cfda96db8f5d558ec27af598bf5';
 let publicResult;
 import {readAcademicWorkspaceHint} from './academic-workspace-route.mjs';
 import {nepalGregorianDate} from './nepal-date.mjs';
@@ -15,18 +15,18 @@ import {schoolProfileView,schoolBannerPhoto} from './school-settings-profile.mjs
 import {schoolSatelliteMapLinks} from './dashboard-school-map.mjs';
 import {createActivityGate,recordDashboardActivity,readRecentDashboardActivity} from './dashboard-activity.mjs';
 import {loadVerifiedSchoolStats,loadDashboardClassCounts,loadViewerDashboardClassCounts,dashboardStatsText,createForegroundStatsGate} from './dashboard-stats.mjs';
-import {mountNativeReportView} from './native-report-view.mjs?build=b0ea7eccff40b6ebe82d2563ff2189459eab1032';
+import {mountNativeReportView} from './native-report-view.mjs?build=e1d420598b4b5cfda96db8f5d558ec27af598bf5';
 import {mountNativeSchoolProfile} from './native-school-profile.mjs';
 import {mountNativeStudents} from './native-students-view.mjs';
-import {mountNativeMarksEntry} from './native-marks-entry-view.mjs?build=b0ea7eccff40b6ebe82d2563ff2189459eab1032';
+import {mountNativeMarksEntry} from './native-marks-entry-view.mjs?build=e1d420598b4b5cfda96db8f5d558ec27af598bf5';
 import {mountNativeTeacherAssignedClass} from './native-teacher-assigned-class-view.mjs';
 import {mountNativeExams} from './native-exams-view.mjs';
 import {mountNativeAttendance} from './native-attendance-view.mjs';
-import {mountNativeGradeReport} from './native-grade-report-view.mjs?build=b0ea7eccff40b6ebe82d2563ff2189459eab1032';
+import {mountNativeGradeReport} from './native-grade-report-view.mjs?build=e1d420598b4b5cfda96db8f5d558ec27af598bf5';
 import {mountNativeSubjectWorkspace} from './native-subject-workspace.mjs';
 import {mountNativeStaff} from './native-staff-view.mjs';
 import {mountNativeReviewWorkspace} from './native-review-workspace.mjs';
-import {mountNativePrimaryAssessment} from './native-primary-assessment-view.mjs?build=b0ea7eccff40b6ebe82d2563ff2189459eab1032';
+import {mountNativePrimaryAssessment} from './native-primary-assessment-view.mjs?build=e1d420598b4b5cfda96db8f5d558ec27af598bf5';
 
 import {mountNativeSchoolAdmin} from './native-school-admin-view.mjs';
 import {installNativeAcademicPresentation} from './native-academic-presentation.mjs';
@@ -215,7 +215,7 @@ function refineEmbeddedModule(child,url,frame,member){
   'mark-ledger.html':'reportArea','mark-entry-ledger.html':'reportArea','grade-ledger.html':'reportArea',
   'grade-sheet.html':'reportArea','school-admin.html':'schoolArea',
   'primary-assessment.html':'referenceArea','school-archive.html':'certificates','question-paper.html':'resourceArea',
-  'dashboard-preview.html':'accountingWorkspace','salary-setup-preview.html':'accountingWorkspace','salary.html':'salaryWork'
+  'dashboard-preview.html':'accountingWorkspace','salary-setup-preview.html':'accountingWorkspace','salary.html':'salaryWork','accounts.html':'accountsWork'
  };
  const ready=child.getElementById(readiness[file]??'');
  if(!ready){$('moduleWorkspaceStatus').textContent='यो कार्यक्षेत्रको प्रमाणीकरण स्थिति उपलब्ध छैन। Home बाट फर्कनुहोस्।';return;}

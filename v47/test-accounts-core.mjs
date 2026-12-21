@@ -1,5 +1,6 @@
 // Offline: V47 school accounts core (2076 manual) — every report must agree with the journal.
 import assert from 'node:assert/strict';
+import {REPORTS,AUDIT_PACKET,buildReport,cellValue} from './accounts-reports.mjs';
 import {DEFAULT_INCOME_HEADS,DEFAULT_EXPENSE_HEADS,normaliseVoucher,journalLines,trialBalance,cashBook,headMatrix,periodStatement,budgetLedger,advanceRegister,depositRegister,bankReconciliation,balanceSheet,parseBsDate,toPaisa,QUARTERS} from './accounts-core.mjs';
 const fyKey='2083-84';
 const book={heads:{income:[...DEFAULT_INCOME_HEADS],expense:[...DEFAULT_EXPENSE_HEADS]},banks:[{id:'main',name:'राष्ट्रिय वाणिज्य बैंक',accountNo:'0110'}],
@@ -48,4 +49,14 @@ const m5=periodStatement(book,all,[5]);assert.equal(m5.expense.find(r=>r.head.id
 // bank reconciliation
 const unc=vs.find(v=>v.chequeNo==='111');const rec=bankReconciliation(book,all.map(v=>v===unc?v:{...v,cleared:true}),{bankId:'main',statementBalance:cb.bank+29700000,uptoMonth:3});
 assert.equal(rec.outSum,29700000);assert.equal(rec.difference,0);
+// every report renders for every period, money cells are numbers, Excel cells flat
+const withHistory=all.map(v=>({...v,history:[{at:Date.now(),by:'admin',action:'create'}]}));withHistory[1].history.push({at:Date.now(),by:'admin',action:'edit',note:'बिल',before:{date:'2083-04-10',amount:1,party:'x'}});
+for(const r of REPORTS)for(const [period,value] of [['month',4],['month',3],['quarter',2],['year',null]]){
+ const t=buildReport(r.id,{book,vouchers:withHistory,period,value,statementBalance:100});
+ assert.ok(t.headers.length>0,r.id);for(const row of [...t.rows,...(t.foot?[t.foot]:[])]){assert.equal(row.length,t.headers.length,r.id+' columns');row.map(cellValue)}
+}
+const tr=buildReport('trial',{book,vouchers:all,period:'month',value:3});assert.equal(cellValue(tr.foot[1]),cellValue(tr.foot[2]));
+const bsr=buildReport('balance_sheet',{book,vouchers:all});assert.equal(cellValue(bsr.foot[1]),cellValue(bsr.foot[3]));
+const cbr=buildReport('cashbook',{book,vouchers:all,period:'month',value:5});assert.equal(cellValue(cbr.rows[0][5]),cellValue(buildReport('cashbook',{book,vouchers:all,period:'month',value:4}).foot[5]));
+assert.ok(AUDIT_PACKET.every(id=>REPORTS.some(r=>r.id===id)));
 console.log('PASS V47 accounts core: balanced journal, cash book, trial balance, balance sheet, budget, advances, deposits, bank reconciliation');
