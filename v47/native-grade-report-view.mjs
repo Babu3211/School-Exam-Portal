@@ -40,6 +40,8 @@ export function arrangeNativeReportWorkspace(root,name){
   if(ledger.contains($('exportExcel')))ledger.prepend($('exportExcel'));
  }
  const ledger=$('ledgerArea'),sheet=$('sheetArea');
+ // Ledger tabs show only the ledger; the Grade Sheet has its own tab.
+ if(name!=='grade-sheet')sheet.dataset.ledgerTab='';
  const ledgerTitle=ledger.querySelector('h2');if(ledgerTitle)ledgerTitle.textContent=name==='mark-entry-ledger'?'Mark Entry Ledger':name==='mark-ledger'?'Mark Ledger':'Grade Ledger';
  const sheetTitle=sheet.querySelector('h2');if(sheetTitle)sheetTitle.textContent='Grade Sheet';
  for(const p of ledger.querySelectorAll(':scope > p:not([id]):not(.warn)'))if(/PRIVATE DRAFT|Excel मा सम्पूर्ण समीक्षा/.test(p.textContent))p.remove();
@@ -70,7 +72,7 @@ export function arrangeNativeReportWorkspace(root,name){
   ledger.before(sheet);sheet.classList.add('simple-sheet-output');
   const frame=$('sheetFrame'),scroll=doc.createElement('div'),hint=doc.createElement('p');
   scroll.id='gradeSheetPaperScroll';scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Grade sheet paper');
-  hint.className='sheet-paper-hint';hint.textContent='मोबाइलमा पूरा Grade Sheet हेर्न दायाँ–बायाँ सार्नुहोस्।';
+  hint.className='sheet-paper-hint';hint.textContent='';hint.hidden=true;
   frame.before(hint,scroll);scroll.append(frame);
   const controls=doc.createElement('div');controls.className='sheet-print-actions';
   $('previewSheet').before(controls);controls.append($('previewSheet'),$('printSheet'));
@@ -100,7 +102,7 @@ export function mountNativeGradeReport({host,connection,member,isCurrent,navigat
  main #reportErrorDetail{font-size:13px;line-height:1.5}
  /* Simple daily use: Class + Term + one button. The report source is chosen automatically
     (saved marks first, earlier saved marks only when nothing newer exists); no technical options. */
- main #reportAdvanced,main #reportArea>button[aria-controls=reportAdvanced],main .sheet-source-actions,main #sheetSourceNotice,main #sheetPreviousOptions{display:none!important}
+ main #sheetArea[data-ledger-tab],main #reportAdvanced,main #reportArea>button[aria-controls=reportAdvanced],main .sheet-source-actions,main #sheetSourceNotice,main #sheetPreviousOptions{display:none!important}
  main #reportArea{padding:10px;margin:6px 0} main #reportArea p{font-size:13px;line-height:1.45;margin:6px 0} main #reportArea p:empty{display:none} main #reportArea h2{font-size:16px;margin:6px 0} main .report-compact-notice{font-size:12px;padding:6px 9px;margin:4px 0}
  }`;
  if(name!=='mark-entry-ledger'){main.classList.add('v46-exam');style.textContent+=examScreen;}

@@ -4209,7 +4209,10 @@ try{
      for(const width of [320,375,390,430]){
       await p.setViewportSize({width,height:812});
       const geometry=await sheet.locator('#gradeSheetPaperScroll').evaluate(el=>{el.scrollLeft=1000;const frame=el.querySelector('iframe'),paper=frame.contentDocument.querySelector('.sheet');return {width:el.clientWidth,scrollWidth:el.scrollWidth,scrollLeft:el.scrollLeft,paperWidth:paper.getBoundingClientRect().width,frameWidth:frame.getBoundingClientRect().width,docFits:document.documentElement.scrollWidth<=innerWidth+2};});
-      assert.ok(geometry.docFits&&geometry.scrollWidth>geometry.width&&geometry.scrollLeft>0&&geometry.frameWidth>=739&&geometry.paperWidth>=717,JSON.stringify(geometry));
+      // Phone: the whole A4 sheet is scaled to the screen width (no sideways scrolling); print/JPG keep A4.
+      await p.waitForFunction(w=>{const f=document.querySelector('#nativeGradeReport')?.shadowRoot?.getElementById('sheetFrame');return f&&Number(f.dataset.fitZoom)<1&&f.getBoundingClientRect().width<=w},width).catch(()=>{});
+      const fitted=await sheet.locator('#gradeSheetPaperScroll').evaluate(el=>{const f=el.querySelector('iframe');return {width:el.clientWidth,scrollWidth:el.scrollWidth,zoom:Number(f.dataset.fitZoom),frameWidth:f.getBoundingClientRect().width,styled:!!f.contentDocument.getElementById('smssFitToScreen'),docFits:document.documentElement.scrollWidth<=innerWidth+2}});
+      assert.ok(fitted.docFits&&fitted.scrollWidth<=fitted.width+2&&fitted.zoom<1&&fitted.styled&&fitted.frameWidth<=fitted.width+2,JSON.stringify({geometry,fitted}));
      }
     }finally{if(viewport)await p.setViewportSize(viewport)}
     await sheet.locator('#term').selectOption('1st');

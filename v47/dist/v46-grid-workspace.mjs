@@ -1,5 +1,5 @@
 import {createReadyGridData} from './ready-grid-data.mjs';
-import {arrangeRegisteredPicker,reportSubjectNames} from './registered-subject-picker.mjs?build=4e18df5a46b1d3d15ef90e083493ee562be3a822';
+import {arrangeRegisteredPicker,reportSubjectNames} from './registered-subject-picker.mjs?build=90433b3249e8fb6d7ae6f0e5d7b0904b2c271152';
 import {setRevisionAction} from './save-control-presentation.mjs';
 import {selectedGridSubject,gridExcelSample,gridExcelCurrent,applyGridExcel,pasteGridSubject} from './v46-grid-excel.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
@@ -15,9 +15,10 @@ import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {canFinalizeAdminSubject,verifyAdminInternalSaveEnabled,finalizeVerifiedAdminSubject} from './admin-internal-subject-save.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
-import {saveReviewedClass,readReviewedClass} from './spark-reviewed-class-save.mjs?build=4e18df5a46b1d3d15ef90e083493ee562be3a822';
+import {saveReviewedClass,readReviewedClass,verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs?build=90433b3249e8fb6d7ae6f0e5d7b0904b2c271152';
+import {readElectiveManifest} from './elective-roster-manifest.mjs';
 import {sameFirestoreRecord} from './firestore-record-equality.mjs';
-import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs?build=4e18df5a46b1d3d15ef90e083493ee562be3a822';
+import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs?build=90433b3249e8fb6d7ae6f0e5d7b0904b2c271152';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {enforceSchoolIdle} from './school-firebase-client.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
@@ -96,7 +97,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  // The existing reviewed-save service accepts complete ready-roster subjects
  // only. Keep private drafts explicit for unsupported/uncommissioned scopes.
  const canFinalize=scope=>!!scope&&canFinalizeAdminSubject({school:reviewedSchool,actor,...scope.context,loadedContext:scope.loadedContext});
- const syncExcel=()=>{const selected=grid?.selectedSubjects;const scope=selected?.size===1?grid.options.scopes[[...selected][0]]:null;setRevisionAction(save,scope?.revision,canFinalize(scope)?'one complete subject (school internal)':'one complete subject draft (not published)');const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();internalSave.hidden=!internalAvailable();internalSave.disabled=busy||!internalAvailable()||!selectedCleanScope();syncSavedSubjects();};
+ const syncExcel=()=>{const selected=grid?.selectedSubjects;const scope=selected?.size===1?grid.options.scopes[[...selected][0]]:null;setRevisionAction(save,scope?.revision,canFinalize(scope)?'one complete subject (school internal)':'one complete subject draft (not published)');const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();internalSave.hidden=!internalAvailable()||canFinalize(scope);review.hidden=canFinalize(scope);if(reviewStatus)reviewStatus.hidden=canFinalize(scope);internalSave.disabled=busy||!internalAvailable()||!selectedCleanScope();syncSavedSubjects();};
  const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;reviewedSchool=null;missing.hidden=true;missing.textContent='';body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;delete savedActions.dataset.scopeKey;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
  let previous=filters.map(f=>f.value);
@@ -136,6 +137,10 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in roster');
    const studentReader=createLegacyGridStudentReader({db,api,actor,schoolId,classId,term:examId,assertCurrent:check,roster});
    const scopes=[],skipped=[];let historicalCount=0,historyReview=0;
+   // Main Mark Ledger (saved by Admin or an assigned Teacher): shown in the grid when present,
+   // so Admin always sees the current saved marks. Read only when the school uses the shared ledger.
+   const ledgerOn=school?.sparkReviewedClassSavesEnabled===true&&school?.rosterManifestMode==='ready'&&roster.mode==='ready';
+   let manifestRead=null;const classManifest=()=>manifestRead??=api.getDocFromServer(api.doc(db,'schools',schoolId,'class_roster_manifests',classId)).then(m=>{check();return m.exists()?m.data():null});
    const ordered=orderV46SubjectRows(inventory.subjects,classId);
    const loaded=await loadOrderedGridSubjects(ordered,async sub=>{
     const context={schoolId,classId,subjectId:sub.id,examId},settingsId=completeClassDraftId(context);
@@ -149,8 +154,18 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     // A current saved Draft always takes precedence. Otherwise display only
     // historical entries whose original year, components and roster are verified.
     // Never synthesize missing values or save during load.
+    let mainLedger=null;
+    if(ledgerOn){
+     const ledgerSnap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',settingsId));check();
+     if(ledgerSnap.exists()){
+      const electiveDoc=scoped.elective?await readElectiveManifest({db,api,schoolId,classId,subjectId:sub.id}):undefined;check();
+      mainLedger=verifyReviewedClassSnapshot({schoolId,...context,manifest:await classManifest(),settings,saved:ledgerSnap.data(),elective:electiveDoc});
+     }
+    }
     let entries=restored?.entries??[],loadedCount=0,needsReview=false;
-    if(!restored){
+    // The Main Ledger holds the latest saved marks (Admin's own Save ends there; a Teacher saves only there).
+    if(mainLedger)entries=mainLedger.entries;
+    else if(!restored){
      const history=await loadAdminLegacyMarks({db,api,actor,schoolId,classId,subjectId:sub.id,term:examId,assertCurrent:check,studentReader});check();
      const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:scoped.studentIds});
      entries=prefill.entries;loadedCount=prefill.loaded;
@@ -203,7 +218,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    // The current edit is now in the draft before checking review eligibility.
    body.addEventListener('input',onGridChange);
    body.addEventListener('change',onGridChange);
-   status.textContent=roster.count+' विद्यार्थी · '+scopes.length+' विषय'+(historyReview?' · पुराना अङ्क जाँच्नुहोस्।':'');
+   status.textContent=roster.count+' विद्यार्थी · '+scopes.length+' विषय'+(historyReview?' · '+historyReview+' विषयका अङ्क भर्न बाँकी।':'');
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='IEMIS Grid खोल्न सकिएन: '+neError(e)}}
   finally{setBusy(false)}
  };

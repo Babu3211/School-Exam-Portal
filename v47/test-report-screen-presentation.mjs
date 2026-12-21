@@ -26,3 +26,15 @@ assert.match(native,/design\.hidden=true;design\.dataset\.keepNativeDetails/);
 assert.match(native,/#gradeSheetPaperScroll\{[^}]*overflow-x:auto/);
 assert.match(native,/width:max\(100%,740px\)/);
 console.log('PASS native Grade Sheet daily controls, hidden technical source and design sample, physical paper scroll');
+{
+ // Phone fit: Grade Sheet and Online Result scale the A4 sheet to the screen (screen media only);
+ // the JPG export removes the fit before drawing so the image stays A4.
+ const consoleSource=readFileSync(new URL('./grade-report-console.mjs',import.meta.url),'utf8');
+ const jpeg=readFileSync(new URL('./grade-sheet-jpeg.mjs',import.meta.url),'utf8');
+ const result=readFileSync(new URL('./online-result.mjs',import.meta.url),'utf8');
+ assert.match(consoleSource,/function fitGradeSheetToScreen\(frame\)/);
+ assert.match(consoleSource,/'@media screen\{html\{zoom:'/);
+ assert.match(jpeg,/getElementById\?\.\('smssFitToScreen'\);fit\?\.remove\(\)/);
+ assert.match(result,/@media screen\{html\{min-width:'\+paperWidth\+'px;zoom:'/);
+ console.log('PASS phone fit for Grade Sheet and Online Result (screen only; print and JPG stay A4)');
+}

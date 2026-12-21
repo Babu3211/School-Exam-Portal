@@ -12,6 +12,11 @@ export function gradeSheetJpegSupported(doc,paired=false){
   doc.defaultView.getComputedStyle(card,'::before').backgroundImage.includes('PREVIEW'));
 }
 export async function renderGradeSheetJpeg(doc,term,paired=false){
+ // The on-screen fit (phone zoom) must not change the A4 image.
+ const fit=doc.getElementById?.('smssFitToScreen');fit?.remove();
+ try{return await renderA4Jpeg(doc,term,paired)}finally{if(fit)doc.head.append(fit)}
+}
+async function renderA4Jpeg(doc,term,paired){
  if(!gradeSheetJpegSupported(doc,paired))throw Error('Watermarked Grade Sheet required');
  if(doc.fonts?.ready)await doc.fonts.ready;
  const win=doc.defaultView,paper=gradeSheetPaper(term,paired),cards=[...doc.querySelectorAll('.sheet')];

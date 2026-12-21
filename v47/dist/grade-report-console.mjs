@@ -1,4 +1,4 @@
-import {reportSubjectNames} from './registered-subject-picker.mjs?build=4e18df5a46b1d3d15ef90e083493ee562be3a822';
+import {reportSubjectNames} from './registered-subject-picker.mjs?build=90433b3249e8fb6d7ae6f0e5d7b0904b2c271152';
 import {installReportScreenStyle} from './report-screen-presentation.mjs';
 import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
 import {assertSameIemisTransferSnapshot,savedReportDirectIemisGrid} from './iemis-transfer-workbook.mjs';
@@ -13,11 +13,11 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {listScopedReportExams} from './scoped-legacy-report-exam.mjs';
 import {loadVerifiedLegacyGradeReport} from './verified-legacy-grade-report.mjs';
-import {loadSparkCommittedReport} from './spark-committed-report.mjs?build=4e18df5a46b1d3d15ef90e083493ee562be3a822';
-import {loadSparkDraftReport} from './spark-draft-report.mjs?build=4e18df5a46b1d3d15ef90e083493ee562be3a822';
-import {loadSparkReviewedSaveReport} from './spark-reviewed-save-report.mjs?build=4e18df5a46b1d3d15ef90e083493ee562be3a822';
+import {loadSparkCommittedReport} from './spark-committed-report.mjs?build=90433b3249e8fb6d7ae6f0e5d7b0904b2c271152';
+import {loadSparkDraftReport} from './spark-draft-report.mjs?build=90433b3249e8fb6d7ae6f0e5d7b0904b2c271152';
+import {loadSparkReviewedSaveReport} from './spark-reviewed-save-report.mjs?build=90433b3249e8fb6d7ae6f0e5d7b0904b2c271152';
 import {publishClassOnlineResult,unpublishClassOnlineResult,ensureResultCodes,resultCodeSlipsHtml,withdrawStudentsOnlineResult} from './online-result-publish.mjs';
-import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs?build=4e18df5a46b1d3d15ef90e083493ee562be3a822';
+import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs?build=90433b3249e8fb6d7ae6f0e5d7b0904b2c271152';
 import {loadCommittedReportPreview} from './committed-report-client.mjs';
 import {legacyGradePreviewExcel} from './legacy-grade-report-preview.mjs';
 export function mountGradeReport({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,mode=document.documentElement.dataset.report,isCurrent=()=>true,initialFilters=null}={}){
@@ -294,7 +294,7 @@ function showSheet(){
   frame.onload=()=>{
    if(sheetSeq!==seq||!report||sheetKey()!==selection)return;
    frame.dataset.loadedStudent=studentId;frame.dataset.loadedSelection=selection;
-   if(simpleSheet){const paper=frame.contentDocument?.querySelector('.terminal-pair,.sheet');if(paper)frame.style.height=Math.max(300,Math.min(2200,Math.ceil(paper.getBoundingClientRect().height)+16))+'px';}
+   if(simpleSheet)fitGradeSheetToScreen(frame);
    $('printSheet').disabled=(report.individualOnly===true&&!simpleSheet)||report.nebPrivateGradePreview===true;
    if(jpegButton)jpegButton.disabled=$('printSheet').disabled||!gradeSheetJpegSupported(frame.contentDocument,!!selectedPair());
    if($('nebPrivatePrint'))$('nebPrivatePrint').disabled=!(report.nebPrivateGradePreview===true&&doc.privatePrintAllowed===true&&!selectedPair());
@@ -555,6 +555,20 @@ if(jpegButton)jpegButton.onclick=async()=>{
  }catch(e){if(active()&&report===snapshot&&renderSeq===sheetSeq)$('sheetStatus').textContent='JPG export रोकियो: '+neError(e)}
  finally{if(active()&&report===snapshot&&renderSeq===sheetSeq)jpegButton.disabled=$('printSheet').disabled||!gradeSheetJpegSupported(frame.contentDocument,paired)}
 };
+// Phone screens: show the whole A4 Grade Sheet scaled to the screen width (no sideways scrolling).
+// Screen only: printing, PDF and the JPG keep the real A4 size.
+let sheetFitObserver=null;
+function fitGradeSheetToScreen(frame){
+ const d=frame.contentDocument,paper=d?.querySelector('.terminal-pair,.sheet'),box=frame.parentElement;
+ if(!paper||!box)return;
+ d.getElementById('smssFitToScreen')?.remove();frame.style.width='';
+ const natural=Math.ceil(d.documentElement.scrollWidth),height=Math.ceil(paper.getBoundingClientRect().height)+16;
+ const avail=Math.floor(box.clientWidth)-2,zoom=avail>0&&natural>avail?Math.max(.3,avail/natural):1;
+ if(zoom<1){const style=d.createElement('style');style.id='smssFitToScreen';style.textContent='@media screen{html{zoom:'+zoom.toFixed(4)+'}}';d.head.append(style);frame.style.width=avail+'px';}
+ frame.style.height=Math.max(300,Math.min(2200,Math.ceil(height*zoom)))+'px';
+ frame.dataset.fitZoom=zoom.toFixed(4);
+ if(!sheetFitObserver&&typeof ResizeObserver==='function'){let last=box.clientWidth;sheetFitObserver=new ResizeObserver(()=>{if(box.clientWidth!==last&&frame.dataset.loadedStudent){last=box.clientWidth;fitGradeSheetToScreen(frame)}});sheetFitObserver.observe(box);}
+}
 function refreshPairOptions(){
  if(!pairSelect)return;
  const second=selectedPair(),first=$('student').value;
@@ -645,7 +659,7 @@ const directReader=async request=>{
 if(reportMode==='entry'&&!Object.hasOwn(globalThis,directKey))
  Object.defineProperty(globalThis,directKey,{value:directReader,configurable:true,writable:false,enumerable:false});
 if(initialSchool)queueMicrotask(()=>{if(active())$('connect').click()});
-return ()=>{if(disposed)return;disposed=true;removeReportScreenStyle();if(globalThis[directKey]===directReader)delete globalThis[directKey];sessionSeq++;reviewSeq++;sheetSeq++;actor=null;schoolId=null;report=null;configuredTable=null;unsubscribe?.();const frame=$('sheetFrame');if(frame){frame.onload=null;frame.removeAttribute('srcdoc')}};
+return ()=>{if(disposed)return;disposed=true;sheetFitObserver?.disconnect();sheetFitObserver=null;removeReportScreenStyle();if(globalThis[directKey]===directReader)delete globalThis[directKey];sessionSeq++;reviewSeq++;sheetSeq++;actor=null;schoolId=null;report=null;configuredTable=null;unsubscribe?.();const frame=$('sheetFrame');if(frame){frame.onload=null;frame.removeAttribute('srcdoc')}};
 }
 if(/\/(mark-ledger|mark-entry-ledger|grade-ledger|grade-sheet)\.html$/.test(location.pathname)&&!redirectBareAcademicPage()){
  const params=new URL(location.href).searchParams;
