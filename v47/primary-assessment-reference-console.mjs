@@ -73,7 +73,9 @@ const $=id=>root.getElementById(id);
 // One explicit source selector, for both standalone and native workspaces.
 const annualSourceLabel=document.createElement('label'),annualSource=document.createElement('select');
 annualSourceLabel.textContent='Draft Source';annualSource.id='annualDraftSource';
-for(const [value,label] of [['teacher','Teacher Draft'],['admin-own','My Admin Draft']]){const option=document.createElement('option');option.value=value;option.textContent=label;annualSource.append(option)}
+// Admin entry saves to the main CDC record, so the annual report reads one source only.
+annualSourceLabel.hidden=true;
+for(const [value,label] of [['teacher','Teacher Draft']]){const option=document.createElement('option');option.value=value;option.textContent=label;annualSource.append(option)}
 annualSourceLabel.append(annualSource);$('annualReviewRead').before(annualSourceLabel);
 let actor=null,catalogue=null,auth,authSdk,db,api,epoch=0,portfolioEpoch=0;
 let referenceSubjects=[];
