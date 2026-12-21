@@ -26,7 +26,7 @@ assert.doesNotMatch(result.html,/Internal Grade|Theory Grade/);
 assert.doesNotMatch(result.html,/PREVIEW ONLY/);
 // IEMIS-style background: the school name from School Settings, repeated across the sheet.
 assert.match(result.html,/\.sheet:before\{[^}]*background-repeat:repeat;[^}]*data:image\/svg\+xml,/);
-assert.match(result.html,/<main class="sheet" data-watermark="[^"]+">/);
+assert.match(result.html,/<main class="sheet" data-watermark="[^"]+" data-term="[^"]+">/);
 {const tile=schoolWatermarkTile('A & B <School>');assert.match(tile.svg,/A &amp; B &lt;School&gt;/);assert.ok(tile.width>60&&tile.height===26);}
 assert.match(result.html,/NOT VALID FOR OFFICIAL USE/);assert.match(result.html,/@page/);
 assert.match(result.html,/Grade Point/);assert.match(result.html,/Remarks/);
@@ -99,9 +99,15 @@ cachedArgs.students[0].symbolNo='SYM<1>';
 cachedArgs.students[0].dob='2080-01-01';
 const printer=createIemisGradeSheetPrinter(cachedArgs);
 const initial=printer('s1');
-assert.match(initial.html,/Registration No.: 0000123/);
-assert.match(initial.html,/Symbol No.: SYM&lt;1&gt;/);
-assert.match(initial.html,/Date of Birth: 2080-01-01/);
+// Terminal Progress Report Card head: dotted NAME/GRADE/SYMBOL NO./REG. NO. lines.
+assert.match(initial.html,/PROGRESS REPORT CARD/);
+assert.match(initial.html,/REG\. NO\.:<\/td><td class="fill">0000123</);
+assert.match(initial.html,/SYMBOL NO\.:<\/td><td class="fill">SYM&lt;1&gt;</);
+// Terminal sheets omit Date of Birth; the Final sheet keeps it. Both carry the exam title and issue date.
+assert.doesNotMatch(initial.html,/Date of Birth/);
+assert.match(initial.html,/FIRST TERMINAL EXAMINATION/);
+assert.match(initial.html,/Date of Issue: (?:\d{4}-\d{2}-\d{2} B\.S\.|\.+)/);
+assert.match(createIemisGradeSheetPrinter({...structuredClone(cachedArgs),term:'final',issueDate:'2083-12-30'})('s1').html,/Date of Birth: 2080-01-01[\s\S]*Date of Issue: 2083-12-30 B\.S\./);
 assert.match(initial.html,/GPA\)?: 3\.60/);
 assert.match(initial.html,/print-color-adjust:exact/);
 cachedArgs.draftsBySubject.english.s1.values.obtained='0';

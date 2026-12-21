@@ -19,6 +19,7 @@ async function list(c){const out=[];let t='';do{const r=await fetch(base+'/'+c+'
 const get=async p=>{const r=await fetch(base+(p?'/'+p:''),{headers:H});if(r.status===404)return null;if(r.status!==200)throw Error(p+' HTTP '+r.status);const j=await r.json();return Object.fromEntries(Object.entries(j.fields??{}).map(([k,v])=>[k,dec(v)]))};
 const [registry,profile,subjects,settings,marks,students]=await Promise.all([get(''),get('school_settings/profile'),list('subjects'),list('mark_settings'),list('marks'),list('students')]);
 const school={nameEnglish:profile?.nameEnglish||registry.name,nameNepali:profile?.nameNepali||'',addressEnglish:profile?.addressEnglish||'',addressNepali:profile?.addressNepali||''};
+{const safe=v=>typeof v==='string'&&v.length<=900000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v);const srcs=[['profile',profile],['school_public_branding/main',await get('school_public_branding/main')],['school_settings/main',await get('school_settings/main')]];for(const [n,r] of srcs){if(!r)continue;for(const k of ['logoDataUrl','schoolLogo','logo','schoolLogoDataUrl','logoUrl'])if(r[k])console.log('LOGO FIELD',n,k,String(r[k]).slice(0,30),String(r[k]).length);const l=[r.logoDataUrl,r.schoolLogo,r.logo,r.schoolLogoDataUrl].find(safe);if(l&&!school.logoDataUrl)school.logoDataUrl=l}console.log('LOGO',school.logoDataUrl?'USED':'NONE FOUND')}
 const root=join(homedir(),'grade-sheets',term);mkdirSync(root,{recursive:true});
 const index=['<meta charset="utf-8"><h1>Grade Sheets — '+term+'</h1><ul>'];
 for(const cls of classes){

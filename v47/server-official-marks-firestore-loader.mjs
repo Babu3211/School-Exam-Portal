@@ -181,6 +181,7 @@ export async function loadCommittedIemisReportSnapshot({firestore,schoolId,class
   if(profile&&profile.schoolId!==schoolId)throw Error('Cross-school profile');
   const branding={nameEnglish:profile?.nameEnglish||school.name,nameNepali:profile?.nameNepali||'',
    addressEnglish:profile?.addressEnglish||'',addressNepali:profile?.addressNepali||''};
+  {const l=[profile?.logoDataUrl,profile?.schoolLogo,profile?.logo,profile?.schoolLogoDataUrl].find(v=>typeof v==='string'&&v.length<=900000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v));if(l)branding.logoDataUrl=l;}
   const roster=await tx.get(query('students',1501)),catalog=await tx.get(query('subjects',31));
   if(!Array.isArray(roster?.docs)||roster.docs.length<1||roster.docs.length>1500||
      !Array.isArray(catalog?.docs)||catalog.docs.length<1||catalog.docs.length>30)
