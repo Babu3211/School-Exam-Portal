@@ -1,4 +1,4 @@
-import {reportSubjectNames} from './registered-subject-picker.mjs?build=90433b3249e8fb6d7ae6f0e5d7b0904b2c271152';
+import {reportSubjectNames} from './registered-subject-picker.mjs?build=d7a9922a6f97bc1834cfd6109f6b7d313c174c77';
 import {installReportScreenStyle} from './report-screen-presentation.mjs';
 import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
 import {assertSameIemisTransferSnapshot,savedReportDirectIemisGrid} from './iemis-transfer-workbook.mjs';
@@ -13,11 +13,11 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {listScopedReportExams} from './scoped-legacy-report-exam.mjs';
 import {loadVerifiedLegacyGradeReport} from './verified-legacy-grade-report.mjs';
-import {loadSparkCommittedReport} from './spark-committed-report.mjs?build=90433b3249e8fb6d7ae6f0e5d7b0904b2c271152';
-import {loadSparkDraftReport} from './spark-draft-report.mjs?build=90433b3249e8fb6d7ae6f0e5d7b0904b2c271152';
-import {loadSparkReviewedSaveReport} from './spark-reviewed-save-report.mjs?build=90433b3249e8fb6d7ae6f0e5d7b0904b2c271152';
+import {loadSparkCommittedReport} from './spark-committed-report.mjs?build=d7a9922a6f97bc1834cfd6109f6b7d313c174c77';
+import {loadSparkDraftReport} from './spark-draft-report.mjs?build=d7a9922a6f97bc1834cfd6109f6b7d313c174c77';
+import {loadSparkReviewedSaveReport} from './spark-reviewed-save-report.mjs?build=d7a9922a6f97bc1834cfd6109f6b7d313c174c77';
 import {publishClassOnlineResult,unpublishClassOnlineResult,ensureResultCodes,resultCodeSlipsHtml,withdrawStudentsOnlineResult} from './online-result-publish.mjs';
-import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs?build=90433b3249e8fb6d7ae6f0e5d7b0904b2c271152';
+import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs?build=d7a9922a6f97bc1834cfd6109f6b7d313c174c77';
 import {loadCommittedReportPreview} from './committed-report-client.mjs';
 import {legacyGradePreviewExcel} from './legacy-grade-report-preview.mjs';
 export function mountGradeReport({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,mode=document.documentElement.dataset.report,isCurrent=()=>true,initialFilters=null}={}){
@@ -563,8 +563,9 @@ function fitGradeSheetToScreen(frame){
  if(!paper||!box)return;
  d.getElementById('smssFitToScreen')?.remove();frame.style.width='';
  const natural=Math.ceil(d.documentElement.scrollWidth),height=Math.ceil(paper.getBoundingClientRect().height)+16;
- const avail=Math.floor(box.clientWidth)-2,zoom=avail>0&&natural>avail?Math.max(.3,avail/natural):1;
- if(zoom<1){const style=d.createElement('style');style.id='smssFitToScreen';style.textContent='@media screen{html{zoom:'+zoom.toFixed(4)+'}}';d.head.append(style);frame.style.width=avail+'px';}
+ // Readable on phones: scale down to fit, but not below 75% (a little sideways scroll is fine).
+ const avail=Math.floor(box.clientWidth)-2,zoom=avail>0&&natural>avail?Math.max(.75,avail/natural):1;
+ if(zoom<1){const style=d.createElement('style');style.id='smssFitToScreen';style.textContent='@media screen{html{zoom:'+zoom.toFixed(4)+'}}';d.head.append(style);frame.style.width=Math.max(avail,Math.ceil(natural*zoom)+2)+'px';}
  frame.style.height=Math.max(300,Math.min(2200,Math.ceil(height*zoom)))+'px';
  frame.dataset.fitZoom=zoom.toFixed(4);
  if(!sheetFitObserver&&typeof ResizeObserver==='function'){let last=box.clientWidth;sheetFitObserver=new ResizeObserver(()=>{if(box.clientWidth!==last&&frame.dataset.loadedStudent){last=box.clientWidth;fitGradeSheetToScreen(frame)}});sheetFitObserver.observe(box);}
