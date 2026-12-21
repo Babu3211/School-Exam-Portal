@@ -502,8 +502,13 @@ const collOf=n=>n.slice(BASE.length+1).split('/')[0];
 // ---------- Main flow ----------
 export async function run({call,ask,askHidden,log,writeBackup,repoRulesBlob}){
  log('SMSS V46 -> V47 MIGRATION. V46 is read only. Nothing is written to V47 before '+CONFIRM+'.');
- const pass=await askHidden('नयाँ backup passphrase (16+ अक्षर): ');
- if(pass.length<16||pass!==await askHidden('फेरि टाइप गर्नुहोस्: '))throw Error('Passphrase mismatch or too short');
+ let pass='';
+ for(let attempt=1;;attempt++){
+  const a=await askHidden('New backup passphrase (16+ characters): ');
+  if(a.length<16)log('Too short: '+a.length+' characters received. Need 16 or more.');
+  else{const b=await askHidden('Type the same passphrase again: ');if(a===b){pass=a;break}log('The two entries differ ('+a.length+' and '+b.length+' characters).')}
+  if(attempt>=5)throw Error('Passphrase not set');
+ }
  // V47 Email/Password must be on before any Auth import.
  const tconf=await call(TARGET,'GET',IT+'admin/v2/projects/'+TARGET+'/config');
  const release=await call(TARGET,'GET','https://firebaserules.googleapis.com/v1/projects/'+TARGET+'/releases/cloud.firestore');
@@ -623,11 +628,16 @@ function askHiddenTTY(q){
  return new Promise((res,rej)=>{
   const s=process.stdin;if(!s.isTTY)return rej(Error('Interactive terminal required'));
   process.stdout.write(q);s.setRawMode(true);s.resume();s.setEncoding('utf8');let v='';
-  const on=ch=>{for(const c of ch){
-   if(c==='\r'||c==='\n'){s.setRawMode(false);s.pause();s.off('data',on);process.stdout.write('\n');return res(v)}
-   if(c==='\u0003'){s.setRawMode(false);s.pause();s.off('data',on);process.stdout.write('\n');return rej(Error('Cancelled'))}
-   if(c==='\u007f'||c==='\b')v=v.slice(0,-1);else v+=c;
-  }};
+  const on=chunk=>{
+   // Drop bracketed-paste and other terminal escape sequences; show one * per character.
+   const ch=chunk.replace(/\u001b\[[0-9;]*[~A-Za-z]/g,'');
+   for(const c of ch){
+    if(c==='\r'||c==='\n'){s.setRawMode(false);s.pause();s.off('data',on);process.stdout.write('\n');return res(v)}
+    if(c==='\u0003'){s.setRawMode(false);s.pause();s.off('data',on);process.stdout.write('\n');return rej(Error('Cancelled'))}
+    if(c==='\u007f'||c==='\b'){if(v.length){v=[...v].slice(0,-1).join('');process.stdout.write('\b \b')}}
+    else if(c>=' '){v+=c;process.stdout.write('*')}
+   }
+  };
   s.on('data',on);
  });
 }
