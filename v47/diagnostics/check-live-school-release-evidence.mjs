@@ -108,7 +108,7 @@ if(process.argv[2]==='--self-test'){
   const db=getFirestore(app),school=db.collection('schools').doc(schoolId),registry=await school.get(),data=registry.data();
   if(!registry.exists||data?.id!==schoolId||data.active!==true)throw Error('School scope');
   // Separate internal-ledger readiness from official publication.
-  const internal={schoolId,active:data.active===true,ready:data.rosterManifestMode==='ready',freezeClear:data.academicWriteFrozen===undefined||data.academicWriteFrozen===false,adminEnabled:data.sparkReviewedClassSavesEnabled===true,teacherDisabled:data.sparkAssignedTeacherInternalSaveEnabled===undefined||data.sparkAssignedTeacherInternalSaveEnabled===false};
+  const internal={schoolId,active:data.active===true,ready:data.rosterManifestMode==='ready',freezeClear:data.academicWriteFrozen===undefined||data.academicWriteFrozen===false,adminEnabled:data.sparkReviewedClassSavesEnabled===true,teacherDisabled:data.sparkAssignedTeacherInternalSaveEnabled!==true /* Rules and app enable Teacher Save only on exact true; missing/null/false = disabled */};
   console.log('INTERNAL SAVE STATUS: '+JSON.stringify(internal));
   const rows=snap=>snap.docs.map(d=>({id:d.id,data:d.data()}));
   const members=rows(await school.collection('members').limit(101).get());
