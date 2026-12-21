@@ -23,7 +23,7 @@ assert.match(layout,/mode!=='add'\|\|!admin/);
 assert.match(layout,/mode!=='edit'\|\|!admin/);
 assert.match(layout,/upload\.hidden=!admin/);
 assert.match(js,/klass==='all'\)\{result=await store\.listPage\('students',\{pageSize:50,cursor:pageCursor\}\)/);
-assert.match(js,/loadCompleteClassRoster\(\{db,api:\{\.\.\.api,getDocs:async q=>\{check\(\);const snap=await api\.getDocsFromServer\(q\);check\(\);return snap\}\},actor:member,schoolId:sid,classId:klass,allowEmpty:true\}\)/);
+assert.match(js,/loadCompleteClassRoster\(\{db,api:\{\.\.\.api,getDocs:async q=>\{check\(\);const snap=await api\.getDocsFromServer\(q\);check\(\);return snap\}\},actor:member,schoolId:sid,classId:klass,allowEmpty:true,maxStudents:1500\/\* viewing never blocks: the 100-student cap applies when adding \*\/\}\)/);
 assert.match(js,/await verify\(\);result=\{records:roster\.students,hasMore:false,cursor:null\}/);
 assert.match(js,/session\.role!==member\.role/);
 assert.match(js,/workspace\.classFilter\.onchange=refreshList/);
