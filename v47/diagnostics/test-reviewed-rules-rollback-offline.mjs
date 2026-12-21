@@ -18,7 +18,7 @@ const old=execFileSync('git',['cat-file','blob',oldHash],{encoding:'utf8'});
 // Rehearse the exact previously approved source, not a new candidate.
 const next=execFileSync('git',['cat-file','blob',newHash],{encoding:'utf8'});
 const workingRules=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
-const indexes=readFileSync(new URL('../firestore.indexes.json',import.meta.url),'utf8');
+const indexes=readFileSync(new URL('./reviewed-rules-firestore.indexes.json',import.meta.url)/* exact frozen reviewed indexes (retired one-time activation) */,'utf8');
 const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 assert.equal(hash(old),oldHash);
 assert.equal(hash(next),newHash);

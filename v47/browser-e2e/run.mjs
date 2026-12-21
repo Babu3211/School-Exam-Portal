@@ -1593,7 +1593,8 @@ try{
     for(const [route,host,ready] of [['marks-entry.html','#nativeMarksEntry','work'],['subjects.html','#nativeSubjectWorkspace','catalogWork'],['exams.html','#nativeExams','work'],['mark-entry-ledger.html','#nativeGradeReport','reportArea'],['mark-ledger.html','#nativeGradeReport','reportArea'],['grade-ledger.html','#nativeGradeReport','reportArea'],['grade-sheet.html','#nativeGradeReport','reportArea']]){
      await page.goto(origin+'/'+route);
      const native=page.locator(host);
-     await native.locator('#'+ready).waitFor({state:'visible'});
+     try{await native.locator('#'+ready).waitFor({state:'visible'})}
+     catch(error){const text=(await native.innerText().catch(()=>'')).replace(/\s+/g,' ').slice(0,900);throw new Error(route+' did not open its workspace: '+text,{cause:error})}
      assert.equal(await native.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await native.locator('#password').isVisible(),false);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);

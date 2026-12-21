@@ -20,6 +20,7 @@ try{
   for(const [uid,role] of [['admin','school_admin'],['teacher','teacher'],['viewer','viewer']])await set(['members',uid],{uid,role,active:true,schoolId});
   await set(['class_roster_manifests',classId],{schoolId,classId,version:1,ids});
   await set(['mark_settings',id],settings);
+  await set(['subjects',subjectId],{schoolId,class:classId,name:'Mathematics',active:true});
   stored={...prepareCompleteClassDraft({...scope,actor,settings:{...settings,settingsId:id},expectedStudentIds:ids,drafts}).data,updatedAt:api.Timestamp.fromMillis(1000)};
   await set(['class_mark_drafts',id],stored);
   await set(['class_mark_draft_reviews',id,'revisions','r1'],{format:'smss-v47-private-class-review-v1',schoolId,draftId:id,draft:stored,components:settings.components,reviewedBy:'admin',reviewedAt:api.Timestamp.fromMillis(2000)});
