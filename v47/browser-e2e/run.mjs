@@ -1599,7 +1599,7 @@ try{
      await page.goto(origin+'/'+route);
      const native=page.locator(host);
      try{await native.locator('#'+ready).waitFor({state:'visible'})}
-     catch(error){const text=(await native.innerText().catch(()=>'')).replace(/\s+/g,' ').slice(0,900);throw new Error(route+' did not open its workspace: '+text,{cause:error})}
+     catch(error){const text=(await native.evaluate(el=>[...(el.shadowRoot||el).querySelectorAll('#status,#message,#progress,.status,[role=status],[role=alert]')].map(n=>n.textContent).join(' | ')||(el.shadowRoot||el).textContent).catch(e=>'unreadable: '+e.message)).replace(/\s+/g,' ').slice(0,900);throw new Error(route+' did not open its workspace: '+text,{cause:error})}
      assert.equal(await native.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await native.locator('#password').isVisible(),false);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);

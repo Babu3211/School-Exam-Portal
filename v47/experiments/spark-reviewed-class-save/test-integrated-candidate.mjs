@@ -101,7 +101,8 @@ try{
  const countedApi={...api,runTransaction:(db,fn,opts)=>api.runTransaction(db,tx=>{attempts++;return fn({get:r=>{clientReads++;return tx.get(r)},set:(r,v)=>{clientWrites++;return tx.set(r,v)}})},opts)};
  const updated=await saveReviewedClass({...admin,api:countedApi,expectedDraftRevision:2,expectedSaveRevision:1});
  assert.equal(updated.saveRevision,2);
- assert.equal(attempts,1);assert.equal(clientReads,7);assert.equal(clientWrites,1);
+ // 8 reads: school, member, manifest, settings, Draft, prior Save, review and the class subject (elective-aware Save).
+ assert.equal(attempts,1);assert.equal(clientReads,8);assert.equal(clientWrites,1);
  const afterEdit=await readReviewedClass(viewer);
  assert.equal(afterEdit.entries.length,70);
  assert.deepEqual(afterEdit.entries[0].values,{th:42,pr:19});
