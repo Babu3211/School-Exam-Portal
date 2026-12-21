@@ -6,7 +6,7 @@ const {pathToFileURL}=require('node:url');
 const {randomUUID}=require('node:crypto');
 const {readSelectedSubject}=require('./subject-scope.cjs');
 const {attendancePeriods,verifyAttendanceCalendar}=require('./attendance-period.cjs');
-const {exportSample,prepareExcel,workbookDigest}=require('./excel-workspace.cjs');
+const {exportSample,prepareExcel,prepareManual,workbookDigest}=require('./excel-workspace.cjs');
 const PORTAL='https://exam-portal-smss-95016.web.app',IEMIS='https://emis.cehrd.gov.np';
 const SHELL=pathToFileURL(join(__dirname,'shell.html')).href;
 const MAX=240000,WORLD=1707;
@@ -40,7 +40,7 @@ async function capture(school,requireLoad=false){
  await arm();
  return iemisEval('const o=globalThis['+q(observerKey)+'];let proof;try{proof=o.confirm();}catch(e){if('+q(requireLoad)+')throw e;proof=o.visibleSnapshot('+q(school)+');}if(proof.context.schoolCode!=='+q(school)+')throw Error("School mismatch");const g=('+scripts.reader+')(proof,!proof.loadConfirmed);return {...g,loadVerified:proof.loadConfirmed===true};');
 }
-function state(){return {view,busy,message,scope:grid?[grid.context.schoolCode,grid.context.year,'Class '+grid.context.className,grid.context.term,grid.context.section].join(' · '):'',mode:grid?.mode||'',nativeExamTerm:grid?.context?.nativeExamTerm||'',months:grid?.mode==='attendance'?attendancePeriods(grid).options:[],subjects:grid?.mode==='marks'?[...new Set(grid.columns.map(c=>c.subject))]:[],reviewedSubject,reviewedTerm,year:grid?.context.year||'',portalYear:owner?.year||'',canFetch:!!grid&&!!owner&&(owner.selectedYear===true||grid.context.year===owner.year),canEditDates:!!grid?.loadVerified&&grid.mode==='attendance'&&owner?.selectedYear===true,hasGrid:!!grid,canUpload:!!grid?.loadVerified,hasReview:!!review,canFill:!!handoff&&grid?.loadVerified===true,snapshot:view==='review'&&grid?{mode:grid.mode,context:grid.context,columns:grid.columns,rows:grid.rows,loadVerified:grid.loadVerified===true}:null,review:view==='review'?review:null};}
+function state(){return {view,busy,message,scope:grid?[grid.context.schoolCode,grid.context.year,'Class '+grid.context.className,grid.context.term,grid.context.section].join(' · '):'',mode:grid?.mode||'',nativeExamTerm:grid?.context?.nativeExamTerm||'',months:grid?.mode==='attendance'?attendancePeriods(grid).options:[],subjects:grid?.mode==='marks'?[...new Set(grid.columns.map(c=>c.subject))]:[],reviewedSubject,reviewedTerm,year:grid?.context.year||'',portalYear:owner?.year||'',canFetch:!!grid&&!!owner&&(owner.selectedYear===true||grid.context.year===owner.year),canEditDates:!!grid?.loadVerified&&grid.mode==='attendance'&&owner?.selectedYear===true,hasGrid:!!grid,canManual:!!grid?.loadVerified&&grid.mode==='marks'&&!!owner,canUpload:!!grid?.loadVerified,hasReview:!!review,canFill:!!handoff&&grid?.loadVerified===true,snapshot:view==='review'&&grid?{mode:grid.mode,context:grid.context,columns:grid.columns,rows:grid.rows,loadVerified:grid.loadVerified===true,editable:grid.cells?.map(row=>row.map(cell=>!!cell&&!cell.readonly&&!cell.disabled&&!cell.unavailable))}:null,review:view==='review'?review:null};}
 function publish(){if(win&&!win.isDestroyed())win.webContents.send('smss:desktop:status',state());}
 function layout(){
  if(!win||win.isDestroyed())return;
@@ -153,14 +153,24 @@ async function uploadExcel(overwrite,subject,attendanceTerm){
  excelReview={file,hash:workbookDigest(bytes),source:data.source};
  message='Excel preview तयार भयो। '+review.changes.length+' परिवर्तन जाँच्नुहोस्। Save स्वतः हुँदैन।';show('review');
 }
+async function manualReview(overwrite,subject,drafts){
+ if(!grid?.loadVerified||grid.mode!=='marks'||!owner||view!=='review')throw Error('Verified Marks Load required');
+ discardReview();const g=grid,s=owner,start=epoch;
+ await assertExcelScope(g,s,start,true);
+ const data=await prepareManual({...await excelTools(),grid:g,selection:subject,overwrite,drafts});
+ await assertExcelScope(g,s,start,true);
+ review={...data.result,sourceKind:'manual'};handoff=data.handoff;reviewedSubject=subject;
+ excelReview={bytes:data.bytes,hash:workbookDigest(data.bytes),source:data.source};
+ message='Manual marks review तयार भयो। '+review.changes.length+' परिवर्तन जाँच्नुहोस्। Save स्वतः हुँदैन।';show('review');
+}
 async function fill(overwrite,subject,attendanceTerm){
  if(!handoff||!review||!owner||!grid||!grid.loadVerified||view!=='review'||handoff.overwrite!==overwrite||reviewedSubject!==subject||grid.mode==='attendance'&&reviewedTerm!==(grid.context.nativeExamTerm||attendanceTerm))throw Error('Verified review required');
  const s=owner,h=handoff,g=grid,start=epoch,manual=excelReview;
- const d=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Fill form only'],defaultId:0,cancelId:0,message:review.changes.length+' field IEMIS form मा भर्ने?',detail:(manual?'Source: manually edited Excel (not SMSS saved data). ':'Source: saved SMSS data. ')+'विद्यालय, कक्षा, Term र समीक्षा गरिएको मान मिलेको हुनुपर्छ। IEMIS Save स्वतः हुँदैन।'});
+ const d=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Fill form only'],defaultId:0,cancelId:0,message:review.changes.length+' field IEMIS form मा भर्ने?',detail:(manual?(manual.bytes?'Source: manual marks entry (not SMSS saved data). ':'Source: manually edited Excel (not SMSS saved data). '):'Source: saved SMSS data. ')+'विद्यालय, कक्षा, Term र समीक्षा गरिएको मान मिलेको हुनुपर्छ। IEMIS Save स्वतः हुँदैन।'});
  if(d.response!==1)return;
  try{
   if(start!==epoch||!same(s,await portalSession())||q(await capture(s.schoolCode,true))!==q(g))throw Error('Review changed');
-  const packet=manual?await (async()=>{const bytes=await readExcelFile(manual.file);if(workbookDigest(bytes)!==manual.hash||manual.hash!==h.workbookHash)throw Error('Excel file changed; upload again');const fresh=await prepareExcel({...await excelTools(),grid:g,selection:subject,examTerm:attendanceTerm,overwrite,bytes});if(q(fresh.handoff)!==q(h)||q(fresh.source)!==q(manual.source))throw Error('Excel review changed');return {handoff:h,source:fresh.source,confirmed:true};})():await (async()=>{const fresh=await savedReview(g,s,reviewedTerm,overwrite,subject);if(q(fresh.handoff)!==q(h))throw Error('Saved source, selected year or calendar changed');return {handoff:h,source:fresh.source,confirmed:true};})();
+  const packet=manual?await (async()=>{const bytes=manual.bytes||await readExcelFile(manual.file);if(workbookDigest(bytes)!==manual.hash||manual.hash!==h.workbookHash)throw Error('Excel file changed; upload again');const fresh=await prepareExcel({...await excelTools(),grid:g,selection:subject,examTerm:attendanceTerm,overwrite,bytes});if(q(fresh.handoff)!==q(h)||q(fresh.source)!==q(manual.source))throw Error('Excel review changed');return {handoff:h,source:fresh.source,confirmed:true};})():await (async()=>{const fresh=await savedReview(g,s,reviewedTerm,overwrite,subject);if(q(fresh.handoff)!==q(h))throw Error('Saved source, selected year or calendar changed');return {handoff:h,source:fresh.source,confirmed:true};})();
   if(start!==epoch||!same(s,await portalSession())||q(await capture(s.schoolCode,true))!==q(g))throw Error('Review changed');
   // The writer verifies all three hashes again and never invokes Save.
   show('iemis');
@@ -169,11 +179,12 @@ async function fill(overwrite,subject,attendanceTerm){
   message='Fill complete. आधिकारिक IEMIS मा अङ्क समीक्षा गर्नुहोस्। Save स्वतः भएको छैन।';
  }finally{clear();}
 }
-ipcMain.handle('smss:desktop:command',async(event,action,overwrite=false,subject='',attendanceTerm='')=>{
+ipcMain.handle('smss:desktop:command',async(event,action,overwrite=false,subject='',attendanceTerm='',drafts=null)=>{
  if(!win||event.sender!==win.webContents||event.senderFrame?.url!==SHELL)throw Error('Untrusted command');
  if(action==='status')return state();
  if(busy)return state();
- if(!['portal','iemis','read','load','fetch','review','fill','clear','invalidate','sample','blankSample','upload','dates'].includes(action)||typeof overwrite!=='boolean'||typeof subject!=='string'||subject.length>200||!['','first','second','third','final'].includes(attendanceTerm))throw Error('Invalid command');
+ if(!['portal','iemis','read','load','fetch','review','fill','clear','invalidate','sample','blankSample','upload','dates','manual'].includes(action)||typeof overwrite!=='boolean'||typeof subject!=='string'||subject.length>200||!['','first','second','third','final'].includes(attendanceTerm))throw Error('Invalid command');
+ if(action==='manual'){if(!Array.isArray(drafts)||drafts.length>15000||Buffer.byteLength(q(drafts))>MAX)throw Error('Invalid manual drafts');}
  busy=true;publish();
  try{
   switch(action){
@@ -186,12 +197,13 @@ ipcMain.handle('smss:desktop:command',async(event,action,overwrite=false,subject
    case 'sample':await downloadExcel(subject,false);break;
    case 'blankSample':await downloadExcel(subject,true);break;
    case 'upload':await uploadExcel(overwrite,subject,attendanceTerm);break;
+   case 'manual':await manualReview(overwrite,subject,drafts);break;
    case 'review':if(grid)show('review');break;
    case 'fill':await fill(overwrite,subject,attendanceTerm);break;
    case 'clear':clear();message='Importer Data खाली भयो। IEMIS/SMSS का वास्तविक अङ्क र Login यथावत् छन्। पुनः Read IEMIS गर्नुहोस्।';show('review');break;
    case 'invalidate':discardReview();if(grid)show('review');message='IEMIS डाटा यथावत्। छानिएको विषय वा अवधिको Read SMSS गर्नुहोस्।';break;
   }
- }catch(e){const error=String(e.message||e);if(action==='fetch'&&grid?.mode==='attendance'&&error.includes('Attendance Sync Calendar')||action==='fetch'&&grid?.mode==='attendance'&&error.includes('calendar date is outside')){discardReview();show('portal');message='Attendance Sync Calendar मा वास्तविक विद्यालय-दिन सुरक्षित गर्नुहोस्। त्यसपछि IEMIS Workspace मा फर्केर पुनः Read गर्नुहोस्।';}else{clear();if(view==='review')show(iemisOpened?'iemis':'portal');message='काम रोकियो: '+error.slice(0,180);}}
+ }catch(e){const error=String(e.message||e);if(action==='manual'){discardReview();message='Manual review रोकियो: '+error.slice(0,180);throw Error(message);}else if(action==='fetch'&&grid?.mode==='attendance'&&error.includes('Attendance Sync Calendar')||action==='fetch'&&grid?.mode==='attendance'&&error.includes('calendar date is outside')){discardReview();show('portal');message='Attendance Sync Calendar मा वास्तविक विद्यालय-दिन सुरक्षित गर्नुहोस्। त्यसपछि IEMIS Workspace मा फर्केर पुनः Read गर्नुहोस्।';}else{clear();if(view==='review')show(iemisOpened?'iemis':'portal');message='काम रोकियो: '+error.slice(0,180);}}
  finally{busy=false;publish();}
  return state();
 });

@@ -93,4 +93,25 @@ async function prepareExcel({T,ExcelJS,grid,selection='',examTerm,overwrite=fals
  if(grid.mode==='attendance'){h.monthSelection=selection;h.months=attendancePeriods(grid,selection).months;}
  return {source,handoff:plan.changes.length?h:null,result:{mode:grid.mode,context:grid.context,columns:grid.columns,rows,originalRows:grid.rows,sourceValues,changes:plan.changes,matchedStudents:plan.students,loadVerified:true,sourceKind:'excel'}};
 }
-module.exports={exportSample,prepareExcel,selectedColumns,workbookDigest,inspectXlsx};
+// Manual entry is a sparse, in-memory workbook, checked by the same Excel validator.
+async function prepareManual({T,ExcelJS,grid,selection='',drafts,overwrite=false,...tools}){
+ if(!grid?.loadVerified||grid.mode!=='marks')fail('Verified Marks Load required');
+ if(!Array.isArray(drafts)||!drafts.length||drafts.length>15000)fail('Enter marks or absence first');
+ const sample=sampleGrid(grid,selection),seen=new Set();
+ const indexes=sample.columns.map(c=>grid.columns.findIndex(x=>eq([x.subject,x.label],[c.subject,c.label]))+4);
+ sample.rows=sample.rows.map(r=>[...r.slice(0,4),...sample.columns.map(()=>'')]);
+ for(const entry of drafts){
+  if(!entry||!Number.isInteger(entry.row)||!Number.isInteger(entry.column)||entry.row<0||entry.row>=grid.rows.length)fail('Invalid draft cell');
+  const {row,column,value}=entry,i=indexes.indexOf(column),key=row+':'+column;
+  if(i<0||seen.has(key))fail('Draft outside selected subject or duplicate');
+  seen.add(key);
+  const cell=grid.cells[row][column],kind=T.componentKey(grid.columns[column-4].label);
+  if(!cell||cell.readonly||cell.disabled||cell.unavailable||kind==='full')fail('Read-only IEMIS cell');
+  if(kind==='absent'?typeof value!=='boolean':typeof value!=='string'||!/^\d+(?:\.\d+)?$/.test(value)||value.length>20)fail('Invalid draft value');
+  sample.rows[row][i+4]=value;
+ }
+ const bytes=Buffer.from(await T.makeWorkbook(ExcelJS,sample,false));
+ const data=await prepareExcel({T,ExcelJS,grid,selection,overwrite,bytes,...tools});
+ return {...data,bytes};
+}
+module.exports={prepareManual,exportSample,prepareExcel,selectedColumns,workbookDigest,inspectXlsx};
