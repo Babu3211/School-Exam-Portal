@@ -3,7 +3,7 @@
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 const S='300160009',O='300160008';
-const env=await initializeTestEnvironment({projectId:'v47-subject-manager',firestore:{rules:readFileSync(new URL('./firestore.rules',import.meta.url),'utf8'),host:'127.0.0.1',port:8081}});
+const env=await initializeTestEnvironment({projectId:'v47-subject-manager',firestore:{rules:readFileSync(new URL('./firestore.rules',import.meta.url),'utf8'),host:'127.0.0.1',port:Number((process.env.FIRESTORE_EMULATOR_HOST??'127.0.0.1:8081').split(':').pop())}});
 const p=x=>'schools/'+S+'/'+x;
 const comps=[{key:'count',name:'No. of Learning Achievement',fullMarks:10},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:40}];
 try{
