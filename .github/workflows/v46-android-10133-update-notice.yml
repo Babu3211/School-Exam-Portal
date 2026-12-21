@@ -1,0 +1,59 @@
+name: V46 optional Android 10133 startup update
+on:
+  push:
+    branches: [ops/v46-mobile-10133-update-notice]
+    paths: ['.github/workflows/v46-android-10133-update-notice.yml']
+permissions:
+  contents: read
+concurrency:
+  group: smss-production-hosting
+  cancel-in-progress: false
+jobs:
+  test:
+    if: github.ref == 'refs/heads/ops/v46-mobile-10133-update-notice'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7200ca392452f485c791e5eca5a42e5a49957bf6
+          persist-credentials: false
+      - name: Verify exact published signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view v46-mobile-v1.0.133 --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets | jq -e '.isDraft==false and .isPrerelease==false and any(.assets[]; .name=="SMSS-IEMIS-Importer-V1.0.133.apk" and .digest=="sha256:793423a9e5ab0048b916c82432e03d14e1f62e4d23e93be08ec42597e7d2cf6e")'
+      - name: Verify eligible Android versions and no browser or iOS prompt
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {decideAndroidUpdate} from './android-update-notice.mjs';
+          const manifest=JSON.parse(readFileSync('android-update.json','utf8'));
+          const base={origin:'https://exam-portal-smss-95016.web.app',native:true,platform:'android',installedVersion:10107,manifest};
+          for(const installedVersion of [10008,10107,10119,10127,10131,10132])assert.equal(decideAndroidUpdate({...base,installedVersion})?.url,manifest.downloadUrl);
+          assert.equal(decideAndroidUpdate(base).required,false);
+          for(const installedVersion of [10133,10134,null])assert.equal(decideAndroidUpdate({...base,installedVersion}),null);
+          for(const x of [{native:false},{platform:'ios'},{origin:'https://smss-exam-portal-v47.web.app'},{manifest:{...manifest,downloadUrl:'https://example.com/fake.apk'}},{manifest:{...manifest,versionCode:10134}},{manifest:{...manifest,enabled:false}}])assert.equal(decideAndroidUpdate({...base,...x}),null);
+          console.log('PASS old Android versions prompt; current, newer, unknown, browser, iOS, wrong origin and untrusted URL do not');
+          JS
+          python -m py_compile scripts/release-v46-android-10133-notice.py
+  deploy-notice:
+    needs: test
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7200ca392452f485c791e5eca5a42e5a49957bf6
+          persist-credentials: false
+      - name: Confirm pinned source
+        run: test "$(git rev-parse HEAD)" = 7200ca392452f485c791e5eca5a42e5a49957bf6
+      - name: Hosting only, retain every other live file and previous finalized rollback
+        env:
+          HOSTING_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EXAM_PORTAL_SMSS_95016 }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/hosting"
+          "$RUNNER_TEMP/hosting/bin/pip" -q install google-auth requests
+          "$RUNNER_TEMP/hosting/bin/python" scripts/release-v46-android-10133-notice.py
