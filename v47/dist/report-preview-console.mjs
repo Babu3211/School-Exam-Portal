@@ -4,7 +4,7 @@ import {createV46ReadOnlyBridge} from './v46-readonly-bridge.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {assertIemisSchoolId} from './iemis-school-identity.mjs';
 import {auditV46ReportReferences} from './report-reference-audit.mjs';
-import {previewV46MarkSummaries,classReportExamOptions} from './mark-summary-preview.mjs?build=f5f5988b1bf6073c802454597f724ef99337ed37';
+import {previewV46MarkSummaries,classReportExamOptions} from './mark-summary-preview.mjs?build=9c023f02c6ded781d440fb035172ccb184362dcf';
 import {inspectClassMarkCoverage} from './class-mark-coverage-preview.mjs';
 // A school selection is only a navigation hint, never permission. The shared
 // Auth session, idle timeout, and fresh server membership checks remain required.

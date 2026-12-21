@@ -38,12 +38,15 @@ export async function recheckDraftRosterTransaction({tx,api,db,school,schoolId,c
   if(!sameDraftRoster(roster,fresh))throw Error('Class roster changed before Draft commit');
  }
  else{
-  // Legacy mode has no pinned manifest. Re-read the entire bounded roster
-  // through the SAME Firestore transaction as the Draft write, so a concurrent
-  // enrollment/withdrawal cannot commit a stale class Draft.
-  for(const method of ['collection','query','where','orderBy','limit'])if(typeof api?.[method]!=='function')throw Error('Transactional server roster query required');
+  // Legacy mode has no pinned manifest. The browser Firestore SDK cannot run a query inside a
+  // transaction, so: re-read the bounded class roster from the server just before commit (detects
+  // enrollments/withdrawals), then read every rostered student document through the SAME
+  // transaction as the Draft write, so a concurrent change to any of them aborts the commit.
+  for(const method of ['collection','query','where','orderBy','limit','doc'])if(typeof api?.[method]!=='function')throw Error('Server roster query required');
+  const serverDocs=api.getDocsFromServer??api.getDocs;
+  if(typeof serverDocs!=='function')throw Error('Server roster query required');
   const q=api.query(api.collection(db,'schools',schoolId,'students'),api.where('class','==',classId),api.orderBy('__name__'),api.limit(MAX_CLASS_STUDENTS+1));
-  const snap=await tx.get(q),docs=snap?.docs;
+  const snap=await serverDocs(q),docs=snap?.docs;
   if(!Array.isArray(docs)||docs.length>MAX_CLASS_STUDENTS)throw Error('Class roster changed or exceeds the 100-student class limit');
   const ids=[];let previous=null;
   for(const doc of docs){
@@ -53,6 +56,10 @@ export async function recheckDraftRosterTransaction({tx,api,db,school,schoolId,c
    ids.push(doc.id);previous=doc.id;
   }
   if(ids.length!==roster.studentIds.length||ids.some((id,i)=>id!==roster.studentIds[i]))throw Error('Class roster changed before Draft commit');
+  for(const id of ids){
+   const pinned=await tx.get(api.doc(db,'schools',schoolId,'students',id)),student=pinned?.exists?.()?pinned.data():null;
+   if(!student||student.schoolId!==schoolId||student.class!==classId||!isActiveEnrolledStudent({...student,id}))throw Error('Class roster changed before Draft commit');
+  }
  }
 }
 

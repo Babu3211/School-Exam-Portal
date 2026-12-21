@@ -29,16 +29,18 @@ assert.throws(()=>validateCompleteClassMarks({...args,expectedStudentIds:ids(101
 // 72–100 student class could never commit a Draft. It must read 101 rows.
 function legacyTx(n,schoolId='12345678',classId='9'){
  let limit=null;
- const api={collection:(...p)=>({p}),query:(...a)=>a,where:(...w)=>({w}),orderBy:x=>({o:x}),limit:x=>{limit=x;return {limit:x}},doc:(...p)=>({p})};
  const docs=ids(n).map(id=>({id,data:()=>({schoolId,class:classId,active:true,name:id})}));
- const tx={get:async q=>({docs:docs.slice(0,q.find(x=>x&&'limit' in x).limit)})};
+ // Server roster query (the browser SDK cannot query inside a transaction), then each student is read in the transaction.
+ const api={collection:(...p)=>({p}),query:(...a)=>a,where:(...w)=>({w}),orderBy:x=>({o:x}),limit:x=>{limit=x;return {limit:x}},doc:(...p)=>({p}),getDocsFromServer:async q=>({docs:docs.slice(0,q.find(x=>x&&'limit' in x).limit)})};
+ const byId=new Map(docs.map(d=>[d.id,d]));
+ const tx={get:async ref=>{const d=byId.get(ref.p.at(-1));return {exists:()=>!!d,data:()=>d?.data()}}};
  const school={exists:()=>true,data:()=>({id:schoolId,active:true,rosterManifestMode:'legacy'})};
  return {api,tx,school,schoolId,classId,roster:{mode:'legacy',studentIds:ids(Math.min(n,MAX_CLASS_STUDENTS))},limit:()=>limit};
 }
 for(const n of [1,70,72,99,100]){
  const f=legacyTx(n);
  await recheckDraftRosterTransaction({tx:f.tx,api:f.api,db:{},school:f.school,schoolId:f.schoolId,classId:f.classId,roster:f.roster});
- assert.equal(f.limit(),101,'Transactional roster must read up to 101 rows');
+ assert.equal(f.limit(),101,'Server roster recheck must read up to 101 rows');
 }
 {const f=legacyTx(101);await assert.rejects(recheckDraftRosterTransaction({tx:f.tx,api:f.api,db:{},school:f.school,schoolId:f.schoolId,classId:f.classId,roster:f.roster}),/100-student class limit/);}
 // A class's count is its own: 100 in Class 9 never affects Class 10.
@@ -63,3 +65,7 @@ assert.equal((rules.match(/d\.rosterCount <= 100/g)||[]).length,2,'Teacher and A
 assert.equal((rules.match(/r\.ids\.size\(\)<=100/g)||[]).length,2,'Admin and Teacher Ledger roster <=100');
 assert.doesNotMatch(rules,/<=\s?70\b|<=\s?1500\b/,'No 70 or 1500 class cap may remain in canonical Rules');
 console.log('PASS 100-student class limit: 1/70/99/100 accepted, 101 rejected (Add, Excel, roster, Draft, Rules); legacy transactional roster reads 101 rows');
+// A student withdrawn or moved after the roster was read must abort the Draft commit (transactional per-student read).
+{const f=legacyTx(5);const tx={get:async ref=>({exists:()=>true,data:()=>({schoolId:f.schoolId,class:ref.p.at(-1)==='s0003'?'8':f.classId,active:true})})};
+ await assert.rejects(recheckDraftRosterTransaction({tx,api:f.api,db:{},school:f.school,schoolId:f.schoolId,classId:f.classId,roster:f.roster}),/Class roster changed before Draft commit/);
+ console.log('PASS legacy Draft commit re-reads each rostered student in the transaction');}

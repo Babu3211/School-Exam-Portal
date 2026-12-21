@@ -9,7 +9,8 @@ export function gradeSheetJpegSupported(doc,paired=false){
  return !!cards&&cards.length===(paired?2:1)&&Array.from(cards).every(card=>
   card.textContent.includes('NOT VALID FOR OFFICIAL USE')&&card.textContent.includes('GRADE SHEET — UNAPPROVED PREVIEW')&&
   !card.querySelector('img,svg,canvas,video,iframe,input,script')&&
-  doc.defaultView.getComputedStyle(card,'::before').backgroundImage.includes('PREVIEW'));
+  // The IEMIS-style school-name watermark must be present (drawn again in the JPG).
+  !!card.dataset.watermark&&doc.defaultView.getComputedStyle(card,'::before').backgroundImage.includes('svg'));
 }
 export async function renderGradeSheetJpeg(doc,term,paired=false){
  // The on-screen fit (phone zoom) must not change the A4 image.
