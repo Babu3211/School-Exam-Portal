@@ -238,7 +238,7 @@ console.log('V47 trusted official publication CAS: 1/101/500/1500 rows; atomic h
  assert.equal(report.summary.rows[0].gpa,null);
  assert.equal(report.summary.rows[1].gpa,4);
  assert.match(report.ledgers.grade.body,/>Abs<\/td>/);
- assert.equal(report.printFor(h.input.expectedStudentIds[0]).ready,false);
+ {const absentSheet=report.printFor(h.input.expectedStudentIds[0]);assert.equal(absentSheet.ready,true);assert.match(absentSheet.html,/>Abs</);assert.match(absentSheet.html,/Absent in one or more subjects/);}
  const sheet=report.printFor(h.input.expectedStudentIds[1]);
  assert.equal(sheet.ready,true);assert.match(sheet.html,/NOT VALID FOR OFFICIAL USE/);
  for(const mode of ['grade','number','entry']){

@@ -17,25 +17,24 @@ for(const scope of [{academicYear:'2082'},{academicYear:'2083',term:'3rd'}]){
 const sheet=previewIemisGradeSheet(args).student;
 const summary=sheet.subjects[0].summary;
 const sourceGrade=summary.totalGrade.grade;
-assert.match(result.html,new RegExp('<td>'+summary.obtained+' / '+summary.full+'</td>'));
-assert.match(result.html,new RegExp('<td>'+summary.totalGrade.point+'</td>'));
-if(Number.isFinite(sheet.gpa))assert.match(result.html,new RegExp('GPA: '+sheet.gpa.toFixed(2)));else assert.match(result.html,/GPA: Missing/);
-assert.match(result.html,new RegExp('<td>'+summary.inGrade.grade+'</td>'));
-assert.match(result.html,new RegExp('<td>'+sourceGrade.replace('+','\\+')+'</td>'));
-assert.match(result.html,/<td>—<\/td>/); // Primary class has no theory grade.
+// Class I–V uses the V46 2083 primary layout: Subjects | CH | GP | Grade | Remarks.
+assert.match(result.html,/<th>Subjects<\/th><th>Credit Hour \(CH\)<\/th><th>Grade Point \(GP\)<\/th><th>Grade<\/th><th>Remarks<\/th>/);
+assert.match(result.html,new RegExp('<td>'+summary.totalGrade.point.toFixed(1)+'</td><td><b>'+sourceGrade.replace('+','\\+')+'</b></td><td>'+summary.totalGrade.remark.toUpperCase()+'</td>'));
+assert.match(result.html,new RegExp('GRADE POINT AVERAGE \\(GPA\\): '+(Number.isFinite(sheet.gpa)?sheet.gpa.toFixed(2):'Missing')));
+assert.match(result.html,/One Credit Hour equals 26 hours/);
+assert.doesNotMatch(result.html,/Internal Grade|Theory Grade/);
 assert.doesNotMatch(result.html,/PREVIEW ONLY/);
 // IEMIS-style background: the school name from School Settings, repeated across the sheet.
 assert.match(result.html,/\.sheet:before\{[^}]*background-repeat:repeat;[^}]*data:image\/svg\+xml,/);
 assert.match(result.html,/<main class="sheet" data-watermark="[^"]+">/);
 {const tile=schoolWatermarkTile('A & B <School>');assert.match(tile.svg,/A &amp; B &lt;School&gt;/);assert.ok(tile.width>60&&tile.height===26);}
 assert.match(result.html,/NOT VALID FOR OFFICIAL USE/);assert.match(result.html,/@page/);
-assert.match(result.html,/Obtained \/ Full/);assert.match(result.html,/Grade Point/);
-assert.match(result.html,/Internal Grade/);assert.match(result.html,/Theory Grade/);assert.match(result.html,/Total Grade/);
+assert.match(result.html,/Grade Point/);assert.match(result.html,/Remarks/);
 assert.match(result.html,/noindex,nofollow/);
 assert.match(result.html,/background-repeat:repeat/);assert.match(result.html,/background-size:[0-9]+px 26px/);
 assert.match(result.html,/&lt;script&gt;/);assert.match(result.html,/&lt;img/);assert.match(result.html,/English &amp; &lt;Science&gt;/);
 assert.doesNotMatch(result.html,/<script>|<img/);
-const incomplete=renderIemisGradeSheetPrint({...args,draftsBySubject:{english:{}}});assert.equal(incomplete.ready,true);assert.match(incomplete.html,/INCOMPLETE MARKS/);assert.match(incomplete.html,/GPA: Missing/);assert.match(incomplete.html,/Missing/);
+const incomplete=renderIemisGradeSheetPrint({...args,draftsBySubject:{english:{}}});assert.equal(incomplete.ready,true);assert.match(incomplete.html,/INCOMPLETE MARKS/);assert.match(incomplete.html,/GRADE POINT AVERAGE \(GPA\): Missing/);assert.match(incomplete.html,/Missing/);
 assert.throws(()=>renderIemisGradeSheetPrint({...args,school:{nameEnglish:''}}),/school name/);
 assert.throws(()=>renderIemisGradeSheetPrint({...args,school:{...args.school,addressEnglish:'x'.repeat(251)}}),/Invalid school address/);
 assert.throws(()=>renderIemisGradeSheetPrint({...args,school:{...args.school,addressEnglish:42}}),/Invalid school address/);
@@ -51,8 +50,9 @@ for(const classNo of ['1','2','3','4','5','6','7','8','9','10'])for(const [term,
  assert.equal(calculated.ready,expectedReady,'grade sheet remains visible for class '+classNo+' term '+term);
  assert.equal(printed.ready,expectedReady,'print readiness parity for class '+classNo+' term '+term);
  assert.equal(calculated.complete,true);
- if(Number.isFinite(calculated.student.gpa))if(Number.isFinite(calculated.student.gpa))assert.ok(printed.html.includes('GPA: '+calculated.student.gpa.toFixed(2)));else assert.ok(printed.html.includes('GPA: Missing'));
- else assert.ok(printed.html.includes('GPA: Missing'),'unavailable GPA must be labelled Missing for class '+classNo+' term '+term);
+ const gpaPrefix=Number(classNo)<=5?'GRADE POINT AVERAGE (GPA): ':'GPA: ';
+ if(Number.isFinite(calculated.student.gpa))assert.ok(printed.html.includes(gpaPrefix+calculated.student.gpa.toFixed(2)));
+ else assert.ok(printed.html.includes(gpaPrefix+'Missing'),'unavailable GPA must be labelled Missing for class '+classNo+' term '+term);
  assert.ok(printed.html.includes(term==='final'?'@page{size:A4 portrait;margin:10mm}':'@page{size:A5 portrait;margin:6mm}'));
  assert.ok(printed.html.includes(term==='final'?'width:190mm;min-height:276mm':'width:136mm;min-height:197mm'));
  assert.match(printed.html,/border:1\.4mm solid #1000cc/);
@@ -61,21 +61,26 @@ for(const classNo of ['1','2','3','4','5','6','7','8','9','10'])for(const [term,
  assert.match(printed.html,/background-repeat:repeat/);
  assert.match(printed.html,/NOT VALID FOR OFFICIAL USE/);
  const subject=calculated.student.subjects[0].summary;
+ if(Number(classNo)<=5){
+  assert.ok(printed.html.includes('<td>'+subject.totalGrade.point.toFixed(1)+'</td><td><b>'+subject.totalGrade.grade+'</b></td>'));
+ }else{
  assert.match(printed.html,new RegExp('<td>'+subject.obtained+' / '+subject.full+'</td>'));
  assert.ok(printed.html.includes('<td>'+subject.inGrade.grade+'</td>'));
  assert.ok(printed.html.includes('<td>'+(subject.theoryGrade?.grade??'—')+'</td>'));
  assert.ok(printed.html.includes('<td>'+subject.totalGrade.grade+'</td>'));
  assert.ok(printed.html.includes('<td>'+subject.totalGrade.point+'</td>'));
- if(Number.isFinite(calculated.student.gpa))assert.ok(printed.html.includes('GPA: '+calculated.student.gpa.toFixed(2)));else assert.ok(printed.html.includes('GPA: Missing'));
+ }
+ {const pre=Number(classNo)<=5?'GRADE POINT AVERAGE (GPA): ':'GPA: ';if(Number.isFinite(calculated.student.gpa))assert.ok(printed.html.includes(pre+calculated.student.gpa.toFixed(2)));else assert.ok(printed.html.includes(pre+'Missing'));}
 }
 
 
 
+// Class I–V: one marks table (5 columns) plus the V46 grade details table (5 columns).
 const bodyRows=result.html.split('<tbody>');
-assert.equal(bodyRows.length,2);
-assert.equal((bodyRows[1].split('</tbody>')[0].match(/<td>/g)||[]).length,8,'each printed subject row must match all eight headers');
-assert.equal((result.html.match(/<th>/g)||[]).length,8,'exactly eight grade sheet headers');
-assert.equal((result.html.match(/\x3ctd>—\x3c\/td>/g)||[]).length,1,'primary class theory is the only non-applicable grade');
+assert.equal(bodyRows.length,3);
+assert.equal((bodyRows[1].split('</tbody>')[0].split('</tr>')[0].match(/<td>/g)||[]).length,5,'each printed subject row must match all five headers');
+assert.equal((result.html.match(/<th>/g)||[]).length,10,'five subject headers and five grade-details headers');
+assert.equal((result.html.match(/\x3ctd>—\x3c\/td>/g)||[]).length,0,'a complete primary sheet has no blank grade');
 
 const bilingual=renderIemisGradeSheetPrint({...args,school:{...args.school,nameNepali:'विद्यालय & <script>',addressNepali:'काठमाडौं & <img>'}});
 assert.equal(bilingual.ready,true);
@@ -97,13 +102,13 @@ const initial=printer('s1');
 assert.match(initial.html,/Registration No.: 0000123/);
 assert.match(initial.html,/Symbol No.: SYM&lt;1&gt;/);
 assert.match(initial.html,/Date of Birth: 2080-01-01/);
-assert.match(initial.html,/GPA: 3\.60/);
+assert.match(initial.html,/GPA\)?: 3\.60/);
 assert.match(initial.html,/print-color-adjust:exact/);
 cachedArgs.draftsBySubject.english.s1.values.obtained='0';
 cachedArgs.students[0].nameEnglish='Changed after snapshot';
 assert.deepEqual(printer('s1'),initial,'Cached print must retain the verified snapshot');
 assert.throws(()=>printer('other'),/not in selected class/);
-const incompleteCached=createIemisGradeSheetPrinter({...args,draftsBySubject:{english:{}}})('s1');assert.equal(incompleteCached.ready,true);assert.match(incompleteCached.html,/Missing/);assert.match(incompleteCached.html,/GPA: Missing/);
+const incompleteCached=createIemisGradeSheetPrinter({...args,draftsBySubject:{english:{}}})('s1');assert.equal(incompleteCached.ready,true);assert.match(incompleteCached.html,/Missing/);assert.match(incompleteCached.html,/GPA\)?: Missing/);
 console.log('PASS cached grade-sheet printing: verified roster, immutable snapshot, escaped identifiers, two-decimal GPA and print watermark');
 
 {
@@ -131,7 +136,7 @@ console.log('PASS cached grade-sheet printing: verified roster, immutable snapsh
 import {renderGradeSheetLayoutSample} from './iemis-grade-sheet-print-preview.mjs';
 for(const term of ['1st','final']){
  const sample=renderGradeSheetLayoutSample(term);
- assert.equal(sample.ready,true);assert.match(sample.html,/SAMPLE DESIGN ONLY/);assert.match(sample.html,/NOT VALID FOR OFFICIAL USE/);assert.match(sample.html,/GPA: Missing/);assert.match(sample.html,/Blank layout only/);assert.match(sample.html,/background-repeat:repeat/);
+ assert.equal(sample.ready,true);assert.match(sample.html,/SAMPLE DESIGN ONLY/);assert.match(sample.html,/NOT VALID FOR OFFICIAL USE/);assert.match(sample.html,/GPA\)?: Missing/);assert.match(sample.html,/Blank layout only/);assert.match(sample.html,/background-repeat:repeat/);
  assert.ok(sample.html.includes(term==='final'?'@page{size:A4 portrait':'@page{size:A5 portrait'));
  assert.doesNotMatch(sample.html,/GPA: [0-9]|<script/);
 }

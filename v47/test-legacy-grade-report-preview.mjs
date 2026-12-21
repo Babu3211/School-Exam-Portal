@@ -109,7 +109,8 @@ for(const klass of ['1','2','3','4','5'])for(const exam of ['1st','2nd','final']
  const sheet=report.printFor('s1').html;
  assert.match(sheet,/NOT VALID FOR OFFICIAL USE/);
  assert.ok(sheet.includes('<td>Nepali</td><td>'+(exam==='final'?5:2.5)+'</td>'));
- if(exam!=='final')assert.ok(sheet.includes('<b>Total Credit Hours</b></td><td>4.50</td>'));
+ if(exam!=='final')assert.ok(sheet.includes('<td><b>TOTAL</b></td><td><b>4.50</b></td>'));
+ assert.ok(sheet.includes('GRADE POINT AVERAGE (GPA): ')&&sheet.includes('One Credit Hour equals 26 hours'));
  for(const mutate of [
   a=>a.publications[0].components[1].fullMarks=39,
   a=>a.publications[0].components.push({key:'full',name:'Full Marks',fullMarks:40}),
@@ -166,7 +167,7 @@ for(const classNo of ['6','7','8','9','10'])for(const term of ['1st','2nd','fina
  const r=prepareCommittedIemisReport(input);
  assert.equal(r.summary.complete,true);assert.equal(r.summary.rows[0].subjects[0].summary.absent,true);assert.equal(r.summary.rows[0].gpa,null);assert.equal(r.summary.rows[1].gpa,4);
  assert.match(r.ledger.body,/>Abs<\/td>/);assert.match(r.ledgers.number.body,/>Abs<\/td>/);assert.match(r.ledgers.entry.body,/>Yes<\/td>/);
- assert.equal(r.printFor('s1').ready,false);assert.equal(r.printFor('s2').ready,true);
+ {const a=r.printFor('s1');assert.equal(a.ready,true);assert.match(a.html,/>Abs</);assert.match(a.html,/Absent in one or more subjects/);}assert.equal(r.printFor('s2').ready,true);
  for(const mode of ['number','grade'])assert.match(new TextDecoder().decode(await legacyGradePreviewExcel(r,mode).arrayBuffer()),/>Abs</);
  for(const mutation of [x=>x.publications[0].entries[0].values={},x=>x.publications[0].entries[0].totalObtained=1,x=>x.publications[0].entries.pop()]){
   const bad=structuredClone(input);mutation(bad);assert.throws(()=>prepareCommittedIemisReport(bad));
@@ -187,10 +188,11 @@ for(const classNo of ['1','2','3','4','5'])for(const term of ['1st','2nd','final
  assert.equal(report.summary.complete,true);assert.equal(report.summary.rows[0].subjects[0].summary.absent,true);
  assert.equal(report.summary.rows[0].gpa,null);assert.equal(report.summary.rows[1].gpa,4);
  assert.match(report.ledger.body,/>Abs<\/td>/);
- assert.equal(report.printFor('s1').ready,false);assert.equal(report.printFor('s2').ready,true);
+ {const a=report.printFor('s1');assert.equal(a.ready,true);assert.match(a.html,/>Abs</);assert.match(a.html,/Absent in one or more subjects/);}assert.equal(report.printFor('s2').ready,true);
  const missingCount=structuredClone(input);
  const absent=missingCount.records[0];absent.scores.forEach(s=>s.fullMarks=0);absent.totalFullMarks=0;
- assert.throws(()=>prepareLegacyGradeReport(missingCount),/metadata/);
+ // V46 encodes a blank-count absence as three zero maxima: kept as Abs, no grade, no GPA.
+ {const z=prepareLegacyGradeReport(missingCount);assert.equal(z.summary.rows[0].gpa,null);assert.match(z.printFor('s1').html,/>Abs</);}
  const falseAbsent=structuredClone(input);falseAbsent.records[0].scores[2].obtained=0;
  assert.throws(()=>prepareLegacyGradeReport(falseAbsent),/must not contain obtained/);
 }
@@ -238,7 +240,7 @@ import {prepareIndividualLegacySheetReview} from './legacy-grade-report-preview.
  const partial=records.slice(0,3),review=prepareIndividualLegacySheetReview({...args,records:partial});
  assert.equal(review.individualOnly,true);assert.equal(review.completeRecordCount,1);
  assert.deepEqual(review.printFor('s1'),r.printFor('s1'));
- assert.equal(review.printFor('s2').ready,true);assert.match(review.printFor('s2').html,/Nepali/);assert.match(review.printFor('s2').html,/Missing/);assert.match(review.printFor('s2').html,/GPA: Missing/);
+ assert.equal(review.printFor('s2').ready,true);assert.match(review.printFor('s2').html,/Nepali/);assert.match(review.printFor('s2').html,/Missing/);assert.match(review.printFor('s2').html,/GPA\)?: Missing/);
  assert.throws(()=>legacyGradePreviewExcel(review),/read-only/);
  assert.throws(()=>prepareLegacyGradeReport({...args,records:partial}),/Complete/);
  assert.throws(()=>prepareIndividualLegacySheetReview({...args,records:[...partial,partial[0]]}),/Duplicate/);
@@ -345,7 +347,7 @@ console.log('PASS independent student sheet review preserves full subject valida
  const extra=prepareIndividualLegacySheetReview({...input,records:[...marks,mark(roster[0],catalog[2])]});
  assert.equal(extra.completeRecordCount,1);assert.equal(extra.printFor('s1').ready,false);assert.match(extra.printFor('s1').reason,/छनोट नगरेको/);assert.equal(extra.printFor('s2').ready,true);
  const incomplete=prepareIndividualLegacySheetReview({...input,records:marks.filter(r=>!(r.studentId==='s1'&&r.subjectId==='opt_a'))});
- assert.equal(incomplete.printFor('s1').ready,true);assert.match(incomplete.printFor('s1').html,/Optional I Economics/);assert.match(incomplete.printFor('s1').html,/Missing/);assert.match(incomplete.printFor('s1').html,/GPA: Missing/);
+ assert.equal(incomplete.printFor('s1').ready,true);assert.match(incomplete.printFor('s1').html,/Optional I Economics/);assert.match(incomplete.printFor('s1').html,/Missing/);assert.match(incomplete.printFor('s1').html,/GPA\)?: Missing/);
  assert.throws(()=>prepareLegacyGradeReport({...input,records:roster.flatMap(st=>catalog.map(sub=>mark(st,sub)))}),{code:'smss/elective-roster-required'});
  assert.throws(()=>legacyGradePreviewExcel(review),/read-only/);
 

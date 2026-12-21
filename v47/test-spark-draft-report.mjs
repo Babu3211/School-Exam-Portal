@@ -106,7 +106,7 @@ for(const klass of ['1','2','3','4','5','6','7','8','9','10'])for(const exam of 
  const sheet=result.printFor('s1');
  assert.equal(sheet.ready,true);
  assert.match(sheet.html,/NOT VALID FOR OFFICIAL USE/);
- assert.ok(sheet.html.includes((klass==='9'&&exam==='1st'?'Grade Point Average = ':'GPA: ')+result.summary.rows[0].gpa.toFixed(2)));
+ assert.ok(sheet.html.includes((klass==='9'&&exam==='1st'?'Grade Point Average = ':Number(klass)<=5?'GRADE POINT AVERAGE (GPA): ':'GPA: ')+result.summary.rows[0].gpa.toFixed(2)));
  assert.ok(sheet.html.includes(exam==='final'?'@page{size:A4 portrait':'@page{size:A5 portrait'));
  assert.match(sheet.html,/background-repeat:repeat/);
 }
@@ -126,7 +126,7 @@ console.log('PASS Spark Draft reports: 30 class/term combinations, two subjects,
  const path=base+'/class_mark_drafts/'+key;docs.set(path,original);
  const r=await loadSparkDraftReport({...args,classNo:klass,term:exam});
  assert.equal(r.summary.rows[0].gpa,null);assert.equal(r.summary.rows[1].gpa,4);assert.match(r.ledger.body,/>Abs<\/td>/);
- assert.equal(r.printFor('s1').ready,false);assert.equal(r.printFor('s2').ready,true);
+ {const a=r.printFor('s1');assert.equal(a.ready,true);assert.match(a.html,/>Abs</);assert.doesNotMatch(a.html,/GPA: [0-9]/);}assert.equal(r.printFor('s2').ready,true);
  const invalid=structuredClone(original);invalid.entries[0].values={f0:0};docs.set(path,invalid);
  await assert.rejects(loadSparkDraftReport({...args,classNo:klass,term:exam}));
 }
@@ -386,8 +386,8 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.equal(result.summary.rows[0].subjects[0].summary.full,500);
  assert.equal(result.summary.rows[0].subjects[0].summary.obtained,400);
  assert.equal(result.summary.rows[0].gpa,3.6);assert.equal(result.summary.rows[1].gpa,null);
- assert.ok(result.ledger.body.includes('>Abs</td>'));assert.equal(result.printFor('b').ready,false);
- assert.ok(result.printFor('a').html.includes('400 / 500'));assert.equal(result.publicationAllowed,false);
+ assert.ok(result.ledger.body.includes('>Abs</td>'));{const b=result.printFor('b');assert.equal(b.ready,true);assert.match(b.html,/>Abs</);}
+ assert.ok(result.printFor('a').html.includes('<td>3.6</td><td><b>A</b></td>'));assert.equal(result.publicationAllowed,false);
  assert.ok(result.printFor('a').html.includes('<td>विद्यालयको विशेष विषय</td><td>2</td>'));
  assert.equal(subjects[0].creditHour,4);
  console.log('PASS primary configured grade and print: arbitrary saved maxima, derived denominator, bilingual subject, absent row without fabricated GPA');
@@ -561,7 +561,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  const args={schoolId,school:{nameEnglish:'Synthetic School'},classNo:klass,term,students,subjects,bySubject};
  const grade=prepareConfiguredGradeReview(args);
  assert.equal(grade.customAssessment,true);assert.equal(grade.summary.rows[0].gpa,3.6);assert.equal(grade.summary.rows[0].subjects[0].summary.full,50);
- assert.match(grade.ledger.body,/3\.60/);assert.match(grade.printFor('s1').html,/40 \/ 50/);assert.match(grade.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);
- const incomplete=prepareConfiguredGradeReview({...args,bySubject:new Map()});assert.equal(incomplete.summary.rows[0].gpa,null);assert.match(incomplete.ledger.body,/<td>—<\/td>/);assert.equal(incomplete.printFor('s1').ready,true);assert.match(incomplete.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);assert.match(incomplete.printFor('s1').html,/GPA: Missing/);
+ assert.match(grade.ledger.body,/3\.60/);assert.ok(grade.printFor('s1').html.includes('<td>3.6</td><td><b>A</b></td>'));assert.match(grade.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);
+ const incomplete=prepareConfiguredGradeReview({...args,bySubject:new Map()});assert.equal(incomplete.summary.rows[0].gpa,null);assert.match(incomplete.ledger.body,/<td>—<\/td>/);assert.equal(incomplete.printFor('s1').ready,true);assert.match(incomplete.printFor('s1').html,/NOT VALID FOR OFFICIAL USE/);assert.match(incomplete.printFor('s1').html,/GPA\)?: Missing/);
  console.log('PASS custom configured components: same totals, GPA, ledger and internal grade sheet; missing selected marks refused');
 }

@@ -3,6 +3,7 @@
 // Usage: node v47/diagnostics/cloud-shell-render-grade-sheets.mjs [term=1st] [classes=1-10]
 import {execFileSync} from 'node:child_process';
 import {mkdirSync,writeFileSync} from 'node:fs';
+import {reviewElectiveRosters} from '../elective-roster-review.mjs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {selectConfiguredLegacyReportSubjects,filterLegacyReportMarksToConfiguredSubjects} from '../legacy-grade-report-subject-scope.mjs';
@@ -31,14 +32,18 @@ for(const cls of classes){
   const exams=[...new Set(records.map(r=>r.examId))];
   if(exams.length!==1)throw Error('exam ids '+JSON.stringify(exams));
   const missing=subs.map(s=>[s.name,roster.length-records.filter(r=>r.subject&&r.subjectId===s.id||(!r.subjectId&&r.subject===s.name)).length]).filter(x=>x[1]);
+  if(['9','10'].includes(cls)){const rv=reviewElectiveRosters({schoolId:SID,classId:cls,students:roster,subjects:subs});console.log('CLASS',cls,'ELECTIVE',JSON.stringify(rv.summary),JSON.stringify(rv.rows.filter(x=>x.slot).map(x=>[x.name,x.count])),'student optional values',JSON.stringify([...new Set(roster.map(s=>(s.optionalSubject1??'')+' | '+(s.optionalSubject2??'')))].slice(0,8)))}
+  if(missing.length)console.log('CLASS',cls,'MISSING MARKS (subject, students without a mark)',JSON.stringify(missing));
   const r=prepareLegacyGradeReport({schoolId:SID,school,classNo:cls,term,examId:exams[0],students:roster,subjects:subs,records});
   const dir=join(root,'class-'+cls);mkdirSync(dir,{recursive:true});
-  writeFileSync(join(dir,'ledger.html'),r.ledger);
+  const lg=typeof r.ledger==='string'?r.ledger:'<meta charset="utf-8"><table border="1" style="border-collapse:collapse;font:12px Arial"><thead>'+r.ledger.head+'</thead><tbody>'+r.ledger.body+'</tbody></table>';
+  writeFileSync(join(dir,'ledger.html'),lg);
+  const held=[];
   const links=[];
-  for(const st of roster){writeFileSync(join(dir,st.id+'.html'),r.printFor(st.id));links.push('<li><a href="'+st.id+'.html">'+(st.rollNo??'')+' '+st.name+'</a></li>')}
+  for(const st of roster){const p=r.printFor(st.id);if(p?.ready&&p.html){writeFileSync(join(dir,st.id+'.html'),p.html);links.push('<li><a href="'+st.id+'.html">'+(st.rollNo??'')+' '+st.name+'</a></li>')}else{held.push(st.name+': '+(p?.reason??'not ready'));links.push('<li>'+(st.rollNo??'')+' '+st.name+' — '+(p?.reason??'not ready')+'</li>')}}
   writeFileSync(join(dir,'index.html'),'<meta charset="utf-8"><h2>Class '+cls+'</h2><p><a href="ledger.html">Grade Ledger</a></p><ol>'+links.join('')+'</ol>');
   index.push('<li><a href="class-'+cls+'/index.html">Class '+cls+'</a> — '+roster.length+' students, '+subs.length+' subjects</li>');
-  console.log('CLASS',cls,'OK students',roster.length,'subjects',subs.length,'excluded marks',excludedCount,missing.length?'missing '+JSON.stringify(missing):'');
+  console.log('CLASS',cls,'OK students',roster.length,'subjects',subs.length,'excluded marks',excludedCount,missing.length?'missing '+JSON.stringify(missing):'',held.length?'HELD '+JSON.stringify(held):'');
  }catch(e){console.log('CLASS',cls,'NOT READY:',e.message,e.missingSubjectNames?JSON.stringify(e.missingSubjectNames):'');index.push('<li>Class '+cls+' — '+e.message+'</li>')}
 }
 writeFileSync(join(root,'index.html'),index.join('')+'</ul>');

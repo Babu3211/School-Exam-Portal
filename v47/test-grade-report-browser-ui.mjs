@@ -214,7 +214,7 @@ assert.match(partial.ledger.body,/<td>—<\/td>/);
 const partialSheet=partial.printFor('s1');
 assert.equal(partialSheet.ready,true);
 assert.match(partialSheet.html,/INCOMPLETE MARKS/);
-assert.match(partialSheet.html,/GPA: Missing/);
+assert.match(partialSheet.html,/GPA\)?: Missing/);
 assert.match(partialSheet.html,/Missing \/ 100/);
 assert.match(partial.printFor('s2').html,/Missing \/ 100/);
 assert.match(partialSheet.html,/Internal Grade<\/th>/);
@@ -224,5 +224,5 @@ const noMarks=prepareConfiguredGradeReview({schoolId:partialSchoolId,school:{nam
 assert.equal(noMarks.summary.complete,false);
 assert.equal(noMarks.summary.rows[0].gpa,null);
 assert.equal(noMarks.printFor('s2').ready,true);
-assert.match(noMarks.printFor('s2').html,/GPA: Missing/);
+assert.match(noMarks.printFor('s2').html,/GPA\)?: Missing/);
 console.log('PASS incomplete configured Grade Sheet: saved subjects show, missing marks/grades/GPA are explicitly labelled Missing; zero saved subjects still render a pending-GPA sheet');

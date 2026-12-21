@@ -23,7 +23,9 @@ for(const classNo of ['1','2','3','4','5','6','7','8','9','10'])for(const [term,
  assert.throws(()=>previewIemisGradeSheet({...args,students:[]}),/complete class roster/);
  const absentDraft={values:{},isAbsent:true,incompatible:false};
  const absent=previewIemisGradeSheet({...args,allowAbsent:true,draftsBySubject:{...draftsBySubject,eng:{...draftsBySubject.eng,s1:absentDraft}}});
- assert.equal(absent.ready,false);assert.equal(absent.complete,Number(classNo)>5);assert.match(absent.reason,/Absent/);assert.equal(absent.student,null);
+ if(Number(classNo)<=5){assert.equal(absent.ready,false);assert.equal(absent.complete,false);assert.match(absent.reason,/Absent/);assert.equal(absent.student,null);}
+ else{// Valid V46 absence prints as Abs with no GPA, as on the V46 Grade Sheet.
+  assert.equal(absent.ready,true);assert.equal(absent.student.subjects.find(s=>s.subjectId==='eng').status,'Absent');assert.ok(!Number.isFinite(absent.student.gpa));}
 }
 const frozenStudents=Object.freeze([{id:'s1',nameEnglish:'Alpha'}]);
 const frozenSchema=iemisEntrySchema('1','first','English');
@@ -39,6 +41,6 @@ const incompletePrint=renderIemisGradeSheetPrint({
 assert.equal(incompletePrint.ready,true);
 assert.match(incompletePrint.html,/INCOMPLETE MARKS/);
 assert.match(incompletePrint.html,/Missing/);
-assert.match(incompletePrint.html,/GPA: Missing/);
+assert.match(incompletePrint.html,/GRADE POINT AVERAGE \(GPA\): Missing/);
 
 console.log('V47 read-only grade sheet preview and class-completeness tests passed');

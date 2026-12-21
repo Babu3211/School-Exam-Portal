@@ -66,7 +66,7 @@ export function renderCompleteV46TenantGradeLedger(args){
   const record=index.get(JSON.stringify([student.id,subject]));
   if(!record)throw Error('Class marks incomplete; verified grade ledger unavailable');
   if(record.isAbsent===true){
-   const check=inspectV46IemisRecord(record,{schoolId:args.schoolId,classNo,term,subject:record.subject,examId});
+   const check=inspectV46IemisRecord(record,{schoolId:args.schoolId,classNo,term,subject:record.subject,examId,allowZeroPrimaryAbsence:true});
    if(!check.compatible)throw Error('Class marks incomplete; '+check.reason);
   }else if(!iemisSummary(record,{annual:term==='final',primary:Number(classNo)<=5}).complete)throw Error('Class marks incomplete; verified grade ledger unavailable');
   const v46term=term==='final'?'annual':term==='1st'?'first':term==='2nd'?'second':'third';
