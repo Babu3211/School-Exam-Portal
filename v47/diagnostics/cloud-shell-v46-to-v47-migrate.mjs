@@ -500,10 +500,11 @@ const ORDER=[['school_settings','staff','classes','subjects','students'],['exams
 const collOf=n=>n.slice(BASE.length+1).split('/')[0];
 
 // ---------- Main flow ----------
-export async function run({call,ask,askHidden,log,writeBackup,repoRulesBlob}){
+export async function run({call,ask,askHidden,log,writeBackup,repoRulesBlob,generatedPassphrase}){
  log('SMSS V46 -> V47 MIGRATION. V46 is read only. Nothing is written to V47 before '+CONFIRM+'.');
- let pass='';
- for(let attempt=1;;attempt++){
+ let pass=generatedPassphrase??'';
+ if(pass)log('Using generated backup passphrase (saved privately; not shown).');
+ else for(let attempt=1;;attempt++){
   const a=await askHidden('New backup passphrase (16+ characters): ');
   if(a.length<16)log('Too short: '+a.length+' characters received. Need 16 or more.');
   else{const b=await askHidden('Type the same passphrase again: ');if(a===b){pass=a;break}log('The two entries differ ('+a.length+' and '+b.length+' characters).')}
@@ -653,11 +654,22 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
  const main=async()=>{
   if(process.argv[2]==='--self-test'){const {selfTest}=await import('./test-cloud-shell-v46-to-v47-migrate.mjs');return selfTest()}
   if(process.env.CI||process.env.GITHUB_ACTIONS)throw Error('Owner Cloud Shell only; not in CI');
-  if(process.argv.length>2)throw Error('Usage: node v47/diagnostics/cloud-shell-v46-to-v47-migrate.mjs');
+  const generate=process.argv[2]==='--generate-passphrase';
+  if(process.argv.length>3||process.argv.length===3&&!generate)throw Error('Usage: node v47/diagnostics/cloud-shell-v46-to-v47-migrate.mjs [--generate-passphrase]');
+  let generatedPassphrase;
+  if(generate){
+   // For terminals where typing a hidden passphrase does not work (e.g. phone remote control).
+   const dir=join(homedir(),'smss-migration');mkdirSync(dir,{recursive:true,mode:0o700});chmodSync(dir,0o700);
+   generatedPassphrase=randomBytes(24).toString('base64url');
+   const file=join(dir,'backup-passphrase-'+new Date().toISOString().replace(/[-:]/g,'').replace(/\..*/,'')+'.txt');
+   const fd=openSync(file,'wx',0o600);writeSync(fd,generatedPassphrase+'\n');fsyncSync(fd);closeSync(fd);
+   console.log('BACKUP PASSPHRASE SAVED (not shown): '+file);
+   console.log('Keep a copy of that file somewhere safe; it is needed to open the backup.');
+  }
   const rules=readFileSync(new URL('../firestore.rules',import.meta.url));
   const repoRulesBlob=createHash('sha1').update('blob '+rules.length+'\0').update(rules).digest('hex');
   const call=makeClient({token:()=>execFileSync('gcloud',['auth','print-access-token'],{encoding:'utf8'}).trim()});
-  await run({call,ask:askLine,askHidden:askHiddenTTY,log:x=>console.log(x),writeBackup:writeBackupFile,repoRulesBlob});
+  await run({call,ask:askLine,askHidden:askHiddenTTY,log:x=>console.log(x),writeBackup:writeBackupFile,repoRulesBlob,generatedPassphrase});
  };
  main().catch(e=>{console.error('MIGRATION STOPPED: '+(e instanceof Error?e.message:'error'));process.exit(1)});
 }
