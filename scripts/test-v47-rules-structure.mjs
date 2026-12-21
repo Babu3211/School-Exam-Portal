@@ -11,7 +11,7 @@ const {baseRules:canonical}=extractAcademicRulesBase(readFileSync(new URL('../v4
 assert.equal(integratedCandidateRules(),readFileSync(new URL('../v47/diagnostics/academic-rules-before-teacher.rules',import.meta.url),'utf8'));
 // Canonical Rules = academic baseline + assignment-scoped Teacher direct Main Ledger Save.
 // Canonical = teacher candidate + Classes 9/10 elective roster edits + Online Result edits.
-assert.equal((await import('../v47/diagnostics/accounts-book-candidate-rules.mjs')).accountsBookCandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
+assert.equal((await import('../v47/diagnostics/subject-manager-candidate-rules.mjs')).subjectManagerCandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
 const archived=readFileSync(new URL('../v47/diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
 const indexes=JSON.parse(readFileSync(new URL('../v47/firestore.indexes.json',import.meta.url),'utf8'));
 const {baseRules:rules}=extractAcademicRulesBase(archived,indexes);

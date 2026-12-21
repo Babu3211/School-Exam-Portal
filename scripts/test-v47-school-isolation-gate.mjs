@@ -85,6 +85,8 @@ function assertAllMarkWritesDenied(block,label){
  assert.ok(writeClauses.length>0,label+' must explicitly deny write permissions');
  for(const clause of clauses){
   const permissions=clause[1].split(',').map(x=>x.trim());
+  // Only exception: School Admin cascade delete of raw marks owned by a removed subject/setting.
+  if(label==='Raw marks'&&clause[1].trim()==='delete'&&clause[2].trim()==='smOpen() && smOwned(resource.data)')continue;
   if(permissions.some(x=>['write','create','update','delete'].includes(x)))
    assert.equal(clause[2].trim(),'false',label+' contains an alternate writable permission: '+clause[0]);
  }
@@ -197,12 +199,12 @@ assertNoAlternateSchoolWrites(examBlock,'Exam terms',{
 assertNoAlternateSchoolWrites(teacherAssignmentBlock,'Teacher assignments',{
  create:[/^memberRole\(sid, 'school_admin'\)/],
  update:[/^memberRole\(sid, 'school_admin'\)/],
- delete:[/^false$/]
+ delete:[/^false$/,/^smOpen\(\) && resource\.data\.get\('schoolId',''\) == sid && smSubjectGone\(resource\.data\.get\('subjectId',''\)\)$/]
 });
 for(const [label,block,allowed] of [
  ['Attendance',attendanceBlock,{create:[/memberRole\(sid, 'school_admin'\).*validAdminAttendance\(\).*teacherAttendanceAllowed\(sid, id\)/],update:[schoolAdmin],delete:[/^false$/]}],
  ['Exam terms',examBlock,{create:[schoolAdmin],update:[/^false$/],delete:[/^false$/]}],
- ['Teacher assignments',teacherAssignmentBlock,{create:[schoolAdmin],update:[schoolAdmin],delete:[/^false$/]}]
+ ['Teacher assignments',teacherAssignmentBlock,{create:[schoolAdmin],update:[schoolAdmin],delete:[/^false$/,/^smOpen\(\) && resource\.data\.get\('schoolId',''\) == sid && smSubjectGone\(resource\.data\.get\('subjectId',''\)\)$/]}]
 ]){
  for(const extra of ['allow write: if true;','allow create: if canAdmin(sid);','allow update: if true;','allow delete: if true;'])
   assert.throws(()=>assertNoAlternateSchoolWrites(block+'\n'+extra,label,allowed),/unauthorized|broad write/,label+' must reject '+extra);

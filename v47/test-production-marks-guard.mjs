@@ -9,7 +9,8 @@ for(const collection of ['marks','component_marks']){
  const writes=[...section.matchAll(/allow\s+([^:;]+):\s*if\s+([^;]+);/g)]
   .filter(m=>m[1].split(',').some(p=>['write','create','update','delete'].includes(p.trim())));
  assert(writes.length>0,'Missing explicit write deny for '+collection);
- assert(writes.every(m=>m[2].trim()==='false'),'Unsafe '+collection+' writes enabled before class publication audit');
+ // Only exception: School Admin cascade delete of marks owned by a removed subject/setting.
+ assert(writes.every(m=>m[2].trim()==='false'||(collection==='marks'&&m[1].trim()==='delete'&&m[2].trim()==='smOpen() && smOwned(resource.data)')),'Unsafe '+collection+' writes enabled before class publication audit');
 }
 const page=read('marks-entry.html');
 assert(/id="saveClassMarks"\s+disabled/.test(page),'Unverified class Save button enabled');

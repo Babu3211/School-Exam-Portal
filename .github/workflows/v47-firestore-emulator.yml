@@ -7,6 +7,7 @@ on:
       - 'v47/firebase.v47.json'
       - 'scripts/test-v47-rules-emulator.mjs'
       - 'v47/test-firestore-emulator.mjs'
+      - 'v47/test-subject-manager-rules-emulator.mjs'
       - 'v47/test-delete-execution-emulator.mjs'
       - 'src/v47/node-delete-execute-handler.mjs'
       - 'src/v47/delete-inventory-reader.mjs'
@@ -36,6 +37,8 @@ jobs:
         run: node v47/test-delete-write-freeze-rules.mjs
       - name: Run V47 tenant isolation Firestore emulator suite
         run: npx firebase-tools emulators:exec --config v47/firebase.v47.json --project v47-isolation-test --only firestore "node scripts/test-v47-rules-emulator.mjs"
+      - name: Subject manager edit and cascade delete rules
+        run: npx firebase-tools emulators:exec --config v47/firebase.v47.json --project v47-subject-manager --only firestore "node v47/test-subject-manager-rules-emulator.mjs"
 
       - name: Run school student metadata and role boundary tests
         run: npx firebase-tools emulators:exec --project smss-v47-emulator-tests --config v47/firebase.emulator.json --only firestore "node v47/test-firestore-emulator.mjs"

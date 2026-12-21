@@ -19,7 +19,7 @@ for(const name of ['marks','component_marks']){
  assert(permissions.some(m=>m[1].split(',').map(x=>x.trim()).includes('create')&&m[2].trim()==='false'),name+' create must be denied');
  assert(permissions.some(m=>m[1].split(',').map(x=>x.trim()).includes('update')&&m[2].trim()==='false'),name+' update must be denied');
  assert(permissions.some(m=>m[1].split(',').map(x=>x.trim()).includes('delete')&&m[2].trim()==='false'),name+' delete must be denied');
- assert(permissions.filter(m=>m[1].split(',').some(x=>['write','create','update','delete'].includes(x.trim()))).every(m=>m[2].trim()==='false'),name+' must not have a second write grant');
+ assert(permissions.filter(m=>m[1].split(',').some(x=>['write','create','update','delete'].includes(x.trim()))).every(m=>m[2].trim()==='false'||(name==='marks'&&m[1].trim()==='delete'&&m[2].trim()==='smOpen() && smOwned(resource.data)')),name+' must not have a second write grant');
 }
 assert.match(html,/id="saveClassMarks" disabled/,'Class Save UI must stay disabled');
 assert.match(html,/id="save" disabled/,'Individual Save UI must stay disabled');

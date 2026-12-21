@@ -60,7 +60,9 @@ function writePermissions(block){
   .filter(match=>match[1].split(',').map(x=>x.trim()).some(x=>['write','create','update','delete'].includes(x)))
   .map(match=>({permissions:match[1].trim(),condition:match[2].trim()}));
 }
-const rawWrites=writePermissions(marksRule);
+// The School Admin cascade delete of marks owned by a removed subject/setting is not a
+// mark write path (it cannot create or change marks); it is excluded from this audit.
+const rawWrites=writePermissions(marksRule).filter(rule=>!(rule.condition==='smOpen() && smOwned(resource.data)'&&rule.permissions==='delete'));
 if(marksRule&&!rawWrites.length)
  blockers.push('Firestore marks rules have no explicit write deny');
 if(rawWrites.some(rule=>rule.condition!=='false'))

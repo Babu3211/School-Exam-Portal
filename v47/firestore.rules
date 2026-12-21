@@ -323,6 +323,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('role', '') == 'teacher'
               && get(/databases/$(database)/documents/schools/$(sid)/members/$(request.resource.data.uid)).data.get('active', false) == true));
         allow delete: if false;
+        allow delete: if smOpen() && resource.data.get('schoolId','') == sid && smSubjectGone(resource.data.get('subjectId',''));
       }
       // Privileged bootstrap state is not writable through any browser,
       // including Super Admin (registry update allows only active).
@@ -407,6 +408,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && resource.data.schoolId==sid
           && request.resource.data.version==resource.data.version+1;
         allow list,delete: if false;
+        allow delete: if smOpen() && resource.data.get('schoolId','') == sid && smSubjectGone(resource.data.get('subjectId',''));
       }
       // V47 Online Result (Firebase Spark, no servers). Grade Sheets are encrypted per
       // student and open only with the student's secret Result Code; the document id is
@@ -554,6 +556,28 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && request.resource.data.version==resource.data.version+1;
           allow delete: if false;
         }
+      }
+      // Subject manager (School Admin): edit subjects/settings and cascade delete.
+      // A record that belongs to a removed subject, or to a removed class/subject/term
+      // setting, may be removed by the School Admin (same batch or a later cleanup).
+      function smOpen() {
+        return memberRole(sid, 'school_admin')
+          && get(schoolPath(sid)).data.get('academicWriteFrozen', false) == false;
+      }
+      function smSubjectGone(subjectId) {
+        return subjectId is string && subjectId.matches('^[A-Za-z0-9_-]{1,128}$') && subjectId != 'attendance'
+          && !existsAfter(/databases/$(database)/documents/schools/$(sid)/subjects/$(subjectId));
+      }
+      function smSettingsGone(classId, subjectId, examId) {
+        return classId in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+          && subjectId is string && subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
+          && examId in ['weekly','monthly','1st','2nd','3rd','final']
+          && !existsAfter(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(classId + '_' + subjectId + '_' + examId));
+      }
+      function smOwned(d) {
+        return d.get('schoolId', '') == sid
+          && (smSubjectGone(d.get('subjectId', ''))
+            || smSettingsGone(d.get('classId', d.get('class', '')), d.get('subjectId', ''), d.get('examId', d.get('term', ''))));
       }
       match /class_roster_manifests/{cls} {
         function newStudentMatches() {
@@ -837,6 +861,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && request.resource.data.revision == resource.data.get('revision', 0) + 1
             && validTeacherDraft();
           allow delete: if false;
+          allow delete: if smOpen() && smOwned(resource.data);
         }
       }
       // Complete-class DRAFT only. These rows are NOT official marks or grades.
@@ -884,6 +909,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && request.resource.data.revision == resource.data.get('revision', 0) + 1
           && validClassDraft();
         allow delete: if false;
+        allow delete: if smOpen() && smOwned(resource.data);
       }
       // Firebase-only private review snapshot. Exact current Draft and
       // settings copy, immutable, never an official publication or public result.
@@ -1005,6 +1031,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         && request.resource.data.saveRevision==resource.data.saveRevision+1
         && request.resource.data.draft.revision>resource.data.draft.revision);
     allow list,delete: if false;
+    allow delete: if smOpen() && smOwned(resource.data);
    }
       // Fail closed: individual mark writes bypass complete-class validation.
       // Re-enable only after an audited all-student publish protocol and emulator tests.
@@ -1012,6 +1039,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       match /marks/{id} {
         allow get, list: if canRead(sid);
         allow create, update, delete: if false;
+        allow delete: if smOpen() && smOwned(resource.data);
       }
       function teacherAttendanceAllowed(sid, id) {
         return memberRole(sid, 'teacher')
@@ -1158,6 +1186,15 @@ match /accounting_salary_full_profile_review_notes/{pid} {
               && request.resource.data.creditHour is number
               && request.resource.data.creditHour > 0 && request.resource.data.creditHour <= 100));
         allow delete: if false;
+        // Subject manager: name / credit hour edit, and delete (cascade cleans dependents).
+        allow update: if smOpen() && resource.data.get('schoolId','') == sid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','creditHour'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 160
+          && request.resource.data.creditHour is number
+          && request.resource.data.creditHour > 0 && request.resource.data.creditHour <= 100
+          && !exists(/databases/$(database)/documents/schools/$(sid)/elective_roster_manifests/$(resource.data.get('class','') + '_' + id));
+        allow delete: if smOpen() && resource.data.get('schoolId','') == sid;
       }
       match /subject_assignments/{id} {
         function validAssignment() {
@@ -1182,6 +1219,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow get, list: if canRead(sid);
         allow create: if canAdmin(sid) && validAssignment();
         allow update, delete: if false;
+        allow delete: if smOpen() && resource.data.get('schoolId','') == sid && smSubjectGone(resource.data.get('subjectId',''));
       }
       // Legacy V46 collections: explicit, tenant-contained READ ONLY compatibility.
       // Never grant write until each V46 schema and cross-school authorization is audited.
@@ -1480,6 +1518,14 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow get, list: if canRead(sid);
         allow create: if memberRole(sid, 'school_admin') && validNewSettings();
         allow update, delete: if false;
+        // Subject manager: change full marks only while no class marks are saved for it;
+        // delete is a cascade (saved marks/drafts of this class/subject/term go with it).
+        allow update: if smOpen() && resource.data.get('schoolId','') == sid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['components'])
+          && validComponents(request.resource.data.components)
+          && !exists(/databases/$(database)/documents/schools/$(sid)/spark_reviewed_class_saves/$(id))
+          && !exists(/databases/$(database)/documents/schools/$(sid)/class_mark_drafts/$(id));
+        allow delete: if smOpen() && resource.data.get('schoolId','') == sid;
       }
       // Pointer, committed header and immutable audit belong to the trusted
       // server transaction. No browser role may read or manipulate them until
