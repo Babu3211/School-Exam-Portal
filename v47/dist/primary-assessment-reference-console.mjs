@@ -147,14 +147,18 @@ function clearTeacherModel(){
  $('teacherDate').disabled=true;
 }
 // V46-style: choosing a class loads its subjects; choosing a ready subject opens its form.
-$('teacherGrade').onchange=()=>{if(allowClassEntryChange()){resetTeacherWorksheet();queueMicrotask(()=>{if(active()&&actor)$('teacherLoadSubjects').click()})}};
+let autoLoadTimer=0,autoOpenTimer=0;
+const autoLoad=()=>{clearTimeout(autoLoadTimer);autoLoadTimer=setTimeout(()=>{if(active()&&actor)$('teacherLoadSubjects').click()},60)};
+const autoOpen=()=>{clearTimeout(autoOpenTimer);autoOpenTimer=setTimeout(()=>{if(active()&&actor&&!$('teacherOpenWorksheet').disabled)$('teacherOpenWorksheet').click()},60)};
+$('teacherGrade').onchange=()=>{if(allowClassEntryChange()){resetTeacherWorksheet();autoLoad()}};
 function updateTeacherSubjectAvailability(){
  const selected=$('teacherSubject').selectedOptions[0],ready=selected?.dataset.sourceReady==='true';
  $('teacherOpenWorksheet').disabled=!ready;
  $('teacherWorksheetStatus').textContent=selected&&!ready?'यस विषयको प्रमाणित मूल्याङ्कन स्रोत उपलब्ध छैन। Subject Settings मा विषय सुरक्षित छ।':selected?'विषय छानेर Open Worksheet थिच्नुहोस्।':'यस कक्षामा तोकिएका सक्रिय विषय छैनन्।';
 }
-$('teacherSubject').onchange=()=>{if(!allowClassEntryChange())return;clearTeacherModel();updateTeacherSubjectAvailability();if(!$('teacherOpenWorksheet').disabled)$('teacherOpenWorksheet').click()};
+$('teacherSubject').onchange=()=>{if(!allowClassEntryChange())return;clearTeacherModel();updateTeacherSubjectAvailability();autoOpen()};
 $('teacherLoadSubjects').onclick=async()=>{
+ clearTimeout(autoLoadTimer);
  if(!allowClassEntryChange())return;
  resetTeacherWorksheet();const request=teacherEpoch,member=actor,grade=$('teacherGrade').value;
  const check=()=>{if(request!==teacherEpoch||actor!==member||!member||auth.currentUser?.uid!==member.uid||$('teacherGrade').value!==grade)throw Error('Worksheet selection changed')};
@@ -164,7 +168,7 @@ $('teacherLoadSubjects').onclick=async()=>{
  $('teacherSubject').disabled=!list.length;
  const firstReady=list.find(s=>s.sourceReady);if(firstReady)$('teacherSubject').value=firstReady.id;
  updateTeacherSubjectAvailability();
- if(firstReady&&!$('teacherOpenWorksheet').disabled)$('teacherOpenWorksheet').click();
+ if(firstReady)autoOpen();
  }catch(e){if(request===teacherEpoch)$('teacherWorksheetStatus').textContent='विषय खोल्न सकिएन: '+neError(e)}
 };
 async function renderTeacherDraft(){
@@ -312,6 +316,7 @@ $('teacherStudent').onchange=changeWorksheet;$('teacherTheme').onchange=changeWo
 const beforeUnload=event=>{if(active()&&classEntry.hasUnsaved()){event.preventDefault();event.returnValue='';}};
 window.addEventListener('beforeunload',beforeUnload);
 $('teacherOpenWorksheet').onclick=async()=>{
+ clearTimeout(autoOpenTimer);
  if(!allowClassEntryChange()||$('teacherSubject').selectedOptions[0]?.dataset.sourceReady!=='true')return;
  clearTeacherModel();const request=teacherEpoch,member=actor,grade=$('teacherGrade').value,subjectId=$('teacherSubject').value;
  const check=()=>{if(request!==teacherEpoch||actor!==member||!member||auth.currentUser?.uid!==member.uid||$('teacherGrade').value!==grade||$('teacherSubject').value!==subjectId)throw Error('Worksheet selection changed')};
@@ -606,7 +611,7 @@ async function initialize(){try{
  await fill();
  if(actor!==member||auth.currentUser?.uid!==member.uid)throw Error('School session changed');
  bindVerifiedModuleActivity(member,()=>active()&&actor===member);
- $('identity').textContent='Academic Year 2083 · V47 · '+sid;$('referenceArea').hidden=false;$('adminDraftArea').hidden=actor.role!=='school_admin';$('localSourceArea').hidden=actor.role!=='school_admin';$('portfolioArea').hidden=!['school_admin','viewer'].includes(actor.role);$('teacherWorksheet').hidden=!['teacher','school_admin'].includes(actor.role);if(!$('teacherWorksheet').hidden)queueMicrotask(()=>{if(active()&&actor)$('teacherLoadSubjects').click()});if(actor.role==='school_admin'){$('teacherWorksheet').querySelector('h2').textContent='CDC मूल्याङ्कन — Admin Direct Entry (Private Draft)';$('teacherLoadSubjects').textContent='Load Subjects';const note=$('teacherWorksheet').querySelector('.cdc-access');if(note)note.textContent='Admin को आफ्नै निजी Draft मात्र। शिक्षक र पुराना अभिलेख परिवर्तन हुँदैनन्। Annual Review मा शिक्षकका Draft अलग छन्।';}$('status').textContent='विद्यालयको अनुमति पुष्टि भयो।';
+ $('identity').textContent='Academic Year 2083 · V47 · '+sid;$('referenceArea').hidden=false;$('adminDraftArea').hidden=actor.role!=='school_admin';$('localSourceArea').hidden=actor.role!=='school_admin';$('portfolioArea').hidden=!['school_admin','viewer'].includes(actor.role);$('teacherWorksheet').hidden=!['teacher','school_admin'].includes(actor.role);if(!$('teacherWorksheet').hidden)autoLoad();if(actor.role==='school_admin'){$('teacherWorksheet').querySelector('h2').textContent='CDC मूल्याङ्कन — Admin Direct Entry (Private Draft)';$('teacherLoadSubjects').textContent='Load Subjects';const note=$('teacherWorksheet').querySelector('.cdc-access');if(note)note.textContent='Admin को आफ्नै निजी Draft मात्र। शिक्षक र पुराना अभिलेख परिवर्तन हुँदैनन्। Annual Review मा शिक्षकका Draft अलग छन्।';}$('status').textContent='विद्यालयको अनुमति पुष्टि भयो।';
  if(requestedHash==='#portfolioArea'&&actor.role==='school_admin')$('portfolioArea').scrollIntoView({block:'start'});
 }catch(e){if(active()){clear();$('status').textContent='Dashboard बाट प्रमाणित विद्यालयमा लगइन गरी पुनः खोल्नुहोस्: '+neError(e)}}}
 
