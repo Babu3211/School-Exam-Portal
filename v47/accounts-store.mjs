@@ -84,7 +84,7 @@ async function writeMonth({db,api,auth,schoolId,fy,month,bumpNo,change}){
   return {no,vouchers,monthVersion:cur.version+1};
  });
 }
-export function addVoucher({db,api,auth,schoolId,fy,input,book}){
+export async function addVoucher({db,api,auth,schoolId,fy,input,book}){
  const v0=normaliseVoucher(input,{fyKey:fy,heads:book.heads,banks:book.banks});
  return writeMonth({db,api,auth,schoolId,fy,month:v0.month,bumpNo:true,change:(list,{no,uid,book:live})=>{
   const v=normaliseVoucher(input,{fyKey:fy,heads:live.heads,banks:live.banks});
@@ -92,7 +92,7 @@ export function addVoucher({db,api,auth,schoolId,fy,input,book}){
   return [...list,{...v,id:'v'+no+'_'+now.toString(36),no,status:'active',cleared:false,createdBy:uid,createdAt:now,history:[{at:now,by:uid,action:'create'}]}];
  }});
 }
-export function editVoucher({db,api,auth,schoolId,fy,original,input,book,reason}){
+export async function editVoucher({db,api,auth,schoolId,fy,original,input,book,reason}){
  const next=normaliseVoucher(input,{fyKey:fy,heads:book.heads,banks:book.banks});
  if(next.month!==original.month)throw new RangeError('अर्को महिनामा सार्न मिल्दैन; यो भौचर रद्द गरी नयाँ बनाउनुहोस्।');
  if(!text(reason))throw new RangeError('सच्याउनुको कारण लेख्नुहोस्');
@@ -106,12 +106,12 @@ export function editVoucher({db,api,auth,schoolId,fy,original,input,book,reason}
   return copy;
  }});
 }
-export function cancelVoucher({db,api,auth,schoolId,fy,voucher,reason}){
+export async function cancelVoucher({db,api,auth,schoolId,fy,voucher,reason}){
  if(!text(reason))throw new RangeError('रद्द गर्नुको कारण लेख्नुहोस्');
  return writeMonth({db,api,auth,schoolId,fy,month:voucher.month,change:(list,{uid})=>list.map(v=>v.id!==voucher.id?v:{...v,status:'cancelled',cancelReason:text(reason,200),
   history:[...(v.history??[]),{at:Date.now(),by:uid,action:'cancel',note:text(reason,200)}].slice(-30)})});
 }
-export function setCleared({db,api,auth,schoolId,fy,voucher,cleared}){
+export async function setCleared({db,api,auth,schoolId,fy,voucher,cleared}){
  return writeMonth({db,api,auth,schoolId,fy,month:voucher.month,change:list=>list.map(v=>v.id!==voucher.id?v:{...v,cleared:!!cleared})});
 }
 export {partyKey};
