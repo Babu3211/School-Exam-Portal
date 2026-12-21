@@ -1,4 +1,5 @@
 // Real Chromium DOM + Firebase Auth/Firestore emulators, no production network.
+// Live baseline 2026-12-21: V47 Rules 3ddde13 active; Accounting/Salary menus open accounts.html and salary.html.
 // Only the Firebase project configuration and emulator SDK wiring are substituted
 // on the intercepted test HTTP responses. The deployed source is never changed.
 import assert from 'node:assert/strict';
