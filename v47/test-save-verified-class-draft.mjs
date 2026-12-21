@@ -109,7 +109,7 @@ for(const [override,regex] of [
  f.api.getDoc=async key=>{if(key==='schools/'+schoolId+'/class_mark_drafts/9_computer_final')docReads++;return getDoc(key)};
  const result=await saveVerifiedCompleteClassDraft({...context,api:f.api});
  assert.equal(result.rosterReverified,true);
- assert.equal(rosterReads,2);
+ assert.equal(rosterReads,3);// load, server recheck just before commit (legacy mode), re-verify after commit
  assert.equal(docReads,1);
  assert.equal(f.writes.length,1);
 }
