@@ -102,7 +102,7 @@ export function mountNativeGradeReport({host,connection,member,isCurrent,navigat
  main #reportErrorDetail{font-size:13px;line-height:1.5}
  /* Simple daily use: Class + Term + one button. The report source is chosen automatically
     (saved marks first, earlier saved marks only when nothing newer exists); no technical options. */
- main #sheetArea[data-ledger-tab],main #reportAdvanced,main #reportArea>button[aria-controls=reportAdvanced],main .sheet-source-actions,main #sheetSourceNotice,main #sheetPreviousOptions{display:none!important}
+ main #configuredPaging,main #sheetArea[data-ledger-tab],main #reportAdvanced,main #reportArea>button[aria-controls=reportAdvanced],main .sheet-source-actions,main #sheetSourceNotice,main #sheetPreviousOptions{display:none!important}
  main #reportArea{padding:10px;margin:6px 0} main #reportArea p{font-size:13px;line-height:1.45;margin:6px 0} main #reportArea p:empty{display:none} main #reportArea h2{font-size:16px;margin:6px 0} main .report-compact-notice{font-size:12px;padding:6px 9px;margin:4px 0}
  }`;
  if(name!=='mark-entry-ledger'){main.classList.add('v46-exam');style.textContent+=examScreen;}

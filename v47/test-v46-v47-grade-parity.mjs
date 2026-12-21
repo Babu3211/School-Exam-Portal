@@ -1,3 +1,4 @@
+import {v46SubjectColumns} from './v46-ledger-layout.mjs';
 // Offline V46 ↔ V47 grade parity check (no Firebase, no writes).
 // V46 side: the live V46 calculator (root iemis-ledger.js / iemis-entry.js, same
 // blob as release/v46-live-marks-edit-loader) called the way V46 index.html calls it.
@@ -121,10 +122,16 @@ for(const [classNo,term,absent,electives] of runs){
    k.subjects.forEach((sub,j)=>{
     const rec=k.records.find(x=>x.studentId===st.id&&x.subjectId===sub.id);
     const s=rec?v46.iemisSummary(rec,{annual:term==='final',primary:k.primary}):null;
-    const want=!rec?'N/A':rec.isAbsent?'Abs':s.obtained;
-    const got=t47.rows[i][3+j*2];
-    markChecked++;
-    if(typeof want==='number'?Math.abs(got-want)>1e-9:got!==want)findings.push(`${label}: ${st.id} ${sub.name} Mark Ledger obtained V46=${want} V47=${got}`);
+    // V46 IEMIS Markwise layout: 5 identity columns, then one column per subject (Classes 1–5 and
+    // Classes 6–10 First/Second Term) or IN (+TH in Final Term).
+    const cols=v46SubjectColumns('number',classNo,term);
+    cols.forEach((c,ci)=>{
+     const at=t47.headers.indexOf(sub.name+' — '+c);assert.ok(at>=5,label+' Mark Ledger column '+sub.name+' '+c);
+     const want=!rec?'N/A':rec.isAbsent?'Abs':c===''?s.obtained:c==='TH'?(s.theoryObtained??'—'):s.inObtained;
+     const got=t47.rows[i][at];
+     markChecked++;
+     if(typeof want==='number'?Math.abs(got-want)>1e-9:got!==want)findings.push(`${label}: ${st.id} ${sub.name} Mark Ledger ${c||'obtained'} V46=${want} V47=${got}`);
+    });
    });
   });
   nonNullGpa+=g47.summary.rows.filter(r=>r.gpa!==null).length;

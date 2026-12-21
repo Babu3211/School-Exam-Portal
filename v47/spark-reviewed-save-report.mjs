@@ -95,7 +95,8 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
    const verified=verifyReviewedClassSnapshot({schoolId,classId:classNo,subjectId:subject.id,examId:term,manifest,settings:config,saved:stored.data(),elective});
    bySubject.set(subject.id,{components:config.components,entries:verified.entries});
   }
-  if(missing.length&&(configuredGrade!==true||missing.length===subjects.length))throw Object.assign(Error('Reviewed class Save missing'),{code:'smss/report-reviewed-save-missing',missingSubjectName:missing.length===subjects.length?undefined:missing[0],missingSubjectNames:missing,missingSubjectCount:missing.length,allReviewedSavesMissing:role==='school_admin'&&missing.length===subjects.length});
+  // As in V46, a ledger opens with '—' for subjects not yet saved (never when nothing is saved).
+  if(missing.length&&(!(configuredGrade===true||configuredMarks===true)||missing.length===subjects.length))throw Object.assign(Error('Reviewed class Save missing'),{code:'smss/report-reviewed-save-missing',missingSubjectName:missing.length===subjects.length?undefined:missing[0],missingSubjectNames:missing,missingSubjectCount:missing.length,allReviewedSavesMissing:role==='school_admin'&&missing.length===subjects.length});
   return {missingSubjects:missing,school:{nameEnglish:pr?.nameEnglish||sc.name,nameNepali:pr?.nameNepali||'',addressEnglish:pr?.addressEnglish||'',addressNepali:pr?.addressNepali||''},bySubject};
  });
  // Spark read budget: the roster is NOT read a second time (100+ reads). The
@@ -108,6 +109,6 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
  if(!same(afterSubjects,subjects)||subjectScope.unconfiguredCount!==afterScope.unconfiguredCount||!same(subjectScope.settings,afterScope.settings))throw Error('Subjects changed during reviewed Save report; reload');
  await verify();
  const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,registeredSubjects,bySubject:snapshot.bySubject};
- const result=configuredMarks===true?prepareConfiguredMarksReview(input):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
+ const result=configuredMarks===true?prepareConfiguredMarksReview({...input,allowMissingSubjects:true}):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
  return Object.freeze({...result,unconfiguredSubjectCount:subjectScope.unconfiguredCount,unconfiguredSubjectNames:subjectScope.unconfiguredSubjects.map(s=>s.name),settingsSubjectScope:true,reviewedSavePreview:true,schoolInternal:true,official:false,publicationAllowed:false});
 }

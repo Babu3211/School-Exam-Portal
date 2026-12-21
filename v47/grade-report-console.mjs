@@ -1,3 +1,4 @@
+import {v46LedgerHeadingHtml,V46_LEDGER_HEADING_CSS} from './v46-ledger-layout.mjs';
 import {reportSubjectNames} from './registered-subject-picker.mjs';
 import {installReportScreenStyle} from './report-screen-presentation.mjs';
 import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
@@ -151,7 +152,7 @@ function clearReview(){
  if($('exportIemisTransfer')){$('exportIemisTransfer').disabled=true;$('exportIemisTransfer').hidden=true;$('iemisTransferHint').hidden=true}
  resetPair();configuredTable=null;configuredPage=0;if($('configuredPaging'))$('configuredPaging').hidden=true;
  reviewSeq++;sheetSeq++;report=null;$('cancel').disabled=true;$('ledgerArea').hidden=true;$('sheetArea').hidden=true;
- $('student').replaceChildren();$('student').disabled=true;$('gradeOutput').replaceChildren();
+ $('student').replaceChildren();$('student').disabled=true;$('gradeOutput').replaceChildren();$('v46LedgerHeading')?.remove();
  $('previewSheet').disabled=true;$('printSheet').disabled=true;$('exportExcel').disabled=true;if(jpegButton)jpegButton.disabled=true;
  $('sheetFrame').onload=null;delete $('sheetFrame').dataset.loadedStudent;delete $('sheetFrame').dataset.loadedSelection;$('sheetFrame').removeAttribute('srcdoc');$('sheetStatus').textContent='';
  $('progress').textContent=compact?'':'सम्पूर्ण कक्षाको पूर्वावलोकन लोड भएको छैन।';
@@ -303,11 +304,30 @@ function showSheet(){
   frame.srcdoc=doc.html;
  }catch(e){frame.removeAttribute('srcdoc');$('sheetStatus').textContent=neError(e)}
 }
+// The heading V46 shows above its IEMIS ledgers (school, address, exam and year, ledger, grade).
+function showV46LedgerHeading(data){
+ const out=$('gradeOutput');if(!out||!data?.school)return;
+ let h=$('v46LedgerHeading');if(!h){h=document.createElement('div');h.id='v46LedgerHeading';out.before(h)}
+ h.innerHTML='<style>'+V46_LEDGER_HEADING_CSS+'</style>'+v46LedgerHeadingHtml({school:data.school,classNo:data.classNo??$('schoolClass').value,term:data.term??$('term').value,mode:reportMode});
+}
 function renderConfiguredPage(){
  if(!configuredTable||!report?.configuredMarksPreview)return;
  const size=200,total=configuredTable.rows.length,start=configuredPage*size;
  const table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody');
  const groupHeader=document.createElement('tr');
+ if(configuredTable.groups[0].label===''){
+  // V46 IEMIS ledger heading: identity columns and one-column subjects span both header rows.
+  const sub=[];let column=configuredTable.groups[0].span;
+  for(const group of configuredTable.groups.slice(1)){const labels=configuredTable.headers.slice(column,column+group.span).map(l=>l.slice(group.label.length+3));column+=group.span;sub.push(labels)}
+  const two=sub.some(labels=>labels.some(Boolean));
+  for(const label of configuredTable.headers.slice(0,configuredTable.groups[0].span)){const th=document.createElement('th');th.scope='col';th.textContent=label;if(two)th.rowSpan=2;groupHeader.append(th)}
+  const header=document.createElement('tr');
+  configuredTable.groups.slice(1).forEach((group,i)=>{const th=document.createElement('th');th.textContent=group.label;
+   if(sub[i].some(Boolean)){th.colSpan=group.span;th.scope='colgroup';for(const label of sub[i]){const cell=document.createElement('th');cell.scope='col';cell.textContent=label;header.append(cell)}}
+   else{th.scope='col';if(two)th.rowSpan=2}
+   groupHeader.append(th)});
+  head.append(groupHeader);if(two)head.append(header);
+ }else{
  for(const group of configuredTable.groups){const th=document.createElement('th');th.colSpan=group.span;th.scope='colgroup';th.textContent=group.label;groupHeader.append(th)}
  head.append(groupHeader);
  const header=document.createElement('tr');let column=0;
@@ -316,6 +336,7 @@ function renderConfiguredPage(){
   th.textContent=column<=configuredTable.groups[0].span?label:label.slice(group.label.length+3);header.append(th);
  }
  head.append(header);
+ }
  for(const row of configuredTable.rows.slice(start,start+size)){const tr=document.createElement('tr');for(const v of row){const td=document.createElement('td');td.textContent=String(v);tr.append(td)}body.append(tr)}
  table.append(head,body);$('gradeOutput').replaceChildren(table);
  $('configuredPaging').hidden=false;$('configuredPageLabel').textContent=(start+1)+'–'+Math.min(start+size,total)+' / '+total;
@@ -502,7 +523,7 @@ $('load').onclick=async()=>{
   }
   if(data.configuredMarksPreview===true){
    if(!['configuredDraft','configuredCommitted','sparkReviewedSave'].includes(source)||(source==='configuredDraft'&&member.role!=='school_admin')||!['number','entry'].includes(reportMode)||!$('configuredPaging'))throw Error('Configured marks review is not a grade report');
-   configuredTable=data.ledgerTableFor(reportMode);configuredPage=0;renderConfiguredPage();
+   configuredTable=data.ledgerTableFor(reportMode);configuredPage=0;renderConfiguredPage();showV46LedgerHeading(data);
    $('ledgerArea').hidden=false;$('exportExcel').disabled=false;
    if($('exportIemisTransfer')&&member.role==='school_admin'&&reportMode==='entry'&&['configuredDraft','configuredCommitted'].includes(source)&&data.unconfiguredSubjectCount===0&&/^(?:[1-9]|10)$/.test(klass)&&['1st','2nd','3rd','final'].includes(term)&&typeof data.iemisTransferExcelFor==='function'){$('exportIemisTransfer').hidden=false;$('exportIemisTransfer').disabled=false;$('iemisTransferHint').hidden=false}
    $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — विद्यालयको Assessment Settings अनुसार '+(data.unconfiguredSubjectCount?'('+data.unconfiguredSubjectCount+' दर्ता भएका विषयको Settings छैन; समावेश छैनन्) ':'')+(source==='sparkReviewedSave'?'विद्यालयभित्र समीक्षा गरी सुरक्षित अङ्क। आधिकारिक होइन।':source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेख।':'सुरक्षित मस्यौदा।');
@@ -516,7 +537,7 @@ $('load').onclick=async()=>{
   const selectedLedger=data.ledgers?.[reportMode];
   if(!selectedLedger)throw Error('Verified V46 ledger mode missing');
   thead.innerHTML=selectedLedger.head;tbody.innerHTML=selectedLedger.body;table.append(thead,tbody);
-  $('gradeOutput').replaceChildren(table);$('ledgerArea').hidden=simpleSheet;$('exportExcel').disabled=simpleSheet||data.summary?.complete===false;
+  $('gradeOutput').replaceChildren(table);showV46LedgerHeading(data);$('ledgerArea').hidden=simpleSheet;$('exportExcel').disabled=simpleSheet||data.summary?.complete===false;
   for(const st of data.students){const option=document.createElement('option');option.value=st.id;option.textContent=String(st.nameEnglish??st.name??st.id);$('student').append(option)}
   $('student').disabled=false;$('previewSheet').disabled=false;$('sheetArea').hidden=false;refreshPairOptions();showSheet();
   if(data.summary?.complete===false)$('progress').textContent+=' — अपूर्ण विषयका Marks, Grade र GPA खाली राखिएका छन्।';
