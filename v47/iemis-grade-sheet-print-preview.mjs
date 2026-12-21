@@ -49,7 +49,7 @@ function renderResolvedGradeSheet(school,args,result,layoutOnly=false,published=
  if(!result.ready)return {ready:false,reason:result.reason,html:null};
  const student=result.student;
  const identity=args.students.find(s=>s.id===student.studentId);
- const reg=identity?.studentIemisNo||identity?.iemisStudentNo||identity?.studentIemisCode||identity?.studentIemisNumber||identity?.registrationNo||identity?.iemisNumber||identity?.iemisNo||identity?.iemisCode||'';
+ const reg=identity?.studentIemisNo||identity?.studentIemisId||identity?.iemisStudentNo||identity?.studentIemisCode||identity?.studentIemisNumber||identity?.registrationNo||identity?.iemisNumber||identity?.iemisNo||'';
  const symbol=identity?.symbolNo||identity?.symbolNumber||identity?.examSymbolNo||'';
  const dob=identity?.dob||identity?.dateOfBirth||'';
  // Terminal (1st/2nd/3rd) sheets carry no Date of Birth; the Final sheet keeps it.
