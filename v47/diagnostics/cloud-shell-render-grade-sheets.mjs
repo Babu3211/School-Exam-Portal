@@ -20,6 +20,7 @@ const get=async p=>{const r=await fetch(base+(p?'/'+p:''),{headers:H});if(r.stat
 const [registry,profile,subjects,settings,marks,students]=await Promise.all([get(''),get('school_settings/profile'),list('subjects'),list('mark_settings'),list('marks'),list('students')]);
 const school={nameEnglish:profile?.nameEnglish||registry.name,nameNepali:profile?.nameNepali||'',addressEnglish:profile?.addressEnglish||'',addressNepali:profile?.addressNepali||''};
 {const safe=v=>typeof v==='string'&&v.length<=900000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v);const srcs=[['profile',profile],['school_public_branding/main',await get('school_public_branding/main')],['school_settings/main',await get('school_settings/main')]];for(const [n,r] of srcs){if(!r)continue;for(const k of ['logoDataUrl','schoolLogo','logo','schoolLogoDataUrl','logoUrl'])if(r[k])console.log('LOGO FIELD',n,k,String(r[k]).slice(0,30),String(r[k]).length);const l=[r.logoDataUrl,r.schoolLogo,r.logo,r.schoolLogoDataUrl].find(safe);if(l&&!school.logoDataUrl)school.logoDataUrl=l}console.log('LOGO',school.logoDataUrl?'USED':'NONE FOUND')}
+if(process.env.FIELDS){const keys={};for(const st of students)for(const [k,v] of Object.entries(st))if(v!==''&&v!=null){keys[k]=(keys[k]??0)+1}console.log('STUDENT FIELDS (count with a value, of '+students.length+'):',JSON.stringify(keys));process.exit(0)}
 const root=join(homedir(),'grade-sheets',term);mkdirSync(root,{recursive:true});
 const index=['<meta charset="utf-8"><h1>Grade Sheets — '+term+'</h1><ul>'];
 for(const cls of classes){
