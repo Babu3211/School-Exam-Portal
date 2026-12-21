@@ -323,9 +323,9 @@ jobs:
               assert marker in html, 'Deployed preview missing expected login/build marker: '+marker
           for menu in ('id="salaryMenu"','id="accountingMenu"','id="sidebarMarksEntry"','href="./school-archive.html"'):
               assert menu in html, 'Deployed unified preview missing menu: '+menu
-          assert html.count('href="./accounting/') == 44, 'Expected 44 approved finance menu routes'
-          assert html.count('href="./accounting/salary-setup-preview.html#') == 13, 'Expected 13 direct Salary routes'
-          assert html.count('href="./accounting/dashboard-preview.html#') == 31, 'Expected 31 Accounting routes'
+          assert html.count('href="./accounting/') == 0, 'Retired per-form finance routes must not return'
+          assert html.count('href="./accounts.html#') == 31, 'Expected 31 School Accounts menu routes'
+          assert html.count('href="./salary.html#') == 13, 'Expected 13 direct Salary routes'
           assert 'href="./accounting/salary-setup-preview.html#reference-dashboard"' not in html
           assert 'href="./accounting/salary-setup-preview.html#reference-school"' not in html
           salary_menu=html.split('id="salaryMenu"',1)[1].split('id="accountingMenu"',1)[0]
@@ -348,7 +348,7 @@ jobs:
           done
           echo 'Exact same-page workspace assets verified over HTTPS.' >> "$GITHUB_STEP_SUMMARY"
           # Verify the shared Save module is referenced by the deployed pages.
-          for page in index.html students.html attendance.html marks-entry.html primary-assessment.html accounting/salary-setup-preview.html accounting/dashboard-preview.html; do
+          for page in index.html students.html attendance.html marks-entry.html primary-assessment.html salary.html accounts.html; do
             curl -fsSL --proto '=https' --max-time 20 "$URL$page" -o "$RUNNER_TEMP/save-page.html"
             grep -Fq 'save-control-presentation.mjs"></script>' "$RUNNER_TEMP/save-page.html"
           done
