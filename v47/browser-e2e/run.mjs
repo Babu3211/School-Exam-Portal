@@ -4178,7 +4178,8 @@ try{
     assert.equal(await sheet.locator('#student').inputValue(),'s1');
     const content=sheet.frameLocator('#sheetFrame').locator('body');
     assert.match(await content.textContent(),/Synthetic Direct Save/);
-    assert.match(await content.textContent(),/12 \/ 20/);
+    // Classes 1–5 use the V46 Grade Sheet format: credit, grade point and grade, no marks column.
+    assert.match(await content.textContent(),/Mathematics\s*4\s*2\.8\s*B/);
     assert.match(await content.textContent(),/GPA\)?: 2\.80/);
     assert.match(await content.textContent(),/NOT VALID FOR OFFICIAL USE/);
     await sheet.locator('#saveSheetJpeg:enabled').waitFor({state:'visible'});
