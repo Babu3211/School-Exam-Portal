@@ -8,8 +8,11 @@ import {amountInNepaliWords} from './salary-calc.mjs';
 import {SOURCES,FISCAL_MONTHS,MONTH_NAMES,QUARTERS,VOUCHER_TYPES,toPaisa,rupees,nepaliDigits,ascii,partyKey,journalLines,normaliseVoucher,sortVouchers,
  accountName,balances,advanceRegister,depositRegister,budgetLedger,headMatrix,rememberParties,balanceSheet} from './accounts-core.mjs';
 import {REPORTS,AUDIT_PACKET,buildReport,cellValue,periodLabel} from './accounts-reports.mjs';
-import {emptyAccountBook,cleanAccountBook,listAccountYears,loadAccountYear,saveAccountSettings,addVoucher,editVoucher,cancelVoucher,setCleared} from './accounts-store.mjs';
+import {emptyAccountBook,cleanAccountBook,listAccountYears,loadAccountYear,saveAccountSettings,addVoucher,editVoucher,cancelVoucher,setCleared,loadStock,updateStock,addStockMove,cancelStockMove,emptyStock} from './accounts-store.mjs';
+import {STOCK_KINDS,MOVE_TYPES,cleanItem,itemLedger,qtyText,toQty} from './accounts-stock.mjs';
 
+// Our own validation messages are already Nepali; show them as they are.
+const errText=e=>/[\u0900-\u097F]/.test(String(e?.message??''))?e.message:neError(e);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HASH={'entry-income':['entry','income'],'entry-expense':['entry','expense'],'entry-advance-issue':['entry','advance_issue'],'entry-advance-settlement':['entry','advance_settle'],
  'entry-deposit-receive':['entry','deposit_in'],'entry-deposit-refund':['entry','deposit_out'],review:['vouchers'],import:['backup'],
@@ -17,7 +20,7 @@ const HASH={'entry-income':['entry','income'],'entry-expense':['entry','expense'
  'report-ledger':['reports','expense_year'],'report-budget':['reports','budget'],'report-advance':['reports','advance_pending'],'report-advanceLedger':['reports','advance_ledger'],
  'report-deposit':['reports','deposit_statement'],'report-depositLedger':['reports','deposit_personal'],'income-expense':['reports','ie_month'],'report-monthlyIncome':['reports','income_month'],
  'report-monthlyExpense':['reports','expense_month'],'report-incomeExpense':['reports','ie_year'],'report-trial':['reports','trial'],'report-balanceSheetDraft':['reports','balance_sheet'],
- audit:['audit'],bank:['reports','bankrec'],inventory:['later'],payroll:['later']};
+ audit:['audit'],bank:['reports','bankrec'],inventory:['stock'],payroll:['later']};
 const FIELDS={
  income:['date','source','headId','party','amount','mode','bankId','receiptNo','bankVoucherNo'],
  expense:['date','source','headId','party','pan','amount','tds','mode','bankId','chequeNo','attachments'],
@@ -33,6 +36,7 @@ export function mountAccounts({root=document,requestedSchool=schoolRouteHint(loc
 const $=id=>root.getElementById(id);
 let auth,authSdk,api,db,actor=null,busy=false,epoch=0;
 let fy='',version=0,book=null,vouchers=[],exists=false,years=[],entryType=null,editing=null,settingsDirty=false,schoolInfo={};
+let stock=emptyStock(),stockVersion=0,itemsDirty=false;
 const message=(t,k='')=>{const m=$('message');m.textContent=t;m.className=k};
 const readDocument=async p=>{const s=await api.getDocFromServer(api.doc(db,...p.split('/')));return s.exists()?s.data():null};
 const ctx=()=>({db,api,auth,schoolId:actor.schoolId,fy});
@@ -46,7 +50,7 @@ function resetWork(){epoch++;actor=null;book=null;vouchers=[];$('accountsWork').
 $('connect').onclick=async()=>{if(auth)return;try{({auth,authSdk,db,api}=await connectSchoolFirebase());
  authSdk.onAuthStateChanged(auth,u=>{if(actor&&u?.uid!==actor.uid){resetWork();message('प्रयोगकर्ता परिवर्तन भयो।','err')}if(!busy)lock(false)});
  $('connect').disabled=true;lock(false);message('V47 जडान भयो।');
- if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}}catch(e){message('जडान असफल: '+neError(e),'err')}};
+ if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}}catch(e){message('जडान असफल: '+errText(e),'err')}};
 $('login').onclick=async()=>{
  if(busy||!auth)return;resetWork();const req=epoch;lock(true);
  try{
@@ -63,7 +67,7 @@ $('login').onclick=async()=>{
   if(fresh)startVerifiedSchoolActivity();
   await openYear($('yearSelect').value);
   $('accountsWork').hidden=false;$('loginArea').hidden=true;applyHash();if(!exists)showTab('settings');
- }catch(e){if(req===epoch){resetWork();message('Login असफल: '+neError(e),'err')}}finally{lock(false)}
+ }catch(e){if(req===epoch){resetWork();message('Login असफल: '+errText(e),'err')}}finally{lock(false)}
 };
 $('logout').onclick=async()=>{if(settingsDirty&&!confirm('Save नगरिएका सेटिङ हराउँछन्। Sign out गर्ने?'))return;resetWork();await authSdk.signOut(auth);message('Sign out भयो।')};
 $('signOutTop').onclick=()=>$('logout').click();
@@ -93,12 +97,16 @@ async function openYear(key){
   }
  }
  for(const k of ['name','address','code'])if(!book.school[k])book.school[k]=schoolInfo[k]||'';
+ const st=await loadStock({db,api,schoolId:actor.schoolId,fy:key});stock=st.stock;stockVersion=st.version;itemsDirty=false;
+ if(!st.version){const prev=years.filter(y=>y<key).sort().at(-1);if(prev){const ps=(await loadStock({db,api,schoolId:actor.schoolId,fy:prev})).stock;
+  // New year: closing stock of the last year becomes the opening stock (quantity and average rate).
+  stock.items=ps.items.map(i=>{const L=itemLedger(ps,i.id);return {...i,openingQty:L.qty,openingRate:L.qty?Math.round(L.value*1000/L.qty):0}});itemsDirty=stock.items.length>0}}
  settingsDirty=!exists;renderAll();
  message(exists?'आ.व. '+fyLabel(fy)+' को लेखा खुल्यो।':'आ.व. '+fyLabel(fy)+' नयाँ हो। पहिले "सेटिङ र बजेट" मा शुरु मौज्दात र बजेट जाँचेर Save गर्नुहोस्।'+(years.some(y=>y<key)?' अघिल्लो वर्षको अन्तिम मौज्दात आफैं सारिएको छ।':''));
  if(!exists)showTab('settings');
 }
-$('yearSelect').onchange=async e=>{if(settingsDirty&&exists&&!confirm('Save नगरिएका सेटिङ हराउँछन्। जारी राख्ने?')){e.target.value=fy;return}lock(true);try{await openYear(e.target.value)}catch(err){message(neError(err),'err')}finally{lock(false)}};
-$('reload').onclick=async()=>{lock(true);try{years=await listAccountYears({db,api,schoolId:actor.schoolId});await openYear(fy)}catch(e){message(neError(e),'err')}finally{lock(false)}};
+$('yearSelect').onchange=async e=>{if(settingsDirty&&exists&&!confirm('Save नगरिएका सेटिङ हराउँछन्। जारी राख्ने?')){e.target.value=fy;return}lock(true);try{await openYear(e.target.value)}catch(err){message(errText(err),'err')}finally{lock(false)}};
+$('reload').onclick=async()=>{lock(true);try{years=await listAccountYears({db,api,schoolId:actor.schoolId});await openYear(fy)}catch(e){message(errText(e),'err')}finally{lock(false)}};
 // After a voucher write only that month changed: no need to re-read the whole year.
 function applyMonth(month,list,bumped){vouchers=[...vouchers.filter(v=>v.month!==month),...list];if(bumped){book.nextNo+=1;version+=1}renderAll()}
 async function refreshVouchers(){const r=await loadAccountYear({db,api,schoolId:actor.schoolId,fy});version=r.version;book=r.book;vouchers=r.vouchers;exists=r.exists;renderAll()}
@@ -114,7 +122,7 @@ addEventListener('hashchange',()=>{if(actor)applyHash()});
 const money=p=>'<td class="n">'+rupees(p)+'</td>';
 const headLabel=h=>(h.code?h.code+' ':'')+h.name;
 const typeName=t=>VOUCHER_TYPES[t]?.name??t;
-function renderAll(){if(!book)return;renderHome();renderTypes();renderVoucherList();renderSettings();fillReportControls();if(!$('accountsWork').hidden&&!root.querySelector('[data-panel=reports]').hidden)renderReport()}
+function renderAll(){if(!book)return;renderHome();renderStock();renderTypes();renderVoucherList();renderSettings();fillReportControls();if(!$('accountsWork').hidden&&!root.querySelector('[data-panel=reports]').hidden)renderReport()}
 function renderHome(){
  const bal=balances(book,vouchers),bs=balanceSheet(book,vouchers),adv=advanceRegister(book,vouchers),dep=depositRegister(book,vouchers);
  const inc=headMatrix(book,vouchers,'income').reduce((a,r)=>a+r.total,0),exp=headMatrix(book,vouchers,'expense').reduce((a,r)=>a+r.total,0);
@@ -188,7 +196,7 @@ form.onsubmit=async e=>{
   message('भौचर नं. '+no+' Save भयो।','ok');
   if(confirm('भौचर नं. '+no+' Save भयो। भौचर प्रिन्ट गर्ने?'))printVoucher(vouchers.find(x=>x.no===no));
   if(keep&&confirm('अर्को '+VOUCHER_TYPES[keep].name+' प्रविष्टि गर्ने?'))startEntry(keep);
- }catch(err){message('Save भएन: '+neError(err),'err')}finally{lock(false)}
+ }catch(err){message('Save भएन: '+errText(err),'err')}finally{lock(false)}
 };
 
 // ---------- voucher list ----------
@@ -206,9 +214,9 @@ $('voucherRows').onclick=async e=>{
  const b=e.target.closest('button');if(!b)return;const v=vouchers.find(x=>x.id===(b.dataset.print??b.dataset.edit??b.dataset.cancel));if(!v)return;
  if(b.dataset.print)printVoucher(v);
  if(b.dataset.edit){showTab('entry');startEntry(v.type,v)}
- if(b.dataset.cancel){const reason=prompt('भौचर नं. '+v.no+' रद्द गर्नुको कारण लेख्नुहोस्:');if(!reason)return;lock(true);try{const r=await cancelVoucher({...ctx(),voucher:v,reason});applyMonth(v.month,r.vouchers,false);message('भौचर नं. '+v.no+' रद्द भयो (मेटिएको छैन)।','ok')}catch(err){message(neError(err),'err')}finally{lock(false)}}
+ if(b.dataset.cancel){const reason=prompt('भौचर नं. '+v.no+' रद्द गर्नुको कारण लेख्नुहोस्:');if(!reason)return;lock(true);try{const r=await cancelVoucher({...ctx(),voucher:v,reason});applyMonth(v.month,r.vouchers,false);message('भौचर नं. '+v.no+' रद्द भयो (मेटिएको छैन)।','ok')}catch(err){message(errText(err),'err')}finally{lock(false)}}
 };
-$('voucherRows').onchange=async e=>{const id=e.target.dataset.clear;if(!id)return;const v=vouchers.find(x=>x.id===id);lock(true);try{const r=await setCleared({...ctx(),voucher:v,cleared:e.target.checked});applyMonth(v.month,r.vouchers,false)}catch(err){message(neError(err),'err');renderVoucherList()}finally{lock(false)}};
+$('voucherRows').onchange=async e=>{const id=e.target.dataset.clear;if(!id)return;const v=vouchers.find(x=>x.id===id);lock(true);try{const r=await setCleared({...ctx(),voucher:v,cleared:e.target.checked});applyMonth(v.month,r.vouchers,false)}catch(err){message(errText(err),'err');renderVoucherList()}finally{lock(false)}};
 
 // ---------- printing ----------
 function printDoc(title,body,landscape=false){
@@ -248,13 +256,13 @@ function setPeriodOptions(){
 function currentReport(id=$('reportSelect').value){
  const [period,value]=$('reportPeriod').value.split(':');
  let stmt=0;try{stmt=toPaisa($('statementBalance').value)}catch{}
- return buildReport(id,{book,vouchers,period:id===$('reportSelect').value?period:'year',value:value?Number(value):null,bankId:['cashbook','bankrec'].includes(id)?$('reportBank').value:null,statementBalance:stmt});
+ return buildReport(id,{book,vouchers,stock,period:id===$('reportSelect').value?period:'year',value:value?Number(value):null,bankId:['cashbook','bankrec'].includes(id)?$('reportBank').value:null,statementBalance:stmt});
 }
 function tableHtml(t){
  const cell=c=>c&&typeof c==='object'?'<td class="n">'+(t.blankZero&&!c.money?'':rupees(c.money))+'</td>':'<td>'+esc(/^\d{4}-\d{2}-\d{2}$/.test(String(c))?nepaliDigits(c):c)+'</td>';
  return '<table><thead><tr>'+t.headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+(t.rows.map(r=>'<tr>'+r.map(cell).join('')+'</tr>').join('')||'<tr><td colspan="'+t.headers.length+'">कुनै विवरण छैन।</td></tr>')+'</tbody>'+(t.foot?'<tfoot><tr>'+t.foot.map(cell).join('')+'</tr></tfoot>':'')+'</table>'+(t.note?'<p>'+esc(t.note)+'</p>':'');
 }
-function renderReport(){if(!book)return;try{const t=currentReport();$('reportHost').innerHTML='<h3>'+esc((t.form?t.form+' — ':'')+t.title)+' · '+esc(t.period)+'</h3>'+tableHtml(t)}catch(e){$('reportHost').textContent=neError(e)}}
+function renderReport(){if(!book)return;try{const t=currentReport();$('reportHost').innerHTML='<h3>'+esc((t.form?t.form+' — ':'')+t.title)+' · '+esc(t.period)+'</h3>'+tableHtml(t)}catch(e){$('reportHost').textContent=errText(e)}}
 $('reportSelect').onchange=()=>{setPeriodOptions();renderReport()};for(const id of ['reportPeriod','reportBank'])$(id).onchange=renderReport;$('statementBalance').onchange=renderReport;
 const wide=t=>t.headers.length>8;
 $('reportPrint').onclick=()=>{const t=currentReport();printDoc(t.title,schoolHead((t.form?t.form+' — ':'')+t.title)+'<p class="c">'+esc(t.period)+'</p>'+tableHtml(t)+signs(),wide(t))};
@@ -264,7 +272,7 @@ $('reportExcel').onclick=()=>{const t=currentReport();download(excelWorkbook(t.h
 
 // ---------- audit packet ----------
 function packet(){let stmt=0;try{stmt=toPaisa($('auditStatement').value)}catch{}
- return AUDIT_PACKET.map(id=>buildReport(id,{book,vouchers,period:'year',bankId:null,statementBalance:stmt}))}
+ return AUDIT_PACKET.map(id=>buildReport(id,{book,vouchers,stock,period:'year',bankId:null,statementBalance:stmt}))}
 $('auditPrint').onclick=()=>{
  const ts=packet();
  const cover='<div class="page">'+schoolHead('लेखापरीक्षणका लागि वार्षिक आर्थिक विवरण')+'<table><thead><tr><th>क्र.सं.</th><th>फाराम</th><th>विवरण</th></tr></thead><tbody>'+ts.map((t,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(t.form)+'</td><td>'+esc(t.title)+'</td></tr>').join('')+'</tbody></table><p>कुल भौचर: '+vouchers.length+' (रद्द: '+vouchers.filter(v=>v.status==='cancelled').length+') · प्रिन्ट मिति: '+new Date().toLocaleDateString('en-GB',{timeZone:'Asia/Kathmandu'})+'</p>'+signs()+'</div>';
@@ -325,10 +333,41 @@ $('saveSettings').onclick=async()=>{
  const bad=[...book.opening.advances,...book.opening.deposits].filter(a=>!a.party.trim()&&a.amount);if(bad.length){message('शुरु पेश्की/धरौटीमा नाम लेख्नुहोस्।','err');return}
  lock(true);try{const r=await saveAccountSettings({...ctx(),book,expectedVersion:version});version=r.version;book=r.book;exists=true;settingsDirty=false;
   if(!years.includes(fy)){years=[...years,fy];const o=$('yearSelect').selectedOptions[0];if(o)o.text=fyLabel(fy)}
-  renderAll();message('सेटिङ Save भयो।','ok')}catch(e){message('Save भएन: '+neError(e),'err')}finally{lock(false)}
+  renderAll();message('सेटिङ Save भयो।','ok')}catch(e){message('Save भएन: '+errText(e),'err')}finally{lock(false)}
 };
 addEventListener('beforeunload',e=>{if(settingsDirty&&exists){e.preventDefault();e.returnValue=''}});
-$('exportBackup').onclick=()=>download(new Blob([JSON.stringify({format:'smss-v47-school-accounts-1',schoolId:actor.schoolId,fiscalYear:fy,exportedAt:new Date().toISOString(),book,vouchers},null,1)],{type:'application/json'}),fileBase()+'_Backup.json');
+$('exportBackup').onclick=()=>download(new Blob([JSON.stringify({format:'smss-v47-school-accounts-1',schoolId:actor.schoolId,fiscalYear:fy,exportedAt:new Date().toISOString(),book,vouchers,stock},null,1)],{type:'application/json'}),fileBase()+'_Backup.json');
+
+// ---------- stock (जिन्सी) ----------
+const mf=$('moveForm'),MF=n=>mf.elements[n];
+function renderStock(){
+ if(!MF('type').options.length)fillSelect(MF('type'),Object.entries(MOVE_TYPES));
+ fillSelect(MF('itemId'),[['','— सामान छान्नुहोस् —'],...stock.items.map(i=>[i.id,i.name+(i.code?' ('+i.code+')':'')+' — '+i.unit])],MF('itemId').value);
+ const isIn=MF('type').value==='in';for(const el of mf.querySelectorAll('[data-in]'))el.hidden=!isIn;
+ $('movePartyLabel').textContent=isIn?'आपूर्तिकर्ता':'बुझ्ने व्यक्ति / शाखा';
+ const it=stock.items.find(i=>i.id===MF('itemId').value);$('moveInfo').textContent=it?'हालको मौज्दात: '+qtyText(safeQty(it.id))+' '+it.unit:'';
+ $('itemRows').innerHTML=stock.items.map((i,k)=>'<tr><td><input style="width:70px" data-item="'+k+'.code" value="'+esc(i.code)+'"></td><td><input style="width:180px" data-item="'+k+'.name" value="'+esc(i.name)+'"></td><td><input style="width:70px" data-item="'+k+'.unit" value="'+esc(i.unit)+'"></td><td><select data-item="'+k+'.kind">'+Object.entries(STOCK_KINDS).map(([v,l])=>'<option value="'+v+'"'+(i.kind===v?' selected':'')+'>'+l+'</option>').join('')+'</select></td><td><input style="width:100px" data-item="'+k+'.location" value="'+esc(i.location)+'"></td><td><input style="width:70px" data-item="'+k+'.openingQty" value="'+qtyText(i.openingQty)+'"></td><td><input style="width:80px" data-item="'+k+'.openingRate" value="'+(i.openingRate/100).toFixed(2)+'"></td><td>'+qtyText(safeQty(i.id))+'</td><td><input style="width:70px" data-count="'+esc(i.id)+'" value="'+(stock.inspection[i.id]==null?'':qtyText(stock.inspection[i.id]))+'"></td><td>'+(stock.moves.some(m=>m.itemId===i.id)?'':'<button class="danger" data-delitem="'+k+'">×</button>')+'</td></tr>').join('')||'<tr><td colspan="10" class="hint">सामान छैन। "+ नयाँ सामान" थिच्नुहोस्।</td></tr>';
+ $('itemState').textContent=itemsDirty?'● Save बाँकी':'';$('itemState').className='err';
+ $('moveRows').innerHTML=[...stock.moves].sort((a,b)=>b.no-a.no).map(m=>{const i=stock.items.find(x=>x.id===m.itemId),c=m.status==='cancelled';return '<tr class="'+(c?'cancel':'')+'"><td>'+m.no+'</td><td>'+esc(nepaliDigits(m.date))+'</td><td>'+esc(MOVE_TYPES[m.type])+'</td><td>'+esc(i?.name)+'</td><td>'+qtyText(m.qty)+' '+esc(i?.unit)+'</td><td class="n">'+(m.type==='in'?rupees(m.rate):'')+'</td><td>'+esc(m.party)+'</td><td>'+esc([m.demandNo&&'माग '+m.demandNo,m.orderNo&&'आदेश '+m.orderNo,m.voucherNo&&'भौचर '+m.voucherNo,m.note].filter(Boolean).join(', '))+(c?'<br><span class="err">रद्द: '+esc(m.cancelReason)+'</span>':'')+'</td><td>'+(c?'':'<button class="danger" data-mcancel="'+esc(m.id)+'">रद्द</button>')+'</td></tr>'}).join('')||'<tr><td colspan="9" class="hint">कारोबार छैन।</td></tr>';
+}
+function safeQty(id){try{return itemLedger(stock,id).qty}catch{return 0}}
+mf.addEventListener('change',e=>{if(['type','itemId'].includes(e.target.name))renderStock()});
+$('addItem').onclick=()=>{stock.items.push(cleanItem({name:'नयाँ सामान'}));itemsDirty=true;renderStock()};
+root.querySelector('[data-panel=stock]').addEventListener('change',e=>{
+ const d=e.target.dataset;
+ if(d.item){const [k,f]=d.item.split('.');try{stock.items[k][f]=f==='openingQty'?toQty(e.target.value||'0'):f==='openingRate'?toPaisa(e.target.value||'0'):e.target.value.trim();itemsDirty=true}catch(err){message(err.message,'err')}renderStock()}
+ if(d.count!=null){try{const v=e.target.value.trim();if(v==='')delete stock.inspection[d.count];else stock.inspection[d.count]=toQty(v);itemsDirty=true}catch(err){message(err.message,'err')}renderStock()}
+});
+root.querySelector('[data-panel=stock]').addEventListener('click',async e=>{
+ const d=e.target.dataset;
+ if(d.delitem!=null){stock.items.splice(+d.delitem,1);itemsDirty=true;renderStock()}
+ if(d.mcancel){const reason=prompt('रद्द गर्नुको कारण:');if(!reason)return;lock(true);try{const r=await cancelStockMove({...ctx(),expectedVersion:stockVersion,moveId:d.mcancel,reason});stock=r.stock;stockVersion=r.version;renderStock();message('जिन्सी कारोबार रद्द भयो।','ok')}catch(err){message(errText(err),'err')}finally{lock(false)}}
+});
+$('saveItems').onclick=async()=>{lock(true);try{const items=stock.items,insp=stock.inspection;const r=await updateStock({...ctx(),expectedVersion:stockVersion,change:s=>({...s,items,inspection:insp})});stock=r.stock;stockVersion=r.version;itemsDirty=false;renderStock();message('सामान सूची Save भयो।','ok')}catch(e){message('Save भएन: '+errText(e),'err')}finally{lock(false)}};
+mf.onsubmit=async e=>{e.preventDefault();if(busy)return;
+ if(itemsDirty){message('पहिले "सामान सूची Save" गर्नुहोस्।','err');return}
+ const input=Object.fromEntries(['type','itemId','date','qty','rate','party','demandNo','orderNo','voucherNo','note'].map(n=>[n,MF(n).value]));
+ lock(true);try{const r=await addStockMove({...ctx(),expectedVersion:stockVersion,input});stock=r.stock;stockVersion=r.version;for(const n of ['qty','rate','party','demandNo','orderNo','voucherNo','note'])MF(n).value='';renderStock();message('जिन्सी कारोबार Save भयो।','ok')}catch(err){message('Save भएन: '+errText(err),'err')}finally{lock(false)}};
 
 if(location.pathname.endsWith('/accounts.html'))queueMicrotask(()=>$('connect').click());
 }

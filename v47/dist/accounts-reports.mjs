@@ -1,5 +1,6 @@
 // V47 school accounts: printable/exportable tables for the 2076 manual forms.
 // Every report returns {id,title,form,headers:[...],rows:[[...]],foot:[...]|null,money:[colIndex...],note}.
+import {annualStatement,itemLedger,inspection,qtyText,STOCK_KINDS,MOVE_TYPES} from './accounts-stock.mjs';
 import {SOURCES,MONTH_NAMES,FISCAL_MONTHS,QUARTERS,VOUCHER_TYPES,fiscalIndex,rupees,nepaliDigits,journalLines,sortVouchers,
  cashBook,headMatrix,periodStatement,budgetLedger,advanceRegister,depositRegister,bankReconciliation,trialBalance,balanceSheet,accountName,rememberParties} from './accounts-core.mjs';
 
@@ -23,10 +24,15 @@ export const REPORTS=Object.freeze([
  {id:'ie_quarter',form:'फा. २६',title:'चौमासिक आय व्यय विवरण',period:'quarter'},
  {id:'ie_year',form:'फा. २७',title:'वार्षिक आय व्यय विवरण',period:'year'},
  {id:'balance_sheet',form:'फा. २८',title:'वासलात',period:'year'},
- {id:'audit_trail',form:'',title:'परिवर्तन/रद्दको अभिलेख (Audit Trail)',period:'year'}
+ {id:'audit_trail',form:'',title:'परिवर्तन/रद्दको अभिलेख (Audit Trail)',period:'year'},
+ {id:'stock_receipts',form:'फा. ३१',title:'दाखिला प्रतिवेदन (जिन्सी प्राप्ति)',period:'month'},
+ {id:'stock_consumable',form:'फा. ३२',title:'खप्ने जिन्सी सामान खाता',period:'year'},
+ {id:'stock_nonconsumable',form:'फा. ३३',title:'नखप्ने जिन्सी सामान खाता',period:'year'},
+ {id:'stock_annual',form:'फा. ३६',title:'जिन्सी मौज्दातको वार्षिक विवरण',period:'year'},
+ {id:'stock_inspection',form:'फा. ३७',title:'जिन्सी निरीक्षण फाराम',period:'year'}
 ]);
 // Printed together for the auditor (year-end packet).
-export const AUDIT_PACKET=Object.freeze(['ie_year','balance_sheet','trial','budget','income_year','expense_year','cashbook','advance_pending','advance_ledger','deposit_goshwara','deposit_statement','bankrec','audit_trail','vouchers']);
+export const AUDIT_PACKET=Object.freeze(['ie_year','balance_sheet','trial','budget','income_year','expense_year','cashbook','advance_pending','advance_ledger','deposit_goshwara','deposit_statement','bankrec','stock_annual','stock_inspection','audit_trail','vouchers']);
 
 const R=n=>({money:n});            // marker for money cells (paisa)
 const headName=h=>(h.code?h.code+' — ':'')+h.name;
@@ -47,7 +53,8 @@ export function periodLabel(period,value){
  return 'पूरा आर्थिक वर्ष';
 }
 
-export function buildReport(id,{book,vouchers,period='year',value=null,bankId=null,statementBalance=0,uidName=u=>u}){
+export function buildReport(id,{book,vouchers,stock=null,period='year',value=null,bankId=null,statementBalance=0,uidName=u=>u}){
+ stock=stock??{items:[],moves:[],inspection:{}};
  const meta=REPORTS.find(r=>r.id===id);if(!meta)throw new RangeError('रिपोर्ट भेटिएन');
  const months=periodMonths(period,value),lastMonth=months.at(-1);
  const active=vouchers.filter(v=>v.status!=='cancelled');
@@ -166,6 +173,26 @@ export function buildReport(id,{book,vouchers,period='year',value=null,bankId=nu
   const act={create:'बनाइयो',edit:'सच्याइयो',cancel:'रद्द गरियो'};
   for(const v of sortVouchers(vouchers))for(const h of v.history??[])if(h.action!=='create'||v.history.length>1)out.rows.push([v.no,v.date,act[h.action]??h.action,new Date(h.at).toLocaleString('en-GB',{timeZone:'Asia/Kathmandu'}),uidName(h.by),[h.note,h.before?'पहिले: '+[h.before.date,'रु. '+rupees(h.before.amount),h.before.party].filter(Boolean).join(', '):''].filter(Boolean).join(' — ')]);
   if(!out.rows.length)out.note='यो वर्ष कुनै भौचर सच्याइएको वा रद्द गरिएको छैन।';break}
+ case 'stock_receipts':{
+  out.headers=['मिति','दाखिला नं.','सामान','एकाइ','परिमाण','दर','रकम','आपूर्तिकर्ता','माग फा. नं.','खरिद आदेश नं.','भौचर नं.'];
+  const ins=stock.moves.filter(m=>m.type==='in'&&m.status!=='cancelled'&&months.includes(m.month)).sort((a,b)=>fiscalIndex(a.month)-fiscalIndex(b.month)||a.date.localeCompare(b.date));
+  for(const m of ins){const it=stock.items.find(i=>i.id===m.itemId);out.rows.push([m.date,m.no,it?.name??'',it?.unit??'',qtyText(m.qty),R(m.rate),R(Math.round(m.qty*m.rate/1000)),m.party,m.demandNo,m.orderNo,m.voucherNo])}
+  out.foot=['','','जम्मा','','','',R(ins.reduce((a,m)=>a+Math.round(m.qty*m.rate/1000),0)),'','','',''];break}
+ case 'stock_consumable':case 'stock_nonconsumable':{
+  const kind=id==='stock_consumable'?'consumable':'nonconsumable';
+  out.headers=['सामान (संकेत)','मिति','नं.','विवरण','प्राप्त परिमाण','प्राप्त दर','प्राप्त रकम','निकासा परिमाण','निकासा रकम','बाँकी परिमाण','बाँकी रकम'];
+  for(const it of stock.items.filter(i=>i.kind===kind)){const L=itemLedger(stock,it.id);
+   for(const r of L.rows)out.rows.push([it.name+(it.code?' ('+it.code+')':'')+' — '+it.unit,r.m?.date??'',r.m?.no??'',r.opening?'शुरु मौज्दात':[MOVE_TYPES[r.m.type],r.m.party,r.m.note].filter(Boolean).join(' — '),r.inQty!=null?qtyText(r.inQty):'',r.inRate!=null?R(r.inRate):'',r.inValue!=null?R(r.inValue):'',r.outQty!=null?qtyText(r.outQty):'',r.outValue!=null?R(r.outValue):'',qtyText(r.qty),R(r.value)])}
+  break}
+ case 'stock_annual':{
+  out.headers=['संकेत','सामान','प्रकार','एकाइ','शुरु परिमाण','शुरु रकम','प्राप्त परिमाण','प्राप्त रकम','निकासा परिमाण','निकासा रकम','बाँकी परिमाण','बाँकी रकम'];
+  const a=annualStatement(stock);
+  for(const r of a)out.rows.push([r.item.code,r.item.name,STOCK_KINDS[r.item.kind],r.item.unit,qtyText(r.openQty),R(r.openValue),qtyText(r.inQty),R(r.inValue),qtyText(r.outQty),R(r.outValue),qtyText(r.qty),R(r.value)]);
+  const t=k=>R(a.reduce((s,r)=>s+r[k],0));out.foot=['','जम्मा','','','',t('openValue'),'',t('inValue'),'',t('outValue'),'',t('value')];break}
+ case 'stock_inspection':{
+  out.headers=['संकेत','सामान','प्रकार','एकाइ','स्थान','खाता अनुसार','निरीक्षणमा भेटिएको','फरक','कैफियत'];
+  for(const r of inspection(stock))out.rows.push([r.item.code,r.item.name,STOCK_KINDS[r.item.kind],r.item.unit,r.item.location,qtyText(r.book),r.counted==null?'':qtyText(r.counted),r.diff==null?'':(r.diff===0?'0':(r.diff<0?'-':'+')+qtyText(Math.abs(r.diff))),r.diff?'जाँच आवश्यक':'']);
+  break}
  }
  out.blankZero=['cashbook','income_month','expense_month','income_year','expense_year','advance_ledger','deposit_goshwara','deposit_personal'].includes(id);
  out.money=out.headers.map((_,i)=>out.rows.some(r=>r[i]&&typeof r[i]==='object'));

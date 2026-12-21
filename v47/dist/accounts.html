@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ne"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SMSS V47 — विद्यालय लेखा</title>
-<style>
+<style>[hidden]{display:none!important}
 body{margin:0;background:#f3f6fb;color:#16324f;font:15px system-ui,"Noto Sans Devanagari",sans-serif}
 main{max-width:1200px;margin:auto;padding:14px}
 section{background:#fff;border:1px solid #d9e3ee;border-radius:12px;padding:16px;margin:12px 0}
@@ -50,7 +50,7 @@ dialog{border:0;border-radius:12px;max-width:760px;width:96vw;padding:16px}dialo
 <button id="reload" class="light">Refresh</button><button id="signOutTop" class="light">Sign out</button></div></div>
 <nav class="tabs" id="tabs">
 <button data-tab="home">ड्यासबोर्ड</button><button data-tab="entry">नयाँ प्रविष्टि</button><button data-tab="vouchers">भौचर सूची</button>
-<button data-tab="reports">रिपोर्ट / फाराम</button><button data-tab="audit">लेखापरीक्षण प्रिन्ट</button><button data-tab="settings">सेटिङ र बजेट</button><button data-tab="backup">Backup</button></nav>
+<button data-tab="reports">रिपोर्ट / फाराम</button><button data-tab="stock">जिन्सी</button><button data-tab="audit">लेखापरीक्षण प्रिन्ट</button><button data-tab="settings">सेटिङ र बजेट</button><button data-tab="backup">Backup</button></nav>
 
 <div data-panel="home"><div class="cards" id="homeCards"></div><p id="homeWarn"></p>
 <h3>हालका भौचर</h3><div class="scroll"><table><thead><tr><th>नं.</th><th>मिति</th><th>प्रकार</th><th>विवरण</th><th>रकम</th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
@@ -91,6 +91,17 @@ dialog{border:0;border-radius:12px;max-width:760px;width:96vw;padding:16px}dialo
 <div><button id="reportPrint">प्रिन्ट</button><button id="reportExcel" class="light">Excel</button></div>
 <div id="reportHost" class="scroll"></div></div>
 
+<div data-panel="stock"><p class="hint">जिन्सी सामानको दाखिला, निकासा, हस्तान्तरण र मिन्हा यहाँ राख्नुहोस्। खप्ने/नखप्ने जिन्सी खाता, दाखिला प्रतिवेदन, वार्षिक मौज्दात र निरीक्षण फाराम "रिपोर्ट / फाराम" मा आउँछन्।</p>
+<h3>नयाँ जिन्सी कारोबार</h3><form id="moveForm"><div class="grid">
+<label>प्रकार<select name="type"></select></label><label>सामान<select name="itemId"></select></label><label>मिति (वि.सं.)<input name="date" placeholder="२०८३-०४-१५"></label>
+<label>परिमाण<input name="qty" inputmode="decimal"></label><label data-in>दर (प्रति एकाइ रु.)<input name="rate" inputmode="decimal"></label>
+<label><span id="movePartyLabel">आपूर्तिकर्ता / बुझ्ने</span><input name="party" maxlength="120"></label>
+<label data-in>माग फाराम नं.<input name="demandNo" maxlength="40"></label><label data-in>खरिद आदेश नं.<input name="orderNo" maxlength="40"></label><label>खर्च भौचर नं.<input name="voucherNo" maxlength="40"></label>
+</div><label>कैफियत<input name="note" maxlength="200"></label><p id="moveInfo" class="hint"></p><button type="submit" id="moveSave">Save</button></form>
+<h3>सामानको सूची</h3><div class="scroll"><table><thead><tr><th>संकेत</th><th>सामानको नाम</th><th>एकाइ</th><th>प्रकार</th><th>स्थान</th><th>शुरु परिमाण</th><th>शुरु दर</th><th>हालको मौज्दात</th><th>निरीक्षणमा भेटिएको</th><th></th></tr></thead><tbody id="itemRows"></tbody></table></div>
+<button id="addItem" class="light">+ नयाँ सामान</button> <button id="saveItems">सामान सूची Save</button> <span id="itemState"></span>
+<h3>जिन्सी कारोबार</h3><div class="scroll"><table><thead><tr><th>नं.</th><th>मिति</th><th>प्रकार</th><th>सामान</th><th>परिमाण</th><th>दर</th><th>व्यक्ति / संस्था</th><th>सन्दर्भ</th><th></th></tr></thead><tbody id="moveRows"></tbody></table></div></div>
+
 <div data-panel="audit"><p>लेखापरीक्षक र सामाजिक परीक्षणका लागि वर्षभरका सबै मुख्य फाराम एकैपटक प्रिन्ट वा Excel मा निकाल्नुहोस्। (आय व्यय विवरण, वासलात, सन्तुलन परीक्षण, बजेट खाता, आम्दानी/खर्च खाता, बैंक नगदी किताब, पेश्की, धरौटी, बैंक मिलान, परिवर्तनको अभिलेख र भौचर किताब)</p>
 <label style="max-width:320px">बैंक स्टेटमेन्ट अनुसार असार मसान्तको मौज्दात (रु.)<input id="auditStatement" inputmode="decimal" placeholder="0.00"></label>
 <button id="auditPrint" class="big">सबै फाराम प्रिन्ट</button><button id="auditExcel" class="light big">सबै फाराम Excel</button>
@@ -112,7 +123,7 @@ dialog{border:0;border-radius:12px;max-width:760px;width:96vw;padding:16px}dialo
 <p><button id="saveSettings" class="big">सेटिङ Save</button> <span id="settingsState"></span></p></div>
 
 <div data-panel="backup"><p>पूरा वर्षको लेखा (सेटिङ र सबै भौचर) JSON फाइलमा डाउनलोड गरेर सुरक्षित राख्नुहोस्।</p><button id="exportBackup" class="light">Backup (.json) डाउनलोड</button></div>
-<div data-panel="later" hidden><p class="warn">जिन्सी/खरिद (फा. २९–३७) अर्को चरणमा बन्दैछ। तलब र तलबी भरपाइ "Salary Setup" मा छ।</p></div>
+<div data-panel="later" hidden><p class="warn">तलब र तलबी भरपाइ "Salary Setup" मा छ।</p></div>
 </section>
 <p id="message" role="status" aria-live="polite">V47 मा जडान गर्न बाँकी छ।</p>
 </main><script type="module" src="./accounts-console.mjs"></script><script type="module" src="./save-control-presentation.mjs"></script></body></html>

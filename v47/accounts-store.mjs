@@ -115,3 +115,45 @@ export async function setCleared({db,api,auth,schoolId,fy,voucher,cleared}){
  return writeMonth({db,api,auth,schoolId,fy,month:voucher.month,change:list=>list.map(v=>v.id!==voucher.id?v:{...v,cleared:!!cleared})});
 }
 export {partyKey};
+
+// ---------- stock (जिन्सी) ----------
+import {cleanStock,emptyStock,normaliseMove,stockBalance,itemLedger} from './accounts-stock.mjs';
+const stockRef=({db,api,schoolId,fy})=>api.doc(db,'schools',schoolId,'account_books',fiscalKey(fy),'stock','register');
+export async function loadStock({db,api,schoolId,fy}){
+ validateSchoolId(schoolId);
+ const s=await api.getDocFromServer(stockRef({db,api,schoolId,fy}));
+ if(!s.exists())return {version:0,stock:emptyStock()};
+ const d=s.data();if(d.schoolId!==schoolId||d.fiscalYear!==fy)throw new Error('अर्को विद्यालयको जिन्सी अस्वीकृत');
+ return {version:d.version,stock:cleanStock(d.stock)};
+}
+// change(stock,{uid,no}) returns the new stock. Version-checked in a transaction.
+export async function updateStock({db,api,auth,schoolId,fy,expectedVersion,change}){
+ const uid=auth?.currentUser?.uid;if(!uid)throw new Error('Login आवश्यक छ');
+ const ref=stockRef({db,api,schoolId,fy});
+ return api.runTransaction(db,async tx=>{
+  const s=await tx.get(ref),cur=s.exists()?s.data().version:0;
+  if(cur!==expectedVersion)throw conflict();
+  const before=s.exists()?cleanStock(s.data().stock):emptyStock();
+  const stock=cleanStock(change(structuredClone(before),{uid,no:before.nextNo}));
+  for(const i of stock.items)itemLedger(stock,i.id);              // never negative stock
+  if(stock.moves.length>2500)throw new RangeError('एक वर्षमा बढीमा २५०० जिन्सी कारोबार');
+  tx.set(ref,{schoolId,fiscalYear:fy,version:cur+1,stock,updatedBy:uid,updatedAt:api.serverTimestamp()});
+  return {version:cur+1,stock};
+ });
+}
+export function addStockMove(args){
+ return updateStock({...args,change:(stock,{uid,no})=>{
+  const m=normaliseMove(args.input,{fyKey:args.fy,items:stock.items}),now=Date.now();
+  if(m.type!=='in'&&m.qty>stockBalance(stock,m.itemId))throw new RangeError('मौज्दातभन्दा बढी निकासा गर्न मिल्दैन');
+  stock.moves.push({...m,id:'m'+no+'_'+now.toString(36),no,status:'active',createdBy:uid,createdAt:now,history:[{at:now,by:uid,action:'create'}]});
+  stock.nextNo=no+1;return stock;
+ }});
+}
+export function cancelStockMove(args){
+ return updateStock({...args,change:(stock,{uid})=>{
+  if(!String(args.reason??'').trim())throw new RangeError('रद्द गर्नुको कारण लेख्नुहोस्');
+  stock.moves=stock.moves.map(m=>m.id!==args.moveId?m:{...m,status:'cancelled',cancelReason:String(args.reason).slice(0,200),history:[...(m.history??[]),{at:Date.now(),by:uid,action:'cancel',note:String(args.reason).slice(0,200)}]});
+  return stock;
+ }});
+}
+export {emptyStock};

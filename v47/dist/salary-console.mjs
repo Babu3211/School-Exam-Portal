@@ -11,6 +11,7 @@ import {emptyBook,cleanBook,cleanStaff,newStaffId,fiscalYearKey,fiscalYearLabel,
  SALARY_EXCEL_HEADERS,staffFromExcelRows,staffExcelRow,listSalaryYears,loadSalaryBook,saveSalaryBook} from './salary-book-store.mjs';
 
 const TAB_ALIASES={'reference-import':'import','reference-backup':'import','monthly-advance':'monthly','paid-period':'monthly','reference-cit':'cit','reference-tds':'tds','reference-epf':'epf','reference-insurance':'insurance','restricted-epfFatwari':'epf','restricted-insuranceFatwari':'insurance'};
+const errText=e=>/[\u0900-\u097F]/.test(String(e?.message??''))?e.message:neError(e);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const AUTOSAVE_MS=20000;
 
@@ -35,8 +36,8 @@ $('connect').onclick=async()=>{
   ({auth,authSdk,db,api}=await connectSchoolFirebase());
   authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){resetWork();message('प्रयोगकर्ता परिवर्तन भयो। पुनः Login गर्नुहोस्।','err')}if(!busy)lock(false)});
   $('connect').disabled=true;lock(false);message('V47 जडान भयो।');
-  if(requestedSchool){try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}catch(e){message(neError(e),'err')}}
- }catch(e){message('जडान असफल: '+neError(e),'err')}
+  if(requestedSchool){try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}catch(e){message(errText(e),'err')}}
+ }catch(e){message('जडान असफल: '+errText(e),'err')}
 };
 $('login').onclick=async()=>{
  if(busy||!auth)return;
@@ -60,7 +61,7 @@ $('login').onclick=async()=>{
   await openYear($('yearSelect').value,years);
   $('salaryWork').hidden=false;$('loginArea').hidden=true;
   showTab(currentHashTab());
- }catch(e){if(request===epoch){resetWork();message('Login असफल: '+neError(e),'err')}}
+ }catch(e){if(request===epoch){resetWork();message('Login असफल: '+errText(e),'err')}}
  finally{lock(false)}
 };
 $('signOutTop').onclick=()=>$('logout').click();
@@ -95,11 +96,11 @@ async function openYear(key,years){
 $('yearSelect').onchange=async e=>{
  const key=e.target.value;
  if(dirty&&!confirm('Save नगरिएका परिवर्तन हराउँछन्। अर्को आ.व. खोल्ने?')){e.target.value=fyKey;return}
- lock(true);try{const years=[...$('yearSelect').options].filter(o=>!o.text.includes('नयाँ')).map(o=>o.value);await openYear(key,years)}catch(err){message(neError(err),'err')}finally{lock(false)}
+ lock(true);try{const years=[...$('yearSelect').options].filter(o=>!o.text.includes('नयाँ')).map(o=>o.value);await openYear(key,years)}catch(err){message(errText(err),'err')}finally{lock(false)}
 };
 $('reloadBook').onclick=async()=>{
  if(dirty&&!confirm('Save नगरिएका परिवर्तन हराउँछन्। Refresh गर्ने?'))return;
- lock(true);try{const years=await listSalaryYears({db,api,schoolId:actor.schoolId});await openYear(fyKey,years)}catch(e){message(neError(e),'err')}finally{lock(false)}
+ lock(true);try{const years=await listSalaryYears({db,api,schoolId:actor.schoolId});await openYear(fyKey,years)}catch(e){message(errText(e),'err')}finally{lock(false)}
 };
 
 // ---------------- save ----------------
@@ -117,7 +118,7 @@ async function save(auto=false){
   version=r.version;book=r.book;setDirty(false);renderAll();
   const opt=$('yearSelect').selectedOptions[0];if(opt?.text.includes('नयाँ'))opt.text=fiscalYearLabel(fyKey);
   message((auto?'स्वतः ':'')+'Save भयो।','saved');
- }catch(e){clearTimeout(autosaveTimer);message('Save भएन: '+(e.code==='smss/salary-book-conflict'?e.message:neError(e)),'err')}
+ }catch(e){clearTimeout(autosaveTimer);message('Save भएन: '+(e.code==='smss/salary-book-conflict'?e.message:errText(e)),'err')}
  finally{lock(false)}
 }
 $('saveBook').onclick=()=>save(false);
@@ -290,11 +291,11 @@ function showImport(list,label){
 }
 $('backupFile').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
- try{if(f.size>5_000_000)throw new Error('फाइल धेरै ठूलो छ');const b=bookFromBackup(await f.text());showImport({staff:b.staff,book:b},'Backup')}catch(err){message('Backup पढ्न सकिएन: '+neError(err),'err')}
+ try{if(f.size>5_000_000)throw new Error('फाइल धेरै ठूलो छ');const b=bookFromBackup(await f.text());showImport({staff:b.staff,book:b},'Backup')}catch(err){message('Backup पढ्न सकिएन: '+errText(err),'err')}
 };
 $('excelFile').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
- try{const rows=await readV47StudentXlsx(f,{columns:26,maxDataRows:300,formulaValues:true});showImport({staff:staffFromExcelRows(rows)},'Excel')}catch(err){message('Excel पढ्न सकिएन: '+neError(err),'err')}
+ try{const rows=await readV47StudentXlsx(f,{columns:26,maxDataRows:300,formulaValues:true});showImport({staff:staffFromExcelRows(rows)},'Excel')}catch(err){message('Excel पढ्न सकिएन: '+errText(err),'err')}
 };
 $('importCancel').onclick=()=>{pendingImport=null;$('importPreview').hidden=true};
 $('importReplace').onclick=()=>{

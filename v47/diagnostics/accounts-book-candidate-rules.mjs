@@ -41,6 +41,21 @@ const add=[
 "            && request.resource.data.version==resource.data.version+1 && !closedAfter(request.resource.data.month);\n",
 "          allow delete: if false;\n",
 "        }\n",
+"        // Stock (जिन्सी) registers for the year: one document.\n",
+"        match /stock/{doc} {\n",
+"          function validStock(d) {\n",
+"            return doc=='register' && d.keys().size()==6 && d.keys().hasOnly(['schoolId','fiscalYear','version','stock','updatedBy','updatedAt'])\n",
+"              && d.schoolId==sid && d.fiscalYear==fy && d.version is int && d.stock is map\n",
+"              && d.stock.keys().hasOnly(['items','moves','nextNo','inspection'])\n",
+"              && d.stock.items is list && d.stock.items.size()<=800 && d.stock.moves is list && d.stock.moves.size()<=2500\n",
+"              && d.updatedBy==request.auth.uid && d.updatedAt==request.time;\n",
+"          }\n",
+"          allow get: if memberRole(sid,'school_admin');\n",
+"          allow create: if memberRole(sid,'school_admin') && validStock(request.resource.data) && request.resource.data.version==1;\n",
+"          allow update: if memberRole(sid,'school_admin') && validStock(request.resource.data)\n",
+"            && request.resource.data.version==resource.data.version+1;\n",
+"          allow list,delete: if false;\n",
+"        }\n",
 "      }\n"].join('');
 export const accountsBookEdits=Object.freeze([[anchor,anchor+add]]);
 export function accountsBookCandidateRules(){

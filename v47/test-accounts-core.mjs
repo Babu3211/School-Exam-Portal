@@ -59,4 +59,15 @@ const tr=buildReport('trial',{book,vouchers:all,period:'month',value:3});assert.
 const bsr=buildReport('balance_sheet',{book,vouchers:all});assert.equal(cellValue(bsr.foot[1]),cellValue(bsr.foot[3]));
 const cbr=buildReport('cashbook',{book,vouchers:all,period:'month',value:5});assert.equal(cellValue(cbr.rows[0][5]),cellValue(buildReport('cashbook',{book,vouchers:all,period:'month',value:4}).foot[5]));
 assert.ok(AUDIT_PACKET.every(id=>REPORTS.some(r=>r.id===id)));
+// stock registers: average cost, no negative stock, annual statement and inspection
+const {cleanItem,normaliseMove,itemLedger,annualStatement,inspection,toQty}=await import('./accounts-stock.mjs');
+const items=[cleanItem({id:'pen',name:'कलम',unit:'वटा',openingQty:'10',openingRate:'10'}),cleanItem({id:'desk',name:'डेस्क',unit:'थान',kind:'nonconsumable'})];
+let mn=0;const M=x=>({...normaliseMove(x,{fyKey,items}),no:++mn,id:'m'+mn,status:'active'});
+const stock={items,moves:[M({type:'in',itemId:'pen',date:'2083-04-05',qty:'20',rate:'13'}),M({type:'out',itemId:'pen',date:'2083-05-01',qty:'15',party:'कक्षा ५'}),M({type:'in',itemId:'desk',date:'2083-06-01',qty:'4',rate:'5000'})],inspection:{pen:toQty('14')}};
+const pl=itemLedger(stock,'pen');assert.equal(pl.qty,15000);assert.equal(pl.value,(10*1000+20*1300)-Math.round((36000)*15/30));
+const an=annualStatement(stock);assert.equal(an.find(r=>r.item.id==='desk').value,2000000);
+assert.equal(inspection(stock).find(r=>r.item.id==='pen').diff,-1000);
+assert.throws(()=>itemLedger({...stock,moves:[...stock.moves,M({type:'out',itemId:'desk',date:'2083-06-02',qty:'5'})]},'desk'),/मौज्दातभन्दा बढी/);
+for(const id of ['stock_receipts','stock_consumable','stock_nonconsumable','stock_annual','stock_inspection']){const t=buildReport(id,{book,vouchers:all,stock,period:'year'});for(const row of [...t.rows,...(t.foot?[t.foot]:[])])assert.equal(row.length,t.headers.length,id)}
+console.log('PASS V47 stock registers (forms 31–33, 36, 37)');
 console.log('PASS V47 accounts core: balanced journal, cash book, trial balance, balance sheet, budget, advances, deposits, bank reconciliation');

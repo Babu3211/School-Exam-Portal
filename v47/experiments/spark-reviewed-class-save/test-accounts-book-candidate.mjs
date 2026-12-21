@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import * as api from 'firebase/firestore';
 import {accountsBookCandidateRules} from '../../diagnostics/accounts-book-candidate-rules.mjs';
-import {emptyAccountBook,saveAccountSettings,loadAccountYear,addVoucher,editVoucher,cancelVoucher,setCleared,listAccountYears} from '../../accounts-store.mjs';
+import {emptyAccountBook,saveAccountSettings,loadAccountYear,addVoucher,editVoucher,cancelVoucher,setCleared,listAccountYears,loadStock,updateStock,addStockMove,cancelStockMove} from '../../accounts-store.mjs';
+import {cleanItem,itemLedger} from '../../accounts-stock.mjs';
 import {trialBalance,balanceSheet} from '../../accounts-core.mjs';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
 const rules=accountsBookCandidateRules();
@@ -70,5 +71,19 @@ try{
  const a1=await loadAccountYear(A),a2=await loadAccountYear({...A,db:admin2Db});
  await saveAccountSettings({...A,book:{...a1.book,school:{...a1.book.school,name:'X'}},expectedVersion:a1.version});
  await assert.rejects(saveAccountSettings({db:admin2Db,api,auth:auth('admin2'),schoolId,fy,book:a2.book,expectedVersion:a2.version}),e=>e.code==='smss/accounts-conflict');
+
+ stage='Stock registers';
+ let st=await loadStock(A);assert.equal(st.version,0);
+ st=await updateStock({...A,expectedVersion:0,change:s=>({...s,items:[cleanItem({id:'pen',name:'कलम',unit:'वटा',openingQty:'5',openingRate:'10'})]})});
+ st=await addStockMove({...A,expectedVersion:st.version,input:{type:'in',itemId:'pen',date:'2083-04-10',qty:'10',rate:'12',party:'पसल'}});
+ await assert.rejects(addStockMove({...A,expectedVersion:st.version,input:{type:'out',itemId:'pen',date:'2083-04-11',qty:'16'}}),/मौज्दातभन्दा बढी/);
+ st=await addStockMove({...A,expectedVersion:st.version,input:{type:'out',itemId:'pen',date:'2083-04-11',qty:'15',party:'कक्षा ३'}});
+ await assert.rejects(cancelStockMove({...A,expectedVersion:st.version,moveId:st.stock.moves[0].id,reason:'गलत'}),/मौज्दातभन्दा बढी/); // would make stock negative
+ assert.equal(itemLedger(st.stock,'pen').qty,0);
+ await assert.rejects(addStockMove({...A,expectedVersion:st.version-1,input:{type:'in',itemId:'pen',date:'2083-04-12',qty:'1',rate:'1'}}),e=>e.code==='smss/accounts-conflict');
+ const sRef=db=>api.doc(db,'schools',schoolId,'account_books',fy,'stock','register');
+ for(const db of [teacherDb,viewerDb,publicDb])await assertFails(api.getDoc(sRef(db)));
+ await assertFails(api.setDoc(api.doc(adminDb,'schools',schoolId,'account_books',fy,'stock','other'),{schoolId,fiscalYear:fy,version:1,stock:{items:[],moves:[],nextNo:1,inspection:{}},updatedBy:'admin',updatedAt:api.serverTimestamp()}));
+ console.log('PASS stock registers: Admin only, no negative stock, version-checked');
  console.log('PASS V47 school accounts Rules candidate');
 }catch(e){console.error('FAILED stage:',stage);throw e}finally{await env.cleanup()}
