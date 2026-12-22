@@ -45,5 +45,19 @@ try{
  const saves=await school.collection('spark_reviewed_class_saves').count().get();console.log('MAIN LEDGER SAVED SUBJECT-TERMS: '+saves.data().count);
  {const dom={},prov={};let n=0,tok;do{const r=await getAuth(app).listUsers(1000,tok);for(const u of r.users){n++;const d=(u.email||'(no email)').split('@')[1]||'(no email)';dom[d]=(dom[d]||0)+1;for(const p of u.providerData)prov[p.providerId]=(prov[p.providerId]||0)+1;if(!u.email)prov['no-email']=(prov['no-email']||0)+1;if(u.email&&!u.emailVerified)prov['email-not-verified']=(prov['email-not-verified']||0)+1}tok=r.pageToken}while(tok);
  console.log('AUTH USERS: '+n+' | email domains '+JSON.stringify(dom)+' | providers '+JSON.stringify(prov));}
+ {// Mark entry progress by class and term: counts only.
+  const saved=new Set((await school.collection('spark_reviewed_class_saves').select().limit(3000).get()).docs.map(d=>d.id));
+  const missingNames=[];
+  for(const c of classes){const subs=[...subjects.entries()].filter(([,x])=>x.active===true&&String(x.class)===c);
+   const cell=t=>{const set=subs.filter(([id])=>settings.has(c+'_'+id+'_'+t)).length,done=subs.filter(([id])=>saved.has(c+'_'+id+'_'+t)).length;return t+' settings '+set+'/'+subs.length+' marks saved '+done+'/'+subs.length};
+   console.log('PROGRESS Class '+c+': '+['1st','2nd','final'].map(cell).join(' | '));
+   for(const [id,x] of subs){const m=['1st','2nd','final'].filter(t=>!settings.has(c+'_'+id+'_'+t));if(m.length)missingNames.push('Class '+c+' | '+x.name+' | '+m.join(','))}}
+  for(const m of missingNames)console.log('SETTING MISSING: '+m);
+  const students=(await school.collection('students').where('active','==',true).select('class','nameEnglish','name','rollNo').limit(3000).get()).docs.map(d=>d.data());
+  const latin=v=>/[A-Za-z]{2}/.test(String(v||''));
+  console.log('STUDENTS: active '+students.length+' | no English name '+students.filter(x=>!latin(x.nameEnglish)&&!latin(x.name)).length+' | no roll '+students.filter(x=>x.rollNo===undefined||x.rollNo===null||x.rollNo==='').length);
+  const b=(await school.collection('login_branding').doc('main').get()).data();console.log('BRANDING: saved='+!!b+' logo='+!!b?.logo+' banner='+!!b?.banner);
+  for(const n of ['attendance','staff','salary_books','accounts_books','certificates','exams'])console.log('COUNT '+n+': '+(await school.collection(n).count().get()).data().count);
+ }
  console.log('READ-ONLY: nothing was written.');
 }finally{await deleteApp(app)}
