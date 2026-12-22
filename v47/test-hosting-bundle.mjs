@@ -114,6 +114,7 @@ assert.deepEqual([...(await readFile('v47/dist/sitemap.xml','utf8')).matchAll(/<
 assert(hub.includes('<link rel="canonical" href="'+publicOrigin+'">'),'Canonical address missing');
 assert.match(hub,/<title>Online Result[^<]*Grade Sheet[^<]*SMSS Exam Portal<\/title>/);
 assert.match(hub,/<meta name="description" content="[^"]{80,}">/);
+assert(hub.includes('<meta name="google-site-verification" content="xsYnMDeXDfWLkbCfsTINsAxR4nYAG8UuoMjgaa97-s4">'),'Search Console ownership lapses without this tag');
 assert(!/<meta\s+name=["']robots["']/i.test(hub),'First page must stay indexable');
 // The owner wants a clean login page: search text lives on About, reached by one small link.
 assert(!hub.includes('public-info')&&hub.split('href="./about.html"').length===2,'Login page keeps one About link and no public text box');
