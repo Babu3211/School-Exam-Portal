@@ -43,5 +43,7 @@ try{
  console.log('ONLINE RESULT: publishing flag='+(s.onlineResultPublishingEnabled===true)+' | result_codes docs '+(await school.collection('result_codes').count().get()).data().count+' | released sheets '+(await school.collection('released_sheets').count().get()).data().count);
  const cat=(await school.collection('released_exam_catalog').doc('current').get()).data();console.log('RELEASED CATALOG: '+(cat?('active='+cat.active+' exams '+(Array.isArray(cat.exams)?cat.exams.length:Object.keys(cat.exams||{}).length)):'none'));
  const saves=await school.collection('spark_reviewed_class_saves').count().get();console.log('MAIN LEDGER SAVED SUBJECT-TERMS: '+saves.data().count);
+ {const dom={},prov={};let n=0,tok;do{const r=await getAuth(app).listUsers(1000,tok);for(const u of r.users){n++;const d=(u.email||'(no email)').split('@')[1]||'(no email)';dom[d]=(dom[d]||0)+1;for(const p of u.providerData)prov[p.providerId]=(prov[p.providerId]||0)+1;if(!u.email)prov['no-email']=(prov['no-email']||0)+1;if(u.email&&!u.emailVerified)prov['email-not-verified']=(prov['email-not-verified']||0)+1}tok=r.pageToken}while(tok);
+ console.log('AUTH USERS: '+n+' | email domains '+JSON.stringify(dom)+' | providers '+JSON.stringify(prov));}
  console.log('READ-ONLY: nothing was written.');
 }finally{await deleteApp(app)}
