@@ -85,7 +85,7 @@ assert.equal((result.html.match(/\x3ctd>—\x3c\/td>/g)||[]).length,0,'a complet
 const bilingual=renderIemisGradeSheetPrint({...args,school:{...args.school,nameNepali:'विद्यालय & <script>',addressNepali:'काठमाडौं & <img>'}});
 assert.equal(bilingual.ready,true);
 assert.match(bilingual.html,/lang="ne"/);
-assert.match(bilingual.html,/विद्यालय &amp; &lt;script&gt;/);
+assert.doesNotMatch(bilingual.html,/विद्यालय &amp; &lt;script&gt;/,'Grade Sheet shows only the English school name');
 assert.match(bilingual.html,/काठमाडौं &amp; &lt;img&gt;/);
 assert.doesNotMatch(bilingual.html,/<script>|<img>/);
 assert.throws(()=>renderIemisGradeSheetPrint({...args,school:{...args.school,nameNepali:123}}),/Invalid Nepali school name/);
