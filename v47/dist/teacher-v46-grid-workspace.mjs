@@ -3,7 +3,7 @@ import {createReadyGridData} from './ready-grid-data.mjs';
 import {boundedReadBatch} from './bounded-read-batch.mjs';
 // Same V46 configured entry renderer and Excel tools as Admin, but a separate
 // least-privilege teacher adapter. Never read Admin drafts or publish results.
-import {ConfiguredV46Grid,configuredGridSchema,assertDistinctGridSubjects,gridTerms,guardGridScopeChange} from './configured-v46-entry-grid.mjs';
+import {ConfiguredV46Grid,configuredGridSchema,assertDistinctGridSubjects,gridTerms,guardGridScopeChange,blockSaveOnMistakes} from './configured-v46-entry-grid.mjs';
 import {selectedGridSubject,gridExcelSample,gridExcelCurrent,applyGridExcel,pasteGridSubject} from './v46-grid-excel.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
 import {setRevisionAction} from './save-control-presentation.mjs';
@@ -172,15 +172,16 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  body.addEventListener('paste',event=>{const input=event.target,text=event.clipboardData?.getData('text/plain');if(busy||recovery||!grid||!input?.matches?.('input[data-grid-key]')||!text||!/[\t\r\n]/.test(text))return;event.preventDefault();try{scopeCheck(seq,filters[0].value,filters[1].value)();const count=pasteGridSubject(grid,{text,i:Number(input.dataset.gridSi),j:Number(input.dataset.gridSj),key:input.dataset.gridKey});status.textContent=count+' कोठामा अङ्क भरिए।';sync()}catch(e){status.textContent=neError(e)}});
  save.onclick=async()=>{
   if(busy||recovery||!grid)return;const current=grid,n=seq,classId=filters[0].value,examId=filters[1].value,check=scopeCheck(n,classId,examId);let plan;
-  try{check();plan=current.prepareSubject()}catch(e){status.textContent=neError(e);return}
+  const pre=blockSaveOnMistakes(current,status);if(!pre)return;
+  try{check();plan=current.prepareSubject()}catch(e){status.textContent=neError(e);window.alert('⚠️ Save भएन\n'+neError(e)+'\nOK थिचेर सच्याउनुहोस्।');return}
   if(plan.scope.classRosterCount>MAX_CLASS_STUDENTS){status.textContent='एउटा कक्षामा अधिकतम १०० विद्यार्थी मात्र Save गर्न मिल्छ। समीक्षा/Excel मात्र उपलब्ध छ।';return}
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;await duty(s.context.subjectId,classId,check);check();
-   if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+s.name+'\nStudents: '+s.studentIds.length+'\nSave directly to the shared Main Mark Ledger. Online Result publication is separate.',s.revision>0?'Update':'Save'))return;
+   if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+s.name+'\nStudents: '+s.studentIds.length+(pre.total?' | अनुपस्थित: '+pre.absent:'')+'\n✔ सबै अङ्क जाँचियो, गल्ती छैन।\nSave directly to the shared Main Mark Ledger. Online Result publication is separate.',s.revision>0?'Update':'Save'))return;
    const result=await saveTeacherMarksToMainLedger({db,api:serverApi,auth,actor, ...s.context,drafts:plan.drafts,loadedContext:s.loadedContext,expectedSaveRevision:s.revision,check});check();
    s.revision=result.saveRevision;for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
    status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · साझा Main Mark Ledger मा सुरक्षित। Online Result Publish गरिएको छैन।';
-   window.alert(result.saveRevision>1?'Updated successfully.':'Saved successfully.');
+   window.alert((result.saveRevision>1?'Updated successfully.':'Saved successfully.')+'\n✅ '+s.name+' — '+result.rosterCount+' विद्यार्थीको अङ्क Main Ledger मा Save भयो। OK थिच्नुहोस्।');
   }catch(e){if(n===seq&&!disposed){recovery=true;status.textContent='Save पुष्टि भएन। अङ्क यहीँ सुरक्षित राखिएको छ; फेरि Save नगर्नुहोस्। '+neError(e.cause??e)}}
   finally{current.busy=false;setBusy(false)}
  };

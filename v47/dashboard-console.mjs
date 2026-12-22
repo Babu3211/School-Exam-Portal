@@ -1,4 +1,5 @@
 import {installResult} from './online-result.mjs';
+import {mountNativeSchoolProfile} from './native-school-profile.mjs';
 let publicResult;
 import {readAcademicWorkspaceHint} from './academic-workspace-route.mjs';
 import {nepalGregorianDate} from './nepal-date.mjs';
@@ -38,27 +39,32 @@ function deferredNativeMount(load){
   return close;
  };
 }
-const mountNativeReportView=deferredNativeMount(()=>import('./native-report-view.mjs').then(m=>m.mountNativeReportView));
-const mountNativeSchoolProfile=deferredNativeMount(()=>import('./native-school-profile.mjs').then(m=>m.mountNativeSchoolProfile));
-const mountNativeStudents=deferredNativeMount(()=>import('./native-students-view.mjs').then(m=>m.mountNativeStudents));
-const mountNativeMarksEntry=deferredNativeMount(()=>import('./native-marks-entry-view.mjs').then(m=>m.mountNativeMarksEntry));
-const mountNativeTeacherAssignedClass=deferredNativeMount(()=>import('./native-teacher-assigned-class-view.mjs').then(m=>m.mountNativeTeacherAssignedClass));
-const mountNativeExams=deferredNativeMount(()=>import('./native-exams-view.mjs').then(m=>m.mountNativeExams));
-const mountNativeAttendance=deferredNativeMount(()=>import('./native-attendance-view.mjs').then(m=>m.mountNativeAttendance));
-const mountNativeGradeReport=deferredNativeMount(()=>import('./native-grade-report-view.mjs').then(m=>m.mountNativeGradeReport));
-const mountNativeSubjectWorkspace=deferredNativeMount(()=>import('./native-subject-workspace.mjs').then(m=>m.mountNativeSubjectWorkspace));
-const mountNativeStaff=deferredNativeMount(()=>import('./native-staff-view.mjs').then(m=>m.mountNativeStaff));
-const mountNativeReviewWorkspace=deferredNativeMount(()=>import('./native-review-workspace.mjs').then(m=>m.mountNativeReviewWorkspace));
-const mountNativePrimaryAssessment=deferredNativeMount(()=>import('./native-primary-assessment-view.mjs').then(m=>m.mountNativePrimaryAssessment));
-const mountNativeSchoolAdmin=deferredNativeMount(()=>import('./native-school-admin-view.mjs').then(m=>m.mountNativeSchoolAdmin));
-// Login and Home open first; workspaces load in the background right after,
-// so a menu click opens instantly without blocking sign-in.
-const NATIVE_VIEW_MODULES=Object.freeze([()=>import('./native-marks-entry-view.mjs'),()=>import('./native-teacher-assigned-class-view.mjs'),()=>import('./native-attendance-view.mjs'),()=>import('./native-grade-report-view.mjs'),()=>import('./native-primary-assessment-view.mjs'),()=>import('./native-report-view.mjs'),()=>import('./native-school-profile.mjs'),()=>import('./native-students-view.mjs'),()=>import('./native-exams-view.mjs'),()=>import('./native-subject-workspace.mjs'),()=>import('./native-staff-view.mjs'),()=>import('./native-review-workspace.mjs'),()=>import('./native-school-admin-view.mjs')]);
+const mountNativeReportView=lazyNativeMount(()=>import('./native-report-view.mjs').then(m=>m.mountNativeReportView));
+const mountNativeStudents=lazyNativeMount(()=>import('./native-students-view.mjs').then(m=>m.mountNativeStudents));
+const mountNativeMarksEntry=lazyNativeMount(()=>import('./native-marks-entry-view.mjs').then(m=>m.mountNativeMarksEntry));
+const mountNativeTeacherAssignedClass=lazyNativeMount(()=>import('./native-teacher-assigned-class-view.mjs').then(m=>m.mountNativeTeacherAssignedClass));
+const mountNativeExams=lazyNativeMount(()=>import('./native-exams-view.mjs').then(m=>m.mountNativeExams));
+const mountNativeAttendance=lazyNativeMount(()=>import('./native-attendance-view.mjs').then(m=>m.mountNativeAttendance));
+const mountNativeGradeReport=lazyNativeMount(()=>import('./native-grade-report-view.mjs').then(m=>m.mountNativeGradeReport));
+const mountNativeSubjectWorkspace=lazyNativeMount(()=>import('./native-subject-workspace.mjs').then(m=>m.mountNativeSubjectWorkspace));
+const mountNativeStaff=lazyNativeMount(()=>import('./native-staff-view.mjs').then(m=>m.mountNativeStaff));
+const mountNativeReviewWorkspace=lazyNativeMount(()=>import('./native-review-workspace.mjs').then(m=>m.mountNativeReviewWorkspace));
+const mountNativePrimaryAssessment=lazyNativeMount(()=>import('./native-primary-assessment-view.mjs').then(m=>m.mountNativePrimaryAssessment));
+const mountNativeSchoolAdmin=lazyNativeMount(()=>import('./native-school-admin-view.mjs').then(m=>m.mountNativeSchoolAdmin));
+// Login and Home download little; each workspace module loads in the background
+// right after sign-in. Once loaded it mounts synchronously exactly as before;
+// a click before that shows the normal "opening" notice until it arrives.
+function lazyNativeMount(load){
+ let mount=null,pending=null;
+ const warm=()=>pending??=load().then(m=>{mount=m;return m});
+ const deferred=deferredNativeMount(warm);
+ const fn=options=>mount?mount(options):deferred(options);
+ fn.warm=warm;return fn;
+}
 let nativeViewsWarmed=false;
 function warmNativeViews(){
  if(nativeViewsWarmed)return;nativeViewsWarmed=true;
- const run=()=>{let i=0;const next=()=>{if(i>=NATIVE_VIEW_MODULES.length)return;const load=NATIVE_VIEW_MODULES[i++];load().catch(()=>{}).finally(()=>setTimeout(next,0))};next();next()};
- if(typeof requestIdleCallback==='function')requestIdleCallback(run,{timeout:1500});else setTimeout(run,300);
+ for(const mount of [mountNativeReportView,mountNativeStudents,mountNativeMarksEntry,mountNativeTeacherAssignedClass,mountNativeExams,mountNativeAttendance,mountNativeGradeReport,mountNativeSubjectWorkspace,mountNativeStaff,mountNativeReviewWorkspace,mountNativePrimaryAssessment,mountNativeSchoolAdmin])mount.warm().catch(()=>{});
 }
 const mountNativeRawDiagnostics=deferredNativeMount(()=>import('./native-raw-diagnostics-view.mjs').then(m=>m.mountNativeRawDiagnostics));
 const mountNativeSchoolArchive=deferredNativeMount(()=>import('./native-school-archive-view.mjs').then(m=>m.mountNativeSchoolArchive));

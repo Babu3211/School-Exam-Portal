@@ -62,6 +62,33 @@ export class ConfiguredV46Grid extends IemisEntryGrid{
   if(!check.complete)throw Error('All marks in this subject must be complete and within Examination Settings');
   return {j,scope,drafts};
  }
+ // Friendly pre-save check: every mistake with student and column, so the
+ // user sees exactly what to fix before any confirmation or write.
+ findMistakes(){
+  const touched=new Set();
+  for(const [key,d] of this.drafts){const j=Number(key.split(':')[1]);if(d.dirty&&this.selectedSubjects.has(j))touched.add(j)}
+  if(touched.size!==1)return {j:null,mistakes:[touched.size?'एकपटकमा एउटा विषय मात्र Save गर्नुहोस्। अर्को विषयका अङ्क पछि Save गर्नुहोस्।':'कुनै अङ्क परिवर्तन गरिएको छैन।'],first:null,absent:0,total:0};
+  const j=[...touched][0],scope=this.options.scopes[j],cols=scope.schema.filter(c=>!c.readonly),mistakes=[];let first=null,absent=0,total=0;
+  const primary=cols.some(c=>c.key==='count');
+  for(let i=0;i<this.options.students.length;i++){
+   const st=this.options.students[i];if(!scope.studentIds.includes(st.id))continue;total++;
+   const d=this.draft(i,j);if(d.isAbsent){absent++;continue}
+   const who=(st.rollNo??st.rollNumber?'Roll '+(st.rollNo??st.rollNumber)+' ':'')+(st.studentNameEnglish||st.nameEnglish||st.studentName||st.name||'विद्यार्थी '+(i+1));
+   const bad=(c,why)=>{mistakes.push(who+' — '+(c.label||c.name)+': '+why);if(!first)first={i,j,key:c.key}};
+   for(const c of cols){
+    const raw=String(d.values[c.key]??'').trim();
+    if(raw===''){bad(c,'खाली छ');continue}
+    const n=Number(raw);
+    if(!Number.isFinite(n)){bad(c,'अङ्क होइन');continue}
+    if(n<0){bad(c,'० भन्दा कम हुन मिल्दैन');continue}
+    let max=c.max;if(primary&&c.key==='obtained'){const cnt=Number(String(d.values.count??'').trim());if(Number.isFinite(cnt))max=Math.min(max,cnt*4)}
+    if(Number.isFinite(max)&&n>max)bad(c,'पूर्णाङ्क '+max+' भन्दा बढी ('+raw+')');
+    else if(primary&&c.key==='count'&&!Number.isInteger(n))bad(c,'पूर्ण सङ्ख्या हुनुपर्छ');
+   }
+  }
+  return {j,scope,mistakes,first,absent,total};
+ }
+ focusCell(cell){if(!cell)return;const el=this.root.querySelector('[data-grid-si="'+cell.i+'"][data-grid-sj="'+cell.j+'"][data-grid-key="'+cell.key+'"]');if(el){const row=el.closest('[data-grid-row]');if(row)row.hidden=false;el.scrollIntoView?.({block:'center'});el.focus?.();el.style.outline='3px solid #d93025'}}
  async save(){throw Error('Use the verified complete-subject Draft Save control')}
 }
 export function assertDistinctGridSubjects(scopes){
@@ -79,4 +106,14 @@ export function guardGridScopeChange({event,filters,previous,busy,dirty,confirmD
  filters.forEach((f,i)=>{f.value=previous[i]});
  event.stopImmediatePropagation();
  return false;
+}
+
+// Pre-save popup: list mistakes (max 12) and stop. Returns true only when clean.
+export function blockSaveOnMistakes(grid,status,alertFn=m=>window.alert(m)){
+ let r;try{r=grid.findMistakes()}catch{return true}
+ if(!r.mistakes.length)return r;
+ const shown=r.mistakes.slice(0,12);
+ const msg='⚠️ Save भएन — गल्ती सच्याउनुहोस्\n\n'+shown.join('\n')+(r.mistakes.length>shown.length?'\n… अरू '+(r.mistakes.length-shown.length)+' वटा':'')+'\n\nजम्मा गल्ती: '+r.mistakes.length+'। OK थिचेर सच्याउनुहोस्, अनि फेरि Save गर्नुहोस्।';
+ if(status)status.textContent='Save भएन: '+r.mistakes.length+' वटा गल्ती/खाली अङ्क। पहिलो गल्ती रातो घेरामा देखाइएको छ।';
+ alertFn(msg);grid.focusCell?.(r.first);return false;
 }

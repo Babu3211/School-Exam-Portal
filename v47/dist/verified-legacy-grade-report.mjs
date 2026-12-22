@@ -35,7 +35,16 @@ export async function loadVerifiedLegacyGradeReport({db,api,auth,actor,schoolId,
  if(!school||school.id!==schoolId||school.active!==true)throw Error('School inactive');
  const profile=await readDocument('schools/'+schoolId+'/school_settings/profile');check();
  if(profile&&profile.schoolId!==schoolId)throw Error('Cross-school profile blocked');
- const branding={nameEnglish:profile?.nameEnglish||school.name,nameNepali:profile?.nameNepali||'',addressEnglish:profile?.addressEnglish||'',addressNepali:profile?.addressNepali||''};
+ // The logo saved in the school's own profile/branding/settings (never another school's).
+ const safeLogo=v=>typeof v==='string'&&v.length<=900000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
+ const logoOf=r=>r&&r.schoolId===schoolId?[r.logoDataUrl,r.schoolLogo,r.logo,r.schoolLogoDataUrl].find(safeLogo)??'':'';
+ let logoDataUrl=logoOf(profile);
+ for(const path of ['school_public_branding/main','school_settings/main']){
+  if(logoDataUrl)break;
+  try{logoDataUrl=logoOf(await readDocument('schools/'+schoolId+'/'+path))}catch{}
+  check();
+ }
+ const branding={nameEnglish:profile?.nameEnglish||school.name,nameNepali:profile?.nameNepali||'',addressEnglish:profile?.addressEnglish||'',addressNepali:profile?.addressNepali||'',...(logoDataUrl?{logoDataUrl}:{})};
  // The roster and catalogue do not depend on each other. Complete and
  // validate both before reading marks; do not change report or grade logic.
  const [roster,response]=await Promise.all([

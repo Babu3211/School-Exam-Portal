@@ -2,12 +2,16 @@ import {validateSchoolId} from './school-paths.mjs';
 import {canAccessSchool} from './permissions.mjs';
 import {validateAttendance} from './attendance-service.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
-// Capped conservatively for Firestore Security Rules document-access budgets. No writes occur until all inputs validate.
+// Firestore Rules allow at most 20 document reads per multi-document commit, and every
+// attendance row makes the Rules read its student. A commit of 9 or more rows is always
+// refused, so each batch stays at 5 (same as Excel import and Teacher class save).
+export const ATTENDANCE_BATCH_SIZE=5;
+// No writes occur until all inputs validate.
 export async function saveClassAttendance({db,api,actor,schoolId,entries}){
  validateSchoolId(schoolId);
  if(actor?.role!=='school_admin'||!canAccessSchool(actor,schoolId,'write'))throw new Error('School Admin permission required');
  const identity={uid:actor.uid,role:actor.role,active:actor.active,schoolId:actor.schoolId};
- if(!Array.isArray(entries)||entries.length<1||entries.length>10)throw new RangeError('Enter 1–10 students per save');
+ if(!Array.isArray(entries)||entries.length<1||entries.length>ATTENDANCE_BATCH_SIZE)throw new RangeError('Enter 1–'+ATTENDANCE_BATCH_SIZE+' students per save');
  if(typeof api?.writeBatch!=='function'||typeof api?.doc!=='function')throw new TypeError('Missing Firebase SDK');
  const validated=entries.map(validateAttendance);
  const date=validated[0].date,schoolClass=validated[0].class;

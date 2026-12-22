@@ -9,7 +9,7 @@ export function inspectIemisDraft(classNo,term,subject,draft,{allowAbsent=false}
    const count=String(draft.values?.count??'').trim();
    const entries=Object.entries(draft.values??{});
    if(entries.some(([key,v])=>!(primary&&key==='count')&&v!==null&&v!==undefined&&String(v).trim()!=='')||
-      primary&&(!count||!Number.isSafeInteger(Number(count))||Number(count)<1||Number(count)>5000))
+      primary&&(!count||!Number.isSafeInteger(Number(count))||Number(count)<0||Number(count)>5000))
      return {valid:false,reason:'Explicit absence metadata invalid',result};
    return {valid:true,reason:null,result};
   }
