@@ -10,5 +10,5 @@ assert.match(source,/\$\('newMemberPassword'\)\.value='';/);
 assert.match(source,/\$\('memberUid'\)\.value='';\s*busy=true;for\(const id of \['createMemberAccount','add','role','logout','login'\]/);
 assert.match(source,/api\.getDocFromServer\(api\.doc\(db,\.\.\.path\.split\('\/'\)\)\)/);
 assert.match(source,/if\(membership\.role!=='school_admin'\)throw Error/);
-assert.match(source,/if\(!current\(\)\)return;\s*\$\('memberUid'\)\.value=result\.uid/);
+assert.match(source,/if\(!current\(\)\)return;\s*selectAccount\(result\.uid,/);
 console.log('PASS subordinate account UI clears credentials and stale UID, verifies live school privilege');

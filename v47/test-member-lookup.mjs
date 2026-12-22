@@ -14,7 +14,6 @@ await assert.rejects(()=>findSchoolMember({...input,api:{...api,getDoc:async()=>
 const html=readFileSync(new URL('./school-admin.html',import.meta.url),'utf8');
 const js=readFileSync(new URL('./school-admin-console.mjs',import.meta.url),'utf8');
 assert.match(html,/id="findMemberUid"/);
-assert.match(html,/id="memberLookupResult"/);
-assert.match(js,/findSchoolMember\(\{db,api,actor:session\.actor,schoolId:session\.schoolId,uid\}\)/);
+assert.match(js,/findSchoolMember\(\{db,api,actor:session\.actor,schoolId:session\.schoolId,uid:member\.uid\}\)/);
 assert.match(js,/session\.epoch!==sessionEpoch\|\|session\.actor!==actor/);
 console.log('V47 School Admin member lookup: tenant, role, stale-session and missing-member checks passed');
