@@ -6,7 +6,7 @@ import {schoolRouteHint,validateSchoolId} from './school-paths.mjs';
 import {createSchoolSubject} from './subject-create-service.mjs';
 import {isEnglishSubjectName} from './subject-validation.mjs';
 import {neError} from './nepali-feedback.mjs';
-import {MAIN_TERMS,EXTRA_TERMS,termLabel,isPrimaryClass,primaryAchievements,settingsSummary,buildSettings,partTemplates,newSubjectId,defaultSubjectMarks,renameKeepsOldMarks,deleteBatches,countsText,np} from './subject-manager-core.mjs';
+import {MAIN_TERMS,EXTRA_TERMS,termLabel,isPrimaryClass,primaryAchievements,settingsSummary,buildSettings,partTemplates,suggestFromOtherTerms,newSubjectId,defaultSubjectMarks,renameKeepsOldMarks,deleteBatches,countsText,np} from './subject-manager-core.mjs';
 
 const $=id=>document.getElementById(id);
 const status=t=>{$('status').textContent=t};
@@ -55,13 +55,13 @@ function render(){
    const box=el('div',{class:'term'+(st?' set':'')},el('div',{class:'t'},label));
    if(st){
     box.append(el('div',{class:'s'},settingsSummary(st)));
-    if(locked.get(st.id))box.append(el('div',{class:'lock'},'यस परीक्षाको अङ्क सेभ भइसकेको छ। पूर्णाङ्क बदल्न सेटिङ मेटाएर फेरि बनाउनुहोस्।'));
+    if(locked.get(st.id))box.append(el('div',{class:'lock'},'यस परीक्षाको अङ्क सेभ भइसकेकाले पूर्णाङ्क बदल्न मिल्दैन (सेभ भएका अङ्क सुरक्षित राख्न)। सेटिङ मेटाए यस परीक्षाका सबै अङ्क पनि मेटिन्छन्।'));
     const r=el('div',{class:'row'});
-    if(!locked.get(st.id))r.append(el('button',{type:'button',class:'light',onclick:()=>openSettings(s,t,st)},'सम्पादन'));
+    if(!locked.get(st.id))r.append(el('button',{type:'button',class:'light',onclick:()=>openSettings(s,t,st,own)},'सम्पादन'));
     r.append(el('button',{type:'button',class:'danger',onclick:()=>run('सेटिङ मेटाउँदै',()=>deleteSetting(s,st))},'मेटाउनुहोस्'));
     box.append(r);
    }else{
-    box.append(el('div',{class:'s meta'},'सेटिङ छैन'),el('button',{type:'button',onclick:()=>openSettings(s,t,null)},'+ सेटिङ थप्नुहोस्'));
+    box.append(el('div',{class:'s meta'},'सेटिङ छैन'),el('button',{type:'button',onclick:()=>openSettings(s,t,null,own)},'+ सेटिङ थप्नुहोस्'));
    }
    grid.append(box);
   }
@@ -102,12 +102,13 @@ function openSubject(s){
   el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'रद्द')));
 }
 
-function openSettings(s,term,existing){
+function openSettings(s,term,existing,own=[]){
  const cls=view.cls,primary=isPrimaryClass(cls);
+ const hint=existing?null:suggestFromOtherTerms({schoolId,classId:cls,subject:s,term,own});
  const total=el('div',{class:'total'});
  const body=[];let read;
  if(primary){
-  const n=el('input',{type:'number',min:'1',max:'1250',step:'1',value:primaryAchievements(existing)?.count??''});
+  const n=el('input',{type:'number',min:'1',max:'1250',step:'1',value:primaryAchievements(existing)?.count??hint?.achievements??''});
   const show=()=>{const v=Number(n.value);total.textContent=Number.isSafeInteger(v)&&v>0?'पूर्णाङ्क: '+np(v*4):''};n.oninput=show;show();
   body.push(field('सिकाइ उपलब्धि संख्या',n),total);read=()=>({achievements:n.value});
  }else{
@@ -115,7 +116,7 @@ function openSettings(s,term,existing){
   const addRow=(p={name:'',fullMarks:''})=>{const r=el('div',{class:'part'},el('input',{value:p.name,placeholder:'भागको नाम (जस्तै Theory)',maxlength:'160'}),el('input',{type:'number',min:'0.5',step:'any',value:p.fullMarks,placeholder:'पूर्णाङ्क'}),el('button',{type:'button',class:'danger',onclick:()=>{r.remove();sum()}},'✕'));for(const i of r.querySelectorAll('input'))i.oninput=sum;box.append(r)};
   const rows=()=>[...box.children].map(r=>{const [a,b]=r.querySelectorAll('input');return {name:a.value,fullMarks:b.value}});
   const sum=()=>{const t=rows().reduce((n,p)=>n+(Number(p.fullMarks)||0),0);total.textContent='जम्मा पूर्णाङ्क: '+np(t)};
-  for(const p of existing?.components??partTemplates(cls,s.name))addRow(p);sum();
+  for(const p of existing?.components??hint?.parts??partTemplates(cls,s.name,term))addRow(p);sum();
   body.push(el('p',{class:'meta'},'भाग (Theory, Internal, Practical…) र तिनको पूर्णाङ्क। बढीमा ६ भाग।'),box,el('button',{type:'button',class:'light',onclick:()=>{if(box.children.length<6)addRow()}},'+ भाग थप्नुहोस्'),total);
   read=()=>({parts:rows()});
  }
@@ -127,7 +128,8 @@ function openSettings(s,term,existing){
   else await api.runTransaction(db,async tx=>{const cur=await tx.get(r);if(cur.exists())throw Error('यो सेटिङ पहिले नै छ। फेरि लोड गर्नुहोस्।');tx.set(r,data)});
   closeEditor();await load();status(s.name+' — '+termLabel(term)+' को सेटिङ सेभ भयो।');
  });
- editor(s.name+' — '+termLabel(term)+(existing?' (सम्पादन)':' (नयाँ सेटिङ)'),...body,
+ editor(s.name+' — '+termLabel(term)+(existing?' (सम्पादन)':' (नयाँ सेटिङ)'),
+  hint?el('p',{class:'meta'},termLabel(hint.from)+' को सेटिङबाट भरिएको छ। आवश्यक भए पूर्णाङ्क बदलेर सेभ गर्नुहोस्।'):(!existing&&!primary?el('p',{class:'meta'},'V46/NEB ढाँचाबाट भरिएको छ। आवश्यक भए बदल्नुहोस्।'):''),...body,
   existing?el('p',{class:'warn'},'पूर्णाङ्क बदल्दा यस परीक्षाका पुराना अङ्कको Grade पनि नयाँ पूर्णाङ्क अनुसार हिसाब हुन्छ।'):'',
   el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'रद्द')));
 }
