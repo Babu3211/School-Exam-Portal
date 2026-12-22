@@ -28,3 +28,5 @@ assert.ok(html.indexOf('aria-label="Verified school login"')<html.indexOf('id="i
 assert.match(html,/<section id="installBanner" class="auth" hidden/);
 assert.match(html,/id="installPortal" type="button" hidden>Install</);
 console.log('PASS isolated V47 install UI: native prompt, iOS instructions, standalone hide, network-only worker, V46 excluded');
+
+{const {installSurface}=await import('./pwa-install.mjs');const r=installSurface({standalone:false,ios:false,android:true,hasPrompt:true,native:true});if(r.visible||r.button)throw Error('Installed Android app must not show install/update hint');console.log('PASS installed Android app shows no install/update hint');}

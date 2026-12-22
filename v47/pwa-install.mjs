@@ -1,6 +1,7 @@
 // Browser-only install UI. No private data is cached or sent by this module.
-export function installSurface({standalone,ios,hasPrompt,android}){
- if(standalone)return {visible:false,button:false,hint:''};
+export function installSurface({standalone,ios,hasPrompt,android,native=false}){
+ // Inside the installed Android app (Capacitor WebView) never suggest installing or updating.
+ if(native||standalone)return {visible:false,button:false,hint:''};
  if(hasPrompt)return {visible:true,button:true,hint:'यस उपकरणमा V47 एप स्थापना गर्नुहोस्।'};
  if(ios)return {visible:true,button:false,hint:'Safari मा Share थिचेर Add to Home Screen छान्नुहोस्।'};
  if(android)return {visible:true,button:false,hint:'Chrome मा खोल्नुहोस् र ब्राउजरको मेनुमा उपलब्ध भए Install app छान्नुहोस्।'};
@@ -16,8 +17,9 @@ export function mountV47Install({win,doc,nav}){
  let deferred=null,installed=false,prompting=false;
  const display=win.matchMedia('(display-mode: standalone)');
  const ua=nav.userAgent??'',ios=/iPhone|iPad|iPod/i.test(ua)||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1),android=/Android/i.test(ua);
+ const native=typeof win.androidBridge?.postMessage==='function'||win.Capacitor?.isNativePlatform?.()===true||/Android[^)]*;\s*wv\b/i.test(ua);
  const render=()=>{
-  const state=installSurface({standalone:installed||display.matches||nav.standalone===true,ios,android,hasPrompt:!!deferred});
+  const state=installSurface({standalone:installed||display.matches||nav.standalone===true,ios,android,native,hasPrompt:!!deferred});
   banner.hidden=!state.visible;button.hidden=!state.button;button.disabled=prompting;hint.textContent=state.hint;
  };
  win.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferred=event;render()});
