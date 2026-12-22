@@ -30,15 +30,29 @@ export async function runPayroll({page:p,openSalary,openAccounts,readVouchers,sh
  await p.locator('#nextPeriod').click();await p.waitForFunction(()=>!document.getElementById('paidWarn').textContent);
  await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
 
- await openAccounts('settings');await p.locator('#accountsWork').waitFor();
- await p.locator('#tabs [data-tab=home]').click();assert.match(await p.locator('#homeSteps').textContent(),/सुरु गर्ने क्रम/);await shot('accounts-home');
- await p.locator('#tabs [data-tab=payroll]').click();await p.locator('#payRows [data-post]').waitFor();
- await p.locator('#payRows [data-post]').click();await said('Save गर्नुहोस्');
- await p.locator('#saveSettings').click();await said('Save भयो');
+ await openAccounts('home');await p.locator('#accountsWork').waitFor();
+ assert.match(await p.locator('#homeSteps').textContent(),/लेखा सुरु गर्ने/);await shot('accounts-new');
+ await p.locator('#homeGo [data-start=income]').click();await said('लेखा सुरु गर्ने');
+ await p.locator('#homeSteps button').click();await said('Save भयो');
+ // The next step opens only the bank part of the settings.
+ await p.locator('#homeSteps button').click();assert.deepEqual(await p.locator('[data-panel=settings]>details[open]').evaluateAll(x=>x.map(d=>d.id)),['set-bank']);
+ await p.locator('[data-bank="0.name"]').fill('परीक्षण बैंक');await p.locator('[data-bank="0.accountNo"]').fill('123');await p.locator('[data-bankopen=main]').fill('500000');await shot('accounts-settings');
+ await p.locator('#set-budget>summary').click();await shot('accounts-budget');
+ await p.locator('#saveSettings').click();await said('Save भयो');await p.locator('#tabs [data-tab=home]').click();await shot('accounts-home');
+ // Four answers are enough to write an entry.
+ await p.locator('#homeGo [data-start=expense]').click();
+ assert.deepEqual(await p.locator('#entryForm [data-f]:visible').evaluateAll(x=>x.map(e=>e.dataset.f)),['date','amount','headId','party','source','mode']);
+ assert.equal(await p.locator('#entryPreview').textContent(),'');
+ await p.locator('#entryForm [name=date]').fill('2083-05-02');await p.locator('#entryForm [name=amount]').fill('1500');await p.locator('#entryForm [name=headId]').selectOption({index:2});await p.locator('#entryForm [name=party]').fill('परीक्षण पसल');
+ await p.locator('#entryPreview').filter({hasText:'बाट रु. 1,500.00 घट्छ'}).waitFor();await shot('accounts-entry');
+ await p.locator('#entrySave').click();await p.locator('#entryDone').filter({hasText:'लेखियो'}).waitFor();await shot('accounts-done');
+ await p.locator('#entryDone [data-list]').click();assert.equal(await p.locator('#voucherRows tr').count(),1);await shot('accounts-list');
+ await p.locator('#tabs [data-tab=reports]').click();await p.locator('#reportGo [data-report=budget]').click();await shot('accounts-reports');
+ await p.locator('#moreToggle').click();
  await p.locator('#tabs [data-tab=payroll]').click();await p.locator('#payRows [data-post]').waitFor();await shot('accounts-payroll');
  await p.locator('#payRows [data-post]').click();await p.locator('#payRows .ok').waitFor();await said('भौचर बने');
  assert.equal(await p.locator('#payRows [data-post]').count(),0);await shot('accounts-posted');
- const vouchers=await readVouchers();assert.equal(vouchers.length,3);// salary, dearness, provident fund
+ const vouchers=(await readVouchers()).filter(v=>/\[तलब:/.test(v.narration));assert.equal(vouchers.length,3);// salary, dearness, provident fund
  assert.equal(new Set(vouchers.map(v=>v.no)).size,3);assert(vouchers.every(v=>v.month===6&&v.type==='expense'));
  const row=(await p.locator('#payRows tr td:nth-child(3)').textContent()),net=Math.round(Number(digits(row).replace(/[^0-9.]/g,''))*100);
  const epf=vouchers.find(v=>/:epf\]/.test(v.narration)).amount;

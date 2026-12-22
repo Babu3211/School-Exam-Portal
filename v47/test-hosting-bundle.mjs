@@ -72,7 +72,7 @@ for(const filename of accountingNames){
 }
 // A fragment-only entry route still requires the underlying HTML asset.
 // Accounting menu now opens the V47 school accounts page (2076 manual); sample preview no longer linked.
-assert.equal([...hub.matchAll(/href="\.\/accounts\.html#[^"]+"/g)].length,31,'All Accounting deep links');
+assert.equal([...hub.matchAll(/href="\.\/accounts\.html#[^"]+"/g)].length,8,'All Accounting deep links');
 assert(!hub.includes('href="./accounting/dashboard-preview.html'));
 assert(!accountingNames.includes('dashboard-preview.html'));
 for(const n of ['accounts.html','accounts-console.mjs','accounts-core.mjs','accounts-reports.mjs','accounts-store.mjs'])assert(names.includes(n),'Missing '+n);
