@@ -72,15 +72,15 @@ const gridLoad=async value=>{
  finally{gridActive--}
 };
 assert.deepEqual(await loadOrderedGridSubjects([1,2,3,4,5],gridLoad,gridCheck),[10,20,30,40,50]);
-assert.equal(gridPeak,2);assert.deepEqual(gridStarted,[1,2,3,4,5]);
+assert.equal(gridPeak,4);assert.deepEqual(gridStarted,[1,2,3,4,5]);
 gridStarted=[];gridActive=0;
 await assert.rejects(loadOrderedGridSubjects([1,2,3],async value=>{
  const result=await gridLoad(value);if(value===2)throw Error('Read rejected');return result;
 },gridCheck),/Read rejected/);
-assert.deepEqual(gridStarted,[1,2]);assert.equal(gridActive,0,'Settle both reads before reporting an error');
+assert.deepEqual(gridStarted,[1,2,3]);assert.equal(gridActive,0,'Settle both reads before reporting an error');
 gridStarted=[];
 await assert.rejects(loadOrderedGridSubjects([1,2,3],async value=>{
  const result=await gridLoad(value);if(value===2)gridStale=true;return result;
 },gridCheck),/Grid scope changed/);
-assert.deepEqual(gridStarted,[1,2]);assert.equal(gridActive,0);
-console.log('PASS original V46 grid bounded two-subject reads, source order, failure and stale-scope stop');
+assert.deepEqual(gridStarted,[1,2,3]);assert.equal(gridActive,0);
+console.log('PASS original V46 grid bounded four-subject reads, source order, failure and stale-scope stop');

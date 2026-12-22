@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {ConfiguredV46Grid,blockSaveOnMistakes} from './configured-v46-entry-grid.mjs';
+const schema=[{key:'participation',name:'Participation',label:'Participation (4)',max:4},{key:'practical',name:'Practical/Project',label:'Practical (36)',max:36},{key:'term',name:'First Term Examination',label:'Term (10)',max:10}];
+const students=[{id:'a',rollNo:1,name:'A'},{id:'b',rollNo:2,name:'B'},{id:'c',rollNo:3,name:'C'}];
+const fake=(vals)=>{const drafts=new Map(vals.map((v,i)=>[i+':0',{values:v.values||{},isAbsent:!!v.absent,dirty:true}]));return {drafts,selectedSubjects:new Set([0]),options:{students,scopes:[{schema,studentIds:['a','b','c']}]},draft(i,j){return drafts.get(i+':'+j)},focusCell(){this.focused=true},findMistakes(){return ConfiguredV46Grid.prototype.findMistakes.call(this)}}};
+const call=g=>ConfiguredV46Grid.prototype.findMistakes.call(g);
+let r=call(fake([{values:{participation:'4',practical:'36',term:'10'}},{absent:true},{values:{participation:'3',practical:'20',term:'9'}}]));
+assert.equal(r.mistakes.length,0);assert.equal(r.absent,1);assert.equal(r.total,3);
+r=call(fake([{values:{participation:'5',practical:'',term:'x'}},{absent:true},{values:{participation:'-1',practical:'20',term:'9'}}]));
+assert.equal(r.mistakes.length,4);assert.match(r.mistakes[0],/Roll 1 A — Participation \(4\): पूर्णाङ्क 4 भन्दा बढी/);assert.match(r.mistakes.join('\n'),/खाली छ/);assert.match(r.mistakes.join('\n'),/अङ्क होइन/);assert.deepEqual(r.first,{i:0,j:0,key:'participation'});
+const g=fake([{values:{participation:'5',practical:'1',term:'1'}},{absent:true},{absent:true}]);let shown='';
+assert.equal(blockSaveOnMistakes(g,{textContent:''},m=>{shown=m}),false);assert.match(shown,/Save भएन/);assert.equal(g.focused,true);
+const ok=fake([{absent:true},{absent:true},{absent:true}]);assert.ok(blockSaveOnMistakes(ok,null,()=>{throw Error('no popup')}));
+const pc=[{key:'count',name:'No. of Learning Achievement',label:'Count',max:150},{key:'obtained',name:'Obtained',label:'Obtained',max:600}];
+const pf=fake([{values:{count:'10',obtained:'41'}},{absent:true},{absent:true}]);pf.options.scopes[0].schema=pc;
+assert.match(call(pf).mistakes[0],/पूर्णाङ्क 40 भन्दा बढी/);
+console.log('PASS pre-save mistake popup: blank, non-number, negative, over full marks, primary ×4, absent counted, clean save passes');
