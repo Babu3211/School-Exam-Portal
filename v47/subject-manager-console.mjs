@@ -47,30 +47,44 @@ function render(){
  const orphan=[...new Set(settings.filter(s=>!ids.has(s.subjectId)).map(s=>s.subjectId))];
  $('cleanup').hidden=!orphan.length;$('cleanup').replaceChildren();
  if(orphan.length)$('cleanup').append('मेटिएका विषयका केही अभिलेख बाँकी छन्। ',el('button',{type:'button',class:'danger',onclick:()=>run('बाँकी अभिलेख सफा गर्दै',async()=>{for(const id of orphan)await cascadeSubject({id,name:'(मेटिएको विषय)',class:cls},true);await load()})},'सफा गर्नुहोस्'));
+ // V46 layout: (1) class subjects table, (2) Assessment Settings form, (3) saved settings table.
+ const th=(...h)=>el('tr',{},...h.map(x=>el('th',{},x)));
+ const btn=(label,cls,fn)=>el('button',{type:'button',class:cls,onclick:fn},label);
+ const subjTable=el('table',{class:'v46'},el('thead',{},th('S.N.','विषय','Credit Hour','कार्य')));
+ const sb=el('tbody');subjTable.append(sb);
+ subjects.forEach((s,i)=>sb.append(el('tr',{},el('td',{},np(i+1)),el('td',{},s.name+(s.active===false?' (निष्क्रिय)':'')),el('td',{},np(s.creditHour??'—')),el('td',{},el('div',{class:'row'},btn('सम्पादन','light',()=>openSubject(s)),btn('मेटाउनुहोस्','danger',()=>run('विषय मेटाउँदै',()=>deleteSubject(s))))))));
+ if(!subjects.length)sb.append(el('tr',{},el('td',{colspan:'4',class:'meta'},'यो कक्षामा विषय छैन। "+ नयाँ विषय" थिच्नुहोस्।')));
+ list.append(el('div',{class:'card'},el('h2',{},'१. कक्षा '+cls+' का विषय'),el('div',{class:'tw'},subjTable)));
+ // Assessment Settings form (V46): choose subject and examination, then fill the parts.
+ if(subjects.length){
+  const subSel=el('select',{});for(const s of subjects)subSel.append(el('option',{value:s.id},s.name));
+  const termSel=el('select',{});for(const [t,label] of [...MAIN_TERMS,...EXTRA_TERMS])termSel.append(el('option',{value:t},label));
+  const open=()=>{const s=subjects.find(x=>x.id===subSel.value);if(!s)return;const own=settings.filter(x=>x.subjectId===s.id);const st=own.find(x=>x.examId===termSel.value)||null;
+   if(st&&locked.get(st.id)){status(s.name+' — '+termLabel(st.examId)+': अङ्क सेभ भइसकेकाले पूर्णाङ्क बदल्न मिल्दैन।');return}
+   openSettings(s,termSel.value,st,own)};
+  list.append(el('div',{class:'card'},el('h2',{},'२. Assessment Settings — मूल्याङ्कन सेटिङ'),
+   el('p',{class:'meta'},isPrimaryClass(cls)?'कक्षा १–५: सिकाइ उपलब्धि संख्या राख्नुहोस्। Full Marks = संख्या × ४ हुन्छ।':'विषय र परीक्षा छानेर मूल्याङ्कनका भाग र पूर्णाङ्क राख्नुहोस्। Marks Entry मा यही सेटिङ लागू हुन्छ।'),
+   el('div',{class:'bar'},el('label',{},'विषय ',subSel),el('label',{},'परीक्षा ',termSel),btn('सेटिङ भर्नुहोस् / सम्पादन','',open))));
+ }
+ // Saved settings table (V46 "सुरक्षित गरिएको मूल्याङ्कन सेटिङ").
+ const setTable=el('table',{class:'v46'},el('thead',{},th('विषय','परीक्षा','मूल्याङ्कन भागहरू','जम्मा पूर्णाङ्क','कार्य')));
+ const tb=el('tbody');setTable.append(tb);
  for(const s of subjects){
   const own=settings.filter(x=>x.subjectId===s.id);
-  const terms=[...MAIN_TERMS,...EXTRA_TERMS.filter(([t])=>own.some(x=>x.examId===t))];
-  const grid=el('div',{class:'terms'});
+  // The school uses 1st, 2nd and Final; 3rd and extra exams show only when configured.
+  const terms=[...MAIN_TERMS,...EXTRA_TERMS].filter(([t])=>['1st','2nd','final'].includes(t)||own.some(x=>x.examId===t));
   for(const [t,label] of terms){
    const st=own.find(x=>x.examId===t);
-   const box=el('div',{class:'term'+(st?' set':'')},el('div',{class:'t'},label));
-   if(st){
-    box.append(el('div',{class:'s'},settingsSummary(st)));
-    if(locked.get(st.id))box.append(el('div',{class:'lock'},'यस परीक्षाको अङ्क सेभ भइसकेकाले पूर्णाङ्क बदल्न मिल्दैन (सेभ भएका अङ्क सुरक्षित राख्न)। सेटिङ मेटाए यस परीक्षाका सबै अङ्क पनि मेटिन्छन्।'));
-    const r=el('div',{class:'row'});
-    if(!locked.get(st.id))r.append(el('button',{type:'button',class:'light',onclick:()=>openSettings(s,t,st,own)},'सम्पादन'));
-    r.append(el('button',{type:'button',class:'danger',onclick:()=>run('सेटिङ मेटाउँदै',()=>deleteSetting(s,st))},'मेटाउनुहोस्'));
-    box.append(r);
-   }else{
-    box.append(el('div',{class:'s meta'},'सेटिङ छैन'),el('button',{type:'button',onclick:()=>openSettings(s,t,null,own)},'+ सेटिङ थप्नुहोस्'));
-   }
-   grid.append(box);
+   if(!st){tb.append(el('tr',{class:'missing'},el('td',{},s.name),el('td',{},label),el('td',{class:'meta'},'सेटिङ छैन'),el('td',{},'—'),el('td',{},btn('+ थप्नुहोस्','',()=>openSettings(s,t,null,own)))));continue}
+   const p=primaryAchievements(st),parts=p?'सिकाइ उपलब्धि '+np(p.count):st.components.map(c=>c.name+' '+np(c.fullMarks)).join(', ');
+   const total=p?p.full:st.components.reduce((n,c)=>n+Number(c.fullMarks||0),0);
+   const acts=el('div',{class:'row'});
+   if(locked.get(st.id))acts.append(el('span',{class:'lock'},'अङ्क सेभ भइसकेको'));else acts.append(btn('सम्पादन','light',()=>openSettings(s,t,st,own)));
+   acts.append(btn('मेटाउनुहोस्','danger',()=>run('सेटिङ मेटाउँदै',()=>deleteSetting(s,st))));
+   tb.append(el('tr',{},el('td',{},s.name),el('td',{},label),el('td',{},parts),el('td',{},np(total)),el('td',{},acts)));
   }
-  list.append(el('div',{class:'card'},
-   el('div',{class:'head'},el('div',{},el('h2',{},s.name),el('div',{class:'meta'},'Credit Hour: '+np(s.creditHour??'—')+(s.active===false?' · निष्क्रिय':''))),
-    el('div',{class:'row'},el('button',{type:'button',class:'light',onclick:()=>openSubject(s)},'विषय सम्पादन'),el('button',{type:'button',class:'danger',onclick:()=>run('विषय मेटाउँदै',()=>deleteSubject(s))},'विषय मेटाउनुहोस्'))),
-   grid));
  }
+ if(subjects.length)list.append(el('div',{class:'card'},el('h2',{},'सुरक्षित गरिएको मूल्याङ्कन सेटिङ'),el('div',{class:'tw'},setTable)));
 }
 function closeEditor(){$('editor').hidden=true;$('editor').replaceChildren()}
 function editor(title,...body){const e=$('editor');e.replaceChildren(el('h2',{},title),...body);e.hidden=false;e.scrollIntoView({behavior:'smooth',block:'start'})}

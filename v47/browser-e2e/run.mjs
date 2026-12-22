@@ -164,6 +164,8 @@ try{
    return route.abort();
   });
   const page=await context.newPage();
+  // Dashboard workspaces load in the background; wait for them before synchronous mount checks.
+  {const raw=page.evaluate.bind(page);page.evaluate=async(fn,arg)=>{try{await raw(()=>globalThis.__v47NativeViewsReady)}catch{}return raw(fn,arg)}}
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   return {context,page,errors};
  }
