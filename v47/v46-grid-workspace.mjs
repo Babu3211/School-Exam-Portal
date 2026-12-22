@@ -3,7 +3,7 @@ import {arrangeRegisteredPicker,reportSubjectNames} from './registered-subject-p
 import {setRevisionAction} from './save-control-presentation.mjs';
 import {selectedGridSubject,gridExcelSample,gridExcelCurrent,applyGridExcel,pasteGridSubject} from './v46-grid-excel.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
-import {ConfiguredV46Grid,configuredGridSchema,assertDistinctGridSubjects,gridTerms,guardGridScopeChange} from './configured-v46-entry-grid.mjs';
+import {ConfiguredV46Grid,configuredGridSchema,assertDistinctGridSubjects,gridTerms,guardGridScopeChange,blockSaveOnMistakes} from './configured-v46-entry-grid.mjs';
 import {orderV46SubjectRows} from './v46-subject-order.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
@@ -30,16 +30,19 @@ import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
 // Keep the V46 subject order while overlapping at most two independent reads.
 // Settle the entire batch before propagating failure; never start a later
 // batch after a stale session or a rejected subject.
-export async function loadOrderedGridSubjects(subjects,load,check){
- const results=[];
- for(let offset=0;offset<subjects.length;offset+=2){
-  check();
-  const batch=await Promise.allSettled(subjects.slice(offset,offset+2).map(async subject=>{check();return load(subject)}));
-  check();
-  const failure=batch.find(result=>result.status==='rejected');
-  if(failure)throw failure.reason;
-  results.push(...batch.map(result=>result.value));
- }
+export const GRID_SUBJECT_READ_WINDOW=4;
+// Up to four subjects load at once (faster Mark Entry); results keep source order.
+// After any failure or stale scope no new subject starts; in-flight reads settle first.
+export async function loadOrderedGridSubjects(subjects,load,check,width=GRID_SUBJECT_READ_WINDOW){
+ const results=new Array(subjects.length);let next=0,failure=null;
+ const worker=async()=>{
+  while(!failure&&next<subjects.length){
+   const i=next++;
+   try{check();results[i]=await load(subjects[i]);check()}catch(e){failure??={e};}
+  }
+ };
+ await Promise.all(Array.from({length:Math.min(width,subjects.length)},worker));
+ if(failure)throw failure.e;
  return results;
 }
 
@@ -258,9 +261,10 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  });
  save.onclick=async()=>{
   if(busy||!grid||disposed)return;const current=grid,n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);
-  let plan;try{check();plan=grid.prepareSubject()}catch(e){status.textContent=neError(e);return}
+  let plan;const pre=blockSaveOnMistakes(grid,status);if(!pre)return;
+  try{check();plan=grid.prepareSubject()}catch(e){status.textContent=neError(e);window.alert('⚠️ Save भएन\n'+neError(e)+'\nOK थिचेर सच्याउनुहोस्।');return}
   const finalize=canFinalize(plan.scope);
-  if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+'\n'+(finalize?'Save verified marks for school-internal ledgers. No public result publication.':'Marks will be saved for review. Ledger Save is unavailable for this subject.'),plan.scope.revision>0?'Update':'Save'))return;
+  if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+(pre.total?' | अनुपस्थित: '+pre.absent:'')+'\n✔ सबै अङ्क जाँचियो, गल्ती छैन।\n'+(finalize?'Save verified marks for school-internal ledgers. No public result publication.':'Marks will be saved for review. Ledger Save is unavailable for this subject.'),plan.scope.revision>0?'Update':'Save'))return;
   setBusy(true);current.busy=true;
   try{await verify(check);const s=plan.scope;
    if(finalize)await verifyAdminInternalSaveEnabled({db,api,actor,context:s.context,loadedContext:s.loadedContext,check});
@@ -271,7 +275,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    if(finalize){
     await finalizeVerifiedAdminSubject({db,api,auth,actor,context:s.context,settings:s.settings,studentIds:s.studentIds,drafts:plan.drafts,revision:result.revision,check});
     status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। Ledger मा हेर्न मिल्छ।';
-    window.alert(result.revision>1?'Updated successfully.':'Saved successfully.');
+    window.alert((result.revision>1?'Updated successfully.':'Saved successfully.')+'\n✅ '+s.name+' — '+result.rosterCount+' विद्यार्थीको अङ्क Save भयो। OK थिच्नुहोस्।');
    }else{
     status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। समीक्षाका लागि सुरक्षित; Ledger मा राखिएको छैन।';
     window.alert('Saved for review. Ledger Save is unavailable for this subject.');

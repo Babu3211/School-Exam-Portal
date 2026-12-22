@@ -4142,7 +4142,7 @@ try{
    assert.equal((await draft.get()).exists,false);assert.equal((await saved.get()).exists,false);
    const first=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal ledgers/),true,resolve));
    await page.locator('#v46GridSave').click();
-   assert.equal(await first,'Saved successfully.');
+   assert.match(await first,/^Saved successfully\./);
    const stored1=(await draft.get()).data(),ledger1=(await saved.get()).data();
    assert.equal(stored1.revision,1);assert.equal(ledger1.saveRevision,1);assert.deepEqual(ledger1.draft,stored1);
    assert.equal(ledger1.draft.entries[0].values.got,12);assert.deepEqual((await reviews[0].get()).data().draft,stored1);
@@ -4292,7 +4292,7 @@ try{
     await wait(ad.page,()=>document.getElementById('privateReviewStatus').textContent.includes('समीक्षा रद्द'));
     assert.equal((await teacherReview.get()).exists,false);assert.equal((await teacherLedger.get()).exists,false);
     const approved=new Promise(resolve=>approveSaveReview(ad.page,d=>assert.match(d.message(),/school-internal ledger/),true,resolve));
-    await ad.page.locator('#approveMatchingDraft').click();assert.equal(await approved,'Saved successfully.');
+    await ad.page.locator('#approveMatchingDraft').click();assert.match(await approved,/^Saved successfully\./);
     const ledger=(await teacherLedger.get()).data(),stored=(await teacherAdmin.get()).data();
     assert.equal(ledger.saveRevision,1);assert.deepEqual(ledger.draft,stored);assert.deepEqual(ledger.draft.entries,originalTeacher.entries);
     assert.deepEqual((await teacherReview.get()).data().draft,stored);
