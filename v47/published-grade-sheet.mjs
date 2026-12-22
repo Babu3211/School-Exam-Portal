@@ -1,10 +1,11 @@
 // The school's own print of a result the Admin has already published: the same sheet
 // without the "unapproved preview" lines. Never used before publication.
+import {publishedStudents} from './online-result-publish.mjs?v=2';
 const YEAR='2083';
-export async function publishedVersion({db,api,schoolId,classId,term}){
- const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'released_exam_catalog','current'));
- const d=snap.exists()?snap.data():null;
- return d?.schoolId===schoolId&&d.active===true?d.versions?.[YEAR+'_'+classId+'_'+term]??null:null;
+// Students of this class and exam whose result the Admin has put online.
+export async function finalStudents({db,api,schoolId,classId,term,studentIds}){
+ const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'released_exam_catalog','current')),d=snap.exists()?snap.data():null;
+ return d?.schoolId===schoolId&&d.active===true?publishedStudents({catalog:d,schoolId,scopeId:YEAR+'_'+classId+'_'+term,studentIds}):new Set();
 }
 const FOOT='Published online by the school. Opened with the student Result Code.',SCHOOL_FOOT='Published by the school.';
 export function finalSheet(report,ids,draft){

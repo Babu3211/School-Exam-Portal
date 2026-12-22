@@ -191,7 +191,7 @@ $('login').onclick=async()=>{if(!active()||busy||!auth)return;reset();const atte
  const previewUrl=new URL('./marks-preview.html',location.href);
  previewUrl.searchParams.set('schoolId',id);
  $('rawMarksPreviewLink').href=previewUrl.href;
- status(readOnly?'सदस्यता पुष्टि भयो। Viewer/Teacher का लागि Read-only दृश्य खुल्यो; अंक Save वा Draft सम्भव छैन।':'विद्यालय प्रशासकको लगइन सफल भयो। विद्यार्थी र विषय लोड गर्नुहोस्। हाल आधिकारिक अंक Save/Publish बन्द छ।')}catch(e){if(active()&&attempt===epoch){reset();try{if(!connection)await authSdk.signOut(auth)}catch{}status('लगइन असफल: '+neError(e))}}finally{if(active())lock(false)}};
+ status(readOnly?'अङ्क हेर्न मात्र मिल्छ।':'कक्षा, परीक्षा र विषय छान्नुहोस्।')}catch(e){if(active()&&attempt===epoch){reset();try{if(!connection)await authSdk.signOut(auth)}catch{}status('लगइन असफल: '+neError(e))}}finally{if(active())lock(false)}};
 $('logout').onclick=async()=>{if(!active()||busy||connection)return;lock(true);reset();try{await authSdk.signOut(auth);status('सफलतापूर्वक लगआउट भयो।')}catch(e){status('लगआउट असफल: '+neError(e))}finally{lock(false)}};
 let setupSubjectMode=false;
 async function loadOptions(collection,element,label,setup=false){if(busy||!actor)return;if(collection==='subjects'){if(connection&&!canDiscardLocalMarks())return;invalidateClassMarks();clearSubjectSettingsEditor()}const request=++optionRequest,attempt=epoch,schoolClass=$('schoolClass').value,uid=actor.uid,selectedSchoolId=schoolId;if(!auth?.currentUser?.uid||auth.currentUser.uid!==uid){status('प्रमाणीकरण परिवर्तन भयो। फेरि लगइन गर्नुहोस्।');return}lock(true);try{

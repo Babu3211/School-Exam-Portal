@@ -52,7 +52,7 @@ for(const [tag] of assessmentLinks){
  if(!tag.includes('data-assessment-preview'))assert.doesNotMatch(tag,/data-required-role/);
 }
 const questionResources=[...html.matchAll(/<a\b[^>]*\bhref="\.\/question-paper\.html"[^>]*>/g)];
-assert.equal(questionResources.length,2,'Read-only question resources available in verified dashboard');
+assert.equal(questionResources.length,3,'Read-only question resources available in verified dashboard');
 for(const [tag] of questionResources){
  assert.doesNotMatch(tag,/\bhidden\b|\bdata-post-release\b/);
  assert.match(tag,/data-school-module/);assert.match(tag,/aria-disabled="true"/);assert.match(tag,/tabindex="-1"/);
@@ -119,7 +119,7 @@ assert.equal(quickIcons.length,14,'All quick menu actions have familiar V46-styl
 const dailyMenu=html.slice(html.indexOf('aria-label="Daily school work"'),html.indexOf('id="dashboardMetricCards"'));
 assert.equal((dailyMenu.match(/class="quick-action\b/g)??[]).length,14);
 assert.equal((dailyMenu.match(/class="module-icon\b/g)??[]).length,14);
-assert.match(dailyMenu,/<span data-quick-style="7" class="quick-action locked" aria-disabled="true"><span class="module-icon" aria-hidden="true">📝<\/span>Question Paper Builder/);
+assert.match(dailyMenu,/<a data-school-module data-quick-style="7"[^>]*href="\.\/question-paper\.html"><span class="module-icon" aria-hidden="true">📝<\/span>Question Paper<\/a>/);
 assert.match(dailyMenu,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/subject-manager\.html"/);
 for(const id of ['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))??[]).length,1);
 const originalOrder=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];
