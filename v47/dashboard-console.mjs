@@ -9,6 +9,7 @@ import {neError} from './nepali-feedback.mjs';
 import {retrySchoolRead,isRecoverableSchoolSessionReadError} from './school-read-retry.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touchSchoolActivity,verifiedSchoolActivity,trustedSchoolHint,useTrustedSchoolDevice,clearTrustedSchoolSession} from './school-firebase-client.mjs';
 import {validateSchoolId} from './school-paths.mjs';
+import {verifiedMemberDisplayNames} from './teacher-staff-link.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {schoolDashboardAccess,assignedSalaryRoute as salaryAssignmentAllows} from './dashboard-access.mjs';
 import {readTeacherDashboardDuties,teacherRouteAllowed} from './teacher-dashboard-duties.mjs';
@@ -497,6 +498,23 @@ async function currentSalaryDraftAssignment({uid,schoolId,role}){
  if(role!=='teacher')return false;
  try{const {readSalaryDraftAssignment}=await import('./accounting/finance-hosted-salary-draft-access.mjs');await readSalaryDraftAssignment({schoolId,uid,currentUid:()=>auth?.currentUser?.uid,readDocument});return auth?.currentUser?.uid===uid;}catch{return false;}
 }
+// V46-style greeting: the signed-in person's own name from the linked Staff record (one small read).
+const greetedNames=new WeakMap();
+async function greetByStaffName(member,roleLabel){
+ if(!member||!db||!api)return;
+ if(greetedNames.has(member)){const n=greetedNames.get(member);if(n)$('dashboardGreeting').textContent='नमस्ते '+n+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।';return}
+ greetedNames.set(member,'');
+ try{
+  for(const field of ['authUid','uid','firebaseUid','userUid']){
+   const snap=await api.getDocs(api.query(api.collection(db,'schools',member.schoolId,'staff'),api.where(field,'==',member.uid),api.limit(1)));
+   if(verified!==member)return;
+   if(snap.empty)continue;
+   const name=verifiedMemberDisplayNames([{id:snap.docs[0].id,...snap.docs[0].data()}],member.schoolId).get(member.uid);
+   if(name){greetedNames.set(member,name);$('dashboardGreeting').textContent='नमस्ते '+name+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।'}
+   return;
+  }
+ }catch{}
+}
 function teacherLinkAllowed(member,link){
  return member.role!=='teacher'||teacherRouteAllowed(link.getAttribute('href'),member.duties);
 }
@@ -521,6 +539,7 @@ function lock(){
  $('sidebarMarksEntry').title=verified?.role==='teacher'?'Assigned classes and subjects':verified?.role==='viewer'?'Read-only':'School marks';
  const displayName=auth?.currentUser?.uid===verified?.uid&&typeof auth?.currentUser?.displayName==='string'?auth.currentUser.displayName.trim().slice(0,100):'';
  $('dashboardGreeting').textContent=signedIn?'नमस्ते '+(displayName||roleLabel)+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।':'';
+ if(signedIn&&!displayName)void greetByStaffName(verified,roleLabel);
  $('dashboardWelcome').textContent='Welcome to Exam Management Portal';
  const bs=todayAssessmentDate2083();$('dashboardToday').textContent=signedIn?(bs?bs+' B.S.':nepalGregorianDate()+' A.D.'):'';
  if(!signedIn){sessionStartedAt=null;workSession=null;stopWorkObserver()}

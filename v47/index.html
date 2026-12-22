@@ -30,6 +30,8 @@ body:not(.verified-school) .login-card input::placeholder{color:#555!important;o
 body:not(.verified-school) .login-card input{color:#000!important}
 body:not(.verified-school) .login-card .login-year{color:#111!important}
 body:not(.verified-school) .login-card .super-login{margin:-4px auto 0!important;padding:0!important;min-height:0!important}
+/* Home: no technical status/permission notices for daily users. */
+body.verified-school #dashboardStatus,body.verified-school #dashboardReleaseNotice,body.verified-school .dashboard-context{display:none!important}
 </style>
 </head><body><div class="portal-shell"><aside class="portal-sidebar" id="verifiedSidebar" hidden aria-label="V47 main menu">
 <div class="portal-brand"><img class="portal-mark" src="./icon-192.png" alt="" width="48" height="48"><div><strong id="sidebarSchoolName">SMSS Exam Portal</strong><small>Exam Management Portal · V47</small></div><button id="mobileMenuToggle" class="mobile-menu-toggle" type="button" hidden aria-expanded="false" aria-controls="schoolModuleNavigation">☰ Menu</button></div>
