@@ -171,13 +171,13 @@ try{
   }
   await q.waitForTimeout(300);
   const fit=await q.evaluate(()=>{const f=document.querySelector('#onlineResultOutput iframe'),d=f.contentDocument,e=d.documentElement,r=d.querySelector('.sheet').getBoundingClientRect(),b=f.getBoundingClientRect(),h=f.parentElement.getBoundingClientRect(),css=s=>d.defaultView.getComputedStyle(d.querySelector(s)),size=s=>parseFloat(css(s).fontSize);
-   return {pageFits:document.documentElement.scrollWidth<=innerWidth,left:b.left,right:b.right,scale:b.width/f.clientWidth,sheetOnScreen:r.width*b.width/f.clientWidth,holderCut:b.bottom-h.bottom,sideways:e.scrollWidth-e.clientWidth,below:e.scrollHeight-e.clientHeight,remarks:size('.remark-box'),subject:size('.marks-table td'),watermark:size('.wm'),adjust:css('html').webkitTextSizeAdjust??css('html').textSizeAdjust,lines:[...new Set([...d.querySelectorAll('.marks-table td,.grade-scale td')].map(x=>d.defaultView.getComputedStyle(x).borderBottomWidth))],buttons:[...document.querySelectorAll('.online-result-bar button')].map(x=>x.getBoundingClientRect().height)}});
+   return {pageFits:document.documentElement.scrollWidth<=innerWidth,left:b.left,right:b.right,scale:b.width/f.clientWidth,sheetOnScreen:r.width*b.width/f.clientWidth,holderCut:b.bottom-h.bottom,sideways:e.scrollWidth-e.clientWidth,below:e.scrollHeight-e.clientHeight,remarks:size('.remark-box'),remarkTop:css('.remark-box').borderTopWidth,remarkGap:d.querySelector('.remark-box').getBoundingClientRect().top-d.querySelector('.marks-table').getBoundingClientRect().bottom,subject:size('.marks-table td'),watermark:size('.wm'),adjust:css('html').webkitTextSizeAdjust??css('html').textSizeAdjust,lines:[...new Set([...d.querySelectorAll('.marks-table td,.grade-scale td')].map(x=>d.defaultView.getComputedStyle(x).borderBottomWidth))],buttons:[...document.querySelectorAll('.online-result-bar button')].map(x=>x.getBoundingClientRect().height)}});
   console.log('phone '+width+': '+JSON.stringify(fit));
   await q.screenshot({path:shots+'/phone-'+width+'.png',fullPage:true});
   assert.ok(fit.pageFits,'page must not scroll sideways');assert.ok(fit.sideways<=1&&fit.below<=1&&fit.holderCut<=1,'whole sheet must be visible');
   assert.ok(fit.left>=0&&fit.right<=width+.5&&fit.sheetOnScreen>=width-14,'sheet must fill the screen width');
   assert.ok(fit.watermark<fit.subject&&fit.remarks<=fit.subject*1.2,'text sizes must match the table');assert.equal(fit.adjust,'100%');
-  assert.deepEqual(fit.lines,['1px'],'table lines');assert.ok(fit.buttons.length===2&&fit.buttons.every(h=>h>=44));
+  assert.deepEqual(fit.lines,['1px'],'table lines');assert.ok(fit.remarkGap>=6&&fit.remarkTop==='1px','Remarks has its own box');assert.ok(fit.buttons.length===2&&fit.buttons.every(h=>h>=44));
   assert.deepEqual(s.errors,[]);await s.context.close();
  }
  console.log('PASS parent opens only the matching result on 320–430px phones; wrong code refused');

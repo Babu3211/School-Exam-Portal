@@ -91,7 +91,7 @@ export function installResult(root,read){
      const d=frame.contentDocument,paper=d?.querySelector('.terminal-pair,.sheet');if(!paper)return;
      if(!d.getElementById('smssFitToScreen')){
       const st=d.createElement('style');st.id='smssFitToScreen';
-      st.textContent='html{-webkit-text-size-adjust:100%;text-size-adjust:100%}.sheet .wm{font-size:5.5pt;line-height:12px}.sheet .wm div:nth-child(even){margin-left:-20mm}';d.head.append(st);
+      st.textContent='html{-webkit-text-size-adjust:100%;text-size-adjust:100%}.sheet .wm{font-size:5.5pt;line-height:12px}.sheet .wm div:nth-child(even){margin-left:-20mm}.sheet .remark-box{border-top:1px solid #1000cc;margin-top:2.5mm}';d.head.append(st);
      }
      // Measure on a wide frame first, so a narrow phone never squeezes the sheet.
      frame.style.width='1200px';const box=paper.getBoundingClientRect(),width=Math.ceil(box.width)+2,height=Math.ceil(box.height)+2;
