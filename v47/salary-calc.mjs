@@ -7,15 +7,15 @@ export const APPOINTMENT_TYPES=Object.freeze(['स्थायी','अस्थ
 export const GENDERS=Object.freeze(['पुरुष','महिला','महिला (छुट बाहेक)']);
 export const POSTS=Object.freeze(['प्रधानाध्यापक','शिक्षक','लेखापाल','कार्यालय सहयोगी','अन्य कर्मचारी']);
 export const DEFAULT_SCALES=Object.freeze({
- 'मा. शि. प्र.':{basic:61830,gradeRate:2061},
- 'मा. शि. द्वि.':{basic:53610,gradeRate:1787},
+ 'मा. शि. प्र.':{basic:62466,gradeRate:2082},
+ 'मा. शि. द्वि.':{basic:53611,gradeRate:1787},
  'मा. शि. तृ.':{basic:48058,gradeRate:1602},
- 'नि. मा. शि. प्र.':{basic:53610,gradeRate:1787},
+ 'नि. मा. शि. प्र.':{basic:50448,gradeRate:1682},
  'नि. मा. शि. द्वि.':{basic:48058,gradeRate:1602},
  'नि. मा. शि. तृ.':{basic:38203,gradeRate:1273},
  'प्रा. शि. प्र.':{basic:48058,gradeRate:1602},
  'प्रा. शि. द्वि.':{basic:38203,gradeRate:1273},
- 'प्रा. शि. तृ.':{basic:36199,gradeRate:1206},
+ 'प्रा. शि. तृ.':{basic:36192,gradeRate:1206},
  'श्रेणीविहिन':{basic:26000,gradeRate:867}
 });
 export const FESTIVAL_OPTIONS=Object.freeze({festival:'चाडपर्व भत्ता',dress:'पोशाक भत्ता',no:'समावेश नगर्ने'});
@@ -33,9 +33,12 @@ export function periodText(fromMonth,toMonth){
  const a=NEPALI_MONTHS[fromMonth-1],b=NEPALI_MONTHS[toMonth-1];
  return fromMonth===toMonth?a+' महिना':a+' देखि '+b+' सम्म';
 }
-// Last day used by the earlier system for TDS / bank letter date: YYYY.MM.30
+// Last day used by the earlier system for TDS / bank letter date: YYYY.MM.30.
+// Baishakh–Asar (1–3) fall in the second calendar year of the fiscal year.
 export function periodEndDate(fiscalYear,toMonth){
- const year=String(fiscalYear||'').split('/')[0];
+ const first=String(fiscalYear||'').split('/')[0],nepali=/[०-९]/.test(first);
+ const value=Number(first.replace(/[०-९]/g,d=>String('०१२३४५६७८९'.indexOf(d))))+(Number(toMonth)<=3?1:0);
+ const year=nepali?String(value).replace(/[0-9]/g,d=>'०१२३४५६७८९'[d]):String(value);
  return year+'.'+String(toMonth).padStart(2,'0')+'.30';
 }
 

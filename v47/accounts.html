@@ -50,9 +50,9 @@ dialog{border:0;border-radius:12px;max-width:760px;width:96vw;padding:16px}dialo
 <button id="reload" class="light">Refresh</button><button id="signOutTop" class="light">Sign out</button></div></div>
 <nav class="tabs" id="tabs">
 <button data-tab="home">ड्यासबोर्ड</button><button data-tab="entry">नयाँ प्रविष्टि</button><button data-tab="vouchers">भौचर सूची</button>
-<button data-tab="reports">रिपोर्ट / फाराम</button><button data-tab="stock">जिन्सी</button><button data-tab="registers">अन्य फाराम</button><button data-tab="audit">लेखापरीक्षण प्रिन्ट</button><button data-tab="settings">सेटिङ र बजेट</button><button data-tab="backup">Backup</button></nav>
+<button data-tab="reports">रिपोर्ट / फाराम</button><button data-tab="stock">जिन्सी</button><button data-tab="payroll">तलब भुक्तानी</button><button data-tab="registers">अन्य फाराम</button><button data-tab="audit">लेखापरीक्षण प्रिन्ट</button><button data-tab="settings">सेटिङ र बजेट</button><button data-tab="backup">Backup</button></nav>
 
-<div data-panel="home"><div class="cards" id="homeCards"></div><p id="homeWarn"></p>
+<div data-panel="home"><div id="homeSteps"></div><div class="cards" id="homeCards"></div><p id="homeWarn"></p>
 <h3>हालका भौचर</h3><div class="scroll"><table><thead><tr><th>नं.</th><th>मिति</th><th>प्रकार</th><th>विवरण</th><th>रकम</th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
 
 <div data-panel="entry"><p class="hint">के गर्ने हो छान्नुहोस्। फाराम भरेर "Save" थिच्दा भौचर नम्बर आफैं आउँछ र सबै खाता आफैं मिलिन्छ।</p>
@@ -91,6 +91,10 @@ dialog{border:0;border-radius:12px;max-width:760px;width:96vw;padding:16px}dialo
 <div><button id="reportPrint">प्रिन्ट</button><button id="reportExcel" class="light">Excel</button></div>
 <div id="reportHost" class="scroll"></div></div>
 
+<div data-panel="payroll"><p class="hint">Salary Setup मा "भुक्तानी भयो" गरिएका अवधि यहाँ आउँछन्। एकै थिचाइमा तलब, महँगी, सञ्चय कोष, ना.ल.को., बिमा र पेश्की कट्टीका भौचर बन्छन्। कर (TDS) तिर्न बाँकीमा बस्छ।</p>
+<div class="grid"><label>भौचर मिति (वि.सं.)<input id="payDate" placeholder="२०८३-०६-३०"></label><label>बैंक खाता<select id="payBank"></select></label><label>स्रोत<select id="paySource"></select></label><label>चेक नं.<input id="payCheque" maxlength="60"></label></div>
+<div class="scroll"><table><thead><tr><th>अवधि</th><th>लेखामा</th><th>खुद निकासा</th><th>जना</th><th>भुक्तानी मिति</th></tr></thead><tbody id="payRows"></tbody></table></div></div>
+
 <div data-panel="stock"><p class="hint">जिन्सी सामानको दाखिला, निकासा, हस्तान्तरण र मिन्हा यहाँ राख्नुहोस्। खप्ने/नखप्ने जिन्सी खाता, दाखिला प्रतिवेदन, वार्षिक मौज्दात र निरीक्षण फाराम "रिपोर्ट / फाराम" मा आउँछन्।</p>
 <h3>नयाँ जिन्सी कारोबार</h3><form id="moveForm"><div class="grid">
 <label>प्रकार<select name="type"></select></label><label>सामान<select name="itemId"></select></label><label>मिति (वि.सं.)<input name="date" placeholder="२०८३-०४-१५"></label>
@@ -106,7 +110,7 @@ dialog{border:0;border-radius:12px;max-width:760px;width:96vw;padding:16px}dialo
 <p class="hint" id="regNote"></p>
 <div><button id="regAdd" class="light">+ नयाँ पङ्क्ति</button><button id="regSave">Save</button><button id="regPrint" class="light">प्रिन्ट</button><button id="regExcel" class="light">Excel</button> <span id="regState"></span></div>
 <div class="scroll" id="regHost"></div>
-<h3>विद्यालय लेखाङ्कन दिग्दर्शन, २०७६ का सबै ४० फाराम — V47 मा कहाँ छ</h3><div class="scroll"><table><thead><tr><th>फा. नं.</th><th>फाराम</th><th>V47 मा</th></tr></thead><tbody id="formMap"></tbody></table></div></div>
+<h3>विद्यालय लेखाङ्कन दिग्दर्शन, २०७६ का सबै ४० फाराम — कहाँ छ</h3><div class="scroll"><table><thead><tr><th>फा. नं.</th><th>फाराम</th><th>कहाँ छ</th></tr></thead><tbody id="formMap"></tbody></table></div></div>
 
 <div data-panel="audit"><p>लेखापरीक्षक र सामाजिक परीक्षणका लागि वर्षभरका सबै मुख्य फाराम एकैपटक प्रिन्ट वा Excel मा निकाल्नुहोस्। (आय व्यय विवरण, वासलात, सन्तुलन परीक्षण, बजेट खाता, आम्दानी/खर्च खाता, बैंक नगदी किताब, पेश्की, धरौटी, बैंक मिलान, परिवर्तनको अभिलेख र भौचर किताब)</p>
 <label style="max-width:320px">बैंक स्टेटमेन्ट अनुसार असार मसान्तको मौज्दात (रु.)<input id="auditStatement" inputmode="decimal" placeholder="0.00"></label>
@@ -132,4 +136,4 @@ dialog{border:0;border-radius:12px;max-width:760px;width:96vw;padding:16px}dialo
 <div data-panel="later" hidden><p class="warn">तलब र तलबी भरपाइ "Salary Setup" मा छ।</p></div>
 </section>
 <p id="message" role="status" aria-live="polite">जोडिँदैछ…</p>
-</main><script type="module" src="./accounts-console.mjs"></script></body></html>
+</main><script type="module" src="./accounts-console.mjs?v=payroll-1"></script></body></html>

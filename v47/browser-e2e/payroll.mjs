@@ -1,0 +1,68 @@
+// Salary Book and school accounts, end to end: real Chromium, canonical V47 Rules
+// and synthetic Auth/Firestore emulator data only.
+import assert from 'node:assert/strict';
+import {runPayroll,PAYROLL_STAFF} from './payroll-scenario.mjs';
+import {createRequire} from 'node:module';
+import {once} from 'node:events';
+import {mkdtemp,writeFile,readFile,rm,mkdir} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
+import {build} from 'esbuild';
+import {chromium} from 'playwright';
+import {createV47ApiServer} from '../../src/v47/node-api-server.mjs';
+import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
+const projectId='demo-smss-v47-browser';
+if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')
+ throw Error('Refuse browser E2E without exact synthetic project and local emulators');
+const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
+const {initializeApp,deleteApp}=requireAdmin('firebase-admin/app');
+const app=initializeApp({projectId},'payroll-e2e');
+const admin=requireAdmin('firebase-admin/auth').getAuth(app),db=requireAdmin('firebase-admin/firestore').getFirestore(app);
+const sid='33333004',base='schools/'+sid,password='Synthetic-Test-Only-47!',email=u=>u+'@example.invalid',shots='v47-online-result-artifacts';
+let browser,server;const temp=await mkdtemp(resolve('.v47-payroll-sdk-'));
+try{
+ await db.doc(base).set({id:sid,iemisCode:sid,name:'Payroll Synthetic School',active:true});
+ for(const [uid,role] of [['pay-admin','school_admin'],['pay-teacher','teacher']]){await admin.createUser({uid,email:email(uid),password});await db.doc(base+'/members/'+uid).set({uid,schoolId:sid,role,active:true})}
+ for(const [i,s] of PAYROLL_STAFF.entries())await db.doc(base+'/staff/pay'+i).set({schoolId:sid,...s});
+ const sources={
+  'firebase-app.js':"export * from 'firebase/app';",
+  'firebase-auth.js':"export * from 'firebase/auth'; import {getAuth as actual,connectAuthEmulator} from 'firebase/auth'; const seen=new WeakSet(); export function getAuth(app){const auth=actual(app);if(!seen.has(auth)){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});seen.add(auth)}return auth}",
+  'firebase-firestore.js':"export * from 'firebase/firestore'; import {getFirestore as actual,connectFirestoreEmulator} from 'firebase/firestore'; const seen=new WeakSet(); export function getFirestore(app){const db=actual(app);if(!seen.has(db)){connectFirestoreEmulator(db,'127.0.0.1',8081);seen.add(db)}return db}"
+ };
+ for(const [n,s] of Object.entries(sources))await writeFile(join(temp,n),s);
+ const out=join(temp,'out'),root=resolve('v47/dist');
+ await build({entryPoints:Object.keys(sources).map(n=>join(temp,n)),outdir:out,bundle:true,splitting:true,format:'esm',platform:'browser',target:'es2022',logLevel:'warning'});
+ server=createV47ApiServer({auth:admin,firestore:db,publicationEnabled:false,staticHandler:await createV47StaticHandler(root)});
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ const origin='http://127.0.0.1:'+server.address().port,cdn='https://www.gstatic.com/firebasejs/11.10.0/';
+ const config='export const V47_FIREBASE_CONFIG=Object.freeze('+JSON.stringify({apiKey:'fake-api-key',authDomain:projectId+'.firebaseapp.com',projectId,appId:'1:123:web:synthetic'})+');';
+ browser=await chromium.launch({headless:true});
+ const session=async options=>{
+  const context=await browser.newContext({serviceWorkers:'block',acceptDownloads:true,...options});
+  await context.route('**/*',async route=>{
+   const url=route.request().url();
+   if(url.startsWith(cdn)){const n=url.slice(cdn.length);return /^[A-Za-z0-9_-]+\.js$/.test(n)?route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:await readFile(join(out,n))}):route.abort()}
+   if(url===origin+'/v47-firebase-config.mjs')return route.fulfill({contentType:'application/javascript',body:config});
+   if(url===origin+'/school-firebase-client.mjs')return route.fulfill({contentType:'application/javascript',body:(await readFile(join(root,'school-firebase-client.mjs'),'utf8')).replaceAll('smss-exam-portal-v47',projectId)});
+   return /^http:\/\/127\.0\.0\.1:(8081|9099)\//.test(url)||url.startsWith(origin+'/')?route.continue():route.abort();
+  });
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20000);
+  return {context,page,errors};
+ };
+ await mkdir(shots,{recursive:true});
+ const login=async(p,uid)=>{
+  await p.goto(origin+'/salary.html');await p.waitForFunction(()=>!document.getElementById('login').disabled);
+  await p.locator('#schoolId').fill(sid);await p.locator('#email').fill(email(uid));await p.locator('#password').fill(password);await p.locator('#login').click();
+ };
+ const a=await session({viewport:{width:1280,height:900}}),p=a.page;
+ await runPayroll({page:p,openSalary:()=>login(p,'pay-admin'),
+  openAccounts:async tab=>{await p.goto('about:blank');await p.goto(origin+'/accounts.html?schoolId='+sid+'#'+tab)},
+  readVouchers:async()=>(await db.collection(base+'/account_books/2083-84/months').get()).docs.flatMap(d=>d.data().vouchers),
+  shot:n=>p.screenshot({path:shots+'/payroll-'+n+'.png',fullPage:true})});
+ assert.equal((await db.doc(base+'/salary_books/2083-84').get()).data().book.settings.paid.length,1);
+ assert.deepEqual(a.errors,[]);await a.context.close();
+ const t=await session({viewport:{width:390,height:800}});await login(t.page,'pay-teacher');
+ await t.page.locator('#message').filter({hasText:'School Admin ले मात्र'}).waitFor();assert.equal(await t.page.locator('#salaryWork').isHidden(),true);await t.context.close();
+ console.log('PASS paid history is stored under the live Rules; a teacher cannot open salaries');
+}finally{
+ await browser?.close();server?.close();await rm(temp,{recursive:true,force:true});await deleteApp(app);
+}

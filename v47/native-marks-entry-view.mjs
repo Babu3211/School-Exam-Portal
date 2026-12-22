@@ -189,7 +189,7 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
   .compact-marks-grid:has(#v46GridBody:empty) .marks-student-search,
   main .compact-marks-grid:has(#v46GridBody:empty) .marks-grid-footer{display:none!important}
   main .compact-marks-workspace .marks-grid-footer{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
-  main .compact-marks-workspace .marks-grid-footer>#v46GridSaveAll{grid-column:1/-1}
+  main .compact-marks-workspace .marks-grid-footer>#v46GridSaveAll{grid-column:1/-1!important}
   .compact-marks-grid>p{font-size:12px;line-height:1.45}
   .compact-saved-drafts{padding:7px 8px!important}
  }
