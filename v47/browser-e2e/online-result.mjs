@@ -198,6 +198,7 @@ try{
   try{await marks.locator('#v46GridSaveAll:enabled').filter({hasText:'तयार 2 विषय'}).waitFor()}
   catch(e){console.log('Save-all state (synthetic): '+JSON.stringify(await marks.evaluate(h=>{const r=h.shadowRoot,b=r.getElementById('v46GridSaveAll');return {button:b.textContent,hidden:b.hidden,disabled:b.disabled,status:r.getElementById('v46GridStatus').textContent,missing:r.getElementById('v46GridMissingSettings').textContent,cells:[...r.querySelectorAll('#v46GridBody input[data-grid-key]')].map(x=>x.value).join(',')}})));throw e}
   const fits=await marks.locator('#v46GridSaveAll').evaluate(b=>{const r=b.getBoundingClientRect();return r.height>=44&&r.right<=innerWidth});assert.ok(fits);
+  await mkdir(shots,{recursive:true});await marks.locator('#work').screenshot({path:shots+'/save-all-computer.png'});await p.setViewportSize({width:390,height:800});await marks.locator('#work').screenshot({path:shots+'/save-all-phone.png'});await p.setViewportSize({width:1280,height:900});
   await marks.locator('#v46GridSaveAll').click();
   await marks.locator('#v46GridStatus').filter({hasText:'2 विषय सुरक्षित भयो'}).waitFor();
   assert.match(await marks.locator('#v46GridStatus').textContent(),/अङ्क भर्न बाँकी: Mathematics/);
