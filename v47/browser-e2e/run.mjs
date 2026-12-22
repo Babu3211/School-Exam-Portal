@@ -2395,7 +2395,7 @@ try{
        const cards=[...box.querySelectorAll('.member-card')].map(c=>{const r=c.getBoundingClientRect(),n=c.querySelector('.member-name').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&n.left>=0&&n.right<=innerWidth&&n.width>0});
        return {cards,scrolls:box.scrollWidth>box.clientWidth+1,pageWidth:document.documentElement.scrollWidth,viewport:innerWidth};
       });
-      assert.ok(memberLayout.cards.length>=3&&memberLayout.cards.every(Boolean),JSON.stringify(memberLayout));assert.equal(memberLayout.scrolls,false);assert.ok(memberLayout.pageWidth<=memberLayout.viewport+2,JSON.stringify(memberLayout));
+      assert.ok(memberLayout.cards.length>=school.accounts.length&&memberLayout.cards.every(Boolean),JSON.stringify(memberLayout));assert.equal(memberLayout.scrolls,false);assert.ok(memberLayout.pageWidth<=memberLayout.viewport+2,JSON.stringify(memberLayout));
       const teacherCard=view.locator('.member-card[data-uid="alpha-teacher"]');
       if(await teacherCard.count()){
        assert.equal(await teacherCard.locator('.member-menu').isVisible(),false);
