@@ -29,6 +29,17 @@ export function nextCatalog({schoolId,prior,scopeId,exam,expiresAt,uid,timestamp
  const keep=priorExpiry&&priorExpiry>expiresAt?priorExpiry:expiresAt;
  return {schoolId,active:exams.length>0,expiresAt:keep,exams,versions,updatedBy:uid,updatedAt:timestamp};
 }
+// The first stored spelling with English letters; a Nepali-only name gives null.
+export function resultCodeName(student){
+ for(const key of ['nameEnglish','name','nameEn']){
+  const value=student?.[key];
+  if(typeof value==='string'&&/[A-Za-z]/.test(value.normalize('NFKD')))return value;
+ }
+ return null;
+}
+export const resultMarksIncomplete=row=>!!row&&row.subjects.some(x=>x.summary?.complete!==true)&&!row.subjects.some(x=>x.summary?.absent===true);
+const displayName=st=>st.nameEnglish||st.name||st.nameNepali||st.id;
+export const NO_ENGLISH_NAME='अङ्ग्रेजी नाम छैन, Result Code बनेन';
 function requireAdmin({auth,actor,schoolId}){
  const uid=auth?.currentUser?.uid;
  if(!uid||actor?.uid!==uid||actor.role!=='school_admin'||actor.active!==true||actor.schoolId!==schoolId)throw Error('School Admin required');
@@ -44,7 +55,7 @@ async function readSchool({db,api,schoolId,verify}){
 // Pure: name+class Result Codes for one class. A stored code is kept while it still
 // matches the student's current name+class letters; clashes get -2, -3 … in roll order.
 export function planResultCodes({classId,students,stored=new Map()}){
- const want=new Map(students.map(st=>[st.id,resultCodeBase(st.nameEnglish||st.name,classId)]));
+ const want=new Map(students.map(st=>[st.id,resultCodeBase(resultCodeName(st),classId)]));
  const ofBase=(code,base)=>code===base||new RegExp('^'+base.replace('-','\\-')+'-([2-9]|[1-9][0-9])$').test(code);
  const codes=new Map(),used=new Set();
  for(const st of students){const old=stored.get(st.id);if(old&&ofBase(old,want.get(st.id))&&!used.has(old)){codes.set(st.id,old);used.add(old)}}
@@ -70,17 +81,18 @@ export async function ensureResultCodes({db,api,auth,actor,schoolId,classId,stud
  const doc=snap.exists()?snap.data():null;
  if(doc&&(doc.schoolId!==schoolId||doc.classId!==String(classId)||typeof doc.codes!=='object'||doc.codes===null))throw Error('Invalid Result Code record');
  const stored=new Map(Object.entries(doc?.codes??{}).filter(([id,c])=>typeof c==='string'));
- const bad=[];for(const st of students){try{resultCodeBase(st.nameEnglish||st.name,classId)}catch{bad.push(st.nameEnglish||st.name||st.id)}}
- if(bad.length)throw Object.assign(Error('यी विद्यार्थीको अङ्ग्रेजी नाम छैन, Result Code बन्न सकेन: '+bad.join(', ')),{code:'smss/result-code-name'});
- const codes=planResultCodes({classId,students,stored});
- const changed=students.filter(st=>stored.get(st.id)!==codes.get(st.id)).map(st=>st.id);
+ // A student without an English name gets no code; classmates are not held back.
+ const named=students.filter(resultCodeName),unnamed=students.filter(st=>!resultCodeName(st));
+ if(!named.length)throw Object.assign(Error('यी विद्यार्थीको अङ्ग्रेजी नाम छैन, Result Code बन्न सकेन: '+unnamed.map(displayName).join(', ')),{code:'smss/result-code-name'});
+ const codes=planResultCodes({classId,students:named,stored});
+ const changed=named.filter(st=>stored.get(st.id)!==codes.get(st.id)).map(st=>st.id);
  const extra=[...stored.keys()].some(id=>!codes.has(id));
  if(changed.length||extra||!doc){
   verify();
   await api.setDoc(ref,{schoolId,classId:String(classId),codes:Object.fromEntries(codes),updatedBy:uid,updatedAt:api.serverTimestamp()});
   verify();
  }
- return {codes,created:changed};
+ return {codes,created:changed,unnamed};
 }
 // studentIds omitted: whole class as a new version (corrections replace the old one).
 // studentIds given: only those students, added to the class's current version (or v1).
@@ -107,14 +119,15 @@ export async function publishClassOnlineResult({db,api,auth,actor,schoolId,year,
  const sheets=[],skipped=[];
  for(const st of report.students.filter(s=>!subset||studentIds.includes(s.id))){
   const row=report.summary?.rows?.find(r=>r.studentId===st.id);
-  if(row&&row.subjects.some(x=>x.summary?.complete!==true)&&!row.subjects.some(x=>x.summary?.absent===true)){skipped.push({studentId:st.id,name:st.nameEnglish||st.name||st.id,reason:'अङ्क अपूरो'});continue}
+  if(resultMarksIncomplete(row)){skipped.push({studentId:st.id,name:st.nameEnglish||st.name||st.id,reason:'अङ्क अपूरो'});continue}
+  if(!codes.has(st.id)){skipped.push({studentId:st.id,name:displayName(st),reason:NO_ENGLISH_NAME});continue}
   const sheet=report.printFor(st.id,{published:true});
   if(sheet?.ready===false||!sheet?.html){skipped.push({studentId:st.id,name:st.nameEnglish||st.name||st.id,reason:sheet?.reason||'Not eligible'});continue}
   if(sheet.published!==true)throw Error('Published Grade Sheet layout required');
   sheets.push(await sealGradeSheet(exam,codes.get(st.id),sheet.html,{expiresAt}));
  }
  verify();
- if(!sheets.length)throw Error('प्रकाशन गर्न मिल्ने Grade Sheet छैन।');
+ if(!sheets.length)throw Object.assign(Error('प्रकाशन गर्न मिल्ने Grade Sheet छैन। '+skipped.map(s=>s.name+' ('+s.reason+')').join(', ')),{code:'smss/online-result-none'});
  if(new Set(sheets.map(s=>s.documentId)).size!==sheets.length)throw Error('Duplicate Result Code');
  onProgress('प्रकाशन हुँदैछ…');
  const batch=api.writeBatch(db);

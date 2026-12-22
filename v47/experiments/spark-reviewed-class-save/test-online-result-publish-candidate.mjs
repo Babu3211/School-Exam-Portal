@@ -69,7 +69,7 @@ try{
  const exam1=cat.exams[0];
  const sheet=await openSealedSheet(exam1,'bakh 7',publicRead);
  assert.equal(sheet.kind,'html');assert.match(sheet.html,/Babukrishna Khanal/);assert.doesNotMatch(sheet.html,/Bal Bahadur|UNAPPROVED|NOT VALID FOR OFFICIAL USE|PREVIEW ONLY/);
- assert.match(sheet.html,/GRADE SHEET/);
+ assert.match(sheet.html,/PROGRESS REPORT CARD/); // terminal exams use the school's report card head
  await assert.rejects(openSealedSheet(exam1,'ZZZZ-7',publicRead));
  assert.match((await openSealedSheet(exam1,'BAKH-7-2',publicRead)).html,/Bal Bahadur Khatri/);
  await assert.rejects(openSealedSheet({...exam1,classId:'8'},codes.get('s1'),publicRead));
