@@ -19,6 +19,7 @@ import {createActivityGate,recordDashboardActivity,readRecentDashboardActivity} 
 import {loadVerifiedSchoolStats,loadDashboardClassCounts,loadViewerDashboardClassCounts,dashboardStatsText,createForegroundStatsGate} from './dashboard-stats.mjs';
 
 import {installNativeAcademicPresentation} from './native-academic-presentation.mjs';
+import {desktopLayoutStyle} from './desktop-layout-style.mjs';
 // Read-only archive and diagnostic views are not needed to sign in or open Home.
 function deferredNativeMount(load){
  return options=>{
@@ -217,6 +218,7 @@ function refineEmbeddedModule(child,url,frame,member){
  const chrome=child.createElement('style');
  chrome.textContent='@media screen{body{padding:0!important;max-width:none!important;width:auto!important}main{padding:4px 0 12px!important;margin:0!important}main>h1,main>header>h1{display:none!important}main>header{margin:0 0 8px!important;padding:6px 8px!important;background:transparent!important;color:inherit!important;border:0!important;box-shadow:none!important}main>header:has(>h1):not(:has(>p,>div,>button,>section)){display:none!important}main>p[data-shell-home-only],main>header>a[data-shell-home-only]{display:none!important}}';
  child.head.append(chrome);
+ const desktop=child.createElement('style');desktop.textContent=desktopLayoutStyle;child.head.append(desktop);
  for(const link of child.querySelectorAll('main>header>a[href],main>p>a[href]')){
   const destination=new URL(link.href);
   if(destination.origin!==location.origin||!(destination.pathname===new URL('./index.html',location.href).pathname||destination.pathname===new URL('./',location.href).pathname))continue;
