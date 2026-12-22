@@ -178,7 +178,7 @@ $('login').onclick=async()=>{if(!active()||busy||!auth)return;reset();const atte
  $('heading').textContent='Raw mark — '+String(school.data().name??id);$('work').hidden=false;
  const readOnly=session.role!=='school_admin';
  $('readOnlyNotice').hidden=!readOnly;$('readOnlyNav').hidden=!readOnly;
- $('settingsCreateArea').hidden=readOnly;
+ $('settingsCreateArea').hidden=readOnly;{const l=$('simpleSettingsLink'),sid=schoolId;if(l&&sid){const upd=()=>{const u=new URLSearchParams({schoolId:sid});const c=$('schoolClass')?.value;if(/^(?:[1-9]|1[0-2])$/.test(c||''))u.set('classId',c);l.href='./subject-manager.html?'+u};upd();l.onpointerdown=upd;l.onfocus=upd;}}
  // Admin uses the single V46-style all-subject grid; hide the legacy duplicate form.
  $('classSaveArea').hidden=readOnly;
  $('newSettingsComponents').disabled=readOnly;
