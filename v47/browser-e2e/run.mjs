@@ -197,7 +197,7 @@ try{
     assert.equal(await page.locator('#dashboardEmail').evaluate(el=>getComputedStyle(el).fontSize),'16px');
    }
    await page.setViewportSize({width:390,height:740});
-   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
    await page.locator('#dashboardSchool').fill(schools[0].sid);
    await page.locator('#dashboardEmail').fill(email('alpha-admin'));
    await page.locator('#dashboardPassword').fill(password);
@@ -215,7 +215,7 @@ try{
    assert.equal(await page.locator('#dashboardLogin').textContent(),'Please wait…');
    assert.equal(await page.locator('#dashboardLogin').isDisabled(),true);
    assert.equal(await page.locator('#dashboardPassword').isDisabled(),true);
-   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
    releaseAuth();
    await wait(page,()=>!document.getElementById('verifiedDashboard').hidden);
    assert.equal(await page.locator('#dashboardPassword').inputValue(),'');
@@ -311,7 +311,7 @@ try{
   // Workspaces load in the background behind the login screen; real users type credentials meanwhile.
   await wait(page,()=>!!globalThis.__v47NativeViewsReady);await page.evaluate(()=>globalThis.__v47NativeViewsReady);
   assert.equal(await page.locator('#verifiedSidebar').isVisible(),false);
-  assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+  assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
   assert.equal(await page.locator('#dashboardConnect').isVisible(),false);
   assert.equal(await page.locator('#dashboardLoginFields').isVisible(),true);
   // V46 source geometry: one card with brand, 440px desktop / 430px
@@ -359,7 +359,7 @@ try{
    assert.equal(await page.locator('#dashboardPassword').inputValue(),'');
    assert.equal(await page.locator('#dashboardLoginFields').isVisible(),false);
    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
-   assert.equal(await page.locator('#verifiedDashboard').isVisible(),true);
+   assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),true);
    assert.equal(await page.locator('[data-post-release]:visible').count(),0);
    assert.equal(await page.locator('[data-post-release][aria-disabled="true"][tabindex="-1"]').count(),0);
    const assessmentQuick=page.locator('.quick-action[href="./primary-assessment.html"]');
@@ -420,9 +420,12 @@ try{
    assert.equal(await page.locator('.assessment-table-wrap').isVisible(),false);
    assert.equal(await page.evaluate(()=>document.getElementById('dashboardMetricCards').getBoundingClientRect().top>document.querySelector('.quick-panel').getBoundingClientRect().top),true,'V46 Quick Menu precedes statistics');
    if(!teacher){
+    assert.equal(await page.locator('.extra-modules:visible').count(),0,'Duplicate link lists stay out of daily use');
+    await page.evaluate(()=>document.body.classList.add('show-diagnostics'));
     await page.locator('.extra-modules>summary').first().click();
     assert.equal(await page.locator('.extra-modules').first().evaluate(d=>d.open),true);
     await page.locator('.extra-modules>summary').first().click();
+    await page.evaluate(()=>document.body.classList.remove('show-diagnostics'));
    }
    assert.equal(await assessmentQuick.getAttribute('aria-disabled'),String(!assessmentAllowed));
    assert.equal(await page.locator('#verifiedSidebar a[href="./primary-assessment.html"]').getAttribute('aria-disabled'),String(!assessmentAllowed));
@@ -445,7 +448,7 @@ try{
    // A bare bookmark must not bypass that existing menu permission.
    await page.locator('#dashboardStatus').filter({hasText:'यो कार्यक्षेत्र खोल्ने अनुमति छैन।'}).waitFor({state:'attached'});
    assert.equal(await native.count(),0);
-   assert.equal(await page.locator('#verifiedDashboard').isVisible(),true);
+   assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),true);
    console.log('PASS Teacher bare Grade Ledger bookmark respects duty-only dashboard permissions');
   }else{
    await native.locator('#reportArea').waitFor({state:'visible'});
@@ -3306,7 +3309,7 @@ try{
    // After report logout, returning to the dashboard must not restore any menu.
    await page.goto(origin+'/');
    await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
-   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
    assert.equal(await page.locator('#verifiedSidebar').isVisible(),false);
    console.log('PASS browser school/report/logout for '+uid+' ('+role+')');
   }finally{await context.close();if(teacherGridFixture){const f=teacherGridFixture;await Promise.all([f.registryRef.set(f.registryBefore),f.manifestBefore.exists?f.manifestRef.set(f.manifestBefore.data()):f.manifestRef.delete(),f.dutyBefore.exists?f.dutyRef.set(f.dutyBefore.data()):f.dutyRef.delete(),f.ledgerBefore.exists?f.ledgerRef.set(f.ledgerBefore.data()):f.ledgerRef.delete(),f.teacherDraftBefore.exists?f.teacherDraftRef.set(f.teacherDraftBefore.data()):f.teacherDraftRef.delete(),f.adminDraftBefore.exists?f.adminDraftRef.set(f.adminDraftBefore.data()):f.adminDraftRef.delete()]);}}
@@ -3480,13 +3483,13 @@ try{
    await page.reload();await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
    assert.equal(await page.locator('#dashboardSchoolField').isVisible(),false);
    assert.equal(await page.locator('#rememberedSchoolId').textContent(),alpha);
-   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
    await page.locator('#dashboardEmail').fill(email('beta-admin'));
    await page.locator('#dashboardPassword').fill(password);
    await page.locator('#dashboardLogin').click();
    await wait(page,()=>document.getElementById('dashboardStatus').textContent.includes('Login असफल'));
    assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),alpha);
-   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
    await page.locator('#dashboardEmail').fill(email('alpha-teacher'));
    await page.locator('#dashboardPassword').fill(password);
    await page.locator('#dashboardLogin').click();
@@ -3531,7 +3534,7 @@ try{
    await recoverable.page.addInitScript(()=>{globalThis.__v47TestQuotaReadOnce=true});
    await recoverable.page.goto(origin+'/');
    await recoverable.page.locator('#dashboardRetrySession').waitFor({state:'visible'});
-   assert.equal(await recoverable.page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await recoverable.page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
    assert.equal(await recoverable.page.locator('#verifiedSidebar').isVisible(),false);
    assert.equal(await recoverable.page.locator('#dashboardPassword').inputValue(),'');
    assert.equal(await recoverable.page.evaluate(k=>!!localStorage.getItem(k),key),true);
@@ -3576,7 +3579,7 @@ try{
    const {context,page}=await newSession(state);
    try{
     await page.goto(origin+'/');await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
-    assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+    assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
     assert.equal(await page.locator('#dashboardLoginFields').isVisible(),true);
     assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'null'),key),null);
    }finally{await context.close()}
