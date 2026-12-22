@@ -114,7 +114,7 @@ function arrangeNativeEntryMode(root){
  excelRow.prepend(load);excelRow.after(search);search.classList.add('marks-student-search');
  $('v46GridSearch').placeholder='Name or roll number';
  const footer=doc.createElement('div');footer.className='marks-actions marks-grid-footer';
- $('v46GridSave').before(footer);footer.append($('v46GridSave'),$('v46GridReview'));
+ $('v46GridSave').before(footer);footer.append($('v46GridSave'),$('v46GridReview'));footer.append($('v46GridSaveAll'));
  const saved=$('v46GridSavedSubjects');saved.classList.add('compact-saved-drafts');
  saved.querySelector('p').textContent='सुरक्षित विषय छान्नुहोस्। आधिकारिक नतिजा होइन।';
  $('v46GridLoad').textContent='Show Students';
@@ -160,6 +160,7 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
  .compact-saved-drafts h4,.compact-saved-drafts p{margin:3px 0;font-size:13px}
  .compact-saved-drafts .marks-actions{margin:6px 0}
  .marks-grid-footer{margin:10px 0 4px}
+ #v46GridSaveAll:enabled{background:#0f766e!important;color:#fff!important;border-color:#0f766e!important}
  .marks-grid-tools button:not(#v46GridLoad){background:#edf3fb;color:#175e9e;border-color:#b8cde1}
  #v46GridBody .iemis-subject-picker label{margin:4px 10px 4px 0}
  .marks-status-panel{padding:8px 10px;margin:6px 0;border:0;background:#f4f8fc}
@@ -188,6 +189,7 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
   .compact-marks-grid:has(#v46GridBody:empty) .marks-student-search,
   main .compact-marks-grid:has(#v46GridBody:empty) .marks-grid-footer{display:none!important}
   main .compact-marks-workspace .marks-grid-footer{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+  main .compact-marks-workspace .marks-grid-footer>#v46GridSaveAll{grid-column:1/-1}
   .compact-marks-grid>p{font-size:12px;line-height:1.45}
   .compact-saved-drafts{padding:7px 8px!important}
  }

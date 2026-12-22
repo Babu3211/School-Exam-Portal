@@ -173,6 +173,42 @@ try{
  await act('onlineResultUnpublishBtn','Online Result हटाइयो');assert.equal((await catalog()).versions['2083_7_1st'],undefined);assert.equal((await catalog()).versions['2083_6_1st'],'v2');
  assert.deepEqual(a.errors,[]);
  console.log('PASS withdraw two chosen students and one class; other classes stay published');
+ // Earlier (V46) marks fill the form unchanged; one button saves every complete subject to the Main Ledger.
+ {
+  const list=['Hari Magar','Isha Lama','Jeevan Rai'].map((n,i)=>({id:'c4s0'+(i+1),schoolId:sid,class:'4',active:true,rollNo:i+1,name:n,nameEnglish:n})),batch=db.batch();
+  for(const {id,...rest} of list)batch.set(db.doc(base+'/students/'+id),rest);
+  batch.set(db.doc(base+'/class_roster_manifests/4'),buildDisplayRosterCandidate({schoolId:sid,classId:'4',students:list}));
+  const score=(i,j)=>20+i*5+j;
+  for(const [j,name] of ['Nepali','English','Mathematics'].entries()){
+   const subjectId='c4sub'+j,id='4_'+subjectId+'_1st',schema=Object.fromEntries(iemisEntrySchema('4','first',name).map(x=>[x.key,x.name]));
+   batch.set(db.doc(base+'/subjects/'+subjectId),{schoolId:sid,class:'4',name,creditHour:5,active:true});
+   batch.set(db.doc(base+'/mark_settings/'+id),{id,schoolId:sid,classId:'4',subjectId,examId:'1st',active:true,components:[{key:'count',name:schema.count,fullMarks:10},{key:'obtained',name:schema.obtained,fullMarks:40}]});
+   for(const [i,st] of list.entries()){
+    if(j===2&&i===2)continue; // Mathematics stays incomplete
+    const absent=j===1&&i===2;
+    batch.set(db.doc(base+'/marks/old_'+subjectId+'_'+st.id),{schoolId:sid,class:'4',term:'1st',termKey:'first',examId:'1st',academicYear:'2083',subject:name,subjectId,studentId:st.id,isAbsent:absent,
+     scores:[{name:schema.count,fullMarks:10,obtained:null},{name:schema.full??'Full Marks',fullMarks:40,obtained:null},{name:schema.obtained,fullMarks:40,obtained:absent?null:score(i,j)}],totalObtained:absent?0:score(i,j),totalFullMarks:absent?0:40});
+   }
+  }
+  await batch.commit();
+  const oldBefore=(await db.collection(base+'/marks').get()).docs.map(d=>JSON.stringify(d.data())).sort();
+  await p.evaluate(()=>document.querySelector('#verifiedSidebar a[href="./marks-entry.html"]').click());
+  const marks=p.locator('#nativeMarksEntry');await marks.locator('#schoolClass').selectOption('4');await marks.locator('#term').selectOption('1st');
+  await marks.locator('#v46GridLoad:enabled').click();
+  await marks.locator('#v46GridSaveAll:enabled').filter({hasText:'तयार 2 विषय'}).waitFor();
+  const fits=await marks.locator('#v46GridSaveAll').evaluate(b=>{const r=b.getBoundingClientRect();return r.height>=44&&r.right<=innerWidth});assert.ok(fits);
+  await marks.locator('#v46GridSaveAll').click();
+  await marks.locator('#v46GridStatus').filter({hasText:'2 विषय सुरक्षित भयो'}).waitFor();
+  assert.match(await marks.locator('#v46GridStatus').textContent(),/अङ्क भर्न बाँकी: Mathematics/);
+  const ledger=async j=>(await db.doc(base+'/spark_reviewed_class_saves/4_c4sub'+j+'_1st').get()).data();
+  const nepali=await ledger(0),english=await ledger(1);
+  assert.deepEqual(list.map(st=>nepali.draft.entries.find(e=>e.studentId===st.id).values.obtained),[20,25,30]);
+  assert.equal(english.draft.entries.find(e=>e.studentId==='c4s03').isAbsent,true);assert.equal(await ledger(2),undefined,'incomplete subject must not be saved');
+  assert.deepEqual((await db.collection(base+'/marks').get()).docs.map(d=>JSON.stringify(d.data())).sort(),oldBefore,'earlier marks stay untouched');
+  await marks.locator('#v46GridSaveAll').waitFor({state:'hidden'});
+  assert.deepEqual(a.errors,[]);
+  console.log('PASS earlier marks: every complete subject saved with one button, incomplete subject named and left, original records unchanged');
+ }
 }finally{
  await browser?.close();server?.close();await rm(temp,{recursive:true,force:true});await deleteWeb(web);await deleteApp(app);
 }
