@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {requireExactRun,scopedCall} from './open-online-result.mjs';
+import {switchOnlineResult} from './cloud-shell-v47-online-result-switch.mjs';
+const repo='Babu3211/School-Exam-Portal',ref='refs/heads/smss-v47-multischool-work';
+const env={GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:repo,GITHUB_REF:ref,GITHUB_EVENT_NAME:'push',GITHUB_RUN_ATTEMPT:'1',GITHUB_WORKFLOW_REF:repo+'/.github/workflows/v47-open-online-result.yml@'+ref};
+requireExactRun(env);
+for(const x of [{GITHUB_REF:'refs/heads/main'},{GITHUB_EVENT_NAME:'pull_request'},{GITHUB_RUN_ATTEMPT:'2'},{GITHUB_REPOSITORY:'x/y'},{GITHUB_WORKFLOW_REF:'x'}])assert.throws(()=>requireExactRun({...env,...x}),/one-time/);
+const path='projects/smss-exam-portal-v47/databases/(default)/documents/schools/300160003',sent=[];
+const doc={name:path,updateTime:'2026-12-22T00:00:00.000000Z',fields:{id:{stringValue:'300160003'},active:{booleanValue:true}}};
+const request=async(url,o)=>{
+ sent.push(o.method+' '+new URL(url).hostname);let body=doc;
+ if(url.includes('/releases/'))body={rulesetName:'projects/smss-exam-portal-v47/rulesets/a-1'};
+ else if(url.includes('/rulesets/'))body={source:{files:[{content:readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')}]}};
+ else if(o.method==='PATCH')Object.assign(doc.fields,JSON.parse(o.body).fields);
+ return {ok:true,json:async()=>structuredClone(body)};
+};
+assert.deepEqual(await switchOnlineResult({call:scopedCall('t',request),enable:true,apply:true}),{before:false,after:true,changed:true});
+assert.deepEqual(sent,['GET firebaserules.googleapis.com','GET firebaserules.googleapis.com','GET firestore.googleapis.com','PATCH firestore.googleapis.com','GET firestore.googleapis.com']);
+assert.equal((await switchOnlineResult({call:scopedCall('t',request),enable:true,apply:true})).changed,false);
+for(const a of [['db',path.replace('300160003','300160004')],['db',path+'/students'],['db',path,'PATCH',{}],['db',path+'?updateMask.fieldPaths=active','PATCH',{}],['db',path,'DELETE'],['rules','projects/other/releases/cloud.firestore']])await assert.rejects(scopedCall('t',request)(...a),/scope/);
+await assert.rejects(scopedCall('t',async()=>({ok:false,status:403}))('db',path),/db GET HTTP 403/);
+console.log('PASS open Online Result: exact run only, one school document, one PATCH, no-op when already on');

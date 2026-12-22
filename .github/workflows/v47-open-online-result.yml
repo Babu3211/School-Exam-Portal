@@ -1,0 +1,61 @@
+# One-time, owner-approved: merging the pull request that ADDS this file opens Online Result
+# publishing for school 300160003 (one field). It publishes no result and changes no Rules.
+# Later edits of this file never run the live step again.
+name: V47 open Online Result publishing (one time)
+on:
+  pull_request:
+    branches: [smss-v47-multischool-work]
+    paths: ['.github/workflows/v47-open-online-result.yml', 'v47/diagnostics/*online-result*.mjs']
+  push:
+    branches: [smss-v47-multischool-work]
+    paths: ['.github/workflows/v47-open-online-result.yml']
+permissions:
+  contents: read
+concurrency:
+  group: v47-open-online-result
+  cancel-in-progress: false
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      first: ${{ steps.first.outputs.first }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/diagnostics/test-online-result-switch.mjs
+      - run: node v47/diagnostics/test-open-online-result.mjs
+      - id: first
+        name: Live step only for the push that adds this file
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          git cat-file -e "$BEFORE^{commit}"
+          if [ -z "$(git log --format=%H "$BEFORE" -- .github/workflows/v47-open-online-result.yml)" ]; then
+            echo 'first=true' >> "$GITHUB_OUTPUT"
+          fi
+  open:
+    needs: offline
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.event_name == 'push' && github.ref == 'refs/heads/smss-v47-multischool-work' && github.run_attempt == 1 && needs.offline.outputs.first == 'true'
+    environment: v47-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Open publishing for the one school and read it back
+        env:
+          V47_CREDENTIAL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: node v47/diagnostics/open-online-result.mjs
