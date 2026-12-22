@@ -75,9 +75,10 @@ function warmNativeViews(){
 }
 const mountNativeRawDiagnostics=deferredNativeMount(()=>import('./native-raw-diagnostics-view.mjs').then(m=>m.mountNativeRawDiagnostics));
 const mountNativeSchoolArchive=deferredNativeMount(()=>import('./native-school-archive-view.mjs').then(m=>m.mountNativeSchoolArchive));
-const mountNativeOnlineResult=deferredNativeMount(()=>import('./native-online-result-view.mjs').then(m=>m.mountNativeOnlineResult));
+const mountNativeOnlineResult=deferredNativeMount(()=>import('./native-online-result-view.mjs?v=2').then(m=>m.mountNativeOnlineResult));
 const NATIVE_ROUTES=new Map([['./online-result-publish.html',mountNativeOnlineResult],['./school-admin.html',mountNativeSchoolAdmin],['./school-archive.html',mountNativeSchoolArchive],['./marks-preview.html',mountNativeRawDiagnostics],['./ledger-exceptions.html',mountNativeRawDiagnostics],['./computer-marks.html',mountNativeRawDiagnostics],['./primary-assessment.html',mountNativePrimaryAssessment],['./records.html',mountNativeReviewWorkspace],['./question-paper.html',mountNativeReviewWorkspace],['./teacher-draft-review.html',mountNativeReviewWorkspace],['./staff.html',mountNativeStaff],['./subjects.html',mountNativeSubjectWorkspace],['./assignments.html',mountNativeSubjectWorkspace],['./mark-ledger.html',mountNativeGradeReport],['./mark-entry-ledger.html',mountNativeGradeReport],['./grade-ledger.html',mountNativeGradeReport],['./grade-sheet.html',mountNativeGradeReport],['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
 const $=id=>document.getElementById(id);
+if(location.hash==='#diagnostics')document.body.classList.add('show-diagnostics');
 function setMobileMenu(open){
  const sidebar=$('verifiedSidebar'),toggle=$('mobileMenuToggle'),workspaceToggle=$('moduleWorkspaceMenu'),expanded=String(open),label=open?'× Close':'☰ Menu';
  if(sidebar.classList.contains('mobile-menu-open')!==open)sidebar.classList.toggle('mobile-menu-open',open);
@@ -543,7 +544,7 @@ function lock(){
  $('dashboardSchoolAddress').textContent=[verified?.profile?.addressNepali,verified?.profile?.addressEnglish].filter(Boolean).join(' · ');
  $('dashboardRole').textContent=signedIn?roleLabel:'';
  $('dashboardBuild').textContent=signedIn?$('portalBuild').textContent.replace(/^Build\s*/i,'· '):'';
- for(const tile of document.querySelectorAll('.quick-action[href="./marks-entry.html"]')){const state=tile.querySelector('.tile-state');if(state)state.textContent=verified?.role==='teacher'?'Assigned Class / Draft':verified?.role==='viewer'?'Read-only':'Class Draft / Review';tile.setAttribute('aria-label',verified?.role==='teacher'?'Marks Entry (Assigned Class Draft)':verified?.role==='viewer'?'Marks Entry (Read-only)':'Marks Entry (Class Draft / Review)');}
+ for(const tile of document.querySelectorAll('.quick-action[href="./marks-entry.html"]')){const state=tile.querySelector('.tile-state');if(state)state.textContent=verified?.role==='teacher'?'तोकिएको विषय':verified?.role==='viewer'?'हेर्ने मात्र':'अङ्क राख्ने';tile.setAttribute('aria-label',verified?.role==='teacher'?'Marks Entry (Assigned Class)':verified?.role==='viewer'?'Marks Entry (Read-only)':'Marks Entry');}
  $('sidebarMarksEntry').textContent='Marks Entry';
  $('sidebarMarksEntry').title=verified?.role==='teacher'?'Assigned classes and subjects':verified?.role==='viewer'?'Read-only':'School marks';
  const displayName=auth?.currentUser?.uid===verified?.uid&&typeof auth?.currentUser?.displayName==='string'?auth.currentUser.displayName.trim().slice(0,100):'';
@@ -798,7 +799,7 @@ $('assessmentClassLoad').onclick=async()=>{
   check();for(const [target,fragment] of Object.entries(assessmentFragments))$(target).replaceChildren(fragment);
   $('assessmentClassRows').replaceChildren(assessmentRows);
   $('assessmentClassChart').hidden=false;
-  $('assessmentClassStatus').textContent='पहिचान भएका कक्षाका पुराना अभिलेखको सङ्ख्या मात्र हो। नयाँ Draft, विद्यार्थी सङ्ख्या वा अन्तिम ग्रेड होइन। नमिलेका कक्षा नाम समावेश छैनन्।';
+  $('assessmentClassStatus').textContent='कक्षाअनुसार सुरक्षित मूल्याङ्कन अभिलेखको संख्या।';
  }catch(e){try{check();$('assessmentClassStatus').textContent='कक्षागत अभिलेख उपलब्ध भएन: '+neError(e)}catch{}}
  finally{try{check();$('assessmentClassLoad').disabled=false}catch{}}
 };
@@ -1093,8 +1094,8 @@ $('progressLoad').onclick=async()=>{
    for(const r of s.subjects){const item=document.createElement('div');item.className='analytics-bar-item';const value=document.createElement('b');value.textContent=r.percent.toFixed(1)+'%';const track=document.createElement('div');track.className='analytics-bar-track';const bar=document.createElement('div');bar.className='analytics-bar-fill';bar.style.height=(r.percent?Math.max(3,r.percent/max*100):0)+'%';if(!r.percent)bar.style.minHeight='0';track.append(bar);const label=document.createElement('small');label.textContent=r.label;item.append(value,track,label);resultBars.append(item)}
    check();$('dashboardResultBars').replaceChildren(resultBars);
    $('dashboardResultSummary').hidden=false;
-   $('dashboardResultStatus').textContent=s.included===0?'छानिएको कक्षा र Term का '+s.records+' पुराना अभिलेख भेटिए। साधारण अङ्कको गणनाका लागि कुनै प्रमाणित अभिलेख समावेश भएन; यो शून्य प्राप्ताङ्क होइन। सिकाइ उपलब्धिका लागि Assessment (1–5) हेर्नुहोस्।': 'छानिएको कक्षा र Term का पुराना अङ्क अभिलेख: '+s.included+' समावेश, '+s.excluded+' समावेश नभएका। आधिकारिक ग्रेड वा GPA होइन।';
-  }else $('dashboardResultStatus').textContent='छानिएको कक्षा र Term का पुराना अङ्क अभिलेखबाट पुष्टि भएको सारांश उपलब्ध छैन।';
+   $('dashboardResultStatus').textContent=s.included===0?'जोड्न मिल्ने अङ्क भेटिएन। कक्षा १–५ का लागि Assessment (1–5) हेर्नुहोस्।':s.included+' अङ्क जोडियो'+(s.excluded?', '+s.excluded+' जोडिएन':'')+'।';
+  }else $('dashboardResultStatus').textContent='यो कक्षा र परीक्षाको नतिजा सारांश अझै बनेको छैन।';
   $('dashboardAttendanceDate').textContent=date;
   if(result.attendanceSummary){
    for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent=String(result.attendanceSummary[node.dataset.attendanceTotal]);

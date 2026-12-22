@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {finalSheet,publishedVersion} from './published-grade-sheet.mjs';
+import {finalSheet,finalStudents} from './published-grade-sheet.mjs';
+import {studentMark,freshVersion,nextResultVersion} from './online-result-publish.mjs?v=2';
 import {combineTerminalGradeSheets} from './iemis-grade-sheet-print-preview.mjs';
 import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
 import {studentStates,classProblem} from './native-online-result-view.mjs';
@@ -18,9 +19,13 @@ assert.doesNotMatch(two.html,/UNAPPROVED|NOT VALID|Result Code/);assert.equal((t
 const refusing={printFor:(id,o)=>{if(o?.published)throw Error('Complete marks required');return draft}};
 assert.equal(finalSheet(refusing,['a'],()=>draft),draft);
 const api=d=>({doc:(...p)=>p.slice(1).join('/'),getDocFromServer:async p=>{assert.equal(p,'schools/'+schoolId+'/released_exam_catalog/current');return {exists:()=>!!d,data:()=>d}}});
-const at=d=>publishedVersion({db:{},api:api(d),schoolId,classId:'7',term:'1st'});
-assert.equal(await at({schoolId,active:true,versions:{'2083_7_1st':'v2'}}),'v2');assert.equal(await at({schoolId,active:true,versions:{'2083_8_1st':'v1'}}),null);
-assert.equal(await at({schoolId:'99999999',active:true,versions:{'2083_7_1st':'v2'}}),null);assert.equal(await at(null),null);
+const at=async d=>[...await finalStudents({db:{},api:api(d),schoolId,classId:'7',term:'1st',studentIds:['a','b','c']})];
+const scopeId='2083_7_1st',mark=id=>studentMark({schoolId,scopeId,studentId:id});
+const cat=(students,x={})=>({schoolId,active:true,versions:{[scopeId]:'v5'},exams:[{id:scopeId,students}],...x});
+assert.deepEqual(await at(cat([await mark('b')])),['b']);assert.deepEqual(await at(cat(undefined)),['a','b','c'],'earlier publication without marks means the whole class');
+assert.deepEqual(await at(cat([await mark('b')],{schoolId:'99999999'})),[]);assert.deepEqual(await at(null),[]);
+assert.doesNotMatch(await mark('b'),/b$^|Bimal/);assert.match(await mark('b'),/^[a-f0-9]{10}$/);
+assert.match(freshVersion(),/^v[1-9]\d{0,8}$/);assert.equal(nextResultVersion(freshVersion(1_800_000_000_000)),'v40000001');
 assert.deepEqual(studentStates(report).map(s=>[s.name,s.ready,s.reason]),[['Anita Rai',true,''],['Bimal Karki',true,''],['सीता राई',false,'अङ्ग्रेजी नाम छैन']]);
 assert.match(classProblem({code:'smss/report-reviewed-save-missing'}),/Marks Entry/);
 console.log('PASS final Grade Sheet only after publication, for one and two students; online result student states');

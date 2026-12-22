@@ -17,6 +17,20 @@ export function nextResultVersion(current){
  const m=/^v([1-9]\d{0,8})$/.exec(current);if(!m)throw Error('Invalid published version');
  return 'v'+(Number(m[1])+1);
 }
+// A class that is not online starts from the clock, never from v1 again: sheets of an
+// earlier, withdrawn publication must not become readable when someone publishes anew.
+export const freshVersion=(now=Date.now())=>'v'+Math.floor(now/1000-1_760_000_000);
+// Which students are online, kept in the catalog as short one-way marks (no id, name or
+// code can be read back), so the Admin's list needs no extra reads.
+export async function studentMark({schoolId,scopeId,studentId}){
+ const h=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['online',schoolId,scopeId,studentId])));
+ return [...new Uint8Array(h).slice(0,5)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+export async function publishedStudents({catalog,schoolId,scopeId,studentIds}){
+ const exam=catalog?.versions?.[scopeId]?catalog.exams?.find(e=>e.id===scopeId):null,online=new Set();
+ if(exam)for(const id of studentIds)if(!Array.isArray(exam.students)||exam.students.includes(await studentMark({schoolId,scopeId,studentId:id})))online.add(id);
+ return online;
+}
 // Pure: new catalog content with this exam added/replaced (or removed when exam is null).
 export function nextCatalog({schoolId,prior,scopeId,exam,expiresAt,uid,timestamp}){
  const exams=(Array.isArray(prior?.exams)?prior.exams:[]).filter(e=>e?.id!==scopeId&&e?.active===true&&e.schoolId===schoolId);
@@ -113,10 +127,10 @@ export async function publishClassOnlineResult({db,api,auth,actor,schoolId,year,
  const priorSnap=await api.getDocFromServer(catalogRef);verify();
  const prior=priorSnap.exists()?priorSnap.data():null;
  const current=prior?.versions?.[scopeId];
- const version=subset?(current??'v1'):nextResultVersion(current);
+ const version=!current?freshVersion():subset?current:nextResultVersion(current);
  const exam={schoolId,year,classId,id:scopeId,version,name:TERM_NAMES[term],active:true};
  onProgress('Grade Sheet गोप्य बनाइँदैछ…');
- const sheets=[],skipped=[];
+ const sheets=[],skipped=[],done=[];
  for(const st of report.students.filter(s=>!subset||studentIds.includes(s.id))){
   const row=report.summary?.rows?.find(r=>r.studentId===st.id);
   if(resultMarksIncomplete(row)){skipped.push({studentId:st.id,name:st.nameEnglish||st.name||st.id,reason:'अङ्क अपूरो'});continue}
@@ -124,11 +138,14 @@ export async function publishClassOnlineResult({db,api,auth,actor,schoolId,year,
   const sheet=report.printFor(st.id,{published:true});
   if(sheet?.ready===false||!sheet?.html){skipped.push({studentId:st.id,name:st.nameEnglish||st.name||st.id,reason:sheet?.reason||'Not eligible'});continue}
   if(sheet.published!==true)throw Error('Published Grade Sheet layout required');
+  done.push(await studentMark({schoolId,scopeId,studentId:st.id}));
   sheets.push(await sealGradeSheet(exam,codes.get(st.id),sheet.html,{expiresAt}));
  }
  verify();
  if(!sheets.length)throw Object.assign(Error('प्रकाशन गर्न मिल्ने Grade Sheet छैन। '+skipped.map(s=>s.name+' ('+s.reason+')').join(', ')),{code:'smss/online-result-none'});
  if(new Set(sheets.map(s=>s.documentId)).size!==sheets.length)throw Error('Duplicate Result Code');
+ const before=subset&&current?prior.exams?.find(e=>e.id===scopeId)?.students:null;
+ exam.students=[...new Set([...(Array.isArray(before)?before:[]),...done])];
  onProgress('प्रकाशन हुँदैछ…');
  const batch=api.writeBatch(db);
  for(const {documentId,record} of sheets)batch.set(api.doc(db,'schools',schoolId,'released_sheets',documentId),{...record,iv:api.Bytes.fromUint8Array(record.iv),ciphertext:api.Bytes.fromUint8Array(record.ciphertext),expiresAt:api.Timestamp.fromDate(record.expiresAt)});
@@ -137,39 +154,48 @@ export async function publishClassOnlineResult({db,api,auth,actor,schoolId,year,
  verify();await batch.commit();verify();
  return Object.freeze({scopeId,version,published:sheets.length,skipped,newCodes:created.length,codes:subset?new Map(studentIds.map(id=>[id,codes.get(id)])):undefined});
 }
-// Withdraw one class+term from the public catalog (sheets stay unreadable: no catalog version).
+async function readPublished({db,api,schoolId,classId,scopeId,verify}){
+ const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'released_exam_catalog','current'));verify();
+ const prior=snap.exists()?snap.data():null,version=prior?.versions?.[scopeId];
+ if(!version)return null;
+ const codeSnap=await api.getDocFromServer(resultCodesRef(api,db,schoolId,classId));verify();
+ return {prior,version,exam:prior.exams?.find(e=>e.id===scopeId)??null,codes:codeSnap.exists()?codeSnap.data().codes??{}:{}};
+}
+async function commitWithdrawal({db,api,schoolId,scopeId,year,classId,uid,found,studentIds,exam,verify}){
+ const scope={schoolId,year,classId:String(classId),id:scopeId,version:found.version},batch=api.writeBatch(db);let n=0;
+ for(const id of studentIds){
+  if(typeof found.codes[id]!=='string')continue;
+  batch.delete(api.doc(db,'schools',schoolId,'released_sheets',await resultDocumentId(scope,found.codes[id])));n++;
+ }
+ const expiry=found.prior.expiresAt?.toDate?.()??new Date(Date.now()+86400000*2);
+ const catalog=nextCatalog({schoolId,prior:found.prior,scopeId,exam,expiresAt:exam?expiry:new Date(Date.now()+86400000*2),uid,timestamp:api.serverTimestamp()});
+ batch.set(api.doc(db,'schools',schoolId,'released_exam_catalog','current'),{...catalog,expiresAt:api.Timestamp.fromDate(catalog.expiresAt)});
+ verify();await batch.commit();verify();
+ return n;
+}
+// Take one class and exam offline: catalog entry and every sheet, in one write.
 export async function unpublishClassOnlineResult({db,api,auth,actor,schoolId,year,classId,term,check=()=>{}}){
  const uid=requireAdmin({auth,actor,schoolId});
  const verify=()=>{check();requireAdmin({auth,actor,schoolId})};
  const scopeId=resultScopeId({year,classId:String(classId),term});
  await readSchool({db,api,schoolId,verify});
- const ref=api.doc(db,'schools',schoolId,'released_exam_catalog','current');
- const snap=await api.getDocFromServer(ref);verify();
- if(!snap.exists()||!snap.data().versions?.[scopeId])return {scopeId,removed:false};
- const prior=snap.data();
- const catalog=nextCatalog({schoolId,prior,scopeId,exam:null,expiresAt:new Date(Date.now()+86400000*2),uid,timestamp:api.serverTimestamp()});
- await api.setDoc(ref,{...catalog,expiresAt:api.Timestamp.fromDate(catalog.expiresAt)});verify();
+ const found=await readPublished({db,api,schoolId,classId,scopeId,verify});
+ if(!found)return {scopeId,removed:false};
+ await commitWithdrawal({db,api,schoolId,scopeId,year,classId,uid,found,studentIds:Object.keys(found.codes),exam:null,verify});
  return {scopeId,removed:true};
 }
-// Remove chosen students' sheets from the current version (Admin only).
+// Take chosen students offline; the class entry goes too when nobody is left.
 export async function withdrawStudentsOnlineResult({db,api,auth,actor,schoolId,year,classId,term,studentIds,check=()=>{}}){
- requireAdmin({auth,actor,schoolId});
+ const uid=requireAdmin({auth,actor,schoolId});
  const verify=()=>{check();requireAdmin({auth,actor,schoolId})};
  const scopeId=resultScopeId({year,classId:String(classId),term});
  await readSchool({db,api,schoolId,verify});
- const cat=await api.getDocFromServer(api.doc(db,'schools',schoolId,'released_exam_catalog','current'));verify();
- const version=cat.exists()?cat.data().versions?.[scopeId]:undefined;
- if(!version)return {removed:0};
- const exam={schoolId,year,classId:String(classId),id:scopeId,version};
- const codeSnap=await api.getDocFromServer(resultCodesRef(api,db,schoolId,classId));verify();
- const codes=codeSnap.exists()?codeSnap.data().codes??{}:{};
- const batch=api.writeBatch(db);let n=0;
- for(const id of studentIds){
-  const code=codes[id];
-  if(typeof code!=='string')continue;
-  batch.delete(api.doc(db,'schools',schoolId,'released_sheets',await resultDocumentId(exam,code)));n++;
- }
- if(n){verify();await batch.commit();verify()}
+ const found=await readPublished({db,api,schoolId,classId,scopeId,verify});
+ if(!found)return {removed:0};
+ const all=Object.keys(found.codes),online=await publishedStudents({catalog:found.prior,schoolId,scopeId,studentIds:all});
+ const going=studentIds.filter(id=>online.has(id));if(!going.length)return {removed:0};
+ const stay=[];for(const id of all)if(online.has(id)&&!going.includes(id))stay.push(await studentMark({schoolId,scopeId,studentId:id}));
+ const n=await commitWithdrawal({db,api,schoolId,scopeId,year,classId,uid,found,studentIds:going,exam:stay.length&&found.exam?{...found.exam,students:stay}:null,verify});
  return {removed:n};
 }
 // Printable Result Code slips (Admin only). Codes are shown, never logged.

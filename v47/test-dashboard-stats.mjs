@@ -137,7 +137,7 @@ assert.match(html,/id="dashboardCurrentAttendance"/);
 assert.match(html,/id="dashboardResultPanel"/);
 assert.ok(html.indexOf('aria-label="Quick Menu"')<html.indexOf('id="dashboardMetricCards"'));
 assert.match(html,/href="\.\/subject-manager\.html"/);assert.match(html,/hidden data-school-module[^>]*href="\.\/marks-entry\.html#settingsCreateArea"/);
-assert.match(html,/Question Paper Builder<small class="tile-state">Not released/);
+assert.doesNotMatch(html,/Not released/);
 assert.match(src,/dashboardActiveClassCount.*String\(rows.length\)/);
 console.log('PASS V46 dashboard source order and retained V47 scope gates');
 

@@ -401,7 +401,7 @@ try{
    assert.equal(await assessmentQuick.locator('.module-icon').textContent(),'📝');
    // The owner observed invisible icons on the actual phone. Check computed
    // artwork, not merely presence of the icon's text/span.
-   for(const selector of ['a[href="./grade-sheet.html"]','a[href="./subject-manager.html"][data-quick-style="10"]','span[data-quick-style="7"]']){
+   for(const selector of ['a[href="./grade-sheet.html"]','a[href="./subject-manager.html"][data-quick-style="10"]','a[data-quick-style="7"]']){
     const icon=page.locator('.quick-links[aria-label="Daily school work"] '+selector+' .module-icon');
     assert.equal(await icon.count(),1);
     assert.match(await icon.evaluate(el=>getComputedStyle(el).backgroundImage),/data:image\/svg\+xml/);
@@ -1568,6 +1568,7 @@ try{
     await dutyRef.set({schoolId:school.sid,uid,classId:'1',subjectId:'math',active:true});
    }
    await login(page,school.sid,uid);
+   assert.equal(await page.locator('#roleAcceptanceTest').isVisible(),false,'Maintenance checks stay out of daily use');await page.evaluate(()=>document.body.classList.add('show-diagnostics'));
    assert.equal(await page.locator('#roleAcceptanceTest').isVisible(),role!=='school_admin');
    if(role==='teacher'){
     assert.equal(await page.locator('[data-school-module][href="./teacher-assigned-class.html"]:visible').count(),0,'Duplicate Teacher route hidden only in presentation');
@@ -2373,7 +2374,7 @@ try{
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      assert.equal(await question.locator('#password').isVisible(),false);
      assert.equal(await question.locator('#schoolId').inputValue(),school.sid);
-     assert.match(await question.locator('main > .warn').textContent(),/NOT OFFICIAL QUESTION PAPER GENERATION/);
+     assert.match(await question.locator('main > .warn').textContent(),/वास्तविक परीक्षाको प्रश्नपत्र होइन/);
      await page.setViewportSize({width:390,height:844});
      assert.equal(await question.locator('#resourceArea').isVisible(),true);
      await page.setViewportSize({width:1280,height:800});
@@ -3539,6 +3540,7 @@ try{
    assert.match(await recoverable.page.locator('#schoolIdentity').textContent(),/school_admin/);
    assert.equal(await recoverable.page.locator('#dashboardRetrySession').isVisible(),false);
    // Real Admin UI, server-only synthetic-project reads and local JSON export.
+   await recoverable.page.evaluate(()=>document.body.classList.add('show-diagnostics'));
    assert.equal(await recoverable.page.locator('#adminSystemTest').isVisible(),true);
    await recoverable.page.locator('#systemTestRun').click();
    await recoverable.page.locator('#systemTestDownload:enabled').waitFor({state:'visible',timeout:45000});
@@ -3593,6 +3595,7 @@ try{
   const {context,page,errors}=await newSession();
   try{
    await login(page,school.sid,uid);
+   await page.evaluate(()=>document.body.classList.add('show-diagnostics'));
    assert.equal(await page.locator('#adminSystemTest').isVisible(),role==='school_admin');
    await page.goto(origin+'/school-settings.html');
    await wait(page,()=>!document.getElementById('settings').hidden);

@@ -95,7 +95,7 @@ async function verifyAgain(request,member,scope){
 const paperScope=value=>[value?.grade,practiceKey(value?.grade,value?.subject)];
 const fetchJson=async name=>{
  const response=await fetch('./'+name,{cache:'no-store',credentials:'same-origin'});
- if(!response.ok)throw Error('Local V46 resource unavailable: '+name);
+ if(!response.ok)throw Error('Resource unavailable: '+name);
  return response.json();
 };
 function renderSources(){
@@ -111,7 +111,7 @@ function renderSources(){
   detail.textContent='Class '+entry.grades.join(', ')+' · '+entry.version+' · '+entry.kind+' · '+entry.status;
   div.append(link,detail);root.append(div);
  }
- $('sourceStatus').textContent=catalog.sources.length+' V46 CDC source references. Last checked: '+String(catalog.checkedOn??'unknown')+'. Not a complete official blueprint.';
+ $('sourceStatus').textContent=catalog.sources.length+' CDC स्रोत। पछिल्लो जाँच: '+String(catalog.checkedOn??'unknown')+'. Not a complete official blueprint.';
 }
 function displayPaper(){
  if(!paper||!actor)return;
