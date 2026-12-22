@@ -40,5 +40,8 @@ try{
  const classes=[...new Set([...subjects.values()].filter(x=>x.active===true).map(x=>String(x.class)))].sort((a,b)=>a-b);
  for(const c of classes){const subs=[...subjects.entries()].filter(([,x])=>x.active===true&&String(x.class)===c);const un=subs.filter(([id])=>!marks.some(a=>String(a.classId)===c&&a.subjectId===id));console.log('Class '+c+': subjects '+subs.length+', no Teacher assigned '+un.length+(un.length?' ('+un.map(([,x])=>x.name).join(', ')+')':''))}
  for(const b of bad)console.log('  NOT READY: '+b);
+ console.log('ONLINE RESULT: publishing flag='+(s.onlineResultPublishingEnabled===true)+' | result_codes docs '+(await school.collection('result_codes').count().get()).data().count+' | released sheets '+(await school.collection('released_sheets').count().get()).data().count);
+ const cat=(await school.collection('released_exam_catalog').doc('current').get()).data();console.log('RELEASED CATALOG: '+(cat?('active='+cat.active+' exams '+(Array.isArray(cat.exams)?cat.exams.length:Object.keys(cat.exams||{}).length)):'none'));
+ const saves=await school.collection('spark_reviewed_class_saves').count().get();console.log('MAIN LEDGER SAVED SUBJECT-TERMS: '+saves.data().count);
  console.log('READ-ONLY: nothing was written.');
 }finally{await deleteApp(app)}
