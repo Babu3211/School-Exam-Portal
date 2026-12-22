@@ -1054,9 +1054,9 @@ $('forgotPasswordForm').onsubmit=async event=>{
  resetBusy=true;resetLast=Date.now();$('sendPasswordResetLink').disabled=true;
  try{
   await authSdk.sendPasswordResetEmail(auth,email);
-  feedback.textContent='यदि यो Email V47 मा दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
+  feedback.textContent='यदि यो Email दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
  }catch(e){
-  feedback.textContent=['auth/network-request-failed','auth/too-many-requests'].includes(e?.code)?'अहिले अनुरोध पूरा हुन सकेन। केही समयपछि पुनः प्रयास गर्नुहोस्।':'यदि यो Email V47 मा दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
+  feedback.textContent=['auth/network-request-failed','auth/too-many-requests'].includes(e?.code)?'अहिले अनुरोध पूरा हुन सकेन। केही समयपछि पुनः प्रयास गर्नुहोस्।':'यदि यो Email दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
  }finally{resetBusy=false;$('sendPasswordResetLink').disabled=false;$('forgotPasswordEmail').value=''}
 };
 // Automatically connect, without authenticating or opening any school data.

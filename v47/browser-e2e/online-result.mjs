@@ -195,7 +195,8 @@ try{
   await p.evaluate(()=>document.querySelector('#verifiedSidebar a[href="./marks-entry.html"]').click());
   const marks=p.locator('#nativeMarksEntry');await marks.locator('#schoolClass').selectOption('4');await marks.locator('#term').selectOption('1st');
   await marks.locator('#v46GridLoad:enabled').click();
-  await marks.locator('#v46GridSaveAll:enabled').filter({hasText:'तयार 2 विषय'}).waitFor();
+  try{await marks.locator('#v46GridSaveAll:enabled').filter({hasText:'तयार 2 विषय'}).waitFor()}
+  catch(e){console.log('Save-all state (synthetic): '+JSON.stringify(await marks.evaluate(h=>{const r=h.shadowRoot,b=r.getElementById('v46GridSaveAll');return {button:b.textContent,hidden:b.hidden,disabled:b.disabled,status:r.getElementById('v46GridStatus').textContent,missing:r.getElementById('v46GridMissingSettings').textContent,cells:[...r.querySelectorAll('#v46GridBody input[data-grid-key]')].map(x=>x.value).join(',')}})));throw e}
   const fits=await marks.locator('#v46GridSaveAll').evaluate(b=>{const r=b.getBoundingClientRect();return r.height>=44&&r.right<=innerWidth});assert.ok(fits);
   await marks.locator('#v46GridSaveAll').click();
   await marks.locator('#v46GridStatus').filter({hasText:'2 विषय सुरक्षित भयो'}).waitFor();

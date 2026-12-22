@@ -144,7 +144,7 @@ function openSettings(s,term,existing,own=[]){
   closeEditor();await load();status(s.name+' — '+termLabel(term)+' को सेटिङ सेभ भयो।');
  });
  editor(s.name+' — '+termLabel(term)+(existing?' (सम्पादन)':' (नयाँ सेटिङ)'),
-  hint?el('p',{class:'meta'},termLabel(hint.from)+' को सेटिङबाट भरिएको छ। आवश्यक भए पूर्णाङ्क बदलेर सेभ गर्नुहोस्।'):(!existing&&!primary?el('p',{class:'meta'},'V46/NEB ढाँचाबाट भरिएको छ। आवश्यक भए बदल्नुहोस्।'):''),...body,
+  hint?el('p',{class:'meta'},termLabel(hint.from)+' को सेटिङबाट भरिएको छ। आवश्यक भए पूर्णाङ्क बदलेर सेभ गर्नुहोस्।'):(!existing&&!primary?el('p',{class:'meta'},'ढाँचाबाट भरिएको छ। आवश्यक भए बदल्नुहोस्।'):''),...body,
   existing?el('p',{class:'warn'},'पूर्णाङ्क बदल्दा यस परीक्षाका पुराना अङ्कको Grade पनि नयाँ पूर्णाङ्क अनुसार हिसाब हुन्छ।'):'',
   el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'रद्द')));
 }

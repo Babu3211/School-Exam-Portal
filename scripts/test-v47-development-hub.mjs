@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 const html=readFileSync(new URL('../v47/index.html',import.meta.url),'utf8');
-assert.match(html,/SMSS Exam Portal — V47/);
+assert.match(html,/SMSS Exam Portal/);
 assert.match(html,/Development only — not live for schools/);
 assert.match(html,/आधिकारिक नतिजा प्रकाशन बन्द छ/);
 assert.match(html,/viewport/);

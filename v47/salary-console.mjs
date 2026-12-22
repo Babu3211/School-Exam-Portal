@@ -36,7 +36,7 @@ $('connect').onclick=async()=>{
  try{
   ({auth,authSdk,db,api}=await connectSchoolFirebase());
   authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){resetWork();message('प्रयोगकर्ता परिवर्तन भयो। पुनः Login गर्नुहोस्।','err')}if(!busy)lock(false)});
-  $('connect').disabled=true;lock(false);message('V47 जडान भयो।');
+  $('connect').disabled=true;lock(false);message('जडान भयो।');
   if(requestedSchool){try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}catch(e){message(errText(e),'err')}}
  }catch(e){message('जडान असफल: '+errText(e),'err')}
 };

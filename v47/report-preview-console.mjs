@@ -35,7 +35,7 @@ $('connect').onclick=async()=>{
   $('login').disabled=false;
   const requestedSchool=schoolHint??(!connection&&auth.currentUser?(savedReportSchoolHint(sessionStorage)??trustedSchoolHint()):null);
   if(requestedSchool)$('schoolId').value=assertIemisSchoolId(requestedSchool);
-  status(auth.currentUser?'V47 session भेटियो। विद्यालय पुनः प्रमाणित गर्दै…':'V47 connected. Sign in to inspect your school.');
+  status(auth.currentUser?'Login भेटियो। विद्यालय पुनः प्रमाणित गर्दै…':'Connected. Sign in to inspect your school.');
   // Dashboard already passes the selected IEMIS school in its verified link.
   // Reuse that Firebase login, but always reload live school membership and records.
   if(requestedSchool&&auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()});

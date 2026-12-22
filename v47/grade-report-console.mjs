@@ -216,7 +216,7 @@ $('connect').onclick=async()=>{
   if(auth.currentUser&&initialSchool&&(connection?initialSchool===requestedSchool:initialSchool===dashboardSchoolHint())){
    await verifyReportLogin({restore:true});return;
   }
-  status('V47 जडान भयो। School Login प्रमाणित गर्नुहोस्।');
+  status('जडान भयो। School Login प्रमाणित गर्नुहोस्।');
  }catch(e){status('जडान असफल: '+neError(e))}finally{connecting=false}
 };
 async function verifyReportLogin({restore=false}={}){
