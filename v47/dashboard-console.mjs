@@ -15,20 +15,7 @@ import {schoolProfileView,schoolBannerPhoto} from './school-settings-profile.mjs
 import {schoolSatelliteMapLinks} from './dashboard-school-map.mjs';
 import {createActivityGate,recordDashboardActivity,readRecentDashboardActivity} from './dashboard-activity.mjs';
 import {loadVerifiedSchoolStats,loadDashboardClassCounts,loadViewerDashboardClassCounts,dashboardStatsText,createForegroundStatsGate} from './dashboard-stats.mjs';
-import {mountNativeReportView} from './native-report-view.mjs';
-import {mountNativeSchoolProfile} from './native-school-profile.mjs';
-import {mountNativeStudents} from './native-students-view.mjs';
-import {mountNativeMarksEntry} from './native-marks-entry-view.mjs';
-import {mountNativeTeacherAssignedClass} from './native-teacher-assigned-class-view.mjs';
-import {mountNativeExams} from './native-exams-view.mjs';
-import {mountNativeAttendance} from './native-attendance-view.mjs';
-import {mountNativeGradeReport} from './native-grade-report-view.mjs';
-import {mountNativeSubjectWorkspace} from './native-subject-workspace.mjs';
-import {mountNativeStaff} from './native-staff-view.mjs';
-import {mountNativeReviewWorkspace} from './native-review-workspace.mjs';
-import {mountNativePrimaryAssessment} from './native-primary-assessment-view.mjs';
 
-import {mountNativeSchoolAdmin} from './native-school-admin-view.mjs';
 import {installNativeAcademicPresentation} from './native-academic-presentation.mjs';
 // Read-only archive and diagnostic views are not needed to sign in or open Home.
 function deferredNativeMount(load){
@@ -50,6 +37,28 @@ function deferredNativeMount(load){
   close.mayLeave=()=>closeView?.mayLeave?.()!==false;
   return close;
  };
+}
+const mountNativeReportView=deferredNativeMount(()=>import('./native-report-view.mjs').then(m=>m.mountNativeReportView));
+const mountNativeSchoolProfile=deferredNativeMount(()=>import('./native-school-profile.mjs').then(m=>m.mountNativeSchoolProfile));
+const mountNativeStudents=deferredNativeMount(()=>import('./native-students-view.mjs').then(m=>m.mountNativeStudents));
+const mountNativeMarksEntry=deferredNativeMount(()=>import('./native-marks-entry-view.mjs').then(m=>m.mountNativeMarksEntry));
+const mountNativeTeacherAssignedClass=deferredNativeMount(()=>import('./native-teacher-assigned-class-view.mjs').then(m=>m.mountNativeTeacherAssignedClass));
+const mountNativeExams=deferredNativeMount(()=>import('./native-exams-view.mjs').then(m=>m.mountNativeExams));
+const mountNativeAttendance=deferredNativeMount(()=>import('./native-attendance-view.mjs').then(m=>m.mountNativeAttendance));
+const mountNativeGradeReport=deferredNativeMount(()=>import('./native-grade-report-view.mjs').then(m=>m.mountNativeGradeReport));
+const mountNativeSubjectWorkspace=deferredNativeMount(()=>import('./native-subject-workspace.mjs').then(m=>m.mountNativeSubjectWorkspace));
+const mountNativeStaff=deferredNativeMount(()=>import('./native-staff-view.mjs').then(m=>m.mountNativeStaff));
+const mountNativeReviewWorkspace=deferredNativeMount(()=>import('./native-review-workspace.mjs').then(m=>m.mountNativeReviewWorkspace));
+const mountNativePrimaryAssessment=deferredNativeMount(()=>import('./native-primary-assessment-view.mjs').then(m=>m.mountNativePrimaryAssessment));
+const mountNativeSchoolAdmin=deferredNativeMount(()=>import('./native-school-admin-view.mjs').then(m=>m.mountNativeSchoolAdmin));
+// Login and Home open first; workspaces load in the background right after,
+// so a menu click opens instantly without blocking sign-in.
+const NATIVE_VIEW_MODULES=Object.freeze([()=>import('./native-marks-entry-view.mjs'),()=>import('./native-teacher-assigned-class-view.mjs'),()=>import('./native-attendance-view.mjs'),()=>import('./native-grade-report-view.mjs'),()=>import('./native-primary-assessment-view.mjs'),()=>import('./native-report-view.mjs'),()=>import('./native-school-profile.mjs'),()=>import('./native-students-view.mjs'),()=>import('./native-exams-view.mjs'),()=>import('./native-subject-workspace.mjs'),()=>import('./native-staff-view.mjs'),()=>import('./native-review-workspace.mjs'),()=>import('./native-school-admin-view.mjs')]);
+let nativeViewsWarmed=false;
+function warmNativeViews(){
+ if(nativeViewsWarmed)return;nativeViewsWarmed=true;
+ const run=()=>{let i=0;const next=()=>{if(i>=NATIVE_VIEW_MODULES.length)return;const load=NATIVE_VIEW_MODULES[i++];load().catch(()=>{}).finally(()=>setTimeout(next,0))};next();next()};
+ if(typeof requestIdleCallback==='function')requestIdleCallback(run,{timeout:1500});else setTimeout(run,300);
 }
 const mountNativeRawDiagnostics=deferredNativeMount(()=>import('./native-raw-diagnostics-view.mjs').then(m=>m.mountNativeRawDiagnostics));
 const mountNativeSchoolArchive=deferredNativeMount(()=>import('./native-school-archive-view.mjs').then(m=>m.mountNativeSchoolArchive));
@@ -485,6 +494,7 @@ function teacherLinkAllowed(member,link){
 function lock(){
  const signedIn=!!verified;
  if(!signedIn){setMobileMenu(false);resetBanner()}else void loadSchoolBanner(verified);
+ if(signedIn)warmNativeViews();
  for(const id of ['verifiedSidebar','verifiedOverview','verifiedDashboard','dashboardLogout'])$(id).hidden=!signedIn;
  $('dashboardLoginFields').hidden=signedIn;
  if(signedIn){publicResult?.reset();$('onlineResultPanel').hidden=true;$('onlineResultToggle').setAttribute('aria-expanded','false');}
