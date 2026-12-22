@@ -106,9 +106,9 @@ for(const klass of ['1','2','3','4','5','6','7','8','9','10'])for(const exam of 
  const sheet=result.printFor('s1');
  assert.equal(sheet.ready,true);
  assert.match(sheet.html,/NOT VALID FOR OFFICIAL USE/);
- assert.ok(sheet.html.includes((klass==='9'&&exam==='1st'?'Grade Point Average = ':Number(klass)<=5?'GRADE POINT AVERAGE (GPA): ':'GPA: ')+result.summary.rows[0].gpa.toFixed(2)));
+ assert.ok(sheet.html.includes((klass==='9'&&exam==='1st'?'GPA: ':Number(klass)<=5?'GRADE POINT AVERAGE (GPA): ':'GPA: ')+result.summary.rows[0].gpa.toFixed(2)));
  assert.ok(sheet.html.includes(exam==='final'?'@page{size:A4 portrait':'@page{size:A5 portrait'));
- assert.match(sheet.html,/background-repeat:repeat/);
+ assert.match(sheet.html,/<div class="wm" aria-hidden="true">/);
 }
 console.log('PASS Spark Draft reports: 30 class/term combinations, two subjects, all ledgers and preview XLSX, GPA and watermark');
 
@@ -539,7 +539,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.match(html,/<th>Credit Hour\(CH\)<\/th>/);
  assert.match(html,/<td>Nepali<\/td><td>1\.25<\/td><td>A\+<\/td><td>4\.0<\/td>/);
  assert.match(html,/<b>Total<\/b><\/td><td>3\.75<\/td>/);
- assert.match(html,/Grade Point Average = 4\.00/);
+ assert.match(html,/GPA: 4\.00/);
  assert.match(html,/NOT VALID FOR OFFICIAL USE/);
  assert.equal(r.publicationAllowed,false);
  const custom=new Map(structuredClone(bySubject));

@@ -30,7 +30,7 @@ assert.equal(legacyReport.rosterCount,2,'Legacy V46 students with missing active
 assert.equal(legacyReport.printFor('s1').ready,true);
 assert.throws(()=>prepareLegacyGradeReport({...args,students:[{...students[0],active:false},students[1]]}),/inactive/);
 assert.throws(()=>prepareLegacyGradeReport({...args,students:[{...students[0],active:'true'},students[1]]}),/inactive/);
-const sheet=r.printFor('s1');assert.equal(sheet.ready,true);assert.match(sheet.html,/background-repeat:repeat/);assert.match(sheet.html,/Test &amp; &lt;School&gt;/);assert.match(sheet.html,/NOT VALID FOR OFFICIAL USE/);
+const sheet=r.printFor('s1');assert.equal(sheet.ready,true);assert.match(sheet.html,/<div class="wm" aria-hidden="true">/);assert.match(sheet.html,/Test &amp; &lt;School&gt;/);assert.match(sheet.html,/NOT VALID FOR OFFICIAL USE/);
 const bytes=new Uint8Array(await legacyGradePreviewExcel(r).arrayBuffer());assert.deepEqual([...bytes.slice(0,2)],[80,75]);assert.match(new TextDecoder().decode(bytes),/NOT FOR OFFICIAL USE/);
 for(const [input,pattern] of [
  [{...args,records:records.slice(1)},/Complete/],
@@ -68,7 +68,7 @@ for(const klass of ['6','7','8','9','10'])for(const exam of ['1st','2nd','final'
  assert.ok(creditInSheet('Mathematics',compactSheet?creditForMath.toFixed(2):creditForMath),'Print the selected term credit for mathematics');
  assert.ok(creditInSheet('Computer Science',compactSheet?creditForComputer.toFixed(2):creditForComputer),'Print the selected term credit for computer');
  assert.equal(catalog[1].creditHour,5);
- assert.ok(sheet.html.includes((klass==='9'&&exam==='1st'?'Grade Point Average = ':'GPA: ')+report.summary.rows[0].gpa.toFixed(2)));
+ assert.ok(sheet.html.includes((klass==='9'&&exam==='1st'?'GPA: ':'GPA: ')+report.summary.rows[0].gpa.toFixed(2)));
  assert.ok(sheet.html.includes(exam==='final'?'@page{size:A4 portrait':'@page{size:A5 portrait'));
  if(exam!=='final'){
   const pair=combineTerminalGradeSheets(report.printFor,['s1','s2'],exam);
@@ -148,7 +148,7 @@ console.log('PASS committed primary learning achievement preview: Classes 1–5,
   assert.equal(result.summary.rows[0].gpa,expectedGpa);
   assert.match(result.ledger.body,new RegExp('<td>'+expectedGpa.toFixed(2)+'</td></tr>'));
   const sheet=result.printFor(roster[0].id);assert.equal(sheet.ready,true);
-  assert.ok(sheet.html.includes((klass==='9'&&exam==='1st'?'Grade Point Average = ':'GPA: ')+expectedGpa.toFixed(2)),'Grade Sheet must use the identical credit-weighted V46 GPA');
+  assert.ok(sheet.html.includes((klass==='9'&&exam==='1st'?'GPA: ':'GPA: ')+expectedGpa.toFixed(2)),'Grade Sheet must use the identical credit-weighted V46 GPA');
   assert.match(sheet.html,/NOT VALID FOR OFFICIAL USE/);
  }
  console.log('PASS V46 2083 credit-weighted grade ledger and export GPA parity');

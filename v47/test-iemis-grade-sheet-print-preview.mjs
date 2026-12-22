@@ -25,13 +25,13 @@ assert.match(result.html,/One Credit Hour equals 26 hours/);
 assert.doesNotMatch(result.html,/Internal Grade|Theory Grade/);
 assert.doesNotMatch(result.html,/PREVIEW ONLY/);
 // IEMIS-style background: the school name from School Settings, repeated across the sheet.
-assert.match(result.html,/\.sheet:before\{[^}]*background-repeat:repeat;[^}]*data:image\/svg\+xml,/);
+assert.match(result.html,/<div class="wm" aria-hidden="true"><div>/);assert.match(result.html,/\.sheet \.wm\{position:absolute;inset:0;z-index:-1/);
 assert.match(result.html,/<main class="sheet" data-watermark="[^"]+" data-term="[^"]+">/);
 {const tile=schoolWatermarkTile('A & B <School>');assert.match(tile.svg,/A &amp; B &lt;School&gt;/);assert.ok(tile.width>60&&tile.height===26);}
 assert.match(result.html,/NOT VALID FOR OFFICIAL USE/);assert.match(result.html,/@page/);
 assert.match(result.html,/Grade Point/);assert.match(result.html,/Remarks/);
 assert.match(result.html,/noindex,nofollow/);
-assert.match(result.html,/background-repeat:repeat/);assert.match(result.html,/background-size:[0-9]+px 26px/);
+assert.doesNotMatch(result.html,/background-repeat:repeat|data:image\/svg\+xml/,'Text watermark prints identically in phone PDF viewers');
 assert.match(result.html,/&lt;script&gt;/);assert.match(result.html,/&lt;img/);assert.match(result.html,/English &amp; &lt;Science&gt;/);
 assert.doesNotMatch(result.html,/<script>|<img/);
 const incomplete=renderIemisGradeSheetPrint({...args,draftsBySubject:{english:{}}});assert.equal(incomplete.ready,true);assert.match(incomplete.html,/INCOMPLETE MARKS/);assert.match(incomplete.html,/GRADE POINT AVERAGE \(GPA\): Missing/);assert.match(incomplete.html,/Missing/);
@@ -58,7 +58,7 @@ for(const classNo of ['1','2','3','4','5','6','7','8','9','10'])for(const [term,
  assert.match(printed.html,/border:1\.4mm solid #1000cc/);
  assert.match(printed.html,/border:\.55mm solid #1000cc/);
  assert.match(printed.html,/border-color:#1000cc/);
- assert.match(printed.html,/background-repeat:repeat/);
+ assert.match(printed.html,/<div class="wm" aria-hidden="true">/);
  assert.match(printed.html,/NOT VALID FOR OFFICIAL USE/);
  const subject=calculated.student.subjects[0].summary;
  if(Number(classNo)<=5){
@@ -142,7 +142,7 @@ console.log('PASS cached grade-sheet printing: verified roster, immutable snapsh
 import {renderGradeSheetLayoutSample} from './iemis-grade-sheet-print-preview.mjs';
 for(const term of ['1st','final']){
  const sample=renderGradeSheetLayoutSample(term);
- assert.equal(sample.ready,true);assert.match(sample.html,/SAMPLE DESIGN ONLY/);assert.match(sample.html,/NOT VALID FOR OFFICIAL USE/);assert.match(sample.html,/GPA\)?: Missing/);assert.match(sample.html,/Blank layout only/);assert.match(sample.html,/background-repeat:repeat/);
+ assert.equal(sample.ready,true);assert.match(sample.html,/SAMPLE DESIGN ONLY/);assert.match(sample.html,/NOT VALID FOR OFFICIAL USE/);assert.match(sample.html,/GPA\)?: Missing/);assert.match(sample.html,/Blank layout only/);assert.match(sample.html,/<div class="wm" aria-hidden="true">/);
  assert.ok(sample.html.includes(term==='final'?'@page{size:A4 portrait':'@page{size:A5 portrait'));
  assert.doesNotMatch(sample.html,/GPA: [0-9]|<script/);
 }
@@ -165,7 +165,7 @@ console.log('PASS blank Terminal and Final design previews reuse the existing re
  assert.match(main,/<b>Total<\/b><\/td><td>9\.00<\/td>/);
  assert.ok(main.indexOf('Nepali')<main.indexOf('English')&&main.indexOf('OPT.I ENVIRONMENT SCIENCE')<main.indexOf('OPT.II COMPUTER SCIENCE'));
  assert.doesNotMatch(main,/Obtained \/ Full|Internal Grade|Theory Grade/);
- if(Number.isFinite(projection.student.gpa))assert.ok(printed.html.includes('Grade Point Average = '+projection.student.gpa.toFixed(2)));else assert.ok(printed.html.includes('Grade Point Average = Missing'));
+ if(Number.isFinite(projection.student.gpa))assert.ok(printed.html.includes('GPA: '+projection.student.gpa.toFixed(2)));else assert.ok(printed.html.includes('GPA: Missing'));
  assert.match(printed.html,/One Credit Hour equals 32 hours/);assert.match(printed.html,/Details of Grade Sheet/);
  assert.match(printed.html,/0 to below 35<\/td><td>NG<\/td><td>Not Graded<\/td><td><\/td>/);
  assert.match(printed.html,/NOT VALID FOR OFFICIAL USE/);

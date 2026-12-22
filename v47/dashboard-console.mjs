@@ -66,7 +66,8 @@ let nativeViewsWarmed=false;
 setTimeout(()=>warmNativeViews(),0);
 function warmNativeViews(){
  if(nativeViewsWarmed)return;nativeViewsWarmed=true;
- for(const mount of [mountNativeReportView,mountNativeStudents,mountNativeMarksEntry,mountNativeTeacherAssignedClass,mountNativeExams,mountNativeAttendance,mountNativeGradeReport,mountNativeSubjectWorkspace,mountNativeStaff,mountNativeReviewWorkspace,mountNativePrimaryAssessment,mountNativeSchoolAdmin])mount.warm().catch(()=>{});
+ // Daily work first (Mark Entry, Teacher entry, reports); readiness is observable for acceptance tests.
+ globalThis.__v47NativeViewsReady=Promise.allSettled([mountNativeMarksEntry,mountNativeTeacherAssignedClass,mountNativeGradeReport,mountNativeAttendance,mountNativePrimaryAssessment,mountNativeStudents,mountNativeReportView,mountNativeExams,mountNativeSubjectWorkspace,mountNativeStaff,mountNativeReviewWorkspace,mountNativeSchoolAdmin].map(mount=>mount.warm()));
 }
 const mountNativeRawDiagnostics=deferredNativeMount(()=>import('./native-raw-diagnostics-view.mjs').then(m=>m.mountNativeRawDiagnostics));
 const mountNativeSchoolArchive=deferredNativeMount(()=>import('./native-school-archive-view.mjs').then(m=>m.mountNativeSchoolArchive));

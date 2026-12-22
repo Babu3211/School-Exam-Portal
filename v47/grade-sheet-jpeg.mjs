@@ -12,7 +12,7 @@ export function gradeSheetJpegSupported(doc,paired=false){
   !card.querySelector('img:not(.school-logo),svg:not(.ribbon),canvas,video,iframe,input,script,foreignObject,image,use')&&
   Array.from(card.querySelectorAll('img.school-logo')).every(img=>/^data:image\/(?:png|jpeg|webp);base64,/.test(img.getAttribute('src')||''))&&
   // The IEMIS-style school-name watermark must be present (drawn again in the JPG).
-  !!card.dataset.watermark&&doc.defaultView.getComputedStyle(card,'::before').backgroundImage.includes('svg'));
+  !!card.dataset.watermark&&!!card.querySelector(':scope > .wm'));
 }
 export async function renderGradeSheetJpeg(doc,term,paired=false){
  // The on-screen fit (phone zoom) must not change the A4 image.
@@ -43,7 +43,7 @@ async function renderA4Jpeg(doc,term,paired){
   for(const el of elems){const cs=win.getComputedStyle(el),r=box(el.getBoundingClientRect());if(cs.display==='none'||cs.visibility==='hidden')continue;if(cs.backgroundColor!=='rgba(0, 0, 0, 0)'&&cs.backgroundColor!=='transparent'){ctx.fillStyle=cs.backgroundColor;ctx.fillRect(r.x,r.y,r.w,r.h)}borders(el,cs,r)}
   // Same IEMIS-style school-name background as the sheet (small light text, alternate rows shifted).
   {const mark=String(card.dataset.watermark||'').replace(/\s+/g,' ').trim().slice(0,160)||'SCHOOL';
-  ctx.save();ctx.globalAlpha=.2;ctx.fillStyle='#5a5a5a';ctx.font=(10.5*px/3.78).toFixed(2)+'px Arial';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  ctx.save();ctx.globalAlpha=.045;ctx.fillStyle='#000';ctx.font=(10.7*px/3.78).toFixed(2)+'px Arial';ctx.textAlign='left';ctx.textBaseline='alphabetic';
   const tw=ctx.measureText(mark).width+6*px/3.78,row=13*px/3.78;
   for(let i=0,y=bounds.y+10*px/3.78;y<bounds.y+bounds.h+row;i++,y+=row)for(let x=bounds.x+(i%2?-tw/2:0);x<bounds.x+bounds.w;x+=tw)ctx.fillText(mark,x+4*px/3.78,y);
   ctx.restore();}
@@ -57,7 +57,7 @@ async function renderA4Jpeg(doc,term,paired){
   const inset=1.2*px+parseFloat(win.getComputedStyle(card).borderTopWidth);ctx.strokeStyle='#1000cc';ctx.lineWidth=.55*px;ctx.strokeRect(bounds.x+inset,bounds.y+inset,bounds.w-2*inset,bounds.h-2*inset);
   const walker=doc.createTreeWalker(card,4),range=doc.createRange();
   for(let node=walker.nextNode();node;node=walker.nextNode()){
-   if(node.parentElement.closest('svg'))continue;const cs=win.getComputedStyle(node.parentElement);if(cs.visibility==='hidden'||cs.display==='none'||!node.data.trim())continue;
+   if(node.parentElement.closest('svg,.wm'))continue;const cs=win.getComputedStyle(node.parentElement);if(cs.visibility==='hidden'||cs.display==='none'||!node.data.trim())continue;
    ctx.font=cs.fontStyle+' '+cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;ctx.fillStyle=cs.color;ctx.textAlign='left';ctx.textBaseline='alphabetic';
    const segments=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(node.data)]:Array.from(node.data).reduce((arr,segment)=>{arr.push({segment,index:arr.length?arr.at(-1).index+arr.at(-1).segment.length:0});return arr},[]);
    let line=null;

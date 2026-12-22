@@ -306,6 +306,8 @@ try{
  async function login(page,sid,uid,success=true,studentCount='1',loginEmail=email(uid)){
   await page.goto(origin+'/');
   await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
+  // Workspaces load in the background behind the login screen; real users type credentials meanwhile.
+  await wait(page,()=>!!globalThis.__v47NativeViewsReady);await page.evaluate(()=>globalThis.__v47NativeViewsReady);
   assert.equal(await page.locator('#verifiedSidebar').isVisible(),false);
   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
   assert.equal(await page.locator('#dashboardConnect').isVisible(),false);
@@ -474,8 +476,8 @@ try{
   assert.equal(await page.locator('#gradeOutput tbody tr td').last().textContent(),'4.00');
   const sheetBody=page.frameLocator('#sheetFrame').locator('body');
   assert.match(await sheetBody.textContent(),/GPA\)?: 4\.00/);
-  const watermark=await page.frameLocator('#sheetFrame').locator('.sheet').evaluate(el=>({repeat:getComputedStyle(el,':before').backgroundRepeat,adjust:getComputedStyle(el,':before').printColorAdjust}));
-  assert.equal(watermark.repeat,'repeat');assert.equal(watermark.adjust,'exact');
+  const watermark=await page.frameLocator('#sheetFrame').locator('.sheet > .wm').evaluate(el=>({lines:el.children.length,adjust:getComputedStyle(el).printColorAdjust}));
+  assert.ok(watermark.lines>10);assert.equal(watermark.adjust,'exact');
   const downloadPromise=page.waitForEvent('download',{timeout:30000});
   await page.locator('#exportExcel').click();const download=await downloadPromise;
   assert.match(download.suggestedFilename(),/UNAPPROVED-.*\.xlsx$/);
