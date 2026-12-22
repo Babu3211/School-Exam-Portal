@@ -1,0 +1,43 @@
+name: V47 bulk missing Mark Settings (preview; apply only with approved plan hash)
+on:
+  push:
+    branches: [ops/v47-bulk-settings]
+    paths:
+      - 'v47/diagnostics/bulk-missing-term-settings.mjs'
+      - 'v47/diagnostics/bulk-settings-approved-hash.txt'
+      - '.github/workflows/v47-bulk-missing-settings.yml'
+permissions:
+  contents: read
+concurrency:
+  group: v47-bulk-missing-settings
+  cancel-in-progress: false
+jobs:
+  settings:
+    if: github.repository == 'Babu3211/School-Exam-Portal' && github.ref == 'refs/heads/ops/v47-bulk-settings' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node v47/diagnostics/bulk-missing-term-settings.mjs --self-test
+      - run: npm install --prefix v47-runtime --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Preview, or apply the owner-approved plan hash
+        env:
+          V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          credential_file="$(mktemp "$RUNNER_TEMP/v47-cred.XXXXXX")"
+          trap 'rm -f "$credential_file"' EXIT
+          printf '%s' "$V47_SERVICE_ACCOUNT" > "$credential_file"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential_file"
+          unset V47_SERVICE_ACCOUNT
+          if [ -s v47/diagnostics/bulk-settings-approved-hash.txt ]; then
+            node v47/diagnostics/bulk-missing-term-settings.mjs --apply "$(tr -d '[:space:]' < v47/diagnostics/bulk-settings-approved-hash.txt)"
+          else
+            node v47/diagnostics/bulk-missing-term-settings.mjs --preview
+          fi
