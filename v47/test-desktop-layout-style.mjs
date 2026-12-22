@@ -7,6 +7,8 @@ assert.match(desktopLayoutStyle,/^@media screen and \(min-width:851px\)\{/);
 assert.equal((desktopLayoutStyle.match(/@media/g)||[]).length,1);
 assert.equal(desktopLayoutStyle.split('{').length,desktopLayoutStyle.split('}').length);
 assert.ok(DESKTOP_FIELD_WIDTH>=220&&DESKTOP_FIELD_WIDTH<=320);
+// Buttons and fields keep the portal's 44px minimum height.
+assert.doesNotMatch(desktopLayoutStyle,/min-height:(?!44px)/);
 // Never force a hidden field to appear, and never resize table cells used for marks.
 assert.doesNotMatch(desktopLayoutStyle,/inline-flex!important/);
 assert.match(desktopLayoutStyle,/:not\(\[hidden\]\):not\(td \*\):not\(th \*\)/);
