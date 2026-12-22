@@ -306,6 +306,8 @@ try{
  async function login(page,sid,uid,success=true,studentCount='1',loginEmail=email(uid)){
   await page.goto(origin+'/');
   await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
+  // Workspaces load in the background behind the login screen; real users type credentials meanwhile.
+  await wait(page,()=>!!globalThis.__v47NativeViewsReady);await page.evaluate(()=>globalThis.__v47NativeViewsReady);
   assert.equal(await page.locator('#verifiedSidebar').isVisible(),false);
   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
   assert.equal(await page.locator('#dashboardConnect').isVisible(),false);
