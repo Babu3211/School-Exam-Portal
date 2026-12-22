@@ -72,7 +72,8 @@ try{
  await open(p,'./attendance.html');
  const work=p.locator('#moduleWorkspaceFrameHost'),status=work.locator('#message');
  await work.locator('#schoolClass').selectOption('7');await work.locator('#rosterLoad').click();
- await p.waitForFunction(()=>{const roots=[document];for(const r of roots)for(const e of r.querySelectorAll('*'))if(e.shadowRoot)roots.push(e.shadowRoot);return roots.some(r=>r.querySelectorAll('#rosterRows tr').length===40)});
+ const loaded=()=>p.waitForFunction(()=>{const roots=[document];for(const r of roots)for(const e of r.querySelectorAll('*'))if(e.shadowRoot)roots.push(e.shadowRoot);return roots.some(r=>r.querySelectorAll('#rosterRows tr').length===40)});
+ await loaded();
  assert.equal(await work.locator('#atomicSave').isVisible(),false,'a Save that needs a server API must not be offered on static Hosting');
  // The page reloads the class after a Save, so its success alert is the lasting signal.
  const saved=async n=>{for(let i=0;i<100&&a.dialogs.filter(d=>d==='Saved successfully.').length<n;i++)await p.waitForTimeout(200);assert.equal(a.dialogs.filter(d=>d==='Saved successfully.').length,n,await status.textContent())};
@@ -81,7 +82,7 @@ try{
  await saved(1);
  let rows=await records();assert.equal(rows.length,40);assert.ok(rows.every(r=>r.present===true&&r.class==='7'&&r.schoolId===sid));
  console.log('PASS whole class of 40 daily attendance saved by School Admin');
- await work.locator('#rosterLoad').click();
+ await work.locator('#rosterLoad').click();await loaded(); // the list is emptied first; marking before it returns selects nobody
  await work.locator('#allAbsent:enabled').click();await work.locator('#bulkSave').click();
  await saved(2);
  rows=await records();assert.equal(rows.length,40);assert.ok(rows.every(r=>r.present===false));
