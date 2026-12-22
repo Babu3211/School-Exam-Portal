@@ -26,8 +26,9 @@ export function arrangeNativeReportWorkspace(root,name){
  // Keep useful controls, not duplicate paragraphs. Source and incomplete-report guards stay unchanged.
  for(const p of extra){if(p.contains($('historicalReference')))continue;p.textContent=p.textContent.includes('सबै विद्यार्थीको अङ्क')?'एक विद्यार्थीको समीक्षा मात्र; Excel र Print उपलब्ध छैन।':'';}
  // The active source stays visible beside class/term; technical details are optional.
- const warning=root.querySelector('main > .warn'),short=warning?.querySelector('strong');
- if(warning&&short){short.textContent='आन्तरिक समीक्षा — प्रकाशन बाँकी।';warning.replaceChildren(short);warning.classList.add('report-compact-notice')}
+ const warning=root.querySelector('main > .warn');
+ // Ledgers are the school's own record: no standing notice. The Grade Sheet shows its real status below.
+ if(warning)warning.remove();
  const errorDetail=doc.createElement('p');errorDetail.id='reportErrorDetail';errorDetail.hidden=true;
  details.append($('historicalReference'),...extra.filter(p=>p.textContent&&!p.textContent.includes('पुराना सुरक्षित अङ्क हेर्न')),originals,...[partial,individual].filter(Boolean));
  for(const p of extra)if(p.parentElement===area)p.remove();
@@ -65,7 +66,7 @@ export function arrangeNativeReportWorkspace(root,name){
   buttons.after(sourceActions,note,legacyOptions);
   // Keep publication status visible, but not as a top-of-page error banner.
   // The actual grade sheet and exports retain their original safety warnings.
-  if(warning&&short){short.textContent='प्रकाशन बाँकी — विद्यालयको आन्तरिक अभिलेख';warning.classList.remove('warn');warning.classList.add('sheet-publication-status');note.after(warning);}
+  const published=doc.createElement('p');published.id='sheetPublished';published.className='sheet-publication-status';published.setAttribute('role','status');note.after(published);
   $('progress').after(errorDetail);
   // The existing Grade Ledger remains available from its tab. Do not put
   // the entire class ledger ahead of the student's actual Grade Sheet.

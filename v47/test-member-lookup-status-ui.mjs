@@ -15,7 +15,7 @@ for(const source of [html,view.replaceAll('\\"','"')]){
  for(const id of ['findMemberUid','memberUid','assignmentUid','assignmentClass','assignmentSubject'])assert.match(source,new RegExp('<select id="'+id+'"'));
  assert.doesNotMatch(source,/सञ्चालनमा रहेको V46|moreMembers|activateAssignment|deactivateAssignment|toggleFoundMember/);
  const advanced=source.slice(source.indexOf('<details id="advancedTools">'));
- for(const id of ['teacherDraftAuditLink','exportSchoolSnapshot','snapshotStatus','manualMemberUid'])assert.ok(advanced.includes('id="'+id+'"'),'Advanced only: '+id);
+ for(const id of ['exportSchoolSnapshot','snapshotStatus','manualMemberUid'])assert.ok(advanced.includes('id="'+id+'"'),'Advanced only: '+id);
 }
 // Both entries show the same workspace markup.
 const area=source=>source.slice(source.indexOf('<section id="schoolArea"'),source.lastIndexOf('</section>')).trim();

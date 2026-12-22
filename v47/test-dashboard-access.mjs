@@ -34,7 +34,7 @@ assert.ok(html.includes('data-required-role="school_admin"'),'Admin-only module 
 // Concise navigation does not imply official publication: the actual warning and report gate remain.
 assert.match(html,/id="dashboardReleaseNotice"[^>]*role="note"/);
 const reportView=readFileSync(new URL('./native-grade-report-view.mjs',import.meta.url),'utf8');
-assert.match(reportView,/आन्तरिक समीक्षा — प्रकाशन बाँकी/);
+assert.doesNotMatch(reportView,/आन्तरिक समीक्षा — प्रकाशन बाँकी/);
 assert.match(reportView,/official publication is disabled/);
 console.log('V47 School Admin navigation is role-gated and reverified; other modules remain visible');
 
@@ -187,7 +187,8 @@ const sidebar=html.slice(html.indexOf('<nav id="schoolModuleNavigation"'),html.i
 const ordered=['class="portal-home"','href="./school-settings.html"','id="studentRecordMenu"','id="manageExamMenu"','id="teacherStaffMenu"','id="reportsMenu"','id="salaryMenu"','id="accountingMenu"','id="settingsMenu"','id="dataTransferMenu"'];
 assert.ok(ordered.every((tag,i)=>sidebar.includes(tag)&&(!i||sidebar.indexOf(tag)>sidebar.indexOf(ordered[i-1]))));
 const examMenu=sidebar.match(/<details id="manageExamMenu">[\s\S]*?<\/details>/)[0];
-for(const route of ['subjects.html','marks-entry.html','primary-assessment.html','mark-ledger.html','grade-ledger.html','grade-sheet.html','mark-entry-ledger.html','exams.html','teacher-assigned-class.html','teacher-draft-review.html','question-paper.html'])assert.ok(examMenu.includes('href="./'+route+'"'));
+for(const route of ['subjects.html','marks-entry.html','primary-assessment.html','mark-ledger.html','grade-ledger.html','grade-sheet.html','mark-entry-ledger.html','exams.html','teacher-assigned-class.html','online-result-publish.html','question-paper.html'])assert.ok(examMenu.includes('href="./'+route+'"'));
+assert.doesNotMatch(html,/teacher-draft-review\.html/,'Marks Review is no longer in any menu');
 assert.match(html,/id="sidebarSchoolName"/);
 assert.match(js,/sidebarSchoolName'\)\.textContent=verified\?\.profile\?\.nameEnglish/);
 const v46css=readFileSync(new URL('./dashboard-layout.css',import.meta.url),'utf8');
@@ -238,7 +239,7 @@ assert.match(html,/id="sidebarMarksEntry"/);
 // V46 familiar navigation order; keep existing V47 destinations and access gates.
 const familiar=['Home','School Profile','Student Record','Manage Exam','Teacher | Staff','Reports','Settings','Data Import/Export','Help &amp; Guide','Logout'];
 let previous=-1;for(const label of familiar){const next=sidebar.indexOf('>'+label+'<',previous+1);assert.ok(next>previous,'Missing or reordered sidebar item '+label);previous=next;}
-for(const route of ['./students.html','./staff.html','./attendance.html','./marks-entry.html','./teacher-assigned-class.html','./teacher-draft-review.html','./mark-ledger.html','./mark-entry-ledger.html','./grade-ledger.html','./grade-sheet.html','./report-preview.html','./primary-assessment.html#portfolioArea','./subjects.html','./exams.html','./question-paper.html','./primary-assessment.html','./school-settings.html','./school-admin.html','./admin.html'])assert.ok(sidebar.includes('href="'+route+'"'),'Existing V47 route lost: '+route);
+for(const route of ['./students.html','./staff.html','./attendance.html','./marks-entry.html','./teacher-assigned-class.html','./online-result-publish.html','./mark-ledger.html','./mark-entry-ledger.html','./grade-ledger.html','./grade-sheet.html','./report-preview.html','./primary-assessment.html#portfolioArea','./subjects.html','./exams.html','./question-paper.html','./primary-assessment.html','./school-settings.html','./school-admin.html','./admin.html'])assert.ok(sidebar.includes('href="'+route+'"'),'Existing V47 route lost: '+route);
 assert.match(sidebar,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/subject-manager\.html">Assessment Settings<\/a>/);
 console.log('PASS V46 familiar sidebar ordering and retained V47 destinations');
 

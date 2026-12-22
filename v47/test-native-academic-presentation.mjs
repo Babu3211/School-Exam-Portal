@@ -3,7 +3,9 @@ import {readFileSync} from 'node:fs';
 import {nativeAcademicRoute,NATIVE_ACADEMIC_ROUTES,dailyPresentationStyle,academicButtonAlignmentStyle,V46_DAILY_ROUTES,V46_LIST_ROUTES} from './native-academic-presentation.mjs';
 const source=readFileSync(new URL('./dashboard-console.mjs',import.meta.url),'utf8');
 const routeLine=source.split('\n').find(l=>l.startsWith('const NATIVE_ROUTES='));
-const routes=[...routeLine.matchAll(/\['\.\/([^']+)\.html',mount/g)].map(m=>m[1]);
+// Online Result Publish carries its own complete style.
+const routes=[...routeLine.matchAll(/\['\.\/([^']+)\.html',mount/g)].map(m=>m[1]).filter(route=>route!=='online-result-publish');
+assert.match(routeLine,/online-result-publish\.html',mountNativeOnlineResult/);
 assert.deepEqual([...routes].sort(),[...NATIVE_ACADEMIC_ROUTES].sort());
 assert.equal(new Set(routes).size,23);
 for(const route of routes)assert.equal(nativeAcademicRoute('/'+route+'.html'),route);
@@ -159,7 +161,7 @@ assert.match(compactAttendanceView,/समूहगत Save आंशिक ह�
 assert.match(compactAttendanceView,/\['legacyExport','Export Excel'\]/);
 assert.match(compactAttendanceView,/\['allPresent','All Present'\]/);
 assert.match(compactReportView,/summary\.textContent='Options'/);
-assert.match(compactReportView,/short\.textContent='आन्तरिक समीक्षा — प्रकाशन बाँकी।'/);
+assert.match(compactReportView,/if\(warning\)warning\.remove\(\)/);
 assert.match(compactReportView,/\['printSheet','Print \/ PDF'\]/);
 assert.doesNotMatch(compactReportView.slice(compactReportView.indexOf('export function arrangeNativeReportWorkspace')),/report-scroll-hint/);
 console.log('PASS compact attendance and report wording; required warnings and controls retained');
