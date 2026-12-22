@@ -18,7 +18,9 @@ export function renderAuthorizedV46ClassGradeLedger({schoolId,schoolName,schoolC
   if(!expected.has(key)||seen.has(key))throw Error('Unexpected or duplicate class component record');
   seen.add(key);
   const subject=names.find(name=>iemisSubjectKey(name)===iemisSubjectKey(record.subject));
-  const check=inspectV46IemisRecord(record,{schoolId,classNo,term,subject,examId});
+  // V46 stores an absent Class 1–5 learner as three zero maxima with no obtained marks.
+  // That explicit absence is kept (no grade, no GPA), exactly as the V46 Grade Sheet shows it.
+  const check=inspectV46IemisRecord(record,{schoolId,classNo,term,subject,examId,allowZeroPrimaryAbsence:true});
   if(!check.compatible)throw Error('V46 IEMIS record not compatible: '+check.reason);
  }
  return renderCompleteV46TenantGradeLedger({schoolId,schoolName,schoolCode,classNo,term,examId,students,subjects,records,...(creditFor===undefined?{}:{creditFor}),...(academicYear===undefined?{}:{academicYear})});

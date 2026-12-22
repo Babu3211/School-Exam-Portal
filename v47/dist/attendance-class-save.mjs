@@ -1,7 +1,7 @@
 import {validateSchoolId} from './school-paths.mjs';
 import {canAccessSchool} from './permissions.mjs';
 import {validateAttendance} from './attendance-service.mjs';
-import {saveClassAttendance} from './attendance-bulk.mjs';
+import {saveClassAttendance,ATTENDANCE_BATCH_SIZE} from './attendance-bulk.mjs';
 export class PartialAttendanceSaveError extends Error {
  constructor(saved,total,cause,remainingStudentIds=[]){super('Attendance partly saved: '+saved+' of '+total+' records. Remaining records were not saved.');this.name='PartialAttendanceSaveError';this.saved=saved;this.total=total;this.remainingStudentIds=Object.freeze([...remainingStudentIds]);this.cause=cause;}
 }
@@ -16,10 +16,10 @@ export async function saveLoadedClassAttendance({db,api,actor,schoolId,entries,o
  const date=validated[0].date,schoolClass=validated[0].class,ids=new Set();
  for(const entry of validated){if(entry.date!==date||entry.class!==schoolClass)throw new Error('Mixed class or date');if(ids.has(entry.studentId))throw new Error('Duplicate student ID');ids.add(entry.studentId);}
  let saved=0,changed=0;
- for(let offset=0;offset<validated.length;offset+=10){
-  const chunk=validated.slice(offset,offset+10);
+ for(let offset=0;offset<validated.length;offset+=ATTENDANCE_BATCH_SIZE){
+  const chunk=validated.slice(offset,offset+ATTENDANCE_BATCH_SIZE);
   try{
-   // Auth may change between 10-record commits even if the actor object is unchanged.
+   // Auth may change between batch commits even if the actor object is unchanged.
    assertSession();
    if(actor.uid!==identity.uid||actor.role!==identity.role||actor.active!==identity.active||actor.schoolId!==identity.schoolId||!canAccessSchool(actor,schoolId,'write'))throw new Error('School Admin identity changed during class attendance save');
    const outcome=await saveClassAttendance({db,api,actor,schoolId,entries:chunk});
