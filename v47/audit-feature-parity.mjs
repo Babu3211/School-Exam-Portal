@@ -19,7 +19,7 @@ const checks=[
  ['07','Marks entry UI exists',has('marks-entry.html')],
  ['08','Computer marks UI exists',has('computer-marks.html')],
  ['09','Academic records UI exists',has('records.html')],
- ['10','Teacher assignment UI exists',has('teacher-assignments.html')||(/id="assignTeacher"/.test(schoolAdmin)&&/id="activateAssignment"/.test(schoolAdmin)&&/id="deactivateAssignment"/.test(schoolAdmin))],
+ ['10','Teacher assignment UI exists',has('teacher-assignments.html')||(/id="assignTeacher"/.test(schoolAdmin)&&/id="dutyList"/.test(schoolAdmin))],
  ['11','Official grade ledger UI exists',has('grade-ledger.html')],
  ['12','Official grade sheet UI exists',has('grade-sheet.html')],
  ['13','Hosting output has index',typeof hosting.hosting?.public==='string'&&has(hosting.hosting.public+'/index.html')],
