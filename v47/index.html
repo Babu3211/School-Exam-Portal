@@ -39,9 +39,12 @@ body:not(.verified-school) .login-card .super-login{margin:-4px auto 0!important
 body.online-result-open{background:#fff!important;padding:0!important;margin:0!important}
 body.online-result-open>:not(#onlineResultOutput){display:none!important}
 body.online-result-open>#onlineResultOutput{margin:0 auto;padding:4px;max-width:900px}
-body.online-result-open .online-result-bar{display:flex;gap:8px;margin:4px 0 8px}
-body.online-result-open .online-result-bar button{flex:1;min-height:44px;font:600 15px system-ui,sans-serif;border:1px solid #124e91;border-radius:8px;background:#124e91;color:#fff;cursor:pointer}
-body.online-result-open .online-result-bar button:first-child{background:#fff;color:#124e91}
+body.online-result-open .online-result-bar{display:flex;gap:6px;margin:4px 0 8px}
+body.online-result-open .online-result-bar button{flex:1;min-width:0;min-height:44px;padding:0 6px;white-space:nowrap;font:600 14px system-ui,sans-serif;border:1px solid #124e91;border-radius:8px;background:#124e91;color:#fff;cursor:pointer}
+body.online-result-open .online-result-bar button:first-child{flex:1.6;background:#fff;color:#124e91}
+body.online-result-open .online-result-bar button:disabled{opacity:.55}
+body.online-result-open .online-result-note{margin:0 0 8px;text-align:center;font:14px system-ui,sans-serif}
+@media print{body.online-result-open .online-result-bar,body.online-result-open .online-result-note{display:none!important}body.online-result-open .online-result-paper{height:auto!important;overflow:visible}body.online-result-open iframe{transform:none!important;margin:0 auto!important}}
 body.online-result-open .online-result-paper{overflow:hidden}
 body.online-result-open iframe{display:block;border:0;background:#fff;transform-origin:0 0}
 /* Home: no technical status/permission notices for daily users. */

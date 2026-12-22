@@ -178,6 +178,15 @@ try{
    return {pageFits:document.documentElement.scrollWidth<=innerWidth,left:b.left,right:b.right,scale:b.width/f.clientWidth,sheetOnScreen:r.width*b.width/f.clientWidth,holderCut:b.bottom-h.bottom,sideways:e.scrollWidth-e.clientWidth,below:e.scrollHeight-e.clientHeight,remarks:size('.remark-box'),remarkHeight:d.querySelector('.remark-box').getBoundingClientRect().height,remarkTop:css('.remark-box').borderTopWidth,remarkGap:d.querySelector('.remark-box').getBoundingClientRect().top-d.querySelector('.marks-table').getBoundingClientRect().bottom,subject:size('.marks-table td'),watermark:size('.wm'),adjust:css('html').webkitTextSizeAdjust??css('html').textSizeAdjust,lines:[...new Set([...d.querySelectorAll('.marks-table td,.grade-scale td')].map(x=>d.defaultView.getComputedStyle(x).borderBottomWidth))],buttons:[...document.querySelectorAll('.online-result-bar button')].map(x=>x.getBoundingClientRect().height)}});
   console.log('phone '+width+': '+JSON.stringify(fit));
   await q.screenshot({path:shots+'/phone-'+width+'.png',fullPage:true});
+  // HD JPG and PDF files (300 dpi, one A5 page), and Print of the sheet only.
+  const file=async label=>{const wait=q.waitForEvent('download');await q.locator('.online-result-bar button',{hasText:label}).tap();const d=await wait;return {name:d.suggestedFilename(),path:await d.path(),bytes:await readFile(await d.path())}};
+  const jpg=await file('JPG'),pdf=await file('PDF');
+  assert.equal(jpg.name,'Grade-Sheet-Bimal-Karki-2083-Class-6.jpg');assert.equal(pdf.name,'Grade-Sheet-Bimal-Karki-2083-Class-6.pdf');
+  const size=await q.evaluate(async b=>{const i=await createImageBitmap(new Blob([new Uint8Array(b)]));return [i.width,i.height]},[...jpg.bytes]);assert.deepEqual(size,[1748,2480]);
+  assert.equal(pdf.bytes.subarray(0,8).toString(),'%PDF-1.4');assert.ok(pdf.bytes.includes(jpg.bytes),'PDF holds the same HD picture');
+  assert.equal(await q.locator('.online-result-note').isVisible(),false);
+  if(width===390){await writeFile(shots+'/grade-sheet-hd.jpg',jpg.bytes);await writeFile(shots+'/grade-sheet-hd.pdf',pdf.bytes)}
+  assert.equal(await q.evaluate(()=>{const f=document.querySelector('#onlineResultOutput iframe');let n=0;f.contentWindow.print=()=>{n++};document.querySelector('.online-result-bar button:last-child').click();return n}),1,'Print prints the sheet frame');
   // The Remarks box follows its text: narrow for a short remark, wrapped inside the sheet for a long one.
   const remark=await q.evaluate(()=>{const d=document.querySelector('#onlineResultOutput iframe').contentDocument,b=d.querySelector('.remark-box'),t=b.querySelector('span'),w=d.querySelector('.marks-table').getBoundingClientRect().width,own=t.textContent;
    const at=s=>{t.textContent=s;const r=b.getBoundingClientRect();return [r.width/w,r.height]},r={own:at(own),short:at('Good.'),long:at('Very good work this term. '.repeat(8))};t.textContent=own;return r});
@@ -186,7 +195,7 @@ try{
   assert.ok(fit.pageFits,'page must not scroll sideways');assert.ok(fit.sideways<=1&&fit.below<=1&&fit.holderCut<=1,'whole sheet must be visible');
   assert.ok(fit.left>=0&&fit.right<=width+.5&&fit.sheetOnScreen>=width-14,'sheet must fill the screen width');
   assert.ok(fit.watermark<fit.subject&&fit.remarks<=fit.subject*1.2,'text sizes must match the table');assert.equal(fit.adjust,'100%');
-  assert.deepEqual(fit.lines,['1px'],'table lines');assert.ok(fit.remarkGap>=6&&fit.remarkTop==='1px'&&fit.remarkHeight<=24,'Remarks has its own box, one line high');assert.ok(fit.buttons.length===2&&fit.buttons.every(h=>h>=44));
+  assert.deepEqual(fit.lines,['1px'],'table lines');assert.ok(fit.remarkGap>=6&&fit.remarkTop==='1px'&&fit.remarkHeight<=24,'Remarks has its own box, one line high');assert.ok(fit.buttons.length===4&&fit.buttons.every(h=>h>=44));
   assert.deepEqual(s.errors,[]);await s.context.close();
  }
  console.log('PASS parent opens only the matching result on 320–430px phones; wrong code refused');

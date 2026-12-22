@@ -4,7 +4,7 @@ import {installReportScreenStyle} from './report-screen-presentation.mjs';
 import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
 import {assertSameIemisTransferSnapshot,savedReportDirectIemisGrid} from './iemis-transfer-workbook.mjs';
 import {combineTerminalGradeSheets,renderGradeSheetLayoutSample} from './iemis-grade-sheet-print-preview.mjs';
-import {gradeSheetJpegSupported,renderGradeSheetJpeg} from './grade-sheet-jpeg.mjs';
+import {gradeSheetJpegSupported,renderGradeSheetJpeg} from './grade-sheet-jpeg.mjs?v=2';
 import {neError} from './nepali-feedback.mjs';
 import {renderNebBlankGrade11Design} from './neb-grade-sheet-review.mjs';
 import {NEB_REGISTRATION_HEADER,NEB_CREDIT_HEADER} from './neb-credit-registration-review.mjs';

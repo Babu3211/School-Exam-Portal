@@ -1,5 +1,15 @@
 import {assertIemisSchoolId} from './iemis-school-identity.mjs';
 import {openSealedSheet} from './online-result-seal.mjs';
+import {renderGradeSheetJpeg,gradeSheetPdf} from './grade-sheet-jpeg.mjs?v=2';
+// iPhone and iPad save a picture through the share sheet (Save Image / Save to Files); others download.
+async function saveFile(root,blob,name){
+ const nav=root.defaultView.navigator,file=new File([blob],name,{type:blob.type});
+ if((/iP(?:hone|ad|od)/.test(nav.userAgent)||nav.platform==='MacIntel'&&nav.maxTouchPoints>1)&&nav.canShare?.({files:[file]})){
+  try{await nav.share({files:[file]});return}catch(e){if(e?.name==='AbortError')return}
+ }
+ const link=root.createElement('a'),href=URL.createObjectURL(blob);
+ link.href=href;link.download=name;root.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(href),30000);
+}
 // Public exam metadata only. Private V46 collections, drafts and marks are never queried.
 // A released sheet opens only with the student's secret Result Code (see online-result-seal.mjs).
 // Candidate PDF sheets (legacy 32-hex code) and V47 HTML Grade Sheets share one sealing scheme.
@@ -30,6 +40,11 @@ export function installResult(root,read){
   select.replaceChildren(new Option(title,''),...items.map(([name,id])=>new Option(name,id)));
   select.disabled=!items.length;
  };
+ // A shared phone must not keep showing a result: close after two minutes without use.
+ function keepOpen(){
+  clearTimeout(timer);
+  timer=setTimeout(()=>{clear();status.textContent='सुरक्षाका लागि नतिजा बन्द गरियो। फेरि हेर्न Result Code राख्नुहोस्।'},120000);
+ }
  function clear(leaving=false){
   revision++;clearTimeout(timer);closeView(leaving);
   if(url)URL.revokeObjectURL(url);
@@ -89,8 +104,8 @@ export function installResult(root,read){
     const holder=root.createElement('div');holder.className='online-result-paper';holder.append(frame);
     const fit=()=>{try{
      const d=frame.contentDocument,paper=d?.querySelector('.terminal-pair,.sheet');if(!paper)return;
-     if(!d.getElementById('smssFitToScreen')){
-      const st=d.createElement('style');st.id='smssFitToScreen';
+     if(!d.getElementById('smssOnlineResultStyle')){
+      const st=d.createElement('style');st.id='smssOnlineResultStyle';
       st.textContent='html{-webkit-text-size-adjust:100%;text-size-adjust:100%}.sheet .wm{font-size:5.5pt;line-height:12px}.sheet .wm div:nth-child(even){margin-left:-20mm}.sheet .remark-box{border-top:1px solid #1000cc;margin-top:2.5mm;width:fit-content;max-width:100%;box-sizing:border-box;padding:.7mm 2.2mm;min-height:0}';d.head.append(st);
      }
      // Measure on a wide frame first, so a narrow phone never squeezes the sheet.
@@ -98,16 +113,27 @@ export function installResult(root,read){
      const scale=Math.min(1.6,holder.clientWidth/width);
      frame.style.width=width+'px';frame.style.height=height+'px';frame.style.transform='scale('+scale+')';
      frame.style.marginLeft=Math.max(0,(holder.clientWidth-width*scale)/2)+'px';holder.style.height=Math.ceil(height*scale)+'px';}catch{}};
-    frame.onload=fit;let fitWidth=0;window.addEventListener('resize',()=>{if(holder.isConnected&&holder.clientWidth!==fitWidth){fitWidth=holder.clientWidth;fit()}});
+    // Draw the 300 dpi JPG as soon as the sheet is ready: Safari allows sharing only right after a tap.
+    let picture=null;const draw=()=>picture??=(async()=>{const d=frame.contentDocument;return {blob:await renderGradeSheetJpeg(d,d.querySelector('.sheet').dataset.term),term:d.querySelector('.sheet').dataset.term,
+     name:['Grade-Sheet',(d.querySelector('.student-info .fill')?.textContent||'').trim().replace(/[^A-Za-z0-9]+/g,'-'),item.year,'Class-'+item.classId].filter(Boolean).join('-')}})().catch(e=>{picture=null;throw e});
+    frame.onload=()=>{fit();setTimeout(()=>{if(holder.isConnected)draw().catch(()=>{})},200)};
+    let fitWidth=0;window.addEventListener('resize',()=>{if(holder.isConnected&&holder.clientWidth!==fitWidth){fitWidth=holder.clientWidth;fit()}});
     frame.srcdoc=sheet.html;
-    const bar=root.createElement('div'),back=root.createElement('button'),print=root.createElement('button');
-    bar.className='online-result-bar';back.type=print.type='button';back.textContent='← फर्कनुहोस्';back.onclick=()=>clear();print.textContent='Print / Save PDF';
-    print.onclick=()=>{try{frame.contentWindow.focus();frame.contentWindow.print()}catch{print.textContent='Browser को Print प्रयोग गर्नुहोस्'}};
-    bar.append(back,print);openView();
-    $('Output').append(bar,holder);
+    const bar=root.createElement('div'),note=root.createElement('p');bar.className='online-result-bar';note.className='online-result-note';note.setAttribute('role','status');note.hidden=true;
+    const say=text=>{note.textContent=text;note.hidden=!text};
+    const button=(text,run)=>{const b=root.createElement('button');b.type='button';b.textContent=text;b.onclick=run;return b};
+    const save=kind=>async event=>{
+     const b=event.currentTarget;b.disabled=true;keepOpen();say('तयार हुँदैछ…');
+     try{const {blob,term,name}=await draw();if(!holder.isConnected)return;await saveFile(root,kind==='pdf'?await gradeSheetPdf(blob,term):blob,name+'.'+kind);say('')}
+     catch{say('File बनाउन सकिएन; Print प्रयोग गर्नुहोस्।')}finally{b.disabled=false}
+    };
+    bar.append(button('← फर्कनुहोस्',()=>clear()),button('JPG',save('jpg')),button('PDF',save('pdf')),
+     button('Print',()=>{keepOpen();try{frame.contentWindow.focus();frame.contentWindow.print()}catch{say('Browser को Print प्रयोग गर्नुहोस्।')}}));
+    openView();
+    $('Output').append(bar,note,holder);
    }
    status.textContent='प्रकाशित नतिजा भेटियो।';
-   timer=setTimeout(()=>{clear();status.textContent='सुरक्षाका लागि नतिजा बन्द गरियो। फेरि हेर्न Result Code राख्नुहोस्।'},120000);
+   keepOpen();
   }catch{if(current(n,sid))status.textContent='Result Code मिलेन वा नतिजा उपलब्ध छैन।'}
   finally{if(current(n,sid))search.disabled=code.disabled=false}
  };
