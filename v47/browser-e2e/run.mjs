@@ -365,7 +365,7 @@ try{
    const assessmentQuick=page.locator('.quick-action[href="./primary-assessment.html"]');
    const member=(await db.doc('schools/'+sid+'/members/'+uid).get()).data();
    const teacher=member?.role==='teacher';
-   if(!teacher)assert.equal(await page.locator('[data-school-module][href="./question-paper.html"][aria-disabled="false"]').count(),2);
+   if(!teacher)assert.equal(await page.locator('[data-school-module][href="./question-paper.html"][aria-disabled="false"]').count(),3);
    let teacherDuties=[];
    if(teacher){
     const snapshot=await db.collection('schools/'+sid+'/teacher_assignments').where('uid','==',uid).get();
@@ -395,7 +395,7 @@ try{
    }
    assert.equal(await page.locator('#dashboardMetricCards>.metric-card').count(),5);
    assert.equal(await page.locator('.quick-links[aria-label="Daily school work"] .quick-action').count(),14);
-   assert.equal(await page.locator('.quick-action[aria-disabled="true"]').filter({hasText:'Question Paper Builder'}).count(),1);
+   assert.equal(await page.locator('.quick-action[href="./question-paper.html"]').count(),1);
    assert.equal(await page.evaluate(()=>{const ids=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];return ids.every((id,i)=>i===0||document.getElementById(ids[i-1]).compareDocumentPosition(document.getElementById(id))&Node.DOCUMENT_POSITION_FOLLOWING)}),true,'V46 sections before V47 extras');
    assert.equal(await assessmentQuick.locator('.module-icon').isVisible(),assessmentAllowed);
    assert.equal(await assessmentQuick.locator('.module-icon').textContent(),'📝');
