@@ -65,7 +65,7 @@ try{
  await open(p,'./subject-manager.html');
  const manager=p.frameLocator('#moduleWorkspaceFrame');
  await manager.locator('#cls').selectOption('7');
- await manager.locator('#list').getByText('Mathematics',{exact:true}).waitFor();
+ await manager.locator('#list').getByRole('cell',{name:'Mathematics',exact:true}).first().waitFor();
  assert.equal(await p.locator('#moduleWorkspaceFrame').evaluate(f=>getComputedStyle(f).visibility),'visible');
  console.log('PASS Subject and Assessment Settings page opens from the School Admin menu');
 
