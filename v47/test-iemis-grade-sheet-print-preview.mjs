@@ -18,7 +18,7 @@ const sheet=previewIemisGradeSheet(args).student;
 const summary=sheet.subjects[0].summary;
 const sourceGrade=summary.totalGrade.grade;
 // Class I–V uses the V46 2083 primary layout: Subjects | CH | GP | Grade | Remarks.
-assert.match(result.html,/<th>Subjects<\/th><th>Credit Hour \(CH\)<\/th><th>Grade Point \(GP\)<\/th><th>Grade<\/th><th>Remarks<\/th>/);
+assert.match(result.html,/<th>S\.N\.<\/th><th>Subjects<\/th><th>CH<\/th><th>Grade Point \(GP\)<\/th><th>Grade<\/th><th>Remarks<\/th>/);
 assert.match(result.html,new RegExp('<td>'+summary.totalGrade.point.toFixed(1)+'</td><td><b>'+sourceGrade.replace('+','\\+')+'</b></td><td>'+summary.totalGrade.remark.toUpperCase()+'</td>'));
 assert.match(result.html,new RegExp('GRADE POINT AVERAGE \\(GPA\\): '+(Number.isFinite(sheet.gpa)?sheet.gpa.toFixed(2):'Missing')));
 assert.match(result.html,/One Credit Hour equals 26 hours/);
@@ -75,17 +75,17 @@ for(const classNo of ['1','2','3','4','5','6','7','8','9','10'])for(const [term,
 
 
 
-// Class I–V: one marks table (5 columns) plus the V46 grade details table (5 columns).
+// Class I–V: one marks table (S.N. + 5 columns) plus the V46 grade details table (5 columns).
 const bodyRows=result.html.split('<tbody>');
 assert.equal(bodyRows.length,3);
-assert.equal((bodyRows[1].split('</tbody>')[0].split('</tr>')[0].match(/<td>/g)||[]).length,5,'each printed subject row must match all five headers');
-assert.equal((result.html.match(/<th>/g)||[]).length,10,'five subject headers and five grade-details headers');
+assert.equal((bodyRows[1].split('</tbody>')[0].split('</tr>')[0].match(/<td>/g)||[]).length,6,'each printed subject row must match all six headers');
+assert.equal((result.html.match(/<th>/g)||[]).length,11,'six subject headers and five grade-details headers');
 assert.equal((result.html.match(/\x3ctd>—\x3c\/td>/g)||[]).length,0,'a complete primary sheet has no blank grade');
 
 const bilingual=renderIemisGradeSheetPrint({...args,school:{...args.school,nameNepali:'विद्यालय & <script>',addressNepali:'काठमाडौं & <img>'}});
 assert.equal(bilingual.ready,true);
 assert.match(bilingual.html,/lang="ne"/);
-assert.match(bilingual.html,/विद्यालय &amp; &lt;script&gt;/);
+assert.doesNotMatch(bilingual.html,/विद्यालय &amp; &lt;script&gt;/,'Grade Sheet shows only the English school name');
 assert.match(bilingual.html,/काठमाडौं &amp; &lt;img&gt;/);
 assert.doesNotMatch(bilingual.html,/<script>|<img>/);
 assert.throws(()=>renderIemisGradeSheetPrint({...args,school:{...args.school,nameNepali:123}}),/Invalid Nepali school name/);
@@ -159,10 +159,10 @@ console.log('PASS blank Terminal and Final design previews reuse the existing re
  const printed=renderIemisGradeSheetPrint(candidate),projection=previewIemisGradeSheet(candidate);
  assert.equal(printed.ready,true);
  const main=printed.html.split('<table class="marks-table">')[1].split('</table>')[0];
- assert.match(main,/<th>Subjects<\/th><th>Credit Hour\(CH\)<\/th><th>Grade<\/th><th>Grade Point\(GP\)<\/th>/);
+ assert.match(main,/<th>S\.N\.<\/th><th>Subjects<\/th><th>CH<\/th><th>Grade<\/th><th>Grade Point\(GP\)<\/th>/);
  assert.match(main,/<td>Nepali<\/td><td>1\.25<\/td><td>A\+<\/td><td>4\.0<\/td>/);
  assert.match(main,/<td>OPT\.II COMPUTER SCIENCE<\/td><td>2\.00<\/td>/);
- assert.match(main,/<b>Total<\/b><\/td><td>9\.00<\/td>/);
+ assert.doesNotMatch(main,/<b>Total<\/b>/,'No total credit row');assert.match(printed.html,/<div class="remark-box"><b>REMARKS:<\/b>/);
  assert.ok(main.indexOf('Nepali')<main.indexOf('English')&&main.indexOf('OPT.I ENVIRONMENT SCIENCE')<main.indexOf('OPT.II COMPUTER SCIENCE'));
  assert.doesNotMatch(main,/Obtained \/ Full|Internal Grade|Theory Grade/);
  if(Number.isFinite(projection.student.gpa))assert.ok(printed.html.includes('GPA: '+projection.student.gpa.toFixed(2)));else assert.ok(printed.html.includes('GPA: Missing'));

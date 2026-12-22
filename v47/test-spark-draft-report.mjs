@@ -536,9 +536,9 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  const r=prepareConfiguredGradeReview(input),html=r.printFor('synthetic').html;
  assert.equal(r.summary.rows[0].gpa,4);
  assert.equal(r.summary.rows[0].subjects[0].creditHour,5);
- assert.match(html,/<th>Credit Hour\(CH\)<\/th>/);
+ assert.match(html,/<th>S\.N\.<\/th><th>Subjects<\/th><th>CH<\/th><th>Grade<\/th>/);
  assert.match(html,/<td>Nepali<\/td><td>1\.25<\/td><td>A\+<\/td><td>4\.0<\/td>/);
- assert.match(html,/<b>Total<\/b><\/td><td>3\.75<\/td>/);
+ assert.doesNotMatch(html,/<b>Total<\/b>/);assert.match(html,/REMARKS:<\/b> <span>Outstanding! Keep it up\.<\/span>/);
  assert.match(html,/GPA: 4\.00/);
  assert.match(html,/NOT VALID FOR OFFICIAL USE/);
  assert.equal(r.publicationAllowed,false);
@@ -547,7 +547,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  const other=prepareConfiguredGradeReview({...input,bySubject:custom});
  assert.equal(other.summary.rows[0].gpa,4);
  assert.match(other.printFor('synthetic').html,/Obtained \/ Full/);
- assert.doesNotMatch(other.printFor('synthetic').html,/Credit Hour\(CH\)/);
+ assert.doesNotMatch(other.printFor('synthetic').html,/<th>Grade Point\(GP\)<\/th>/);
  assert.ok(other.printFor('synthetic').html.includes('<td>Mathematics</td><td>5</td>'));
  assert.doesNotMatch(other.printFor('synthetic').html,/Total Credit Hours/);
  console.log('PASS exact configured Grade IX IEMIS print wiring, effective credits and custom Settings fallback; no publication');
