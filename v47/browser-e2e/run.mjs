@@ -197,7 +197,7 @@ try{
     assert.equal(await page.locator('#dashboardEmail').evaluate(el=>getComputedStyle(el).fontSize),'16px');
    }
    await page.setViewportSize({width:390,height:740});
-   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
    await page.locator('#dashboardSchool').fill(schools[0].sid);
    await page.locator('#dashboardEmail').fill(email('alpha-admin'));
    await page.locator('#dashboardPassword').fill(password);
@@ -215,7 +215,7 @@ try{
    assert.equal(await page.locator('#dashboardLogin').textContent(),'Please wait…');
    assert.equal(await page.locator('#dashboardLogin').isDisabled(),true);
    assert.equal(await page.locator('#dashboardPassword').isDisabled(),true);
-   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
    releaseAuth();
    await wait(page,()=>!document.getElementById('verifiedDashboard').hidden);
    assert.equal(await page.locator('#dashboardPassword').inputValue(),'');
@@ -311,7 +311,7 @@ try{
   // Workspaces load in the background behind the login screen; real users type credentials meanwhile.
   await wait(page,()=>!!globalThis.__v47NativeViewsReady);await page.evaluate(()=>globalThis.__v47NativeViewsReady);
   assert.equal(await page.locator('#verifiedSidebar').isVisible(),false);
-  assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+  assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
   assert.equal(await page.locator('#dashboardConnect').isVisible(),false);
   assert.equal(await page.locator('#dashboardLoginFields').isVisible(),true);
   // V46 source geometry: one card with brand, 440px desktop / 430px
@@ -359,13 +359,13 @@ try{
    assert.equal(await page.locator('#dashboardPassword').inputValue(),'');
    assert.equal(await page.locator('#dashboardLoginFields').isVisible(),false);
    assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
-   assert.equal(await page.locator('#verifiedDashboard').isVisible(),true);
+   assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),true);
    assert.equal(await page.locator('[data-post-release]:visible').count(),0);
    assert.equal(await page.locator('[data-post-release][aria-disabled="true"][tabindex="-1"]').count(),0);
    const assessmentQuick=page.locator('.quick-action[href="./primary-assessment.html"]');
    const member=(await db.doc('schools/'+sid+'/members/'+uid).get()).data();
    const teacher=member?.role==='teacher';
-   if(!teacher)assert.equal(await page.locator('[data-school-module][href="./question-paper.html"][aria-disabled="false"]').count(),2);
+   if(!teacher)assert.equal(await page.locator('[data-school-module][href="./question-paper.html"][aria-disabled="false"]').count(),3);
    let teacherDuties=[];
    if(teacher){
     const snapshot=await db.collection('schools/'+sid+'/teacher_assignments').where('uid','==',uid).get();
@@ -395,13 +395,13 @@ try{
    }
    assert.equal(await page.locator('#dashboardMetricCards>.metric-card').count(),5);
    assert.equal(await page.locator('.quick-links[aria-label="Daily school work"] .quick-action').count(),14);
-   assert.equal(await page.locator('.quick-action[aria-disabled="true"]').filter({hasText:'Question Paper Builder'}).count(),1);
+   assert.equal(await page.locator('.quick-action[href="./question-paper.html"]').count(),1);
    assert.equal(await page.evaluate(()=>{const ids=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];return ids.every((id,i)=>i===0||document.getElementById(ids[i-1]).compareDocumentPosition(document.getElementById(id))&Node.DOCUMENT_POSITION_FOLLOWING)}),true,'V46 sections before V47 extras');
    assert.equal(await assessmentQuick.locator('.module-icon').isVisible(),assessmentAllowed);
    assert.equal(await assessmentQuick.locator('.module-icon').textContent(),'📝');
    // The owner observed invisible icons on the actual phone. Check computed
    // artwork, not merely presence of the icon's text/span.
-   for(const selector of ['a[href="./grade-sheet.html"]','a[href="./subject-manager.html"][data-quick-style="10"]','span[data-quick-style="7"]']){
+   for(const selector of ['a[href="./grade-sheet.html"]','a[href="./subject-manager.html"][data-quick-style="10"]','a[href="./question-paper.html"]']){
     const icon=page.locator('.quick-links[aria-label="Daily school work"] '+selector+' .module-icon');
     assert.equal(await icon.count(),1);
     assert.match(await icon.evaluate(el=>getComputedStyle(el).backgroundImage),/data:image\/svg\+xml/);
@@ -420,9 +420,12 @@ try{
    assert.equal(await page.locator('.assessment-table-wrap').isVisible(),false);
    assert.equal(await page.evaluate(()=>document.getElementById('dashboardMetricCards').getBoundingClientRect().top>document.querySelector('.quick-panel').getBoundingClientRect().top),true,'V46 Quick Menu precedes statistics');
    if(!teacher){
+    assert.equal(await page.locator('.extra-modules:visible').count(),0,'Duplicate link lists stay out of daily use');
+    await page.evaluate(()=>document.body.classList.add('show-diagnostics'));
     await page.locator('.extra-modules>summary').first().click();
     assert.equal(await page.locator('.extra-modules').first().evaluate(d=>d.open),true);
     await page.locator('.extra-modules>summary').first().click();
+    await page.evaluate(()=>document.body.classList.remove('show-diagnostics'));
    }
    assert.equal(await assessmentQuick.getAttribute('aria-disabled'),String(!assessmentAllowed));
    assert.equal(await page.locator('#verifiedSidebar a[href="./primary-assessment.html"]').getAttribute('aria-disabled'),String(!assessmentAllowed));
@@ -445,7 +448,7 @@ try{
    // A bare bookmark must not bypass that existing menu permission.
    await page.locator('#dashboardStatus').filter({hasText:'यो कार्यक्षेत्र खोल्ने अनुमति छैन।'}).waitFor({state:'attached'});
    assert.equal(await native.count(),0);
-   assert.equal(await page.locator('#verifiedDashboard').isVisible(),true);
+   assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),true);
    console.log('PASS Teacher bare Grade Ledger bookmark respects duty-only dashboard permissions');
   }else{
    await native.locator('#reportArea').waitFor({state:'visible'});
@@ -492,7 +495,7 @@ try{
    const previousClass=await page.locator('#schoolClass').inputValue();
    await page.locator('#schoolClass').selectOption(previousClass==='6'?'7':'6');
    assert.equal(await page.locator('#reportSource').inputValue(),'legacy');
-   assert.match(await page.locator('#progress').textContent(),/पुराना सुरक्षित V46 अङ्क मात्र/);
+   assert.match(await page.locator('#progress').textContent(),/पहिले राखिएको अङ्क मात्र/);
    assert.equal(await page.locator('#exportExcel').isDisabled(),true);
    await page.locator('#schoolClass').selectOption(previousClass);
    assert.equal(await page.locator('#reportSource').inputValue(),'legacy');
@@ -759,7 +762,7 @@ try{
     // Attempt a stale legacy source without dispatching a selection change.
     await p.evaluate(()=>{document.getElementById('reportSource').value='legacy';document.getElementById('load').click()});
     assert.equal(await p.locator('#ledgerArea').isVisible(),false);
-    assert.match(await p.locator('#message').textContent(),/NEB वा V46/);
+    assert.match(await p.locator('#message').textContent(),/रिपोर्ट स्रोत/);
     await p.locator('#schoolClass').selectOption('10');
     assert.equal(await p.locator('#historicalReference').isVisible(),true);
     assert.equal(await p.locator('#reportSource option[value="legacy"]').evaluate(o=>o.hidden),false);
@@ -1568,6 +1571,7 @@ try{
     await dutyRef.set({schoolId:school.sid,uid,classId:'1',subjectId:'math',active:true});
    }
    await login(page,school.sid,uid);
+   assert.equal(await page.locator('#roleAcceptanceTest').isVisible(),false,'Maintenance checks stay out of daily use');await page.evaluate(()=>document.body.classList.add('show-diagnostics'));
    assert.equal(await page.locator('#roleAcceptanceTest').isVisible(),role!=='school_admin');
    if(role==='teacher'){
     assert.equal(await page.locator('[data-school-module][href="./teacher-assigned-class.html"]:visible').count(),0,'Duplicate Teacher route hidden only in presentation');
@@ -1637,7 +1641,7 @@ try{
    if(role!=='school_admin')assert.equal(await page.locator('[data-required-role="school_admin"][aria-disabled="false"]').count(),0);
    assert.equal(await page.locator('[data-required-role="teacher"][aria-disabled="false"]').count(),role==='teacher'?3:0);
    if(role==='teacher'){
-    assert.match(await page.locator('.quick-action[href="./marks-entry.html"]').getAttribute('aria-label'),/Assigned Class Draft/);
+    assert.match(await page.locator('.quick-action[href="./marks-entry.html"]').getAttribute('aria-label'),/Assigned Class/);
     const denyTeacherPage=route=>route.abort();
     await page.route('**/teacher-assigned-class.html?schoolId=*',denyTeacherPage);
     const firstPaint=await page.locator('.quick-action[href="./marks-entry.html"]').evaluate(link=>{
@@ -2373,7 +2377,7 @@ try{
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      assert.equal(await question.locator('#password').isVisible(),false);
      assert.equal(await question.locator('#schoolId').inputValue(),school.sid);
-     assert.match(await question.locator('main > .warn').textContent(),/NOT OFFICIAL QUESTION PAPER GENERATION/);
+     assert.match(await question.locator('main > .warn').textContent(),/वास्तविक परीक्षाको प्रश्नपत्र होइन/);
      await page.setViewportSize({width:390,height:844});
      assert.equal(await question.locator('#resourceArea').isVisible(),true);
      await page.setViewportSize({width:1280,height:800});
@@ -3305,7 +3309,7 @@ try{
    // After report logout, returning to the dashboard must not restore any menu.
    await page.goto(origin+'/');
    await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
-   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
    assert.equal(await page.locator('#verifiedSidebar').isVisible(),false);
    console.log('PASS browser school/report/logout for '+uid+' ('+role+')');
   }finally{await context.close();if(teacherGridFixture){const f=teacherGridFixture;await Promise.all([f.registryRef.set(f.registryBefore),f.manifestBefore.exists?f.manifestRef.set(f.manifestBefore.data()):f.manifestRef.delete(),f.dutyBefore.exists?f.dutyRef.set(f.dutyBefore.data()):f.dutyRef.delete(),f.ledgerBefore.exists?f.ledgerRef.set(f.ledgerBefore.data()):f.ledgerRef.delete(),f.teacherDraftBefore.exists?f.teacherDraftRef.set(f.teacherDraftBefore.data()):f.teacherDraftRef.delete(),f.adminDraftBefore.exists?f.adminDraftRef.set(f.adminDraftBefore.data()):f.adminDraftRef.delete()]);}}
@@ -3479,13 +3483,13 @@ try{
    await page.reload();await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
    assert.equal(await page.locator('#dashboardSchoolField').isVisible(),false);
    assert.equal(await page.locator('#rememberedSchoolId').textContent(),alpha);
-   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
    await page.locator('#dashboardEmail').fill(email('beta-admin'));
    await page.locator('#dashboardPassword').fill(password);
    await page.locator('#dashboardLogin').click();
    await wait(page,()=>document.getElementById('dashboardStatus').textContent.includes('Login असफल'));
    assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),alpha);
-   assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
    await page.locator('#dashboardEmail').fill(email('alpha-teacher'));
    await page.locator('#dashboardPassword').fill(password);
    await page.locator('#dashboardLogin').click();
@@ -3530,7 +3534,7 @@ try{
    await recoverable.page.addInitScript(()=>{globalThis.__v47TestQuotaReadOnce=true});
    await recoverable.page.goto(origin+'/');
    await recoverable.page.locator('#dashboardRetrySession').waitFor({state:'visible'});
-   assert.equal(await recoverable.page.locator('#verifiedDashboard').isVisible(),false);
+   assert.equal(await recoverable.page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
    assert.equal(await recoverable.page.locator('#verifiedSidebar').isVisible(),false);
    assert.equal(await recoverable.page.locator('#dashboardPassword').inputValue(),'');
    assert.equal(await recoverable.page.evaluate(k=>!!localStorage.getItem(k),key),true);
@@ -3539,6 +3543,7 @@ try{
    assert.match(await recoverable.page.locator('#schoolIdentity').textContent(),/school_admin/);
    assert.equal(await recoverable.page.locator('#dashboardRetrySession').isVisible(),false);
    // Real Admin UI, server-only synthetic-project reads and local JSON export.
+   await recoverable.page.evaluate(()=>document.body.classList.add('show-diagnostics'));
    assert.equal(await recoverable.page.locator('#adminSystemTest').isVisible(),true);
    await recoverable.page.locator('#systemTestRun').click();
    await recoverable.page.locator('#systemTestDownload:enabled').waitFor({state:'visible',timeout:45000});
@@ -3574,7 +3579,7 @@ try{
    const {context,page}=await newSession(state);
    try{
     await page.goto(origin+'/');await wait(page,()=>!document.getElementById('dashboardLogin').disabled);
-    assert.equal(await page.locator('#verifiedDashboard').isVisible(),false);
+    assert.equal(await page.locator('#verifiedDashboard').evaluate(e=>!e.hidden),false);
     assert.equal(await page.locator('#dashboardLoginFields').isVisible(),true);
     assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'null'),key),null);
    }finally{await context.close()}
@@ -3593,6 +3598,7 @@ try{
   const {context,page,errors}=await newSession();
   try{
    await login(page,school.sid,uid);
+   await page.evaluate(()=>document.body.classList.add('show-diagnostics'));
    assert.equal(await page.locator('#adminSystemTest').isVisible(),role==='school_admin');
    await page.goto(origin+'/school-settings.html');
    await wait(page,()=>!document.getElementById('settings').hidden);

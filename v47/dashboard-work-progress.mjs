@@ -18,13 +18,13 @@ export function summarizeDashboardWork({schoolId,classId,term,date,manifests,sub
   const id=classId+'_'+s.id+'_'+term;
   const draft=drafts.find(d=>d.id===id),cfg=settings.find(d=>d.id===id);
   if(selected?.length&&Object.hasOwn(ledgerEvidence,s.id))return {label:s.name,state:'complete',message:'Mark Ledger मा Save भयो'};
-  if(draft&&cfg&&selected?.length){try{const {id:ignored,...stored}=draft;verifyStoredCompleteClassDraft({schoolId,classId,subjectId:s.id,examId:term,settings:{...cfg,settingsId:id},expectedStudentIds:selected,stored});return {label:s.name,state:'complete',message:'Admin Draft पूर्ण (प्रकाशित होइन)'}}catch{return {label:s.name,state:'unknown',message:'Admin Draft पुनः जाँच आवश्यक'}}}
+  if(draft&&cfg&&selected?.length){try{const {id:ignored,...stored}=draft;verifyStoredCompleteClassDraft({schoolId,classId,subjectId:s.id,examId:term,settings:{...cfg,settingsId:id},expectedStudentIds:selected,stored});return {label:s.name,state:'complete',message:'अङ्क पूरा छ'}}catch{return {label:s.name,state:'unknown',message:'अङ्क फेरि जाँच्नुहोस्'}}}
   const history=marks.filter(m=>m.class===classId&&m.subjectId===s.id&&m.term===term&&String(m.academicYear)==='2083');
-  if(!selected?.length)return {label:s.name,state:'unknown',message:'प्रमाणित विद्यार्थी सूची छैन'};
-  if(draft)return {label:s.name,state:'unknown',message:'Draft Settings पुष्टि बाँकी'};
+  if(!selected?.length)return {label:s.name,state:'unknown',message:'विद्यार्थी सूची छैन'};
+  if(draft)return {label:s.name,state:'unknown',message:'पूर्णाङ्क सेटिङ जाँच्नुहोस्'};
   const seen=new Set(history.map(m=>m.studentId));
-  if(seen.size!==history.length||history.some(m=>!selected.includes(m.studentId))||new Set(history.map(m=>m.examId)).size>1)return {label:s.name,state:'unknown',message:'पुराना अङ्कको मिलान आवश्यक'};
-  return {label:s.name,state:history.length?'unknown':'pending',message:history.length?'पुराना अङ्क अभिलेख '+seen.size+'/'+selected.length+' — प्रमाणीकरण बाँकी':'पुराना अङ्क वा प्रमाणित Draft भेटिएन'};
+  if(seen.size!==history.length||history.some(m=>!selected.includes(m.studentId))||new Set(history.map(m=>m.examId)).size>1)return {label:s.name,state:'unknown',message:'अङ्क र विद्यार्थी सूची मिलेन — जाँच्नुहोस्'};
+  return {label:s.name,state:history.length?'unknown':'pending',message:history.length?seen.size+'/'+selected.length+' विद्यार्थीको अङ्क छ — Marks Entry मा Save गर्न बाँकी':'अङ्क राखिएको छैन'};
  });
  // The same date query returns V47 individual entries and intact V46 batches.
  // Validate legacy batch totals with the existing historical reader. Daily and

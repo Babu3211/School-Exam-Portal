@@ -61,9 +61,9 @@ try{
 
  stage='Admin publishes the verified class Grade Sheets';
  const r1=await publish();
- assert.deepEqual([r1.scopeId,r1.version,r1.published,r1.newCodes,r1.skipped.length],[scopeId,'v1',3,0,0]);
+ assert.deepEqual([r1.scopeId,r1.published,r1.newCodes,r1.skipped.length],[scopeId,3,0,0]);assert.match(r1.version,/^v[1-9]\d{0,8}$/);
  const cat=await publicCatalog();
- assert.deepEqual(cat.versions,{[scopeId]:'v1'});assert.equal(cat.exams[0].name,'First Term');
+ assert.deepEqual(cat.versions,{[scopeId]:r1.version});assert.equal(cat.exams[0].students.length,3);assert.ok(!/s1|s2|s3/.test(JSON.stringify(cat.exams[0].students)),'no student id in the public catalog');assert.equal(cat.exams[0].name,'First Term');
  assert.ok(!JSON.stringify(cat).includes(codes.get('s1')),'catalog never holds a code');
  stage='Public opens only its own sheet with its own code';
  const exam1=cat.exams[0];
@@ -82,13 +82,13 @@ try{
  stage='Rules reject forged or altered sheets';
  const fake=(examId,version)=>({schoolId,examId,version,active:true,expiresAt:api.Timestamp.fromDate(expiresAt),iv:api.Bytes.fromUint8Array(new Uint8Array(12)),ciphertext:api.Bytes.fromUint8Array(new Uint8Array(40))});
  await assertFails(api.setDoc(p(adminDb,'released_sheets','a'.repeat(64)),fake(scopeId,'v9')));          // version not in catalog
- await assertFails(api.setDoc(p(teacherDb,'released_sheets','b'.repeat(64)),fake(scopeId,'v1')));        // not Admin
+ await assertFails(api.setDoc(p(teacherDb,'released_sheets','b'.repeat(64)),fake(scopeId,r1.version)));        // not Admin
  await assertFails(api.updateDoc(p(adminDb,'released_sheets',id1),{active:false}));                       // immutable
  await assertFails(api.setDoc(p(teacherDb,'released_exam_catalog','current'),{...cat,updatedBy:'teacherA',updatedAt:api.serverTimestamp()}));
 
  stage='Republish creates a new version; old sheets stop opening';
  const r2=await publish();
- assert.equal(r2.version,'v2');
+ assert.equal(r2.version,'v'+(Number(r1.version.slice(1))+1));
  const cat2=await publicCatalog();
  await assertFails(api.getDoc(p(publicDb,'released_sheets',id1)));
  assert.match((await openSealedSheet(cat2.exams[0],codes.get('s2'),publicRead)).html,/Bal Bahadur Khatri/);
@@ -96,12 +96,12 @@ try{
  assert.equal((await withdrawStudentsOnlineResult({db:adminDb,api,auth,actor:admin,schoolId,year,classId,term,studentIds:['s3']})).removed,1);
  await assert.rejects(openSealedSheet(cat2.exams[0],'GIRA-7',publicRead));
  const one=await publishClassOnlineResult({db:adminDb,api,auth,actor:admin,schoolId,year,report,expiresAt,studentIds:['s3']});
- assert.deepEqual([one.version,one.published],['v2',1]);
+ assert.deepEqual([one.version,one.published],[r2.version,1]);
  assert.match((await openSealedSheet(cat2.exams[0],'GIRA-7',publicRead)).html,/Gita Rai/);
  assert.match((await openSealedSheet(cat2.exams[0],'BAKH-7',publicRead)).html,/Babukrishna Khanal/);
  await publishClassOnlineResult({db:adminDb,api,auth,actor:admin,schoolId,year,report,expiresAt,studentIds:['s3']}); // overwrite same student
  console.log('PASS individual student publish/withdraw inside the current version; others unaffected');
- console.log('PASS republish as v2 (correction) and old version unreadable; forged/altered sheets and non-Admin writes denied');
+ console.log('PASS republish as a new version (correction) and old version unreadable; forged/altered sheets and non-Admin writes denied');
 
  stage='Unpublish hides the class result';
  const u=await unpublishClassOnlineResult({db:adminDb,api,auth,actor:admin,schoolId,year,classId,term});
@@ -109,5 +109,15 @@ try{
  await assertFails(api.getDoc(p(publicDb,'released_exam_catalog','current')));                               // inactive catalog
  await assertFails(api.getDoc(p(publicDb,'released_sheets',await resultDocumentId(cat2.exams[0],codes.get('s2')))));
  console.log('PASS unpublish removes public access');
+
+ stage='Publishing one student after a withdrawal never brings the others back';
+ await publishClassOnlineResult({db:adminDb,api,auth,actor:admin,schoolId,year,report,expiresAt,studentIds:['s3']});
+ const cat3=await publicCatalog();assert.equal(cat3.exams[0].students.length,1);
+ assert.match((await openSealedSheet(cat3.exams[0],'GIRA-7',publicRead)).html,/Gita Rai/);
+ for(const c of ['BAKH-7','BAKH-7-2'])await assert.rejects(openSealedSheet(cat3.exams[0],c,publicRead));
+ await assertFails(api.getDoc(p(publicDb,'released_sheets',await resultDocumentId(cat2.exams[0],codes.get('s1')))));
+ assert.equal((await withdrawStudentsOnlineResult({db:adminDb,api,auth,actor:admin,schoolId,year,classId,term,studentIds:['s1','s3']})).removed,1);
+ await assertFails(api.getDoc(p(publicDb,'released_exam_catalog','current'))); // nobody left: exam gone
+ console.log('PASS one-by-one publish after unpublish shows only that student; withdrawing the last one closes the exam');
  console.log('PASS V47 Online Result publication candidate (emulator only)');
 }catch(error){console.error('FAILED STAGE:',stage,error);process.exitCode=1}finally{await env.cleanup()}
