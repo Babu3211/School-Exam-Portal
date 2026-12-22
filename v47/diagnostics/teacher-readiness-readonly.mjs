@@ -59,5 +59,13 @@ try{
   const b=(await school.collection('login_branding').doc('main').get()).data();console.log('BRANDING: saved='+!!b+' logo='+!!b?.logo+' banner='+!!b?.banner);
   for(const n of ['attendance','staff','salary_books','accounts_books','certificates','exams'])console.log('COUNT '+n+': '+(await school.collection(n).count().get()).data().count);
  }
+ {// Migrated V46 marks: coverage only (counts), never a name or a mark.
+  const all=(await school.collection('marks').select('class','term','subjectId','studentId','iemisFullMarks','iemisScores','examId').limit(9000).get()).docs.map(d=>d.data());
+  const roster={};for(const d of (await school.collection('students').where('active','==',true).select('class').limit(3000).get()).docs)(roster[String(d.data().class)]??=new Set()).add(d.id);
+  console.log('LEGACY MARKS: total '+all.length+' | terms '+JSON.stringify(all.reduce((o,x)=>(o[x.term]=(o[x.term]||0)+1,o),{}))+' | without subjectId '+all.filter(x=>!x.subjectId).length+' | subject not in catalogue '+all.filter(x=>x.subjectId&&!subjects.has(x.subjectId)).length+' | not an active student '+all.filter(x=>!roster[String(x.class)]?.has(x.studentId)).length);
+  for(const c of classes){const subs=[...subjects.entries()].filter(([,x])=>x.active===true&&String(x.class)===c),n=roster[c]?.size||0;
+   for(const t of ['1st','2nd','final']){const have=subs.map(([id])=>new Set(all.filter(x=>String(x.class)===c&&x.term===t&&x.subjectId===id&&roster[c]?.has(x.studentId)).map(x=>x.studentId)).size);if(!have.some(Boolean))continue;
+    console.log('LEGACY Class '+c+' '+t+': students '+n+' | subjects complete '+have.filter(x=>n&&x===n).length+' partly '+have.filter(x=>x>0&&x<n).length+' none '+have.filter(x=>x===0).length+' of '+subs.length)}}
+ }
  console.log('READ-ONLY: nothing was written.');
 }finally{await deleteApp(app)}
