@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {saveLoadedClassAttendance,PartialAttendanceSaveError} from './attendance-class-save.mjs';
 const schoolId='12345678',actor={uid:'admin-a',role:'school_admin',active:true,schoolId};
-const entries=Array.from({length:11},(_,i)=>({studentId:'s'+i,class:'9',date:'2026-11-18',present:true}));
+const entries=Array.from({length:6},(_,i)=>({studentId:'s'+i,class:'9',date:'2026-11-18',present:true}));
 let commits=0,progress=[];
 const api={
  doc:(_db,...parts)=>parts.join('/'),
@@ -10,17 +10,17 @@ const api={
 };
 await assert.rejects(saveLoadedClassAttendance({db:{},api,actor,schoolId,entries,onProgress:p=>progress.push(p)}),e=>{
  assert.ok(e instanceof PartialAttendanceSaveError);
- assert.equal(e.saved,10);
- assert.equal(e.total,11);
- assert.deepEqual(e.remainingStudentIds,['s10']);
+ assert.equal(e.saved,5);
+ assert.equal(e.total,6);
+ assert.deepEqual(e.remainingStudentIds,['s5']);
  assert.ok(Object.isFrozen(e.remainingStudentIds));
  assert.match(e.cause.message,/simulated/);
  return true;
 });
 assert.equal(commits,2);
 assert.equal(progress.length,1);
-assert.equal(progress[0].saved,10);
-assert.equal(progress[0].savedIds.length,10);
+assert.equal(progress[0].saved,5);
+assert.equal(progress[0].savedIds.length,5);
 
 // A failure before the first successful batch must still identify every
 // pending student, rather than falling back to a generic error.
@@ -35,7 +35,7 @@ assert.equal(progress[0].savedIds.length,10);
  }),error=>{
   assert.ok(error instanceof PartialAttendanceSaveError);
   assert.equal(error.saved,0);
-  assert.equal(error.total,11);
+  assert.equal(error.total,6);
   assert.deepEqual(error.remainingStudentIds,entries.map(e=>e.studentId));
   assert.match(error.cause.message,/first batch offline/);
   return true;
@@ -60,9 +60,9 @@ for(const mutate of [
   saveLoadedClassAttendance({db:{},api:racingApi,actor:changingActor,schoolId,entries}),
   error=>{
    assert.ok(error instanceof PartialAttendanceSaveError);
-   assert.equal(error.saved,10);
-   assert.equal(error.total,11);
-   assert.deepEqual(error.remainingStudentIds,['s10']);
+   assert.equal(error.saved,5);
+   assert.equal(error.total,6);
+   assert.deepEqual(error.remainingStudentIds,['s5']);
    assert.match(error.cause.message,/School Admin/);
    return true;
   }
@@ -92,9 +92,9 @@ for(const mutate of [
   }),
   error=>{
    assert.ok(error instanceof PartialAttendanceSaveError);
-   assert.equal(error.saved,10);
-   assert.equal(error.total,11);
-   assert.deepEqual(error.remainingStudentIds,['s10']);
+   assert.equal(error.saved,5);
+   assert.equal(error.total,6);
+   assert.deepEqual(error.remainingStudentIds,['s5']);
    assert.match(error.cause.message,/identity changed/);
    return true;
   }
@@ -102,8 +102,8 @@ for(const mutate of [
  assert.equal(progressCalls,1);
  assert.equal(commitsAfterProgress,1,'No second commit after progress callback switches session');
 }
-// Maximum supported class size must be split into exactly 150 batches of
-// 10, with accurate progress and no silent omissions.
+// Maximum supported class size must be split into exactly 300 batches of
+// 5, with accurate progress and no silent omissions.
 {
  const largeEntries=Array.from({length:1500},(_,i)=>({studentId:'s'+i,class:'9',date:'2026-11-18',present:i%2===0}));
  let batches=0,staged=0,lastProgress;
@@ -112,7 +112,7 @@ for(const mutate of [
   getDoc:async()=>({exists:()=>true,data:()=>({schoolId,class:'9'})}),
   writeBatch:()=>{batches++;let pending=0;return {
    set:()=>{pending++},
-   commit:async()=>{assert.equal(pending,10);staged+=pending}
+   commit:async()=>{assert.equal(pending,5);staged+=pending}
   }}
  };
  const result=await saveLoadedClassAttendance({
@@ -121,10 +121,10 @@ for(const mutate of [
  });
  assert.equal(result.saved,1500);
  assert.equal(result.total,1500);
- assert.equal(batches,150);
+ assert.equal(batches,300);
  assert.equal(staged,1500);
  assert.equal(lastProgress.saved,1500);
- assert.equal(lastProgress.savedIds.length,10);
+ assert.equal(lastProgress.savedIds.length,5);
 }
 // A failed batch at scale must report only confirmed commits, not attempted
 // writes or students in the failed batch.
@@ -140,10 +140,10 @@ for(const mutate of [
   db:{},api:largeApi,actor:{...actor,uid:'admin-a'},schoolId,entries:largeEntries
  }),error=>{
   assert.ok(error instanceof PartialAttendanceSaveError);
-  assert.equal(error.saved,740);
+  assert.equal(error.saved,370);
   assert.equal(error.total,1500);
-  assert.equal(error.remainingStudentIds.length,760);
-  assert.equal(error.remainingStudentIds[0],'s740');
+  assert.equal(error.remainingStudentIds.length,1130);
+  assert.equal(error.remainingStudentIds[0],'s370');
   assert.equal(error.remainingStudentIds.at(-1),'s1499');
   assert.match(error.cause.message,/batch 75 failure/);
   return true;
@@ -168,10 +168,10 @@ for(const mutate of [
   db:{},api:revokingApi,actor:changingActor,schoolId,entries:largeEntries
  }),error=>{
   assert.ok(error instanceof PartialAttendanceSaveError);
-  assert.equal(error.saved,740);
+  assert.equal(error.saved,370);
   assert.equal(error.total,1500);
-  assert.equal(error.remainingStudentIds.length,760);
-  assert.equal(error.remainingStudentIds[0],'s740');
+  assert.equal(error.remainingStudentIds.length,1130);
+  assert.equal(error.remainingStudentIds[0],'s370');
   assert.equal(error.remainingStudentIds.at(-1),'s1499');
   assert.match(error.cause.message,/School Admin/);
   return true;
@@ -236,9 +236,9 @@ console.log('V47 attendance partial-save recovery contract passed');
   onProgress:()=>{userIsCurrent=false}
  }),error=>{
   assert.ok(error instanceof PartialAttendanceSaveError);
-  assert.equal(error.saved,10);
-  assert.equal(error.total,11);
-  assert.deepEqual(error.remainingStudentIds,['s10']);
+  assert.equal(error.saved,5);
+  assert.equal(error.total,6);
+  assert.deepEqual(error.remainingStudentIds,['s5']);
   assert.match(error.cause.message,/Firebase account changed/);
   return true;
  });

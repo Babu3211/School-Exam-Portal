@@ -20,7 +20,8 @@ async function guard(){
  const s=await verifySchoolSession({schoolId,uid:auth.currentUser?.uid,readDocument:async p=>{const d=await api.getDocFromServer(api.doc(db,...p.split('/')));return d.exists()?d.data():null}});
  if(s.role!=='school_admin')throw Error('School Admin required');
 }
-function lock(v){busy=v;for(const b of document.querySelectorAll('button'))b.disabled=v}
+// The class menu is locked too: a change made while busy was ignored, leaving another class's subjects under the new class name.
+function lock(v){busy=v;for(const b of document.querySelectorAll('button,#cls'))b.disabled=v}
 async function run(label,fn){if(busy)return;lock(true);status(label+'…');try{await guard();await fn();}catch(e){status('रोकियो: '+neError(e))}finally{lock(false)}}
 
 async function load(){

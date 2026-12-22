@@ -109,7 +109,7 @@ export function mountDailyAttendanceExcelImport({host,getSession,prepareSnapshot
   const session=getSession();
   if(!sameScope(currentScope,session)||session.actor?.role!=='school_admin'){invalidate();return;}
   const changed=currentPreview.entries.filter(e=>e.present!==e.expectedPresent).length;
-  if(!window.confirm('Import '+currentPreview.count+' existing attendance records for Class '+currentPreview.classId+' on '+currentPreview.date+'? '+changed+' records will change. Writes run in batches of 10; a later failure may leave earlier batches committed.'))return;
+  if(!window.confirm('Import '+currentPreview.count+' existing attendance records for Class '+currentPreview.classId+' on '+currentPreview.date+'? '+changed+' records will change. Writes run in batches of 5; a later failure may leave earlier batches committed.'))return;
   busy=true;commitStarted=false;const request=++revision;templateButton.disabled=previewButton.disabled=saveButton.disabled=true;
   try{
    const latest=await prepareSnapshot();latest.assertSession();
