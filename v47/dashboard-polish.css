@@ -55,7 +55,7 @@ body:not(.verified-school) .login-card #rememberedSchool{padding:8px 12px!import
 body:not(.verified-school) .login-card .login-trusted-device{margin:8px 0 4px!important}
 body:not(.verified-school) .login-card #dashboardLogin{margin-top:6px!important}
 body:not(.verified-school) .login-card #loginProgress{margin:6px 0!important;font-size:12.5px!important}
-body:not(.verified-school) .login-card .login-extra-link{margin:2px auto!important;padding:7px 8px!important;min-height:36px!important}
+body:not(.verified-school) .login-card .login-extra-link{margin:0 auto!important;padding:6px 8px!important;min-height:44px!important}
 body:not(.verified-school) .login-card .super-login{display:inline-block;margin:2px auto!important}
 body:not(.verified-school) .login-card .social-credit{margin-top:8px!important;padding-top:8px!important}
 .social-links .website{background:#0f766e}
