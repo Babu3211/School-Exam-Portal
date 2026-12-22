@@ -62,6 +62,8 @@ function lazyNativeMount(load){
  fn.warm=warm;return fn;
 }
 let nativeViewsWarmed=false;
+// Start right after the login screen is ready, while the user types credentials.
+setTimeout(()=>warmNativeViews(),0);
 function warmNativeViews(){
  if(nativeViewsWarmed)return;nativeViewsWarmed=true;
  for(const mount of [mountNativeReportView,mountNativeStudents,mountNativeMarksEntry,mountNativeTeacherAssignedClass,mountNativeExams,mountNativeAttendance,mountNativeGradeReport,mountNativeSubjectWorkspace,mountNativeStaff,mountNativeReviewWorkspace,mountNativePrimaryAssessment,mountNativeSchoolAdmin])mount.warm().catch(()=>{});
