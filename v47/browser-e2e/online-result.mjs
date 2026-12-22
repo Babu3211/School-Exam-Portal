@@ -1,6 +1,6 @@
 // Online Result, end to end: real Chromium, canonical V47 Rules and synthetic
-// Auth/Firestore emulator data only. Admin publishes from the Grade Sheet page (one
-// student, one class, all classes); a parent opens the result on phone screens.
+// Auth/Firestore emulator data only. Admin publishes from Manage Exam → Online Result
+// Publish (chosen students, one class, all classes); a parent opens the result on phone screens.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {once} from 'node:events';
@@ -89,52 +89,58 @@ try{
  await p.goto(origin+'/');await p.waitForFunction(()=>!document.getElementById('dashboardLogin').disabled);
  await p.locator('#dashboardSchool').fill(sid);await p.locator('#dashboardEmail').fill(email('or-admin'));await p.locator('#dashboardPassword').fill(password);
  await p.locator('#dashboardLogin').click();await p.waitForFunction(()=>!document.getElementById('dashboardMetricCards').hidden);
- await p.locator('.quick-action[href="./grade-sheet.html"]').first().click();
- const sheet=p.locator('#nativeGradeReport[data-route="grade-sheet"]'),status=sheet.locator('#onlineResultPublishStatus');
- await sheet.locator('#reportArea').waitFor();
- const open=async c=>{
-  await sheet.locator('#schoolClass').selectOption(c);await sheet.locator('#term').selectOption('1st');await sheet.locator('#load').click();
-  await sheet.locator('#printSheet:enabled').waitFor();await sheet.locator('button[aria-controls=onlineResultPublish]').click();
- };
- const act=async(id,want)=>{await sheet.locator('#'+id).click();await sheet.locator('#onlineResultPublishStatus').filter({hasText:want}).waitFor();return status.textContent()};
+ const goto=async file=>{await p.locator('#verifiedSidebar a[href="./'+file+'"]').first().evaluate(link=>link.click())};
+ assert.equal(await p.locator('a[href="./teacher-draft-review.html"]').count(),0,'Marks Review is in no menu');
+ await goto('online-result-publish.html');
+ const page=p.locator('#nativeOnlineResult'),status=page.locator('#status');await page.locator('#classId:enabled').waitFor();
+ const open=async c=>{await page.locator('#classId').selectOption('');await page.locator('#classId').selectOption(c);await page.locator('#publish').waitFor()};
+ const act=async(id,want)=>{await page.locator('#'+id).click();await status.filter({hasText:want}).waitFor();await page.locator('#classId:enabled').waitFor();return status.textContent()};
+ const only=async(...ids)=>{const all=page.locator('#chooseAll');await all.check();await all.uncheck();for(const id of ids)await page.locator('#students input[value='+id+']').check()};
  const catalog=async()=>(await db.doc(base+'/released_exam_catalog/current').get()).data();
  const sheets=async()=>(await db.collection(base+'/released_sheets').get()).size;
 
- await open('7');
- await act('onlineResultPublishBtn','Super Admin');
+ await open('6');assert.match(await page.locator('#publish').textContent(),/३ विद्यार्थीको/);
+ await act('publish','Super Admin');
  assert.equal(await sheets(),0);assert.equal(await catalog(),undefined);
  console.log('PASS publishing refused while the school switch is off; nothing written');
  await db.doc(base).update({onlineResultPublishingEnabled:true});
 
  // Chosen students; and a class whose marks are not complete.
- const tick=async(...ids)=>{for(const id of ids)await sheet.locator('#onlineResultStudents input[value='+id+']').check()};
- await open('6');assert.equal(await sheet.locator('#onlineResultPublishStudentBtn').isDisabled(),true);
- await tick('c6s02');
- assert.match(await act('onlineResultPublishStudentBtn','प्रकाशित भयो'),/BIKA-6/);assert.equal(await sheets(),1);
- await tick('c6s03');assert.match(await act('onlineResultPublishStudentBtn','CHGU-6'),/Bimal Karki: BIKA-6, Chandra Gurung: CHGU-6/);assert.equal(await sheets(),2);
+ await only('c6s02');await act('publish','१ विद्यार्थीको नतिजा प्रकाशन भयो');assert.equal(await sheets(),1);
+ await only('c6s03');await act('publish','१ विद्यार्थीको नतिजा प्रकाशन भयो');assert.equal(await sheets(),2);
+ assert.match(await page.locator('#state').textContent(),/Online मा छ/);
  await open('8');
- assert.equal(await sheet.locator('#onlineResultPublishBtn').isDisabled(),true);
- assert.match(await sheet.locator('#onlineResultStudents').textContent(),/Esha Magar — अङ्क अपूरो/);
- await tick('c8s02');
- assert.match(await act('onlineResultPublishStudentBtn','रोकियो'),/Esha Magar \(अङ्क अपूरो\)/);
- assert.equal(await sheets(),2);
- console.log('PASS one, then two chosen students published with their codes; student with incomplete marks refused by name');
+ assert.equal(await page.locator('#publish').isDisabled(),true);assert.equal(await page.locator('#students input[value]:enabled').count(),0);
+ assert.match(await page.locator('#students').textContent(),/Esha Magarअङ्क अपूरो/);assert.match(await page.locator('#state').textContent(),/Science and Technology/);
+ console.log('PASS chosen students published one at a time; a class with a missing subject names it and cannot be published');
 
- // One class: 39 of 40; the Nepali-only name is reported and does not block the class.
- await open('7');
- const text=await act('onlineResultPublishBtn','प्रकाशित भयो');
- assert.match(text,/\(v1\): 39 विद्यार्थी/);assert.match(text,/सीता राई \(अङ्ग्रेजी नाम छैन/);
+ // One class in one tap: 39 of 40; the Nepali-only name is shown and does not block the class.
+ await open('7');assert.match(await page.locator('#students').textContent(),/सीता राईअङ्ग्रेजी नाम छैन/);
+ await act('publish','३९ विद्यार्थीको नतिजा प्रकाशन भयो');
  const codes=(await db.doc(base+'/result_codes/7').get()).data().codes;
  assert.deepEqual(['c7s01','c7s02','c7s03','c7s04','c7s05','c7s06'].map(id=>codes[id]),['BAKH-7','BAKH-7-2','RA-7','SABK-7',undefined,'GITH-7']);
- const download=p.waitForEvent('download');await sheet.locator('#onlineResultCodesBtn').click();
+ const download=p.waitForEvent('download');await page.locator('#codes').click();
  const slips=await readFile(await (await download).path(),'utf8');assert.match(slips,/BAKH-7-2/);assert.match(slips,/सीता राई<\/td><td[^>]*>—/);
  console.log('PASS one class: 39 published, codes for one-word/initials/same-letter names, Nepali-only name reported');
 
  // All classes.
- const all=await act('onlineResultPublishAllBtn',/कक्षा 10:/);
- assert.match(all,/कक्षा 6: 3 प्रकाशित/);assert.match(all,/कक्षा 7: 39 प्रकाशित/);assert.match(all,/कक्षा 8: अङ्क अपूरो/);
+ const all=await act('publishAll',/कक्षा १०:/);
+ assert.match(all,/कक्षा ६: ३ प्रकाशित/);assert.match(all,/कक्षा ७: ३९ प्रकाशित/);assert.match(all,/कक्षा ८: अङ्क अपूरो/);
  assert.deepEqual((await catalog()).versions,{'2083_6_1st':'v2','2083_7_1st':'v2'});
  console.log('PASS all classes: complete classes published, incomplete class left out');
+
+ // The school's own Grade Sheet: final after publication, still marked where it is not published.
+ await goto('grade-sheet.html');const sheet=p.locator('#nativeGradeReport[data-route="grade-sheet"]');await sheet.locator('#reportArea').waitFor();
+ const body=sheet.frameLocator('#sheetFrame').locator('body');
+ for(const [c,published] of [['7',true],['8',false]]){
+  await sheet.locator('#schoolClass').selectOption(c);await sheet.locator('#term').selectOption('1st');await sheet.locator('#load').click();
+  await sheet.locator('#sheetPublished').filter({hasText:published?'प्रकाशित छ':'प्रकाशन भएको छैन'}).waitFor();await body.getByText('PROGRESS REPORT CARD').first().waitFor();
+  const text=await body.textContent();if(published)assert.doesNotMatch(text,/UNAPPROVED|NOT VALID/);else assert.match(text,/UNAPPROVED/);
+ }
+ assert.equal(await sheet.locator('#onlineResultPublish').count(),0);
+ await goto('mark-ledger.html');const ledger=p.locator('#nativeGradeReport[data-route="mark-ledger"]');await ledger.locator('#reportArea').waitFor();
+ assert.doesNotMatch(await ledger.evaluate(e=>e.shadowRoot.querySelector('main').textContent),/आन्तरिक समीक्षा/);
+ console.log('PASS published class prints the final Grade Sheet, unpublished class stays marked; ledger has no standing notice');
 
  // Parent on a phone.
  await mkdir(shots,{recursive:true});
@@ -165,12 +171,13 @@ try{
  }
  console.log('PASS parent opens only the matching result on 320–430px phones; wrong code refused');
 
- await open('7');await tick('c7s03','c7s04');
- await mkdir(shots,{recursive:true});await sheet.locator('#onlineResultPublish').screenshot({path:shots+'/admin-panel.png'});
- await p.setViewportSize({width:390,height:800});await sheet.locator('#onlineResultPublish').screenshot({path:shots+'/admin-panel-phone.png'});
+ await goto('online-result-publish.html');await page.locator('#classId:enabled').waitFor();await open('7');await only('c7s03','c7s04');
+ await mkdir(shots,{recursive:true});await page.screenshot({path:shots+'/publish-page.png'});
+ await p.setViewportSize({width:390,height:800});await page.screenshot({path:shots+'/publish-page-phone.png'});
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await p.setViewportSize({width:1280,height:900});
- const before=await sheets();await act('onlineResultUnpublishStudentBtn','हटाइयो');assert.equal(await sheets(),before-2);
- await act('onlineResultUnpublishBtn','Online Result हटाइयो');assert.equal((await catalog()).versions['2083_7_1st'],undefined);assert.equal((await catalog()).versions['2083_6_1st'],'v2');
+ await page.locator('summary').click();
+ const before=await sheets();await act('removeChosen','२ विद्यार्थीको नतिजा हटाइयो');assert.equal(await sheets(),before-2);
+ await act('removeClass','कक्षाको Online नतिजा हटाइयो');assert.equal((await catalog()).versions['2083_7_1st'],undefined);assert.equal((await catalog()).versions['2083_6_1st'],'v2');
  assert.deepEqual(a.errors,[]);
  console.log('PASS withdraw two chosen students and one class; other classes stay published');
  // Earlier (V46) marks fill the form unchanged; one button saves every complete subject to the Main Ledger.

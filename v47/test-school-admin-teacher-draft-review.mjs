@@ -234,8 +234,8 @@ assert.match(ui,/await loadSchoolAdminTeacherDraftReview/);
 assert.match(ui,/\$\('schoolId'\)\.disabled=true/);
 assert.match(ui,/\$\('schoolId'\)\.value\.trim\(\)!==id/);
 assert.doesNotMatch(ui,/\.(?:setDoc|updateDoc|addDoc|deleteDoc|runTransaction)\s*\(/);
-assert.match(schoolAdminHtml,/teacher-draft-review\.html/);
-assert.match(index,/data-required-role="school_admin"[^>]*href="\.\/teacher-draft-review\.html"/);
+assert.doesNotMatch(schoolAdminHtml,/teacher-draft-review\.html/);
+assert.doesNotMatch(index,/teacher-draft-review\.html/);
 console.log('PASS School Admin read-only Teacher Draft review: two-role scope, class roster, active assignment, settings and revision recheck');
 
 assert.match(html,/id="loadReviewAssignments"/);

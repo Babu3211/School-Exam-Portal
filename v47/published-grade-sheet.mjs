@@ -1,0 +1,20 @@
+// The school's own print of a result the Admin has already published: the same sheet
+// without the "unapproved preview" lines. Never used before publication.
+const YEAR='2083';
+export async function publishedVersion({db,api,schoolId,classId,term}){
+ const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'released_exam_catalog','current'));
+ const d=snap.exists()?snap.data():null;
+ return d?.schoolId===schoolId&&d.active===true?d.versions?.[YEAR+'_'+classId+'_'+term]??null:null;
+}
+const FOOT='Published online by the school. Opened with the student Result Code.',SCHOOL_FOOT='Published by the school.';
+export function finalSheet(report,ids,draft){
+ // printFor refuses the published layout for a student with incomplete marks: keep the marked draft then.
+ let sheets;try{sheets=ids.map(id=>report.printFor(id,{published:true}))}catch{return draft()}
+ if(sheets.some(s=>s?.published!==true))return draft();
+ if(sheets.length===1)return {...sheets[0],html:sheets[0].html.replace(FOOT,SCHOOL_FOOT)};
+ const pair=draft();if(!pair.ready)return pair;
+ const body=sheets.map(s=>s.html.match(/<main class="sheet"[^>]*>[\s\S]*<\/main>/)?.[0]);
+ const at=pair.html.indexOf('<div class="terminal-pair">');
+ if(body.some(b=>!b)||at<0)return pair;
+ return {...pair,published:true,html:pair.html.slice(0,at).replace('<title>Grade Sheet Preview</title>','<title>Grade Sheet</title>')+'<div class="terminal-pair">'+body.join('').replaceAll(FOOT,SCHOOL_FOOT)+'</div></body></html>'};
+}

@@ -2730,7 +2730,7 @@ try{
       assert.equal(await view.locator('#progress').textContent(),'');
       assert.equal(await view.locator('#message').textContent(),'');
       assert.equal(await view.locator('#ledgerArea').isVisible(),false);
-      assert.equal(await view.locator('.report-compact-notice').isVisible(),true);
+      assert.equal(await view.locator('.report-compact-notice').count(),0,'No standing notice on ledgers');
       assert.equal(await view.locator('.report-tabs a[aria-current="page"]').getAttribute('href'),'./'+route+'.html');
       assert.equal(await view.locator('#schoolClass').isVisible(),true);
       assert.equal(await view.locator('#term').isVisible(),true);
@@ -3112,24 +3112,14 @@ try{
     }finally{await page.unroute(pattern,deny)}
    }
    if(role==='school_admin'){
-    const pattern='**/teacher-draft-review.html?schoolId=*',deny=route=>route.abort();
-    await page.route(pattern,deny);
-    try{
-     const paint=await page.locator('#verifiedSidebar a[href="./teacher-draft-review.html"]').first().evaluate(link=>{
-      link.click();const root=document.getElementById('nativeTeacherDraftReview')?.shadowRoot;
-      return {mounted:!!root,hidden:root?.getElementById('reviewArea').hidden,copyDisabled:root?.getElementById('copyDraft').disabled};
-     });
-     assert.deepEqual(paint,{mounted:true,hidden:true,copyDisabled:true});
-     const review=page.locator('#nativeTeacherDraftReview');
-     await review.locator('#reviewArea').waitFor({state:'visible'});
-     assert.equal(await review.locator('#schoolId').inputValue(),school.sid);
-     assert.equal(await review.locator('#copyDraft').isDisabled(),true);
-     assert.equal(await review.locator('#approveMatchingDraft').isDisabled(),true);
-     assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
-     await page.locator('#moduleWorkspaceHome').click();
-     assert.equal(await review.count(),0);
-     console.log('PASS native Teacher Draft Review verified Admin scope and guarded transfer');
-    }finally{await page.unroute(pattern,deny)}
+    // Marks Review left the menus; its place has Online Result Publish.
+    assert.equal(await page.locator('a[href="./teacher-draft-review.html"]').count(),0);
+    await page.locator('#verifiedSidebar a[href="./online-result-publish.html"]').first().evaluate(link=>link.click());
+    const view=page.locator('#nativeOnlineResult');await view.locator('#classId:enabled').waitFor();
+    assert.equal(await view.locator('#work').isHidden(),true,'No class is read before it is chosen');
+    assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+    await page.locator('#moduleWorkspaceHome').click();assert.equal(await view.count(),0);
+    console.log('PASS native Online Result Publish opens for School Admin without reading a class');
    }
    if(role==='school_admin'||role==='viewer'){
     const pattern='**/records.html?schoolId=*',deny=route=>route.abort();
