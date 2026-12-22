@@ -67,5 +67,13 @@ try{
    for(const t of ['1st','2nd','final']){const have=subs.map(([id])=>new Set(all.filter(x=>String(x.class)===c&&x.term===t&&x.subjectId===id&&roster[c]?.has(x.studentId)).map(x=>x.studentId)).size);if(!have.some(Boolean))continue;
     console.log('LEGACY Class '+c+' '+t+': students '+n+' | subjects complete '+have.filter(x=>n&&x===n).length+' partly '+have.filter(x=>x>0&&x<n).length+' none '+have.filter(x=>x===0).length+' of '+subs.length)}}
  }
+ {// Drafts waiting anywhere: counts only.
+  let docs=0,notInLedger=0;const ledger=new Set((await school.collection('spark_reviewed_class_saves').select().limit(3000).get()).docs.map(d=>d.id));
+  const legacy=(await school.collection('marks').select('class','term','subjectId').limit(9000).get()).docs.map(d=>d.data()),hist=new Set(legacy.map(x=>x.class+'_'+x.subjectId+'_'+x.term));
+  let noMarksAnywhere=0;for(const u of await school.collection('teacher_mark_drafts').listDocuments())for(const d of await u.collection('class_drafts').listDocuments()){docs++;if(!ledger.has(d.id)){notInLedger++;if(!hist.has(d.id))noMarksAnywhere++}}
+  console.log('TEACHER DRAFTS: '+docs+' | not in Main Ledger '+notInLedger+' | with no marks anywhere '+noMarksAnywhere);
+  console.log('ADMIN DRAFTS: '+(await school.collection('class_mark_drafts').count().get()).data().count);
+  console.log('SALARY YEARS: '+(await school.collection('salary_books').count().get()).data().count+' | ACCOUNT YEARS: '+(await school.collection('account_books').count().get()).data().count);
+ }
  console.log('READ-ONLY: nothing was written.');
 }finally{await deleteApp(app)}
