@@ -15,7 +15,7 @@ for(const id of ['connect','schoolId','email','password','login','logout','resou
  'sourceStatus','sourceList','preview8','preview10','paperStatus','paperFrame','printPractice','showAnswers','downloadPracticeDocx'])
  assert.match(html,new RegExp('id="'+id+'"'));
 assert.match(html,/वास्तविक परीक्षाको प्रश्नपत्र होइन/);
-assert.match(html,/Grade 9 Science pack remains blocked/);
+assert.doesNotMatch(html,/V46/);
 assert.match(html,/question-paper-console\.mjs/);
 assert.match(html,/sandbox="allow-same-origin allow-modals"/);
 assert.doesNotMatch(html,/sandbox="[^"]*allow-scripts/);

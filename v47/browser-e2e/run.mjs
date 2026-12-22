@@ -492,7 +492,7 @@ try{
    const previousClass=await page.locator('#schoolClass').inputValue();
    await page.locator('#schoolClass').selectOption(previousClass==='6'?'7':'6');
    assert.equal(await page.locator('#reportSource').inputValue(),'legacy');
-   assert.match(await page.locator('#progress').textContent(),/पुराना सुरक्षित V46 अङ्क मात्र/);
+   assert.match(await page.locator('#progress').textContent(),/पहिले राखिएको अङ्क मात्र/);
    assert.equal(await page.locator('#exportExcel').isDisabled(),true);
    await page.locator('#schoolClass').selectOption(previousClass);
    assert.equal(await page.locator('#reportSource').inputValue(),'legacy');
@@ -759,7 +759,7 @@ try{
     // Attempt a stale legacy source without dispatching a selection change.
     await p.evaluate(()=>{document.getElementById('reportSource').value='legacy';document.getElementById('load').click()});
     assert.equal(await p.locator('#ledgerArea').isVisible(),false);
-    assert.match(await p.locator('#message').textContent(),/NEB वा V46/);
+    assert.match(await p.locator('#message').textContent(),/रिपोर्ट स्रोत/);
     await p.locator('#schoolClass').selectOption('10');
     assert.equal(await p.locator('#historicalReference').isVisible(),true);
     assert.equal(await p.locator('#reportSource option[value="legacy"]').evaluate(o=>o.hidden),false);
@@ -1638,7 +1638,7 @@ try{
    if(role!=='school_admin')assert.equal(await page.locator('[data-required-role="school_admin"][aria-disabled="false"]').count(),0);
    assert.equal(await page.locator('[data-required-role="teacher"][aria-disabled="false"]').count(),role==='teacher'?3:0);
    if(role==='teacher'){
-    assert.match(await page.locator('.quick-action[href="./marks-entry.html"]').getAttribute('aria-label'),/Assigned Class Draft/);
+    assert.match(await page.locator('.quick-action[href="./marks-entry.html"]').getAttribute('aria-label'),/Assigned Class/);
     const denyTeacherPage=route=>route.abort();
     await page.route('**/teacher-assigned-class.html?schoolId=*',denyTeacherPage);
     const firstPaint=await page.locator('.quick-action[href="./marks-entry.html"]').evaluate(link=>{

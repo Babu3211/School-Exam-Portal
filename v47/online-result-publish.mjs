@@ -149,6 +149,8 @@ export async function publishClassOnlineResult({db,api,auth,actor,schoolId,year,
  onProgress('प्रकाशन हुँदैछ…');
  const batch=api.writeBatch(db);
  for(const {documentId,record} of sheets)batch.set(api.doc(db,'schools',schoolId,'released_sheets',documentId),{...record,iv:api.Bytes.fromUint8Array(record.iv),ciphertext:api.Bytes.fromUint8Array(record.ciphertext),expiresAt:api.Timestamp.fromDate(record.expiresAt)});
+ // A corrected whole class replaces the earlier sheets: do not leave them behind.
+ if(!subset&&current)for(const code of codes.values())batch.delete(api.doc(db,'schools',schoolId,'released_sheets',await resultDocumentId({schoolId,year,classId,id:scopeId,version:current},code)));
  const catalog=nextCatalog({schoolId,prior,scopeId,exam,expiresAt,uid,timestamp:api.serverTimestamp()});
  batch.set(catalogRef,{...catalog,expiresAt:api.Timestamp.fromDate(catalog.expiresAt)});
  verify();await batch.commit();verify();
