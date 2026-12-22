@@ -174,6 +174,11 @@ try{
    return {pageFits:document.documentElement.scrollWidth<=innerWidth,left:b.left,right:b.right,scale:b.width/f.clientWidth,sheetOnScreen:r.width*b.width/f.clientWidth,holderCut:b.bottom-h.bottom,sideways:e.scrollWidth-e.clientWidth,below:e.scrollHeight-e.clientHeight,remarks:size('.remark-box'),remarkHeight:d.querySelector('.remark-box').getBoundingClientRect().height,remarkTop:css('.remark-box').borderTopWidth,remarkGap:d.querySelector('.remark-box').getBoundingClientRect().top-d.querySelector('.marks-table').getBoundingClientRect().bottom,subject:size('.marks-table td'),watermark:size('.wm'),adjust:css('html').webkitTextSizeAdjust??css('html').textSizeAdjust,lines:[...new Set([...d.querySelectorAll('.marks-table td,.grade-scale td')].map(x=>d.defaultView.getComputedStyle(x).borderBottomWidth))],buttons:[...document.querySelectorAll('.online-result-bar button')].map(x=>x.getBoundingClientRect().height)}});
   console.log('phone '+width+': '+JSON.stringify(fit));
   await q.screenshot({path:shots+'/phone-'+width+'.png',fullPage:true});
+  // The Remarks box follows its text: narrow for a short remark, wrapped inside the sheet for a long one.
+  const remark=await q.evaluate(()=>{const d=document.querySelector('#onlineResultOutput iframe').contentDocument,b=d.querySelector('.remark-box'),t=b.querySelector('span'),w=d.querySelector('.marks-table').getBoundingClientRect().width,own=t.textContent;
+   const at=s=>{t.textContent=s;const r=b.getBoundingClientRect();return [r.width/w,r.height]},r={own:at(own),short:at('Good.'),long:at('Very good work this term. '.repeat(8))};t.textContent=own;return r});
+  console.log('remark '+width+': '+JSON.stringify(remark));
+  assert.ok(remark.short[0]<remark.own[0]&&remark.own[0]<.8&&remark.long[0]>.9&&remark.long[0]<=1.01&&remark.long[1]>remark.own[1]*1.5,'Remarks box follows its text');
   assert.ok(fit.pageFits,'page must not scroll sideways');assert.ok(fit.sideways<=1&&fit.below<=1&&fit.holderCut<=1,'whole sheet must be visible');
   assert.ok(fit.left>=0&&fit.right<=width+.5&&fit.sheetOnScreen>=width-14,'sheet must fill the screen width');
   assert.ok(fit.watermark<fit.subject&&fit.remarks<=fit.subject*1.2,'text sizes must match the table');assert.equal(fit.adjust,'100%');
