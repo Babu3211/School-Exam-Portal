@@ -4,7 +4,7 @@ import {installReportScreenStyle} from './report-screen-presentation.mjs';
 import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
 import {assertSameIemisTransferSnapshot,savedReportDirectIemisGrid} from './iemis-transfer-workbook.mjs';
 import {combineTerminalGradeSheets,renderGradeSheetLayoutSample} from './iemis-grade-sheet-print-preview.mjs';
-import {gradeSheetJpegSupported,renderGradeSheetJpeg} from './grade-sheet-jpeg.mjs';
+import {gradeSheetJpegSupported,renderGradeSheetJpeg} from './grade-sheet-jpeg.mjs?v=2';
 import {neError} from './nepali-feedback.mjs';
 import {renderNebBlankGrade11Design} from './neb-grade-sheet-review.mjs';
 import {NEB_REGISTRATION_HEADER,NEB_CREDIT_HEADER} from './neb-credit-registration-review.mjs';
@@ -516,7 +516,7 @@ function fitGradeSheetToScreen(frame){
  const natural=Math.ceil(d.documentElement.scrollWidth),height=Math.ceil(paper.getBoundingClientRect().height)+16;
  // Readable on phones: scale down to fit, but not below 75% (a little sideways scroll is fine).
  const avail=Math.floor(box.clientWidth)-2,zoom=avail>0&&natural>avail?Math.max(avail<300?.6:.75,avail/natural):1;
- if(zoom<1){const style=d.createElement('style');style.id='smssFitToScreen';style.textContent='@media screen{html{zoom:'+zoom.toFixed(4)+'}}';d.head.append(style);frame.style.width=Math.max(avail,Math.ceil(natural*zoom)+2)+'px';}
+ if(zoom<1){const style=d.createElement('style');style.id='smssFitToScreen';/* Safari drops 1px table lines under zoom: keep them one screen pixel. */style.textContent='@media screen{html{zoom:'+zoom.toFixed(4)+'}td,th{border-width:'+(1/zoom).toFixed(3)+'px!important}}';d.head.append(style);frame.style.width=Math.max(avail,Math.ceil(natural*zoom)+2)+'px';}
  frame.style.height=Math.max(300,Math.min(2200,Math.ceil(height*zoom)))+'px';
  frame.dataset.fitZoom=zoom.toFixed(4);
  if(!sheetFitObserver&&typeof ResizeObserver==='function'){let last=box.clientWidth;sheetFitObserver=new ResizeObserver(()=>{if(box.clientWidth!==last&&frame.dataset.loadedStudent){last=box.clientWidth;fitGradeSheetToScreen(frame)}});sheetFitObserver.observe(box);}
