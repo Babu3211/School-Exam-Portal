@@ -13,17 +13,30 @@ export function installResult(root,read){
  const school=root.getElementById('dashboardSchool'),panel=$('Panel'),status=$('Message');
  const year=$('Year'),grade=$('Class'),exam=$('Exam'),code=$('Code'),search=$('SearchBtn');
  let revision=0,list=[],url=null,timer;
+ // An opened Grade Sheet gets the whole screen: everything else on the page is hidden until Back.
+ const output=$('Output'),home=output.parentNode,after=output.nextSibling,OPEN='online-result-open';
+ const isOpen=()=>root.body.classList.contains(OPEN);
+ function openView(){
+  if(isOpen())return;
+  root.body.append(output);root.body.classList.add(OPEN);
+  history.pushState({...history.state,onlineResult:true},'');window.scrollTo(0,0);
+ }
+ function closeView(leaving=false){
+  if(!isOpen())return;
+  root.body.classList.remove(OPEN);home.insertBefore(output,after);
+  if(!leaving&&history.state?.onlineResult)history.back();
+ }
  const options=(select,title,items)=>{
   select.replaceChildren(new Option(title,''),...items.map(([name,id])=>new Option(name,id)));
   select.disabled=!items.length;
  };
- function clear(){
-  revision++;clearTimeout(timer);
+ function clear(leaving=false){
+  revision++;clearTimeout(timer);closeView(leaving);
   if(url)URL.revokeObjectURL(url);
   url=null;$('Output').replaceChildren();code.value='';status.textContent='';
  }
- function reset(){
-  clear();list=[];grade.value='';
+ function reset(leaving=false){
+  clear(leaving===true);list=[];grade.value='';
   options(year,'वर्ष छान्नुहोस्',[]);options(exam,'Select Exam',[]);
   search.disabled=code.disabled=true;
  }
@@ -69,31 +82,38 @@ export function installResult(root,read){
     // Static sheet in a script-less sandbox; the parent may only ask it to print.
     const frame=root.createElement('iframe');
     frame.setAttribute('sandbox','allow-same-origin allow-modals');frame.setAttribute('referrerpolicy','no-referrer');
-    frame.title='Grade Sheet';frame.style.cssText='width:100%;min-height:900px;border:1px solid #ccc;background:#fff';
-    // Phone screens: scale the whole A4 sheet to the screen width (screen only; Print keeps A4).
+    frame.title='Grade Sheet';
+    // Lay the sheet out at its real paper width and scale the finished picture to the screen. CSS zoom is
+    // not used: Safari rounds zoomed table lines down to nothing. The two size rules keep iPhone Safari from
+    // enlarging single lines by itself; set here so sheets published earlier are right too.
+    const holder=root.createElement('div');holder.className='online-result-paper';holder.append(frame);
     const fit=()=>{try{
-     // Use the full screen width, outside the login card's padding, so the whole sheet with its final grade column is visible.
-     frame.style.width='100%';frame.style.marginLeft='0';const screenWidth=root.documentElement.clientWidth;
-     if(screenWidth<600){frame.style.width=(screenWidth-8)+'px';frame.style.maxWidth='none';frame.style.marginLeft=(4-frame.getBoundingClientRect().left)+'px'}
-     const d=frame.contentDocument,paper=d?.querySelector('.terminal-pair,.sheet');if(!paper)return;d.getElementById('smssFitToScreen')?.remove();
-     // Lay the sheet out at its paper width (as on the school's Grade Sheet screen), then scale it down.
-     const paperWidth=d.querySelector('.terminal-pair')?1080:d.querySelector('.grade-scale')?740:530;
-     const st=d.createElement('style');st.id='smssFitToScreen';st.textContent='@media screen{html{min-width:'+paperWidth+'px}}';d.head.append(st);
-     const natural=Math.ceil(d.documentElement.scrollWidth),height=Math.ceil(paper.getBoundingClientRect().height)+24,avail=Math.floor(frame.clientWidth)-2,zoom=avail>0&&natural>avail?avail/natural:1;
-     if(zoom<1)st.textContent='@media screen{html{min-width:'+paperWidth+'px;zoom:'+zoom.toFixed(4)+'}}';
-     frame.style.minHeight='0';frame.style.height=Math.max(300,Math.ceil(height*zoom))+'px';}catch{}};
-    frame.onload=fit;let fitWidth=0;window.addEventListener('resize',()=>{if(frame.isConnected&&frame.clientWidth!==fitWidth){fitWidth=frame.clientWidth;fit()}});
+     const d=frame.contentDocument,paper=d?.querySelector('.terminal-pair,.sheet');if(!paper)return;
+     if(!d.getElementById('smssFitToScreen')){
+      const st=d.createElement('style');st.id='smssFitToScreen';
+      st.textContent='html{-webkit-text-size-adjust:100%;text-size-adjust:100%}.sheet .wm{font-size:5.5pt;line-height:12px}.sheet .wm div:nth-child(even){margin-left:-20mm}';d.head.append(st);
+     }
+     // Measure on a wide frame first, so a narrow phone never squeezes the sheet.
+     frame.style.width='1200px';const box=paper.getBoundingClientRect(),width=Math.ceil(box.width)+2,height=Math.ceil(box.height)+2;
+     const scale=Math.min(1.6,holder.clientWidth/width);
+     frame.style.width=width+'px';frame.style.height=height+'px';frame.style.transform='scale('+scale+')';
+     frame.style.marginLeft=Math.max(0,(holder.clientWidth-width*scale)/2)+'px';holder.style.height=Math.ceil(height*scale)+'px';}catch{}};
+    frame.onload=fit;let fitWidth=0;window.addEventListener('resize',()=>{if(holder.isConnected&&holder.clientWidth!==fitWidth){fitWidth=holder.clientWidth;fit()}});
     frame.srcdoc=sheet.html;
-    const print=root.createElement('button');print.type='button';print.textContent='Print / Save PDF';
-    print.onclick=()=>{try{frame.contentWindow.focus();frame.contentWindow.print()}catch{status.textContent='Print खुल्न सकेन; browser को Print प्रयोग गर्नुहोस्।'}};
-    $('Output').append(print,frame);
+    const bar=root.createElement('div'),back=root.createElement('button'),print=root.createElement('button');
+    bar.className='online-result-bar';back.type=print.type='button';back.textContent='← फर्कनुहोस्';back.onclick=()=>clear();print.textContent='Print / Save PDF';
+    print.onclick=()=>{try{frame.contentWindow.focus();frame.contentWindow.print()}catch{print.textContent='Browser को Print प्रयोग गर्नुहोस्'}};
+    bar.append(back,print);openView();
+    $('Output').append(bar,holder);
    }
-   status.textContent='प्रकाशित नतिजा भेटियो।';timer=setTimeout(clear,120000);
+   status.textContent='प्रकाशित नतिजा भेटियो।';
+   timer=setTimeout(()=>{clear();status.textContent='सुरक्षाका लागि नतिजा बन्द गरियो। फेरि हेर्न Result Code राख्नुहोस्।'},120000);
   }catch{if(current(n,sid))status.textContent='Result Code मिलेन वा नतिजा उपलब्ध छैन।'}
   finally{if(current(n,sid))search.disabled=code.disabled=false}
  };
- school.addEventListener('input',reset);
+ school.addEventListener('input',()=>reset());
  school.addEventListener('change',()=>{if(!panel.hidden)void load()});
- window.addEventListener('pagehide',reset);
+ window.addEventListener('pagehide',()=>reset(true));
+ window.addEventListener('popstate',()=>{if(isOpen())clear(true)});
  reset();return {load,reset};
 }

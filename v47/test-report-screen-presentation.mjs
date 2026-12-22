@@ -34,6 +34,9 @@ console.log('PASS native Grade Sheet daily controls, hidden technical source and
  assert.match(consoleSource,/function fitGradeSheetToScreen\(frame\)/);
  assert.match(consoleSource,/'@media screen\{html\{zoom:'/);
  assert.match(jpeg,/getElementById\?\.\('smssFitToScreen'\);fit\?\.remove\(\)/);
- assert.match(result,/@media screen\{html\{min-width:'\+paperWidth\+'px;zoom:'/);
+ assert.match(result,/frame\.style\.transform='scale\('/);assert.doesNotMatch(result,/zoom:'/);
+ // iPhone Safari must not enlarge single lines (Remarks, notes, footer, watermark) on its own.
+ assert.match(result,/-webkit-text-size-adjust:100%/);
+ assert.match(readFileSync(new URL('./iemis-grade-sheet-print-preview.mjs',import.meta.url),'utf8'),/html\{-webkit-text-size-adjust:100%/);
  console.log('PASS phone fit for Grade Sheet and Online Result (screen only; print and JPG stay A4)');
 }

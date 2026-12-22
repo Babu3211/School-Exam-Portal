@@ -153,20 +153,31 @@ try{
   const find=async(c,code,want)=>{
    await q.locator('#onlineResultYear').selectOption('2083');await q.locator('#onlineResultClass').selectOption(c);
    await q.locator('#onlineResultExam').selectOption({label:'First Term'});await q.locator('#onlineResultCode').fill(code);
-   await q.locator('#onlineResultSearchBtn').tap();await message.filter({hasText:want}).waitFor();
+   await q.locator('#onlineResultSearchBtn').tap();if(want)await message.filter({hasText:want}).waitFor();else await q.locator('#onlineResultOutput iframe').waitFor();
   };
   await find('7','XXXX-7','Result Code मिलेन');assert.equal(await q.locator('#onlineResultOutput iframe').count(),0);
-  for(const [c,code,name] of [['7','bakh 7','Babukrishna Khanal'],['7','BAKH-7-2','Bal Bahadur Khatri'],['7','ra7','Ram'],['6','BIKA-6','Bimal Karki']]){
-   await find(c,code,'नतिजा भेटियो');
+  const people=[['7','bakh 7','Babukrishna Khanal'],['7','BAKH-7-2','Bal Bahadur Khatri'],['7','ra7','Ram'],['6','BIKA-6','Bimal Karki']];
+  for(const [i,[c,code,name]] of people.entries()){
+   await find(c,code,null);
    const body=q.frameLocator('#onlineResultOutput iframe').locator('body');
    await body.getByText(name,{exact:true}).first().waitFor();assert.doesNotMatch(await body.textContent(),/UNAPPROVED|NOT VALID/);
+   // Only the sheet and its two buttons are on the screen; Back (button or phone) returns to the form.
+   assert.equal(await q.locator('.portal-shell').isVisible(),false);assert.equal(await q.evaluate(()=>scrollY),0);
+   if(i<people.length-1){
+    if(i%2)await q.goBack();else await q.locator('.online-result-bar button').first().tap();
+    await q.locator('#onlineResultCode').waitFor();assert.equal(await q.locator('#onlineResultOutput iframe').count(),0);
+    assert.equal(await q.evaluate(()=>!!history.state?.onlineResult),false);
+   }
   }
   await q.waitForTimeout(300);
-  const fit=await q.evaluate(()=>{const f=document.querySelector('#onlineResultOutput iframe'),d=f.contentDocument,e=d.documentElement,r=d.querySelector('.sheet').getBoundingClientRect(),k=Number(getComputedStyle(e).zoom)||1;
-   return {pageFits:document.documentElement.scrollWidth<=innerWidth,frame:f.clientWidth,frameHeight:f.clientHeight,sheetWidth:Math.round(r.width),sheetHeight:Math.round(r.height),zoom:k,sideways:e.scrollWidth-e.clientWidth,below:e.scrollHeight-e.clientHeight,print:document.querySelector('#onlineResultOutput button').getBoundingClientRect().height}});
+  const fit=await q.evaluate(()=>{const f=document.querySelector('#onlineResultOutput iframe'),d=f.contentDocument,e=d.documentElement,r=d.querySelector('.sheet').getBoundingClientRect(),b=f.getBoundingClientRect(),h=f.parentElement.getBoundingClientRect(),css=s=>d.defaultView.getComputedStyle(d.querySelector(s)),size=s=>parseFloat(css(s).fontSize);
+   return {pageFits:document.documentElement.scrollWidth<=innerWidth,left:b.left,right:b.right,scale:b.width/f.clientWidth,sheetOnScreen:r.width*b.width/f.clientWidth,holderCut:b.bottom-h.bottom,sideways:e.scrollWidth-e.clientWidth,below:e.scrollHeight-e.clientHeight,remarks:size('.remark-box'),subject:size('.marks-table td'),watermark:size('.wm'),adjust:css('html').webkitTextSizeAdjust??css('html').textSizeAdjust,lines:[...new Set([...d.querySelectorAll('.marks-table td,.grade-scale td')].map(x=>d.defaultView.getComputedStyle(x).borderBottomWidth))],buttons:[...document.querySelectorAll('.online-result-bar button')].map(x=>x.getBoundingClientRect().height)}});
   console.log('phone '+width+': '+JSON.stringify(fit));
   await q.screenshot({path:shots+'/phone-'+width+'.png',fullPage:true});
-  assert.ok(fit.pageFits,'page must not scroll sideways');assert.ok(fit.sideways<=1&&fit.below<=1,'whole sheet must be visible');assert.ok(fit.frame>=width-12);assert.ok(fit.print>=44);
+  assert.ok(fit.pageFits,'page must not scroll sideways');assert.ok(fit.sideways<=1&&fit.below<=1&&fit.holderCut<=1,'whole sheet must be visible');
+  assert.ok(fit.left>=0&&fit.right<=width+.5&&fit.sheetOnScreen>=width-14,'sheet must fill the screen width');
+  assert.ok(fit.watermark<fit.subject&&fit.remarks<=fit.subject*1.2,'text sizes must match the table');assert.equal(fit.adjust,'100%');
+  assert.deepEqual(fit.lines,['1px'],'table lines');assert.ok(fit.buttons.length===2&&fit.buttons.every(h=>h>=44));
   assert.deepEqual(s.errors,[]);await s.context.close();
  }
  console.log('PASS parent opens only the matching result on 320–430px phones; wrong code refused');
