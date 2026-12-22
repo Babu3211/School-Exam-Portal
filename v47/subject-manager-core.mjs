@@ -2,6 +2,8 @@
 // add, edit and delete subjects and their per-exam full-marks settings.
 import {prepareNewSubjectExamSettings} from './create-subject-exam-settings.mjs';
 import {iemisSubjectKey} from './iemis-ledger.js';
+import {iemisEntrySchema} from './iemis-entry.js';
+import {laterTermSettingsForm} from './later-term-settings-form.mjs';
 
 export const MAIN_TERMS=Object.freeze([['1st','पहिलो परीक्षा'],['2nd','दोस्रो परीक्षा'],['3rd','तेस्रो परीक्षा'],['final','वार्षिक परीक्षा']]);
 export const EXTRA_TERMS=Object.freeze([['weekly','साप्ताहिक'],['monthly','मासिक']]);
@@ -54,12 +56,38 @@ export function buildSettings({schoolId,classId,subjectId,examId,achievements,pa
  return {id:s.id,schoolId:s.schoolId,classId:s.classId,subjectId:s.subjectId,examId:s.examId,active:true,components:s.components.map(c=>({key:c.key,name:c.name,fullMarks:c.fullMarks}))};
 }
 // Ready-made parts for classes 6+ (editable after choosing).
-export function partTemplates(classId,name){
+// Subject-level Theory/Internal split (subject document defaults only).
+function subjectLevelParts(classId,name){
  const n=Number(classId),computer=/computer|कम्प्युटर/i.test(String(name));
  if(n>=9&&n<=10&&computer)return [{name:'Theory',fullMarks:50},{name:'Practical',fullMarks:50}];
  if(n>=9&&n<=12)return [{name:'Theory',fullMarks:75},{name:'Internal',fullMarks:25}];
  if(n>=6&&n<=8)return [{name:'Theory',fullMarks:50},{name:'Internal',fullMarks:50}];
  return [{name:'Theory',fullMarks:100}];
+}
+const IEMIS_TERM={'1st':'first','2nd':'second','3rd':'third',final:'annual',weekly:'other',monthly:'other'};
+// Ready-made parts for one exam (editable before saving):
+// Classes 6-10 = V46 IEMIS (Participation, Practical/Project, Term Examination;
+// Final adds Total of Term + TH (Theory)); Classes 11-12 = NEB Theory 75 + Internal 25.
+export function partTemplates(classId,name,term='1st'){
+ const n=Number(classId);
+ if(n>=6&&n<=10)return iemisEntrySchema(String(n),IEMIS_TERM[term]||'first',String(name)).map(c=>({name:c.name,fullMarks:c.max}));
+ if(n>=11&&n<=12)return [{name:'Theory',fullMarks:75},{name:'Internal',fullMarks:25}];
+ return [{name:'Theory',fullMarks:100}];
+}
+// Suggestion for a new exam's Settings from this subject's other exams.
+// Classes 1-5: same Learning Achievement count. Classes 6-10: keep the school's
+// own 1st-term maxima with the V46 later-term names (Final adds TH (Theory)).
+export function suggestFromOtherTerms({schoolId,classId,subject,term,own}){
+ const others=(own||[]).filter(x=>x&&x.examId!==term&&x.subjectId===subject.id);
+ if(isPrimaryClass(classId)){
+  for(const t of ['1st','2nd','3rd','final','weekly','monthly']){const p=primaryAchievements(others.find(x=>x.examId===t));if(p)return {achievements:p.count,from:t}}
+  return null;
+ }
+ const first=others.find(x=>x.examId==='1st');
+ if(first&&['2nd','3rd','final'].includes(term)){
+  try{return {parts:laterTermSettingsForm({schoolId,classId:String(classId),subject:{...subject,schoolId,class:String(classId),active:true},first,examId:term}).settings.components.map(c=>({name:c.name,fullMarks:c.fullMarks})),from:'1st'}}catch{}
+ }
+ return null;
 }
 export function newSubjectId(classId,name,existing){
  const base=('c'+String(classId)+'_'+String(name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')).slice(0,60)||'c'+classId+'_subject';
@@ -70,7 +98,7 @@ export function newSubjectId(classId,name,existing){
 export function defaultSubjectMarks(classId,name){
  const n=Number(classId);
  if(n>=1&&n<=5)return {theoryFullMarks:0,practicalFullMarks:0};
- const [a,b]=partTemplates(classId,name);
+ const [a,b]=subjectLevelParts(classId,name);
  return {theoryFullMarks:a.fullMarks,practicalFullMarks:b?.fullMarks??0};
 }
 // Renaming breaks the name match old (V46) marks use in reports; allow only same key.
