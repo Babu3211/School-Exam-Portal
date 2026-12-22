@@ -37,6 +37,7 @@ export function resultCodeName(student){
  }
  return null;
 }
+export const resultMarksIncomplete=row=>!!row&&row.subjects.some(x=>x.summary?.complete!==true)&&!row.subjects.some(x=>x.summary?.absent===true);
 const displayName=st=>st.nameEnglish||st.name||st.nameNepali||st.id;
 export const NO_ENGLISH_NAME='अङ्ग्रेजी नाम छैन, Result Code बनेन';
 function requireAdmin({auth,actor,schoolId}){
@@ -118,7 +119,7 @@ export async function publishClassOnlineResult({db,api,auth,actor,schoolId,year,
  const sheets=[],skipped=[];
  for(const st of report.students.filter(s=>!subset||studentIds.includes(s.id))){
   const row=report.summary?.rows?.find(r=>r.studentId===st.id);
-  if(row&&row.subjects.some(x=>x.summary?.complete!==true)&&!row.subjects.some(x=>x.summary?.absent===true)){skipped.push({studentId:st.id,name:st.nameEnglish||st.name||st.id,reason:'अङ्क अपूरो'});continue}
+  if(resultMarksIncomplete(row)){skipped.push({studentId:st.id,name:st.nameEnglish||st.name||st.id,reason:'अङ्क अपूरो'});continue}
   if(!codes.has(st.id)){skipped.push({studentId:st.id,name:displayName(st),reason:NO_ENGLISH_NAME});continue}
   const sheet=report.printFor(st.id,{published:true});
   if(sheet?.ready===false||!sheet?.html){skipped.push({studentId:st.id,name:st.nameEnglish||st.name||st.id,reason:sheet?.reason||'Not eligible'});continue}

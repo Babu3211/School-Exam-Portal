@@ -106,15 +106,19 @@ try{
  console.log('PASS publishing refused while the school switch is off; nothing written');
  await db.doc(base).update({onlineResultPublishingEnabled:true});
 
- // One student; and a class whose marks are not complete.
- await open('6');await sheet.locator('#student').selectOption('c6s02');
+ // Chosen students; and a class whose marks are not complete.
+ const tick=async(...ids)=>{for(const id of ids)await sheet.locator('#onlineResultStudents input[value='+id+']').check()};
+ await open('6');assert.equal(await sheet.locator('#onlineResultPublishStudentBtn').isDisabled(),true);
+ await tick('c6s02');
  assert.match(await act('onlineResultPublishStudentBtn','प्रकाशित भयो'),/BIKA-6/);assert.equal(await sheets(),1);
+ await tick('c6s03');assert.match(await act('onlineResultPublishStudentBtn','CHGU-6'),/Bimal Karki: BIKA-6, Chandra Gurung: CHGU-6/);assert.equal(await sheets(),2);
  await open('8');
  assert.equal(await sheet.locator('#onlineResultPublishBtn').isDisabled(),true);
- await sheet.locator('#student').selectOption('c8s02');
+ assert.match(await sheet.locator('#onlineResultStudents').textContent(),/Esha Magar — अङ्क अपूरो/);
+ await tick('c8s02');
  assert.match(await act('onlineResultPublishStudentBtn','रोकियो'),/Esha Magar \(अङ्क अपूरो\)/);
- assert.equal(await sheets(),1);
- console.log('PASS one student published with code BIKA-6; student with incomplete marks refused by name');
+ assert.equal(await sheets(),2);
+ console.log('PASS one, then two chosen students published with their codes; student with incomplete marks refused by name');
 
  // One class: 39 of 40; the Nepali-only name is reported and does not block the class.
  await open('7');
@@ -161,11 +165,14 @@ try{
  }
  console.log('PASS parent opens only the matching result on 320–430px phones; wrong code refused');
 
- await open('7');await sheet.locator('#student').selectOption('c7s03');
- const before=await sheets();await act('onlineResultUnpublishStudentBtn','हटाइयो');assert.equal(await sheets(),before-1);
+ await open('7');await tick('c7s03','c7s04');
+ await mkdir(shots,{recursive:true});await sheet.locator('#onlineResultPublish').screenshot({path:shots+'/admin-panel.png'});
+ await p.setViewportSize({width:390,height:800});await sheet.locator('#onlineResultPublish').screenshot({path:shots+'/admin-panel-phone.png'});
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await p.setViewportSize({width:1280,height:900});
+ const before=await sheets();await act('onlineResultUnpublishStudentBtn','हटाइयो');assert.equal(await sheets(),before-2);
  await act('onlineResultUnpublishBtn','Online Result हटाइयो');assert.equal((await catalog()).versions['2083_7_1st'],undefined);assert.equal((await catalog()).versions['2083_6_1st'],'v2');
  assert.deepEqual(a.errors,[]);
- console.log('PASS withdraw one student and one class; other classes stay published');
+ console.log('PASS withdraw two chosen students and one class; other classes stay published');
 }finally{
  await browser?.close();server?.close();await rm(temp,{recursive:true,force:true});await deleteWeb(web);await deleteApp(app);
 }
