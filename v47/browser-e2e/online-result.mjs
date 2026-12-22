@@ -100,7 +100,7 @@ try{
  const catalog=async()=>(await db.doc(base+'/released_exam_catalog/current').get()).data();
  const sheets=async()=>(await db.collection(base+'/released_sheets').get()).size;
 
- assert.match(await page.locator('#overview').textContent(),/अहिले कुनै कक्षाको नतिजा Online मा छैन/);
+ await page.locator('#overview').filter({hasText:'अहिले कुनै कक्षाको नतिजा Online मा छैन'}).waitFor();
  await open('6');assert.equal(await page.locator('#students input:checked').count(),0,'nobody is chosen beforehand');assert.equal(await page.locator('#publish').isDisabled(),true);
  await page.locator('#chooseAll').check();assert.match(await page.locator('#publish').textContent(),/३ विद्यार्थीको/);
  await act('publish','Super Admin');
