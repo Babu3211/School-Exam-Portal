@@ -46,7 +46,7 @@ while(queue.length){
   if(name.startsWith('accounting/')){
    if(/^\.\/[-A-Za-z0-9_.]+$/.test(ref))dependency='accounting/'+ref.slice(2);
    else if(/^\.\.\/[-A-Za-z0-9_.]+$/.test(ref))dependency=ref.slice(3);
-  }else if(ref.startsWith('./'))dependency=ref.slice(2);
+  }else if(ref.startsWith('./'))dependency=ref.slice(2).replace(/\?v=[A-Za-z0-9-]+$/,'');
   if(typeof dependency!=='string'||!(allowed.test(dependency)||accountingPublic.has(dependency))||!all.has(dependency))throw Error(name+' references missing or invalid asset '+ref);
   queue.push(dependency);
  }
