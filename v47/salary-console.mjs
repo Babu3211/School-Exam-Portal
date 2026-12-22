@@ -7,11 +7,12 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {readV47StudentXlsx} from './read-v47-student-xlsx.mjs';
-import {NEPALI_MONTHS,APPOINTMENT_TYPES,GENDERS,POSTS,calculateBook,calculateSalary,periodText,periodEndDate,epfSplit,amountInNepaliWords,money} from './salary-calc.mjs';
+import {NEPALI_MONTHS,APPOINTMENT_TYPES,GENDERS,POSTS,calculateBook,calculateSalary,periodText,periodEndDate,epfSplit,amountInNepaliWords,money} from './salary-calc.mjs?v=payroll-1';
 import {emptyBook,cleanBook,cleanStaff,newStaffId,fiscalYearKey,fiscalYearLabel,toNepaliDigits,bookFromBackup,backupJson,
- SALARY_EXCEL_HEADERS,staffFromExcelRows,staffExcelRow,listSalaryYears,loadSalaryBook,saveSalaryBook} from './salary-book-store.mjs';
+ SALARY_EXCEL_HEADERS,staffFromExcelRows,staffExcelRow,listSalaryYears,loadSalaryBook,saveSalaryBook} from './salary-book-store.mjs?v=payroll-1';
+import {staffFromRegister,salaryGaps,paidConflicts,paidRecord,nextPeriod,GOVERNMENT_SCALES_2083} from './salary-extras.mjs?v=payroll-1';
 
-const TAB_ALIASES={'reference-import':'import','reference-backup':'import','monthly-advance':'monthly','paid-period':'monthly','reference-cit':'cit','reference-tds':'tds','reference-epf':'epf','reference-insurance':'insurance','restricted-epfFatwari':'epf','restricted-insuranceFatwari':'insurance'};
+const TAB_ALIASES={'reference-import':'import','reference-backup':'import','monthly-advance':'monthly','paid-period':'paid','reference-cit':'cit','reference-tds':'tds','reference-epf':'epf','reference-insurance':'insurance','restricted-epfFatwari':'epf','restricted-insuranceFatwari':'insurance'};
 const errText=e=>/[\u0900-\u097F]/.test(String(e?.message??''))?e.message:neError(e);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const AUTOSAVE_MS=20000;
@@ -160,6 +161,11 @@ function renderAll(){
  for(const k of ['epf','insurance','cit','tds'])$(k+'Host').innerHTML=reportTable(k,c);
  $('bankLetterDate').value=s.bankLetterDate||toNepaliDigits(periodEndDate(fiscalYearKeyLabel(),s.toMonth).replace(/\./g,'/'));
  $('letterHost').innerHTML=bankLetterHtml(c);
+ // still to fill in
+ const gaps=salaryGaps(book),paid=[...(s.paid??[])].reverse();
+ $('salaryTodo').innerHTML=!book.staff.length?'<p class="hint">पहिले "कर्मचारी विवरण" मा गएर <b>विद्यालयको Staff सूचीबाट ल्याउने</b> थिच्नुहोस्।</p>':gaps.rows.length||gaps.school.length?'<h3>भर्न बाँकी</h3>'+(gaps.school.length?'<p class="dirty">विद्यालय/बैंक विवरण: '+esc(gaps.school.join(', '))+'</p>':'')+(gaps.rows.length?'<div class="scroll"><table><thead><tr><th>नाम</th><th>बाँकी विवरण</th><th></th></tr></thead><tbody>'+gaps.rows.map(g=>'<tr><td>'+esc(g.name)+'</td><td>'+esc(g.missing.join(', '))+'</td><td><button class="light" data-edit="'+esc(g.id)+'">भर्ने</button></td></tr>').join('')+'</tbody></table></div>':''):'<p class="saved">✓ सबै आवश्यक विवरण भरिएको छ।</p>';
+ $('paidWarn').textContent=paidConflicts(book).join(' · ');
+ $('paidRows').innerHTML=paid.map(p=>'<tr class="'+(p.status==='cancelled'?'off':'')+'"><td>'+esc(p.date)+'</td><td>'+esc(periodText(p.fromMonth,p.toMonth))+(p.status==='cancelled'?'<br><span class="err">रद्द: '+esc(p.cancelReason)+'</span>':'')+'</td><td>'+p.totals.count+'</td>'+[p.totals.netPayable,p.totals.taxAmount,p.totals.epfPeriod,p.totals.citPeriod,p.totals.insPeriod].map(n).join('')+'<td><button class="light" data-paidprint="'+esc(p.id)+'">प्रिन्ट</button>'+(p.status==='paid'?'<button class="danger" data-paidcancel="'+esc(p.id)+'">रद्द</button>':'')+'</td></tr>').join('')||'<tr><td colspan="9" class="hint">अहिलेसम्म भुक्तानी पक्का गरिएको छैन।</td></tr>';
  // school/bank
  for(const i of root.querySelectorAll('[data-school]'))if(document.activeElement!==i)i.value=book.school[i.dataset.school]??'';
  for(const i of root.querySelectorAll('[data-bank]'))if(document.activeElement!==i)i.value=book.bank[i.dataset.bank]??'';
@@ -246,6 +252,47 @@ root.addEventListener('click',e=>{
  if(b.dataset.remove){const t=staffById(b.dataset.remove);if(t&&confirm(t.name+' लाई तलब सूचीबाट हटाउने?')){book.staff=book.staff.filter(x=>x!==t);changed()}}
  if(b.dataset.scaleRemove){if(confirm(b.dataset.scaleRemove+' दर्जा हटाउने?')){delete book.scales[b.dataset.scaleRemove];changed()}}
 });
+$('staffFromSchool').onclick=async()=>{
+ if(busy||!actor||!book)return;lock(true);
+ try{
+  const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',actor.schoolId,'staff'),api.limit(201)));
+  if(snap.docs.length>200)throw new Error('Staff सूचीमा २०० भन्दा बढी छन्। Excel बाट ल्याउनुहोस्।');
+  const add=staffFromRegister(snap.docs.map(d=>d.data()),{schoolId:actor.schoolId,existing:book.staff,scales:book.scales});
+  if(!add.length){message('Staff सूचीका सबै कर्मचारी पहिल्यै तलब सूचीमा छन्।');return}
+  if(book.staff.length+add.length>200)throw new Error('जम्मा २०० भन्दा बढी हुन्छ।');
+  book.staff.push(...add);changed();
+  const open=add.filter(t=>!t.included).length;
+  message(add.length+' जना कर्मचारी थपिए।'+(open?' '+open+' जनाको दर्जा, स्केल वा नियुक्ति प्रकार मिलेन; भरेपछि मात्र "तलब हिसाब" मा समावेश गर्नुहोस्।':'')+' महिला कर्मचारीको लिङ्ग र सबैको ग्रेड संख्या मिलाएर Save गर्नुहोस्।');
+ }catch(e){message('कर्मचारी ल्याउन सकिएन: '+errText(e),'err')}finally{lock(false)}
+};
+$('govScales').onclick=()=>{if(!confirm('आ.व. २०८३/०८४ को सामुदायिक विद्यालय शिक्षक स्केल (अर्थ मन्त्रालय, २०८३/०४/२०) तालिकामा भर्ने? अरू दर्जा बदलिँदैनन्।'))return;for(const [k,v] of Object.entries(GOVERNMENT_SCALES_2083))book.scales[k]={...v};changed();message('स्केल भरियो। कर्मचारीमा लागू गर्न "सबै कर्मचारीमा नयाँ स्केल लागू गर्ने" थिच्नुहोस्।')};
+$('fillIncentive').onclick=()=>{
+ const hit=book.staff.filter(t=>GOVERNMENT_SCALES_2083[t.rank]&&t.scale>0);
+ if(!hit.length){message('दर्जा र स्केल भरिएका शिक्षक छैनन्।');return}
+ if(!confirm(hit.length+' जना शिक्षकको प्रोत्साहन भत्ता शुरु तलब स्केलको १०% राख्ने?\n\nग्रेडमा समेत लाग्ने हो कि होइन, पालिका/कोलेनिकाको पत्रबाट पक्का गर्नुहोस्।'))return;
+ for(const t of hit)t.incentive=Math.round(t.scale*10)/100;changed();message('प्रोत्साहन भत्ता भरियो। जाँचेर Save गर्नुहोस्।');
+};
+$('markPaid').onclick=async()=>{
+ if(busy||!book)return;
+ try{
+  const m=/^(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec($('paidDate').value.trim().replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d)));
+  if(!m||+m[2]<1||+m[2]>12||+m[3]<1||+m[3]>32)throw new Error('भुक्तानी मिति २०८३-०६-३० जस्तो लेख्नुहोस्।');
+  const date=toNepaliDigits(m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0')),rec=paidRecord(book,{date,id:'p'+Date.now().toString(36)}),clash=paidConflicts(book);
+  if(clash.length&&!confirm('⚠️ '+clash.join('\n⚠️ ')+'\n\nदोहोरो भुक्तानी हुन सक्छ। तैपनि राख्ने?'))return;
+  if(!confirm(periodText(rec.fromMonth,rec.toMonth)+' — '+rec.totals.count+' जना, खुद रू. '+money(rec.totals.netPayable)+'\nभुक्तानी भएको भनी इतिहासमा राख्ने?'))return;
+  book.settings.paid=[...(book.settings.paid??[]),rec];changed();await save(false);
+  if(!dirty&&!book.settings.paid?.some(p=>p.id===rec.id))throw new Error('यो पृष्ठ पुरानो छ। Refresh गरेर फेरि गर्नुहोस्।');
+  if(dirty){book.settings.paid=book.settings.paid.filter(p=>p.id!==rec.id);renderAll();return}
+  showTab('paid');message('भुक्तानी इतिहासमा राखियो। लेखामा पठाउन Accounting → तलब भुक्तानी खोल्नुहोस्।','saved');
+ }catch(e){message(errText(e),'err')}
+};
+$('nextPeriod').onclick=()=>{try{const next=nextPeriod(book);if(!confirm('अर्को अवधि '+periodText(next.settings.fromMonth,next.settings.toMonth)+' सुरु गर्ने? पेश्की कट्टी र दिन नयाँ हुन्छन्, चाडपर्व/पोशाक "समावेश नगर्ने" मा बस्छ।'))return;book=next;changed()}catch(e){message(errText(e),'err')}};
+root.addEventListener('click',async e=>{
+ const d=e.target.closest('button')?.dataset;if(!d||!book)return;
+ const p=(book.settings.paid??[]).find(x=>x.id===(d.paidprint??d.paidcancel));if(!p)return;
+ if(d.paidprint)printHtml('तलब भुक्तानी','<h3 style="text-align:center">'+esc(book.school.name)+'</h3><p style="text-align:center">तलब भुक्तानी — आ.व. '+esc(fyText())+', '+esc(periodText(p.fromMonth,p.toMonth))+' · मिति '+esc(p.date)+(p.status==='cancelled'?' · रद्द':'')+'</p><table><thead><tr><th>क्र.सं.</th><th>नाम</th><th>दर्जा</th><th>खाता नं.</th><th>कुल</th><th>कट्टी</th><th>कर</th><th>पेश्की</th><th>खुद</th></tr></thead><tbody>'+p.rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.rank)+'</td><td>'+esc(r.account)+'</td>'+[r.gross,r.ded,r.tax,r.adv,r.net].map(n).join('')+'</tr>').join('')+'<tr><th colspan="8">जम्मा खुद</th><td class="n"><b>'+money(p.totals.netPayable)+'</b></td></tr></tbody></table>');
+ if(d.paidcancel){const reason=prompt('रद्द गर्नुको कारण लेख्नुहोस् (लेखामा भौचर बनेको भए त्यो पनि छुट्टै रद्द गर्नुहोस्):');if(!reason?.trim())return;p.status='cancelled';p.cancelReason=reason.trim();changed();await save(false)}
+});
 $('addScale').onclick=()=>{let k='नयाँ दर्जा',i=1;while(book.scales[k])k='नयाँ दर्जा '+(++i);book.scales[k]={basic:0,gradeRate:0};changed()};
 $('applyScales').onclick=()=>{
  const hit=book.staff.filter(t=>book.scales[t.rank]&&(t.scale!==book.scales[t.rank].basic||t.gradeRate!==book.scales[t.rank].gradeRate));
@@ -300,7 +347,7 @@ $('importCancel').onclick=()=>{pendingImport=null;$('importPreview').hidden=true
 $('importReplace').onclick=()=>{
  if(!pendingImport)return;
  if(book.staff.length&&!confirm('अहिलेको '+book.staff.length+' जनाको सूची हटाएर नयाँ '+pendingImport.staff.length+' जना राख्ने?'))return;
- if(pendingImport.book){const b=pendingImport.book;book.staff=b.staff;book.scales=b.scales;book.bank=b.bank;for(const k of Object.keys(b.school))if(b.school[k])book.school[k]=b.school[k];book.settings={...b.settings,fiscalYear:book.settings.fiscalYear}}
+ if(pendingImport.book){const b=pendingImport.book;book.staff=b.staff;book.scales=b.scales;book.bank=b.bank;for(const k of Object.keys(b.school))if(b.school[k])book.school[k]=b.school[k];const paid=book.settings.paid?.length||b.settings.fiscalYear!==book.settings.fiscalYear?book.settings.paid:b.settings.paid;book.settings={...b.settings,fiscalYear:book.settings.fiscalYear,paid}}
  else book.staff=pendingImport.staff;
  $('importCancel').click();changed();showTab('staff');message('विवरण आयो। जाँचेर Save गर्नुहोस्।');
 };

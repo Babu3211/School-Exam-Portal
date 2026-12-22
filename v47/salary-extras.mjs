@@ -1,0 +1,107 @@
+// Salary Book additions: staff from the school register, what is still missing,
+// paid-period history, and the accounting vouchers for one paid period. Pure functions.
+import {resolveStaffAppointment} from './staff-appointment-types.mjs';
+import {cleanStaff} from './salary-book-store.mjs?v=payroll-1';
+import {calculateBook,periodText,periodMonths} from './salary-calc.mjs?v=payroll-1';
+
+// Teacher scale effective Shrawan 1, 2083 (Ministry of Finance letter 2083/04/20, Schedule 7).
+export const GOVERNMENT_SCALES_2083=Object.freeze({
+ 'मा. शि. प्र.':{basic:62466,gradeRate:2082},'मा. शि. द्वि.':{basic:53611,gradeRate:1787},'मा. शि. तृ.':{basic:48058,gradeRate:1602},
+ 'नि. मा. शि. प्र.':{basic:50448,gradeRate:1682},'नि. मा. शि. द्वि.':{basic:48058,gradeRate:1602},'नि. मा. शि. तृ.':{basic:38203,gradeRate:1273},
+ 'प्रा. शि. प्र.':{basic:48058,gradeRate:1602},'प्रा. शि. द्वि.':{basic:38203,gradeRate:1273},'प्रा. शि. तृ.':{basic:36192,gradeRate:1206}
+});
+const squash=v=>String(v??'').normalize('NFC').toLowerCase().replace(/[\s.।,/()\-–]+/g,'');
+// "मा.वि. तृतीय", "निमावि/द्वितीय", "Secondary Third"… → one scale row, or '' when unsure.
+export function rankFromLevel(level){
+ const t=squash(level);if(!t)return '';
+ const stage=/निमा|निम्न|lowersec/.test(t)?'नि. मा. शि.':/प्रा|primary/.test(t)?'प्रा. शि.':/मावि|माशि|माध्यमिक|^मा|secondary/.test(t)?'मा. शि.':'';
+ const grades=[[/द्वि|दोस्रो|second|2nd/,'द्वि.'],[/तृ|तेस्रो|third|3rd/,'तृ.'],[/प्रथम|पहिलो|first|1st|प्र$/,'प्र.']].filter(([re])=>re.test(t.replace('secondary','')));
+ return stage&&grades.length===1?stage+' '+grades[0][1]:'';
+}
+const TYPE={permanent:'स्थायी',temporary:'अस्थायी',contract:'करार',relief:'राहत',privateSource:'निजी स्रोत'};
+const POST={schoolAssistant:'लेखापाल',officeHelper:'कार्यालय सहयोगी',cook:'अन्य कर्मचारी',supportStaff:'अन्य कर्मचारी'};
+const personKey=v=>squash(v);
+// New salary rows for registered staff who are not in the book yet. Pay is never guessed:
+// without a recognised level and appointment the person is left out of the payment.
+export function staffFromRegister(records,{schoolId,existing=[],scales={}}){
+ const known=new Set(existing.flatMap(t=>[t.name,t.nameEn]).map(personKey).filter(Boolean)),out=[];
+ for(const r of records){
+  if(!r||r.schoolId!==schoolId)throw Error('अर्को विद्यालयको कर्मचारी अस्वीकृत');
+  const modern=['position','nameEnglish','nameNepali'].some(k=>Object.hasOwn(r,k));
+  const nepali=String(r.nameNepali||(!modern?r.name:'')||'').trim(),english=String(r.nameEn||r.nameEnglish||(modern?r.name:'')||'').trim();
+  const keys=[nepali,english].map(personKey).filter(Boolean);
+  if(!keys.length||keys.some(k=>known.has(k)))continue;
+  keys.forEach(k=>known.add(k));
+  const type=resolveStaffAppointment(r.appointmentType),rank=rankFromLevel(r.levelCategory||r.position||r.role),scale=rank&&scales[rank];
+  const working=!r.status||/कार्यरत|active/i.test(String(r.status));
+  out.push(cleanStaff({name:nepali||english,nameEn:english,qual:r.qualification,rank:scale?rank:'',post:POST[type]??'शिक्षक',
+   appType:TYPE[type]??'करार',scale:scale?scale.basic:0,gradeRate:scale?scale.gradeRate:0,gradeCount:0,
+   mahangi:scale?5000:0,epfPercent:type==='permanent'?20:0,included:!!scale&&!!TYPE[type]&&working}));
+ }
+ return out;
+}
+// What the Admin still has to fill in, per person.
+export function salaryGaps(book){
+ const rows=[],calc=calculateBook(book).rows;
+ for(const [i,t] of book.staff.entries()){
+  const miss=[];
+  if(!t.rank)miss.push('दर्जा');if(!t.scale)miss.push('तलब स्केल');if(!t.account)miss.push('खाता नं.');if(!t.pan)miss.push('PAN');
+  if(t.appType==='स्थायी'){if(!t.epfNo)miss.push('क.सं.को. नं.');if(t.epfPercent!==20)miss.push('क.सं.को. कट्टी २०% (१०+१०) जाँच्ने')}
+  if(t.bima==='Yes'&&!t.bimaCard)miss.push('बिमा परिचयपत्र नं.');if(t.citVal&&!t.citNo)miss.push('ना.ल.को. नं.');
+  const c=calc[i],yearly=(c.monthlyGross-c.epfDedMonthly-c.citDedMonthly-c.insDedMonthly)*12+c.gradeInclusiveBasic;
+  if(yearly>1_000_000)miss.push('वार्षिक आय १० लाख नाघ्ने देखिन्छ: १% भन्दा बढी कर लाग्छ, लेखापालसँग जाँच्ने');
+  if(miss.length)rows.push({id:t.id,name:t.name,missing:miss});
+ }
+ const school=[];if(!book.bank.bankName)school.push('बैंकको नाम');if(!book.school.principal)school.push('प्रधानाध्यापकको नाम');if(!book.school.accountOfficer)school.push('लेखापालको नाम');
+ return {rows,school};
+}
+const monthsOf=r=>Array.from({length:periodMonths(r.fromMonth,r.toMonth)},(_,i)=>(r.fromMonth-1+i)%12+1);
+export const activePaid=book=>(book.settings.paid??[]).filter(p=>p.status==='paid');
+// Problems that would mean paying the same thing twice.
+export function paidConflicts(book){
+ const s=book.settings,mine=new Set(monthsOf(s)),out=[];
+ for(const p of activePaid(book)){
+  if(monthsOf(p).some(m=>mine.has(m)))out.push('यो अवधिको तलब पहिले नै भुक्तानी भएको छ: '+periodText(p.fromMonth,p.toMonth)+' ('+p.date+')');
+  if(s.festivalOption!=='no'&&p.festivalOption===s.festivalOption)out.push((s.festivalOption==='dress'?'पोशाक भत्ता':'चाडपर्व भत्ता')+' यो आ.व. मा पहिले नै दिइसकिएको छ ('+p.date+')');
+ }
+ return [...new Set(out)];
+}
+const r2=n=>Math.round(n*100)/100;
+export function paidRecord(book,{date,id}){
+ const c=calculateBook(book),s=book.settings,T=c.totals;
+ if(!c.included.length)throw Error('भुक्तानीमा कोही समावेश छैन।');
+ const bad=c.included.filter(t=>!(t.scale>0)||!(t.netPayable>0));if(bad.length)throw Error('स्केल वा खुद रकम नमिलेका: '+bad.map(t=>t.name).join(', '));
+ return {id,status:'paid',date,fromMonth:s.fromMonth,toMonth:s.toMonth,festivalOption:s.festivalOption,
+  totals:{count:T.count,taxableGross:T.taxableGross,taxAmount:T.taxAmount,advanceDed:T.advanceDed,netPayable:T.netPayable,epfPeriod:T.epfPeriod,citPeriod:T.citPeriod,insPeriod:T.insPeriod,festivalAllowance:T.festivalAllowance,
+   mahangi:r2(c.included.reduce((a,t)=>a+t.mahangi*t.daysWorked/30*c.months,0))},
+  rows:c.included.map(t=>({name:t.name,rank:t.rank,account:t.account,gross:r2(t.taxableGross+t.periodTotalDed),ded:t.periodTotalDed,tax:t.taxAmount,adv:t.advanceDed,net:t.netPayable}))};
+}
+export function nextPeriod(book){
+ const s=book.settings,n=periodMonths(s.fromMonth,s.toMonth),fiscal=m=>(m+8)%12,from=s.toMonth%12+1;
+ if(fiscal(s.toMonth)===11)throw Error('असारसम्मको तलब सकियो। माथिबाट नयाँ आर्थिक वर्ष छान्नुहोस्।');
+ let to=from;for(let i=1;i<n&&fiscal(to)<11;i++)to=to%12+1;
+ return {...book,settings:{...s,fromMonth:from,toMonth:to,festivalOption:'no',bankLetterDate:''},staff:book.staff.map(t=>({...t,advanceDed:0,partialDays:30}))};
+}
+// ---------- one paid period → school accounts ----------
+export const salaryTag=(id,part)=>'[तलब:'+id+':'+part+']';
+export function salaryVoucherPlan(record,{date,bankId,source,chequeNo='',heads,advances=[]}){
+ const P=n=>Math.round(n*100),T=record.totals,period=periodText(record.fromMonth,record.toMonth),plan=[];
+ const has=id=>heads.expense.some(h=>h.id===id);if(!has('e_salary'))throw Error('लेखा सेटिङमा "पारिश्रमिक शिक्षक/कर्मचारी" शीर्षक भेटिएन।');
+ const dearness=has('e_dearness')&&P(T.taxableGross)-P(T.mahangi)>=P(T.taxAmount)?P(T.mahangi):0;
+ const add=(part,input)=>plan.push({part,input:{date,bankId,source,chequeNo,mode:'bank',...input,narration:input.narration+' '+salaryTag(record.id,part)}});
+ const expense=(part,party,headId,amount,tds,narration)=>{if(amount>0)add(part,{type:'expense',party,headId,amount,tds,narration})};
+ expense('salary','शिक्षक/कर्मचारी ('+T.count+' जना)','e_salary',P(T.taxableGross)-dearness,P(T.taxAmount),period+' को तलब');
+ expense('dearness','शिक्षक/कर्मचारी ('+T.count+' जना)','e_dearness',dearness,0,period+' को महँगी भत्ता');
+ expense('epf','कर्मचारी सञ्चय कोष','e_salary',P(T.epfPeriod),0,period+' को सञ्चय कोष दाखिला');
+ expense('cit','नागरिक लगानी कोष','e_salary',P(T.citPeriod),0,period+' को ना.ल.को. दाखिला');
+ expense('bima','शिक्षक बिमा','e_salary',P(T.insPeriod),0,period+' को बिमा दाखिला');
+ const missing=[];
+ record.rows.forEach((r,i)=>{if(!(r.adv>0))return;const a=advances.find(x=>personKey(x.party)===personKey(r.name));
+  if(!a||a.balance<P(r.adv)){missing.push(r.name);return}
+  add('adv'+i,{type:'advance_settle',party:a.party,returned:P(r.adv),lines:[],narration:period+' को तलबबाट पेश्की कट्टी'})});
+ return {plan,missingAdvances:missing};
+}
+export function postedParts(record,vouchers){
+ const m=new Map();for(const v of vouchers){if(v.status==='cancelled')continue;const x=/\[तलब:([A-Za-z0-9_-]+):([a-z0-9]+)\]/.exec(v.narration||'');if(x&&x[1]===record.id)m.set(x[2],v.no)}
+ return m;
+}

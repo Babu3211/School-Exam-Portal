@@ -5,14 +5,15 @@ import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} fro
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
-import {amountInNepaliWords} from './salary-calc.mjs';
+import {amountInNepaliWords} from './salary-calc.mjs?v=payroll-1';
 import {SOURCES,FISCAL_MONTHS,MONTH_NAMES,QUARTERS,VOUCHER_TYPES,toPaisa,rupees,nepaliDigits,ascii,partyKey,journalLines,normaliseVoucher,sortVouchers,
  accountName,balances,advanceRegister,depositRegister,budgetLedger,headMatrix,rememberParties,balanceSheet} from './accounts-core.mjs';
 import {REPORTS,AUDIT_PACKET,buildReport,cellValue,periodLabel} from './accounts-reports.mjs';
 import {emptyAccountBook,cleanAccountBook,listAccountYears,loadAccountYear,saveAccountSettings,addVoucher,editVoucher,cancelVoucher,setCleared,loadStock,updateStock,addStockMove,cancelStockMove,emptyStock} from './accounts-store.mjs';
 import {REGISTER_FORMS,registerTable,computedRows,budgetForm,salaryDemandForm,MANUAL_FORMS,RECEIPT_HEADERS,receiptTypes} from './accounts-registers.mjs';
-import {loadSalaryBook} from './salary-book-store.mjs';
-import {calculateBook} from './salary-calc.mjs';
+import {loadSalaryBook} from './salary-book-store.mjs?v=payroll-1';
+import {calculateBook} from './salary-calc.mjs?v=payroll-1';
+import {activePaid,salaryVoucherPlan,postedParts} from './salary-extras.mjs?v=payroll-1';
 import {loadRegisters,saveRegister} from './accounts-store.mjs';
 import {STOCK_KINDS,MOVE_TYPES,cleanItem,itemLedger,qtyText,toQty} from './accounts-stock.mjs';
 
@@ -25,7 +26,7 @@ const HASH={'entry-income':['entry','income'],'entry-expense':['entry','expense'
  'report-ledger':['reports','expense_year'],'report-budget':['reports','budget'],'report-advance':['reports','advance_pending'],'report-advanceLedger':['reports','advance_ledger'],
  'report-deposit':['reports','deposit_statement'],'report-depositLedger':['reports','deposit_personal'],'income-expense':['reports','ie_month'],'report-monthlyIncome':['reports','income_month'],
  'report-monthlyExpense':['reports','expense_month'],'report-incomeExpense':['reports','ie_year'],'report-trial':['reports','trial'],'report-balanceSheetDraft':['reports','balance_sheet'],
- audit:['audit'],bank:['reports','bankrec'],inventory:['stock'],payroll:['later']};
+ audit:['audit'],bank:['reports','bankrec'],inventory:['stock'],payroll:['payroll']};
 const FIELDS={
  income:['date','source','headId','party','amount','mode','bankId','receiptNo','bankVoucherNo'],
  expense:['date','source','headId','party','pan','amount','tds','mode','bankId','chequeNo','attachments'],
@@ -42,7 +43,7 @@ const $=id=>root.getElementById(id);
 let auth,authSdk,api,db,actor=null,busy=false,epoch=0;
 let fy='',version=0,book=null,vouchers=[],exists=false,years=[],entryType=null,editing=null,settingsDirty=false,schoolInfo={};
 let stock=emptyStock(),stockVersion=0,itemsDirty=false;
-let registers={},regDirty=false,salaryForm=null;
+let registers={},regDirty=false,salaryForm=null,salaryBook;
 const message=(t,k='')=>{const m=$('message');m.textContent=t;m.className=k};
 const readDocument=async p=>{const s=await api.getDocFromServer(api.doc(db,...p.split('/')));return s.exists()?s.data():null};
 const ctx=()=>({db,api,auth,schoolId:actor.schoolId,fy});
@@ -86,7 +87,7 @@ function fillYears(){
 }
 async function openYear(key){
  const r=await loadAccountYear({db,api,schoolId:actor.schoolId,fy:key});
- fy=key;version=r.version;exists=r.exists;vouchers=r.vouchers;
+ fy=key;salaryBook=undefined;version=r.version;exists=r.exists;vouchers=r.vouchers;
  if(r.exists)book=r.book;
  else{
   book=emptyAccountBook();
@@ -103,6 +104,11 @@ async function openYear(key){
   }
  }
  for(const k of ['name','address','code'])if(!book.school[k])book.school[k]=schoolInfo[k]||'';
+ if(!r.exists){
+  // First opening: reuse names and bank already typed in the Salary Book.
+  try{await readSalary()}catch{salaryBook=undefined}
+  const sb=salaryBook;if(sb){book.school.headTeacher||=sb.school.principal;book.school.accountant||=sb.school.accountOfficer;const b=book.banks[0];if(b&&!b.name){b.name=sb.bank.bankName;b.branch=sb.bank.bankBranch}}
+ }
  const st=await loadStock({db,api,schoolId:actor.schoolId,fy:key});stock=st.stock;stockVersion=st.version;itemsDirty=false;
  if(!st.version){const prev=years.filter(y=>y<key).sort().at(-1);if(prev){const ps=(await loadStock({db,api,schoolId:actor.schoolId,fy:prev})).stock;
   // New year: closing stock of the last year becomes the opening stock (quantity and average rate).
@@ -118,8 +124,9 @@ $('reload').onclick=async()=>{lock(true);try{years=await listAccountYears({db,ap
 function applyMonth(month,list,bumped){vouchers=[...vouchers.filter(v=>v.month!==month),...list];if(bumped){book.nextNo+=1;version+=1}renderAll()}
 async function refreshVouchers(){const r=await loadAccountYear({db,api,schoolId:actor.schoolId,fy});version=r.version;book=r.book;vouchers=r.vouchers;exists=r.exists;renderAll()}
 
+async function readSalary(){if(salaryBook===undefined){const r=await loadSalaryBook({db,api,schoolId:actor.schoolId,fyKey:fy});salaryBook=r.exists?r.book:null}return salaryBook}
 // ---------- tabs ----------
-function showTab(t){for(const p of root.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==t;for(const b of root.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',String(b.dataset.tab===t))}
+function showTab(t){if(t==='payroll')void openPayroll();for(const p of root.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==t;for(const b of root.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',String(b.dataset.tab===t))}
 function applyHash(){const h=location.hash.slice(1),[tab,arg]=HASH[h]??([...root.querySelectorAll('[data-panel]')].some(p=>p.dataset.panel===h)?[h]:['home']);showTab(tab);
  if(tab==='entry'&&arg)startEntry(arg);if(tab==='reports'){if(arg)$('reportSelect').value=arg;setPeriodOptions();renderReport()}}
 $('tabs').onclick=e=>{const t=e.target.closest('button')?.dataset.tab;if(t){history.replaceState(null,'','#'+t);showTab(t);if(t==='reports')renderReport();if(t==='registers')renderRegisters()}};
@@ -129,11 +136,13 @@ addEventListener('hashchange',()=>{if(actor)applyHash()});
 const money=p=>'<td class="n">'+rupees(p)+'</td>';
 const headLabel=h=>(h.code?h.code+' ':'')+h.name;
 const typeName=t=>VOUCHER_TYPES[t]?.name??t;
-function renderAll(){if(!book)return;renderHome();renderStock();renderRegisters();renderTypes();renderVoucherList();renderSettings();fillReportControls();if(!$('accountsWork').hidden&&!root.querySelector('[data-panel=reports]').hidden)renderReport()}
+function renderAll(){if(!book)return;renderHome();renderPayroll();renderStock();renderRegisters();renderTypes();renderVoucherList();renderSettings();fillReportControls();if(!$('accountsWork').hidden&&!root.querySelector('[data-panel=reports]').hidden)renderReport()}
 function renderHome(){
  const bal=balances(book,vouchers),bs=balanceSheet(book,vouchers),adv=advanceRegister(book,vouchers),dep=depositRegister(book,vouchers);
  const inc=headMatrix(book,vouchers,'income').reduce((a,r)=>a+r.total,0),exp=headMatrix(book,vouchers,'expense').reduce((a,r)=>a+r.total,0);
  const budget=budgetLedger(book,vouchers),bt=budget.reduce((a,r)=>a+r.budget,0);
+ const steps=[['सेटिङ Save गर्ने',exists],['बैंकको नाम र खाता नं. राख्ने',book.banks.every(b=>b.name&&b.accountNo)],['प्रधानाध्यापक, लेखा हेर्ने र अध्यक्षको नाम राख्ने',!!(book.school.headTeacher&&book.school.accountant&&book.school.smcChair)],['गत वर्षको मौज्दात राख्ने',!!(book.opening.cash||Object.values(book.opening.banks).some(Boolean))],['वि.व्य.स. बाट स्वीकृत बजेट राख्ने',bt>0],['पहिलो भौचर राख्ने',vouchers.length>0]];
+ $('homeSteps').innerHTML=steps.every(x=>x[1])?'':'<h3>सुरु गर्ने क्रम</h3><ol>'+steps.map(([t,ok])=>'<li class="'+(ok?'ok':'')+'">'+(ok?'✓ ':'')+esc(t)+'</li>').join('')+'</ol><button type="button" class="light" data-go="settings">सेटिङ र बजेट खोल्ने</button>';
  $('homeCards').innerHTML=[['नगद मौज्दात',bs.assets.cash],['बैंक मौज्दात',bs.assets.bank],['यो वर्षको आम्दानी',inc],['यो वर्षको खर्च',exp],['बाँकी पेश्की',adv.outstanding],['धरौटी बाँकी',dep.total],['कुल बजेट',bt],['बजेट बाँकी',bt-budget.reduce((a,r)=>a+r.spent,0)]]
   .map(([k,v])=>'<div class="card">'+esc(k)+'<b>रु. '+rupees(v)+'</b></div>').join('');
  const warn=[];if(bs.assets.cash<0)warn.push('नगद मौज्दात ऋणात्मक भयो — प्रविष्टि जाँच्नुहोस्।');for(const b of book.banks)if((bal.get('bank:'+b.id)||0)<0)warn.push((b.name||'बैंक')+' मौज्दात ऋणात्मक भयो।');
@@ -204,6 +213,43 @@ form.onsubmit=async e=>{
   if(confirm('भौचर नं. '+no+' Save भयो। भौचर प्रिन्ट गर्ने?'))printVoucher(vouchers.find(x=>x.no===no));
   if(keep&&confirm('अर्को '+VOUCHER_TYPES[keep].name+' प्रविष्टि गर्ने?'))startEntry(keep);
  }catch(err){message('Save भएन: '+errText(err),'err')}finally{lock(false)}
+};
+
+// ---------- salary payments → vouchers ----------
+$('homeSteps').onclick=e=>{if(e.target.dataset.go)showTab(e.target.dataset.go)};
+let payrollLoading=false;
+async function openPayroll(){
+ if(!actor||payrollLoading)return;payrollLoading=true;$('payRows').innerHTML='<tr><td colspan="5" class="hint">तलब किताब खुल्दैछ…</td></tr>';
+ try{salaryBook=undefined;await readSalary();renderPayroll()}catch(e){$('payRows').innerHTML='<tr><td colspan="5" class="err">'+esc(errText(e))+'</td></tr>'}finally{payrollLoading=false}
+}
+const payPlan=(rec,date)=>salaryVoucherPlan(rec,{date,bankId:$('payBank').value,source:$('paySource').value,chequeNo:$('payCheque').value,heads:book.heads,advances:advanceRegister(book,vouchers).list});
+function renderPayroll(){
+ if(salaryBook===undefined)return;
+ fillSelect($('payBank'),book.banks.map(b=>[b.id,[b.name||'बैंक',b.accountNo].filter(Boolean).join(' — ')]),$('payBank').value||book.banks[0]?.id);
+ if(!$('paySource').options.length)fillSelect($('paySource'),Object.entries(SOURCES),'local');
+ const list=salaryBook?activePaid(salaryBook):[];
+ $('payRows').innerHTML=list.map(p=>{const done=postedParts(p,vouchers),need=payPlan(p,ascii(p.date)),left=need.plan.filter(x=>!done.has(x.part));
+  const state=done.size&&!left.length?'<span class="ok">✓ लेखामा छ (भौचर '+[...done.values()].join(', ')+')</span>':done.size?'<span class="err">अपूरो: '+left.length+' भौचर बाँकी</span>':'लेखामा गएको छैन';
+  return '<tr><td>'+esc(MONTH_NAMES[p.fromMonth-1]+(p.fromMonth===p.toMonth?'':' – '+MONTH_NAMES[p.toMonth-1]))+'</td><td>'+state+(left.length?'<br><button style="white-space:nowrap" data-post="'+esc(p.id)+'">'+left.length+' भौचर बनाउने</button>':'')+(need.missingAdvances.length&&left.length?'<br><span class="err">पेश्की दर्ता नभएका वा नपुग्ने: '+esc(need.missingAdvances.join(', '))+'</span>':'')+'</td>'+money(Math.round(p.totals.netPayable*100))+'<td>'+p.totals.count+'</td><td>'+esc(p.date)+'</td></tr>'}).join('')||'<tr><td colspan="5" class="hint">भुक्तानी पक्का गरिएको तलब छैन। Salary Setup → तलब हिसाब मा "यो अवधिको भुक्तानी भयो" थिच्नुहोस्।</td></tr>';
+}
+$('payRows').onclick=async e=>{
+ const id=e.target.dataset.post;if(!id||busy)return;
+ if(!exists){message('पहिले "सेटिङ र बजेट" Save गर्नुहोस्।','err');showTab('settings');return}
+ const rec=activePaid(salaryBook).find(p=>p.id===id);if(!rec)return;
+ const made=[];
+ try{
+  if(settingsDirty)throw new Error('पहिले "सेटिङ र बजेट" Save गर्नुहोस्।');
+  // Another Admin may have posted meanwhile: read the vouchers again first.
+  lock(true);await refreshVouchers();lock(false);
+  const date=ascii($('payDate').value.trim()||rec.date),{plan,missingAdvances}=payPlan(rec,date);
+  if(missingAdvances.length)throw new Error('यिनको पेश्की लेखामा दर्ता छैन वा कट्टीभन्दा कम छ: '+missingAdvances.join(', ')+'। पहिले "पेश्की दिने" भौचर वा गत वर्षको पेश्की राख्नुहोस्।');
+  const done=postedParts(rec,vouchers),left=plan.filter(x=>!done.has(x.part)).map(x=>({...x,v:normaliseVoucher(x.input,{fyKey:fy,heads:book.heads,banks:book.banks})}));
+  if(!left.length)return;
+  if(!confirm('मिति '+nepaliDigits(date)+' मा '+left.length+' भौचर बनाउने?\n\n'+left.map(x=>'• '+typeName(x.v.type)+' — '+x.v.party+': रु. '+rupees(x.v.amount)+(x.v.tds?' (कर रु. '+rupees(x.v.tds)+')':'')).join('\n')))return;
+  lock(true);
+  for(const x of left){const r=await addVoucher({...ctx(),input:x.input,book});made.push(r.no);applyMonth(x.v.month,r.vouchers,true)}
+  message(made.length+' भौचर बने: '+made.join(', ')+'।','ok');
+ }catch(err){message((made.length?made.length+' भौचर बने ('+made.join(', ')+'), बाँकी फेरि थिचेर बनाउनुहोस्। ':'')+'रोकियो: '+errText(err),'err');renderPayroll()}finally{lock(false)}
 };
 
 // ---------- voucher list ----------
