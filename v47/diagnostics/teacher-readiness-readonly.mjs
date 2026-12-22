@@ -1,0 +1,44 @@
+// READ-ONLY Teacher readiness for one school. Counts, class numbers and subject
+// names only: never teacher names, emails, UIDs, students or marks.
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+const schoolId='300160003',projectId='smss-exam-portal-v47';
+if(process.env.GITHUB_ACTIONS!=='true'||process.env.FIRESTORE_EMULATOR_HOST)throw Error('Execution scope');
+const req=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
+const {cert,initializeApp,deleteApp}=req('firebase-admin/app'),{getFirestore}=req('firebase-admin/firestore'),{getAuth}=req('firebase-admin/auth');
+const key=JSON.parse(readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,'utf8'));
+if(key.project_id!==projectId)throw Error('V47 credential required');
+const app=initializeApp({projectId,credential:cert(key)},'teacher-readiness');
+try{
+ const school=getFirestore(app).collection('schools').doc(schoolId);
+ const s=(await school.get()).data()||{};
+ console.log('SCHOOL FLAGS: active='+s.active+' rosters='+s.rosterManifestMode+' adminSave='+s.sparkReviewedClassSavesEnabled+' teacherSave='+s.sparkAssignedTeacherInternalSaveEnabled+' frozen='+(s.academicWriteFrozen===true));
+ const members=(await school.collection('members').limit(500).get()).docs.map(d=>({uid:d.id,...d.data()}));
+ const teachers=members.filter(m=>m.role==='teacher'&&m.active===true);
+ let authOk=0,authDisabled=0,authMissing=0;
+ for(const t of teachers){try{const u=await getAuth(app).getUser(t.uid);u.disabled?authDisabled++:authOk++}catch{authMissing++}}
+ console.log('TEACHERS: active members '+teachers.length+' | sign-in ready '+authOk+' | disabled '+authDisabled+' | no account '+authMissing);
+ const roles={};for(const m of members)roles[m.role+(m.active===true?'':' (inactive)')]=(roles[m.role+(m.active===true?'':' (inactive)')]||0)+1;console.log('ALL MEMBER ROLES: '+JSON.stringify(roles));
+ const asg=(await school.collection('teacher_assignments').limit(2000).get()).docs.map(d=>d.data());
+ const active=asg.filter(a=>a.active===true&&a.schoolId===schoolId);
+ const tUids=new Set(teachers.map(t=>t.uid));
+ const subjects=new Map((await school.collection('subjects').limit(600).get()).docs.map(d=>[d.id,d.data()]));
+ const settings=new Set((await school.collection('mark_settings').limit(3000).get()).docs.map(d=>d.id));
+ const manifests=new Set((await school.collection('class_roster_manifests').limit(50).get()).docs.map(d=>d.id));
+ const marks=active.filter(a=>a.subjectId!=='attendance');
+ console.log('ASSIGNMENTS: active '+active.length+' (marks '+marks.length+', attendance '+(active.length-marks.length)+') | teachers with any assignment '+new Set(active.map(a=>a.uid)).size+' of '+teachers.length+' | assignments to non-teacher or inactive member '+active.filter(a=>!tUids.has(a.uid)).length);
+ const bad=[],ok={};
+ for(const a of marks){
+  const sub=subjects.get(a.subjectId);
+  const tag='Class '+a.classId+' | '+(sub?.name||'(subject missing)');
+  if(!sub||sub.active!==true||String(sub.class)!==String(a.classId)){bad.push(tag+' | subject inactive/missing/mismatch');continue}
+  if(!manifests.has(String(a.classId))){bad.push(tag+' | no class roster');continue}
+  const miss=['1st','2nd','final'].filter(t=>!settings.has(a.classId+'_'+a.subjectId+'_'+t));
+  if(miss.length)bad.push(tag+' | missing settings '+miss.join(','));else ok[a.classId]=(ok[a.classId]||0)+1;
+ }
+ console.log('READY MARK ASSIGNMENTS (subject+roster+all 3 settings): '+(marks.length-bad.length)+' of '+marks.length+' | by class '+JSON.stringify(ok));
+ const classes=[...new Set([...subjects.values()].filter(x=>x.active===true).map(x=>String(x.class)))].sort((a,b)=>a-b);
+ for(const c of classes){const subs=[...subjects.entries()].filter(([,x])=>x.active===true&&String(x.class)===c);const un=subs.filter(([id])=>!marks.some(a=>String(a.classId)===c&&a.subjectId===id));console.log('Class '+c+': subjects '+subs.length+', no Teacher assigned '+un.length+(un.length?' ('+un.map(([,x])=>x.name).join(', ')+')':''))}
+ for(const b of bad)console.log('  NOT READY: '+b);
+ console.log('READ-ONLY: nothing was written.');
+}finally{await deleteApp(app)}
