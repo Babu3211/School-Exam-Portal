@@ -1013,11 +1013,12 @@ let resetBusy=false,resetLast=0;
 $('forgotPasswordForm').onsubmit=async event=>{
  event.preventDefault();
  const feedback=$('forgotPasswordStatus');
- if(resetBusy||verified||auth?.currentUser)return;
+ if(resetBusy)return;
+ if(verified){feedback.textContent='तपाईं login भइसक्नुभएको छ। Password बदल्न Logout गरेर यहाँ Reset Link माग्नुहोस्।';return}
  if(!auth||!authSdk){feedback.textContent='जडान भएपछि पुनः प्रयास गर्नुहोस्।';return}
  if(Date.now()-resetLast<60000){feedback.textContent='कृपया केही समयपछि पुनः प्रयास गर्नुहोस्।';return}
  const email=$('forgotPasswordEmail').value.trim();
- if(!email||email.length>254||!$('forgotPasswordEmail').validity.valid)return;
+ if(!email||email.length>254||!$('forgotPasswordEmail').validity.valid){feedback.textContent='दर्ता भएको सही Email लेख्नुहोस् (जस्तै name@gmail.com)।';return}
  resetBusy=true;resetLast=Date.now();$('sendPasswordResetLink').disabled=true;
  try{
   await authSdk.sendPasswordResetEmail(auth,email);

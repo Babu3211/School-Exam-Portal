@@ -153,6 +153,19 @@ async function selectFinanceRole(member,name){
 }
 $('saveFinanceRole').onclick=async()=>{const selected=financeSelection;if(!selected||busy||signingOut)return;const role=$('financeRoleChoice').value;if(!financeRoleChoices(selected.state.member).includes(role))return;if(!confirm('छानिएको वित्तीय जिम्मेवारी सुरक्षित गर्ने हो? पहिलेको मस्यौदा हेर्ने अधिकार परिवर्तन हुन सक्छ।'))return;assertSameAdmin(selected.session);busy=true;$('saveFinanceRole').disabled=true;$('financeRoleChoice').disabled=true;$('logout').disabled=true;try{const result=await selected.manager.save(selected.uid,role,selected.state);if(financeSelection!==selected||financeEpoch!==selected.x)return;selected.state=result;$('financeRoleStatus').textContent='जिम्मेवारी सुरक्षित भयो। वास्तविक तलब स्वीकृति वा भुक्तानी होइन।';$('financeRoleChoice').disabled=false;$('saveFinanceRole').disabled=false;}catch{if(financeSelection===selected){financeSelection=null;$('financeRoleStatus').textContent='परिवर्तन पुष्टि भएन। सदस्य सूचीबाट पुनः छानी वास्तविक अवस्था जाँच्नुहोस्।';}}finally{busy=false;if(actor)$('logout').disabled=false;}};
 $('refresh').onclick=()=>void refresh();
+// Admin helps a user who forgot the password: Firebase emails a reset link to that user only.
+let memberResetLast=0;
+$('sendMemberReset').onclick=async()=>{
+ if(busy||loggingIn||signingOut||!actor)return;
+ const out=$('memberResetStatus'),email=$('resetMemberEmail').value.trim();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254){out.textContent='मान्य Email लेख्नुहोस्।';return}
+ if(Date.now()-memberResetLast<30000){out.textContent='केही समयपछि फेरि प्रयास गर्नुहोस्।';return}
+ if(!confirm(email+' मा Password Reset Link पठाउने हो?'))return;
+ memberResetLast=Date.now();$('sendMemberReset').disabled=true;out.textContent='पठाउँदै…';
+ try{requireCurrentAdmin();await authSdk.sendPasswordResetEmail(auth,email);out.textContent='✅ '+email+' मा Reset Link पठाइयो (यदि यो Email दर्ता छ भने)। Inbox वा Spam हेर्न भन्नुहोस्।';$('resetMemberEmail').value=''}
+ catch(e){out.textContent=e?.code==='auth/invalid-email'?'Email मिलेन।':e?.code==='auth/too-many-requests'?'धेरै प्रयास भयो, केही समयपछि गर्नुहोस्।':'पठाउन सकिएन: '+(e?.message||e)}
+ finally{$('sendMemberReset').disabled=false}
+};
 $('createMemberAccount').onclick=async()=>{
  if(busy||loggingIn||signingOut||!actor)return;
  const session=requireCurrentAdmin(),email=$('newMemberEmail').value.trim(),password=$('newMemberPassword').value,role=$('role').value;
