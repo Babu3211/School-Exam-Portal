@@ -1120,3 +1120,53 @@ html,body{max-width:100%;margin:0}
 .verified-school #schoolModuleNavigation>details:not(#salaryMenu):not(#accountingMenu)>.portal-submenu>a[aria-current=page]{background:#ebecf7;color:#24568e}
 .verified-school #schoolModuleNavigation [hidden]{display:none!important}
 @media(max-width:700px){.verified-school #schoolModuleNavigation>details:not(#salaryMenu):not(#accountingMenu)>.portal-submenu>a{min-height:44px;font-size:14px;padding:9px 8px 9px 32px}.verified-school #schoolModuleNavigation>details:not(#salaryMenu):not(#accountingMenu)>.portal-submenu>a:before{left:15px}}
+
+/* Login photos (School Admin, up to five): computer screens only; the phone login is unchanged. */
+#loginPhotos,.verified-school #loginPhotos{display:none}
+.verified-school #dashboardLevelAnalytics{display:none}
+@media(min-width:1000px){
+ body.has-login-photos:not(.verified-school) #loginPhotos{display:block;position:fixed;z-index:0;inset:24px 524px 24px 24px;border-radius:20px;overflow:hidden;background:#12345b;box-shadow:0 18px 50px #12345b33}
+ body.has-login-photos .portal-shell:has(#verifiedSidebar[hidden]) main{margin:0 28px 0 auto;position:relative;z-index:1}
+ .login-slide{position:absolute;inset:0;opacity:0;transition:opacity .9s ease}
+ .login-slide.active{opacity:1}
+ .login-slide img{position:absolute;inset:0;width:100%;height:100%}
+ .login-slide-back{object-fit:cover;filter:blur(26px) brightness(.72);transform:scale(1.12)}
+ .login-slide-photo{object-fit:contain}
+ .login-slide-dots{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:9px}
+ .login-slide-dots span{width:10px;height:10px;border-radius:50%;background:#ffffff80;box-shadow:0 1px 4px #0006}
+ .login-slide-dots span.active{background:#fff;transform:scale(1.25)}
+}
+@media(prefers-reduced-motion:reduce){.login-slide{transition:none}}
+
+/* Clear, larger Home charts on computer screens. Phones keep their own chart sizes. */
+@media(min-width:851px){
+ .verified-school #dashboardLevelAnalytics:not([hidden]){display:block}
+ .verified-school .dashboard-lower-grid,.verified-school .dashboard-lower-grid:has(#dashboardCurrentAttendance[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .verified-school .dashboard-lower-grid>:is(.dashboard-left-column,.dashboard-right-column){grid-column:1/-1}
+ .verified-school .dashboard-right-column{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+ .verified-school .dashboard-right-column>section{margin:0}
+ .verified-school .dashboard-right-column:has(>#dashboardCurrentAttendance[hidden],>#dashboardLevelAnalytics[hidden])>section{grid-column:1/-1}
+ .verified-school .dashboard-analytics h2,.verified-school .activity-panel h2,.verified-school .work-progress h2{font-size:18px;padding:13px 16px}
+ .verified-school .dashboard-analytics .progress-note,.verified-school .dashboard-analytics>p,.verified-school .analytics-legend{font-size:14px;line-height:1.5;color:#3d556f}
+ .verified-school .analytics-bars,.verified-school #dashboardClassBars{gap:12px;min-height:310px;padding:18px 12px 8px}
+ .verified-school .analytics-bar-item,.verified-school #dashboardClassBars .analytics-bar-item{min-height:285px;gap:9px}
+ .verified-school .analytics-bar-track{height:225px}
+ .verified-school .analytics-bar-fill,.verified-school .dashboard-bar-item:nth-child(2) .analytics-bar-fill,.verified-school .dashboard-bar-item:nth-child(3) .analytics-bar-fill{width:min(64%,54px)}
+ .verified-school .analytics-bar-item b,.verified-school .analytics-bar-item strong{font-size:18px;font-weight:750;color:#12345b}
+ .verified-school .analytics-bar-item small,.verified-school .analytics-bar-item span{font-size:14px;font-weight:600;color:#2f4a66}
+ .verified-school .attendance-summary-grid span{font-size:14px;color:#2f4a66}
+ .verified-school .attendance-summary-grid strong{font-size:24px}
+ .verified-school #dashboardMetricCards .metric-label{font-size:15px}
+ .verified-school #dashboardMetricCards .metric-number{font-size:30px}
+ .verified-school #dashboardMetricCards .metric-card small{font-size:12px}
+ .verified-school .assessment-table-wrap table{font-size:15px}
+ .level-pie{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:24px 40px;padding:16px 8px 8px}
+ .level-pie svg{width:270px;height:270px;flex:none}
+ .level-pie path{stroke:#fff;stroke-width:2;stroke-linejoin:round}
+ .level-pie path:hover{opacity:.86}
+ .level-pie-legend{border-collapse:collapse;font-size:16px;color:#193550}
+ .level-pie-legend :is(th,td){padding:8px 10px;border-bottom:1px solid #e4ebf4;text-align:right;font-variant-numeric:tabular-nums}
+ .level-pie-legend th{text-align:left;font-weight:600;white-space:nowrap}
+ .level-pie-legend td:nth-child(2){font-weight:750;font-size:18px}
+ .level-pie-legend i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:10px;vertical-align:-2px}
+}

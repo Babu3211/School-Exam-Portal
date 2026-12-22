@@ -20,6 +20,8 @@ import {loadVerifiedSchoolStats,loadDashboardClassCounts,loadViewerDashboardClas
 
 import {installNativeAcademicPresentation} from './native-academic-presentation.mjs';
 import {desktopLayoutStyle} from './desktop-layout-style.mjs';
+import {installSchoolBranding} from './school-branding.mjs';
+import {renderLevelPie} from './dashboard-pie.mjs';
 // Read-only archive and diagnostic views are not needed to sign in or open Home.
 function deferredNativeMount(load){
  return options=>{
@@ -417,8 +419,10 @@ function displayRememberedSchoolLabel(sid){
  for(const [id,key] of Object.entries(loginProfileFields))$(id).textContent=typeof data?.[key]==='string'?data[key].slice(0,200):'';
  $('loginSchoolIdentity').hidden=!data||!Object.values(loginProfileFields).some(key=>typeof data[key]==='string'&&data[key].trim());
 }
+const schoolBranding=installSchoolBranding(document,{isSignedIn:()=>!!verified});
 function showRememberedSchool(sid){
  publicResult?.reset();
+ schoolBranding.select(sid);
  displayRememberedSchoolLabel(sid);
  $('dashboardSchool').value=sid??'';
  $('dashboardSchoolField').hidden=!!sid;
@@ -473,10 +477,12 @@ async function loadSchoolBanner(selected){
  const current=()=>verified===selected&&auth?.currentUser?.uid===selected.uid;
  try{
   const base='schools/'+selected.schoolId;
-  const branding=await readDocument(base+'/school_public_branding/main');if(!current())return;
-  let src=schoolBannerPhoto(selected.schoolId,[branding]);
-  if(!src){const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',selected.schoolId,'school_gallery'),api.limit(21)));if(!current())return;if(snap.size<=20)src=schoolBannerPhoto(selected.schoolId,snap.docs.map(d=>d.data()));}
-  if(!src){const settings=await readDocument(base+'/school_settings/main');if(!current())return;src=schoolBannerPhoto(selected.schoolId,[settings]);}
+  // Home shows only the first of the Admin's five photos; earlier pictures only until one is saved.
+  const own=await schoolBranding.banner(selected.schoolId).catch(()=>null);if(!current())return;
+  const branding=own===null?await readDocument(base+'/school_public_branding/main'):null;if(!current())return;
+  let src=own===null?schoolBannerPhoto(selected.schoolId,[branding]):own;
+  if(own===null&&!src){const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',selected.schoolId,'school_gallery'),api.limit(21)));if(!current())return;if(snap.size<=20)src=schoolBannerPhoto(selected.schoolId,snap.docs.map(d=>d.data()));}
+  if(own===null&&!src){const settings=await readDocument(base+'/school_settings/main');if(!current())return;src=schoolBannerPhoto(selected.schoolId,[settings]);}
   const live=await verifySchoolSession({schoolId:selected.schoolId,uid:selected.uid,readDocument});
   if(!current()||live.role!==selected.role||!src)return;
   const img=$('dashboardWelcomePhoto');img.onerror=()=>{if(current()){img.hidden=true;img.removeAttribute('src')}};img.src=src;img.hidden=false;
@@ -589,7 +595,7 @@ function resetMetricCards(){
  resetAssessmentCounts();
  $('dashboardMetricCards').hidden=true;$('dashboardActiveClassCount').textContent='—';
  $('dashboardAnalytics').hidden=true;
- $('dashboardClassAnalytics').hidden=true;$('dashboardClassBars').replaceChildren();$('dashboardClassStatus').textContent='';
+ $('dashboardClassAnalytics').hidden=true;$('dashboardLevelAnalytics').hidden=true;$('dashboardLevelPie').replaceChildren();$('dashboardClassBars').replaceChildren();$('dashboardClassStatus').textContent='';
  for(const node of document.querySelectorAll('[data-chart-value]'))node.textContent='—';
  for(const node of document.querySelectorAll('[data-chart-bar]'))node.style.height='0%';
  for(const name of DASHBOARD_METRICS){
@@ -676,6 +682,7 @@ async function refreshStats(){
       item.append(count,track,label);classBars.append(item);
      }
      assertSession();$('dashboardClassBars').replaceChildren(classBars);
+     const pie=renderLevelPie(document,rows);$('dashboardLevelPie').replaceChildren(...(pie?[pie]:[]));$('dashboardLevelAnalytics').hidden=!pie;
      $('dashboardClassStatus').textContent=(data.explicitActiveRecords?'सक्रिय भनी चिनाइएका विद्यार्थी अभिलेख: ':'प्रमाणित सक्रिय विद्यार्थी सूची: ')+data.total+'। विद्यार्थी विवरणको कुल अभिलेख सङ्ख्याभन्दा फरक हुन सक्छ।';
     }
    }catch(e){if(request===statsRequest&&verified===selected){$('dashboardClassBars').replaceChildren();$('dashboardClassStatus').textContent='कक्षागत सूची पुष्टि भएन: '+neError(e)}}
@@ -980,6 +987,8 @@ $('dashboardConnect').onclick=async()=>{if(busy||auth)return;busy=true;$('dashbo
  ({auth,authSdk,db,api}=await connectSchoolFirebase());
  authSdk.onAuthStateChanged(auth,user=>{if(verified&&user?.uid!==verified.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र परिवर्तन भयो। फेरि प्रमाणित गर्नुहोस्।')}else if(pendingSessionRecovery&&user?.uid!==pendingSessionRecovery.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र उपलब्ध छैन। फेरि Login गर्नुहोस्।')}});
  message($('rememberedSchool').hidden?'विद्यालयको IEMIS ID, इमेल र पासवर्ड राख्नुहोस्।':'इमेल र पासवर्ड राख्नुहोस्। विद्यालय परिवर्तन गर्न Change School थिच्नुहोस्।');await restoreVerifiedSchool();
+ // Pictures only after the session check, so they never delay or disturb sign-in.
+ schoolBranding.connect({db,api});
  }catch(e){message('जडान असफल: '+neError(e));$('dashboardConnect').disabled=false;$('dashboardConnect').hidden=false}finally{$('dashboardLoginForm').hidden=false;busy=false;finishLoginProgress()}};
 $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||!auth)return;busy=true;$('dashboardLogin').disabled=true;$('changeSchool').disabled=true;
  const fields=['dashboardSchool','dashboardEmail','dashboardPassword','dashboardTrustedDevice','dashboardPasswordToggle'];
@@ -1005,7 +1014,9 @@ $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||
  verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties,salaryDraftAssigned};foregroundStatsGate.seed({schoolId,uid,now:Date.now()});sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);startVerifiedSchoolActivity();lastActivity=Date.now();lock();
  message('विद्यालय प्रमाणित भयो। साझा Session समर्थित Module मा पुनः Password आवश्यक पर्दैन।');openRequestedAcademicWorkspace();void refreshStats();
  }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();try{await authSdk.signOut(auth)}catch{}message('Login असफल: '+neError(e))}finally{busy=false;for(const id of fields)$(id).disabled=false;$('changeSchool').disabled=false;finishLoginProgress()}};
-$('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();$('dashboardTrustedDevice').checked=false;try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।')}catch(e){message('Logout असफल: '+neError(e))}};
+$('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();$('dashboardTrustedDevice').checked=false;try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।');schoolBranding.select($('dashboardSchool').value.trim())}catch(e){message('Logout असफल: '+neError(e))}};
+$('dashboardSchool').addEventListener('change',()=>{if(!verified)schoolBranding.select($('dashboardSchool').value.trim())});
+window.addEventListener('smss-branding-changed',event=>{const id=event.detail?.schoolId;if(!verified||verified.schoolId!==id)return;schoolBranding.changed(id);resetBanner();void loadSchoolBanner(verified);});
 $('dashboardPasswordToggle').onclick=()=>{
  const field=$('dashboardPassword'),show=field.type==='password';
  field.type=show?'text':'password';$('dashboardPasswordToggle').textContent=show?'Hide':'Show';$('dashboardPasswordToggle').setAttribute('aria-pressed',String(show));$('dashboardPasswordToggle').setAttribute('aria-label',show?'Hide password':'Show password');

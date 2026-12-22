@@ -42,8 +42,8 @@ try{
  const origin='http://127.0.0.1:'+server.address().port,cdn='https://www.gstatic.com/firebasejs/11.10.0/';
  const config='export const V47_FIREBASE_CONFIG=Object.freeze('+JSON.stringify({apiKey:'fake-api-key',authDomain:projectId+'.firebaseapp.com',projectId,appId:'1:123:web:synthetic'})+');';
  browser=await chromium.launch({headless:true});
- const login=async uid=>{
-  const context=await browser.newContext({serviceWorkers:'block',viewport:{width:360,height:780},isMobile:true,hasTouch:true});
+ const session=async options=>{
+  const context=await browser.newContext({serviceWorkers:'block',...options});
   await context.route('**/*',async route=>{
    const url=route.request().url();
    if(url.startsWith(cdn)){const n=url.slice(cdn.length);return /^[A-Za-z0-9_-]+\.js$/.test(n)?route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:await readFile(join(out,n))}):route.abort()}
@@ -54,9 +54,13 @@ try{
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20000);
   const dialogs=[];page.on('dialog',d=>{dialogs.push(d.message());d.accept()});
   await page.goto(origin+'/');await page.waitForFunction(()=>!document.getElementById('dashboardLogin').disabled);
+  return {context,page,errors,dialogs};
+ };
+ const login=async (uid,options={viewport:{width:360,height:780},isMobile:true,hasTouch:true})=>{
+  const opened=await session(options),{page}=opened;
   await page.locator('#dashboardSchool').fill(sid);await page.locator('#dashboardEmail').fill(email(uid));await page.locator('#dashboardPassword').fill(password);
   await page.locator('#dashboardLogin').click();await page.waitForFunction(()=>!document.getElementById('dashboardMetricCards').hidden);
-  return {context,page,errors,dialogs};
+  return opened;
  };
  // The menu link's own click handler decides access; menus are collapsed on phones.
  const open=(page,href)=>page.evaluate(h=>document.querySelector('#verifiedSidebar a[href="'+h+'"]').click(),href);
@@ -94,6 +98,31 @@ try{
   assert.ok(await v.page.evaluate(h=>[...document.querySelectorAll('a[data-school-module][href="'+h+'"]')].every(l=>l.getAttribute('aria-disabled')==='true'||l.hidden),href),href+' only works for School Admin, so a Viewer must not be offered it');
  assert.deepEqual(v.errors,[]);await v.context.close();
  console.log('PASS Viewer is not offered School Admin-only pages');
+ // School Admin chooses a logo and photos; the login page shows them on a computer only.
+ const wide={viewport:{width:1440,height:900}},c=await login('dw-admin',wide),q=c.page;
+ assert.equal(await q.locator('#dashboardLevelAnalytics').isHidden(),true,'one school level only needs no pie');
+ await open(q,'./school-settings.html');
+ const profile=q.locator('#nativeSchoolProfile');await profile.locator('#brandingPhotoFiles:enabled').waitFor();
+ const pictures=await q.evaluate(()=>['#1769d2','#00a888','#e76624','#6a4ce2','#d28e05','#ec4647'].map((color,i)=>{const x=document.createElement('canvas');x.width=1800;x.height=1200;const g=x.getContext('2d');g.fillStyle=color;g.fillRect(0,0,1800,1200);g.fillStyle='#fff';g.font='300px sans-serif';g.fillText(String(i+1),800,700);return x.toDataURL('image/jpeg').split(',')[1]}));
+ const file=(b64,name)=>({name,mimeType:'image/jpeg',buffer:Buffer.from(b64,'base64')});
+ await profile.locator('#brandingLogoFile').setInputFiles(file(pictures[0],'logo.jpg'));await profile.locator('#brandingPhotoFiles:enabled').waitFor();
+ await profile.locator('#brandingPhotoFiles').setInputFiles(pictures.map((x,i)=>file(x,'p'+i+'.jpg')));
+ await profile.locator('#brandingPhotos figure').nth(4).waitFor();assert.equal(await profile.locator('#brandingPhotos figure').count(),5,'sixth photo refused');
+ await profile.locator('#brandingSave:enabled').click();await profile.getByText('वटा Photo सुरक्षित भयो').waitFor();
+ const stored=(await db.doc(base+'/login_branding/photos').get()).data(),main=(await db.doc(base+'/login_branding/main').get()).data();
+ assert.equal(stored.photos.length,5);assert.equal(main.banner,stored.photos[0]);assert.ok(main.logo.startsWith('data:image/'));
+ await q.waitForFunction(src=>document.getElementById('dashboardWelcomePhoto').getAttribute('src')===src&&document.querySelector('.portal-mark').getAttribute('src').startsWith('data:image/'),main.banner);
+ assert.deepEqual(c.errors,[]);await c.context.close();
+ const guest=await session(wide);await guest.page.locator('#dashboardSchool').fill(sid);await guest.page.locator('#dashboardEmail').focus();
+ await guest.page.locator('#loginPhotos .login-slide').nth(4).waitFor({state:'attached'});assert.equal(await guest.page.locator('#loginPhotos').isVisible(),true);
+ const [card,panel]=await guest.page.evaluate(()=>['.login-card','#loginPhotos'].map(x=>document.querySelector(x).getBoundingClientRect().toJSON()));assert.ok(panel.right<=card.left,'photos never cover the login form');
+ const first=await guest.page.evaluate(()=>[...document.querySelectorAll('.login-slide')].findIndex(x=>x.classList.contains('active')));
+ await guest.page.waitForFunction(n=>[...document.querySelectorAll('.login-slide')].findIndex(x=>x.classList.contains('active'))!==n,first);
+ assert.deepEqual(guest.errors,[]);await guest.context.close();
+ const phone=await session({viewport:{width:390,height:780},isMobile:true,hasTouch:true});await phone.page.locator('#dashboardSchool').fill(sid);await phone.page.locator('#dashboardEmail').focus();
+ await phone.page.waitForFunction(()=>document.querySelector('.hero-logo').getAttribute('src').startsWith('data:image/'));assert.equal(await phone.page.locator('#loginPhotos').count(),0,'phone login layout unchanged');
+ assert.deepEqual(phone.errors,[]);await phone.context.close();
+ console.log('PASS logo and five photos: Admin Save, login slideshow on computers, one photo on Home, phone login unchanged');
 }finally{
  await browser?.close();server?.close();await rm(temp,{recursive:true,force:true});await deleteApp(app);
 }
