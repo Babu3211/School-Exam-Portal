@@ -69,6 +69,11 @@ if([...assets].some(name=>accountingPublic.has(name)))await mkdir(new URL('accou
 const savePresentation='save-control-presentation.mjs';
 if(!available.has(savePresentation))throw Error('Missing shared Save presentation');
 assets.add(savePresentation);
+// Search discovery files are not linked from any page, so list them explicitly.
+for(const name of ['robots.txt','sitemap.xml']){
+ if(!available.has(name))throw Error('Missing search discovery file '+name);
+ assets.add(name);
+}
 for(const name of assets)await copyFile(new URL(name,source),new URL(name,dist));
 // Apply to every hosted HTML page, including the explicitly allowed finance
 // previews, without editing module-specific markup or authorization code.
@@ -79,7 +84,11 @@ for(const name of assets){
  const relative=name.startsWith('accounting/')?'../':'./';
  const script='<script type="module" src="'+relative+savePresentation+'"></script>';
  if(!/<\/body\s*>/i.test(html))throw Error('Missing body end for Save presentation: '+name);
- await writeFile(url,html.replace(/<\/body\s*>/i,match=>script+match));
+ // Only the public first page belongs in search results; module and login shells do not.
+ const indexable=name==='index.html'||/<meta\s+name=["']robots["']/i.test(html);
+ if(!indexable&&!/<head\b[^>]*>/i.test(html))throw Error('Missing head for robots meta: '+name);
+ const marked=indexable?html:html.replace(/<head\b[^>]*>/i,match=>match+'<meta name="robots" content="noindex">');
+ await writeFile(url,marked.replace(/<\/body\s*>/i,match=>script+match));
 }
 // Bind the visible build label to the checked-out Git revision, not a mutable UI guess.
 let revision='local';

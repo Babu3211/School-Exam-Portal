@@ -107,4 +107,17 @@ for(const filename of [...names.filter(n=>n.endsWith('.html')),...accountingName
 }
 console.log('PASS shared Save control presentation and guarded operation labels');
 
+// Google must find the public first page only, always under the school domain.
+const publicOrigin='https://smss.babukrishnakhanal.com.np/';
+assert.match(await readFile('v47/dist/robots.txt','utf8'),/^User-agent: \*\nAllow: \/\n\nSitemap: https:\/\/smss\.babukrishnakhanal\.com\.np\/sitemap\.xml\n$/);
+assert.deepEqual([...(await readFile('v47/dist/sitemap.xml','utf8')).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]),[publicOrigin]);
+assert(hub.includes('<link rel="canonical" href="'+publicOrigin+'">'),'Canonical address missing');
+assert.match(hub,/<title>Online Result[^<]*Grade Sheet[^<]*SMSS Exam Portal<\/title>/);
+assert.match(hub,/<meta name="description" content="[^"]{80,}">/);
+assert(!/<meta\s+name=["']robots["']/i.test(hub),'First page must stay indexable');
+assert(hub.includes('id="publicInfo"')&&hub.includes('.verified-school .public-info{display:none}'),'Public text must disappear after Login');
+for(const filename of [...names.filter(n=>n.endsWith('.html')&&n!=='index.html'),...accountingNames.filter(n=>n.endsWith('.html')).map(n=>'accounting/'+n)])
+ assert.match(await readFile('v47/dist/'+filename,'utf8'),/<meta\s+name=["']robots["']\s+content=["'][^"']*noindex/i,'Module page must stay out of search: '+filename);
+console.log('PASS search discovery: one indexable page, module pages noindex');
+
 console.log('PASS V47 isolated hosting bundle smoke test ('+names.length+' public files)');
