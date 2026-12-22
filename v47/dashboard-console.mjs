@@ -211,7 +211,7 @@ function refineEmbeddedModule(child,url,frame,member){
   'school-settings.html':'settings','exams.html':'work','marks-entry.html':'work',
   'teacher-assigned-class.html':'work','subjects.html':'catalogWork','records.html':'recordsArea',
   'assignments.html':'work','report-preview.html':'report','teacher-draft-review.html':'reviewArea',
-  'computer-marks.html':'work','marks-preview.html':'work','ledger-exceptions.html':'work',
+  'subject-manager.html':'app','computer-marks.html':'work','marks-preview.html':'work','ledger-exceptions.html':'work',
   'mark-ledger.html':'reportArea','mark-entry-ledger.html':'reportArea','grade-ledger.html':'reportArea',
   'grade-sheet.html':'reportArea','school-admin.html':'schoolArea',
   'primary-assessment.html':'referenceArea','school-archive.html':'certificates','question-paper.html':'resourceArea',
@@ -244,7 +244,9 @@ function workspaceActiveLink(link){
   for(let el=sidebarLink.parentElement;el&&el!==nav;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true;
  }
  const label=sidebarLink||link;
- $('moduleWorkspaceTitle').textContent=(label.querySelector('strong')?.textContent||label.textContent).trim().replace(/\s+/g,' ').slice(0,120);
+ // Join the English and Nepali parts of a menu label with a space ("Cash & Bank Book बैंक नगदी किताब").
+ const labelText=node=>[...node.childNodes].map(n=>n.nodeType===3?n.textContent:labelText(n)).join(' ');
+ $('moduleWorkspaceTitle').textContent=labelText(label.querySelector('strong')||label).trim().replace(/\s+/g,' ').slice(0,120);
 }
 function showWorkspace(destination,link,member,{authorization}={}){
  if(verified!==member||!workspaceRouteAllowed(destination,member))throw Error('Invalid school workspace route');

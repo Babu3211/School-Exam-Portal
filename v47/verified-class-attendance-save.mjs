@@ -39,7 +39,7 @@ export async function saveVerifiedClassAttendance({db,api,actor,schoolId,classId
 }
 
 // Authoritative full-class entry point: never trust a UI-selected subset as the
-// complete roster. A single <=10-student class uses one atomic Firestore batch;
+// complete roster. A single <=5-student class uses one atomic Firestore batch;
 // larger classes still use non-atomic chunks and must NOT be advertised as atomic.
 export async function saveAuthoritativeClassAttendance({db,api,actor,schoolId,classId,date,entries,onProgress,assertSession}){
  if(assertSession!==undefined&&typeof assertSession!=='function')throw new TypeError('Attendance session verifier required');
