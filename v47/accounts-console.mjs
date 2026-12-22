@@ -55,7 +55,7 @@ function lock(v){busy=v;for(const id of ['login','logout','schoolId','email','pa
 function resetWork(){epoch++;actor=null;book=null;vouchers=[];$('accountsWork').hidden=true;$('loginArea').hidden=false}
 $('connect').onclick=async()=>{if(auth)return;try{({auth,authSdk,db,api}=await connectSchoolFirebase());
  authSdk.onAuthStateChanged(auth,u=>{if(actor&&u?.uid!==actor.uid){resetWork();message('प्रयोगकर्ता परिवर्तन भयो।','err')}if(!busy)lock(false)});
- $('connect').disabled=true;lock(false);message('V47 जडान भयो।');
+ $('connect').disabled=true;lock(false);message('जडान भयो।');
  if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}}catch(e){message('जडान असफल: '+errText(e),'err')}};
 $('login').onclick=async()=>{
  if(busy||!auth)return;resetWork();const req=epoch;lock(true);

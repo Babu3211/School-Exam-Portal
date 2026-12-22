@@ -2,7 +2,7 @@
 export function installSurface({standalone,ios,hasPrompt,android,native=false}){
  // Inside the installed Android app (Capacitor WebView) never suggest installing or updating.
  if(native||standalone)return {visible:false,button:false,hint:''};
- if(hasPrompt)return {visible:true,button:true,hint:'यस उपकरणमा V47 एप स्थापना गर्नुहोस्।'};
+ if(hasPrompt)return {visible:true,button:true,hint:'यस उपकरणमा एप स्थापना गर्नुहोस्।'};
  if(ios)return {visible:true,button:false,hint:'Safari मा Share थिचेर Add to Home Screen छान्नुहोस्।'};
  if(android)return {visible:true,button:false,hint:'Chrome मा खोल्नुहोस् र ब्राउजरको मेनुमा उपलब्ध भए Install app छान्नुहोस्।'};
  return {visible:false,button:false,hint:''};
