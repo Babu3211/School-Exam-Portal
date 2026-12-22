@@ -1,0 +1,171 @@
+// Online Result, end to end: real Chromium, canonical V47 Rules and synthetic
+// Auth/Firestore emulator data only. Admin publishes from the Grade Sheet page (one
+// student, one class, all classes); a parent opens the result on phone screens.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {once} from 'node:events';
+import {mkdtemp,writeFile,readFile,rm,mkdir} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
+import {build} from 'esbuild';
+import {chromium} from 'playwright';
+import {initializeApp as initWeb,deleteApp as deleteWeb} from 'firebase/app';
+import {getAuth as webAuth,connectAuthEmulator,signInWithEmailAndPassword} from 'firebase/auth';
+import * as fs from 'firebase/firestore';
+import {createV47ApiServer} from '../../src/v47/node-api-server.mjs';
+import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
+import {buildDisplayRosterCandidate} from '../display-roster-candidate.mjs';
+import {iemisEntrySchema} from '../iemis-entry.js';
+import {saveTeacherMarksToMainLedger} from '../teacher-direct-main-ledger-save.mjs';
+const projectId='demo-smss-v47-browser';
+if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')
+ throw Error('Refuse browser E2E without exact synthetic project and local emulators');
+const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
+const {initializeApp,deleteApp}=requireAdmin('firebase-admin/app');
+const app=initializeApp({projectId},'online-result-e2e');
+const admin=requireAdmin('firebase-admin/auth').getAuth(app),db=requireAdmin('firebase-admin/firestore').getFirestore(app);
+const web=initWeb({projectId,apiKey:'fake-api-key'},'online-result-seed');
+const sid='33333003',base='schools/'+sid,password='Synthetic-Test-Only-47!',email=u=>u+'@example.invalid',shots='v47-online-result-artifacts';
+const names={
+ '6':['Anita Rai','Bimal Karki','Chandra Gurung'],
+ // Same letters twice, one word, initials, Nepali-only and Nepali with a separate English spelling.
+ '7':['Babukrishna Khanal','Bal Bahadur Khatri','Ram','Sarita B.K.','सीता राई','गीता थापा',...Array.from({length:34},(_,i)=>'Student'+String.fromCharCode(65+i%26)+' Synthetic'+i)],
+ '8':['Dipak Thapa','Esha Magar']
+};
+const students=Object.fromEntries(Object.entries(names).map(([c,list])=>[c,list.map((n,i)=>({id:'c'+c+'s'+String(i+1).padStart(2,'0'),schoolId:sid,class:c,active:true,rollNo:i+1,name:n,...(/[A-Za-z]/.test(n)?{nameEnglish:n}:{}),...(n==='गीता थापा'?{nameEn:'Gita Thapa'}:{})}))]));
+const subjectNames=[['Nepali',5],['English',5],['Mathematics',5],['Science and Technology',5]];
+let browser,server;const temp=await mkdtemp(resolve('.v47-online-result-sdk-'));
+try{
+ await db.doc(base).set({id:sid,iemisCode:sid,name:'Online Result Synthetic School',active:true,rosterManifestMode:'ready',academicWriteFrozen:false,sparkReviewedClassSavesEnabled:true,sparkAssignedTeacherInternalSaveEnabled:true});
+ for(const [uid,role] of [['or-admin','school_admin'],['or-teacher','teacher']]){await admin.createUser({uid,email:email(uid),password});await db.doc(base+'/members/'+uid).set({uid,schoolId:sid,role,active:true})}
+ const auth=webAuth(web),wdb=fs.getFirestore(web);
+ connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});fs.connectFirestoreEmulator(wdb,'127.0.0.1',8081);
+ await signInWithEmailAndPassword(auth,email('or-teacher'),password);
+ for(const [c,list] of Object.entries(students)){
+  const batch=db.batch();
+  for(const {id,...rest} of list)batch.set(db.doc(base+'/students/'+id),rest);
+  batch.set(db.doc(base+'/class_roster_manifests/'+c),buildDisplayRosterCandidate({schoolId:sid,classId:c,students:list}));
+  const subjects=subjectNames.map(([name,creditHour],i)=>({id:'c'+c+'sub'+i,name,creditHour,components:iemisEntrySchema(c,'first',name).filter(x=>!x.readonly).map(x=>({key:x.key,name:x.name,fullMarks:x.max}))}));
+  for(const s of subjects){
+   const id=c+'_'+s.id+'_1st';
+   batch.set(db.doc(base+'/subjects/'+s.id),{schoolId:sid,class:c,name:s.name,creditHour:s.creditHour,active:true});
+   batch.set(db.doc(base+'/mark_settings/'+id),{id,schoolId:sid,classId:c,subjectId:s.id,examId:'1st',active:true,components:s.components});
+   batch.set(db.doc(base+'/teacher_assignments/'+[sid,'or-teacher',c,s.id].join(':')),{schoolId:sid,uid:'or-teacher',classId:c,subjectId:s.id,active:true});
+  }
+  await batch.commit();
+  // Class 8: one subject is not saved yet, so nobody in the class is complete.
+  for(const [j,s] of subjects.entries()){
+   if(c==='8'&&j===3)continue;
+   const drafts=list.map((st,i)=>({studentId:st.id,values:Object.fromEntries(s.components.map(k=>[k.key,Math.round(k.fullMarks*(.55+(i*7%40)/100))]))}));
+   await saveTeacherMarksToMainLedger({db:wdb,api:fs,auth,actor:{uid:'or-teacher',schoolId:sid,role:'teacher',active:true},schoolId:sid,classId:c,subjectId:s.id,examId:'1st',loadedContext:{rosterVersion:1,components:s.components},drafts,expectedSaveRevision:0});
+  }
+ }
+ const sources={
+  'firebase-app.js':"export * from 'firebase/app';",
+  'firebase-auth.js':"export * from 'firebase/auth'; import {getAuth as actual,connectAuthEmulator} from 'firebase/auth'; const seen=new WeakSet(); export function getAuth(app){const auth=actual(app);if(!seen.has(auth)){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});seen.add(auth)}return auth}",
+  'firebase-firestore.js':"export * from 'firebase/firestore'; import {getFirestore as actual,connectFirestoreEmulator} from 'firebase/firestore'; const seen=new WeakSet(); export function getFirestore(app){const db=actual(app);if(!seen.has(db)){connectFirestoreEmulator(db,'127.0.0.1',8081);seen.add(db)}return db}"
+ };
+ for(const [n,s] of Object.entries(sources))await writeFile(join(temp,n),s);
+ const out=join(temp,'out'),root=resolve('v47/dist');
+ await build({entryPoints:Object.keys(sources).map(n=>join(temp,n)),outdir:out,bundle:true,splitting:true,format:'esm',platform:'browser',target:'es2022',logLevel:'warning'});
+ server=createV47ApiServer({auth:admin,firestore:db,publicationEnabled:false,staticHandler:await createV47StaticHandler(root)});
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ const origin='http://127.0.0.1:'+server.address().port,cdn='https://www.gstatic.com/firebasejs/11.10.0/';
+ const config='export const V47_FIREBASE_CONFIG=Object.freeze('+JSON.stringify({apiKey:'fake-api-key',authDomain:projectId+'.firebaseapp.com',projectId,appId:'1:123:web:synthetic'})+');';
+ browser=await chromium.launch({headless:true});
+ const session=async options=>{
+  const context=await browser.newContext({serviceWorkers:'block',acceptDownloads:true,...options});
+  await context.route('**/*',async route=>{
+   const url=route.request().url();
+   if(url.startsWith(cdn)){const n=url.slice(cdn.length);return /^[A-Za-z0-9_-]+\.js$/.test(n)?route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:await readFile(join(out,n))}):route.abort()}
+   if(url===origin+'/v47-firebase-config.mjs')return route.fulfill({contentType:'application/javascript',body:config});
+   if(url===origin+'/school-firebase-client.mjs')return route.fulfill({contentType:'application/javascript',body:(await readFile(join(root,'school-firebase-client.mjs'),'utf8')).replaceAll('smss-exam-portal-v47',projectId)});
+   return /^http:\/\/127\.0\.0\.1:(8081|9099)\//.test(url)||url.startsWith(origin+'/')?route.continue():route.abort();
+  });
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20000);
+  return {context,page,errors};
+ };
+ const a=await session({viewport:{width:1280,height:900}}),p=a.page;
+ p.on('dialog',d=>d.accept());
+ await p.goto(origin+'/');await p.waitForFunction(()=>!document.getElementById('dashboardLogin').disabled);
+ await p.locator('#dashboardSchool').fill(sid);await p.locator('#dashboardEmail').fill(email('or-admin'));await p.locator('#dashboardPassword').fill(password);
+ await p.locator('#dashboardLogin').click();await p.waitForFunction(()=>!document.getElementById('dashboardMetricCards').hidden);
+ await p.locator('.quick-action[href="./grade-sheet.html"]').first().click();
+ const sheet=p.locator('#nativeGradeReport[data-route="grade-sheet"]'),status=sheet.locator('#onlineResultPublishStatus');
+ await sheet.locator('#reportArea').waitFor();
+ const open=async c=>{
+  await sheet.locator('#schoolClass').selectOption(c);await sheet.locator('#term').selectOption('1st');await sheet.locator('#load').click();
+  await sheet.locator('#printSheet:enabled').waitFor();await sheet.locator('button[aria-controls=onlineResultPublish]').click();
+ };
+ const act=async(id,want)=>{await sheet.locator('#'+id).click();await sheet.locator('#onlineResultPublishStatus').filter({hasText:want}).waitFor();return status.textContent()};
+ const catalog=async()=>(await db.doc(base+'/released_exam_catalog/current').get()).data();
+ const sheets=async()=>(await db.collection(base+'/released_sheets').get()).size;
+
+ await open('7');
+ await act('onlineResultPublishBtn','Super Admin');
+ assert.equal(await sheets(),0);assert.equal(await catalog(),undefined);
+ console.log('PASS publishing refused while the school switch is off; nothing written');
+ await db.doc(base).update({onlineResultPublishingEnabled:true});
+
+ // One student; and a class whose marks are not complete.
+ await open('6');await sheet.locator('#student').selectOption('c6s02');
+ assert.match(await act('onlineResultPublishStudentBtn','प्रकाशित भयो'),/BIKA-6/);assert.equal(await sheets(),1);
+ await open('8');
+ assert.equal(await sheet.locator('#onlineResultPublishBtn').isDisabled(),true);
+ await sheet.locator('#student').selectOption('c8s02');
+ assert.match(await act('onlineResultPublishStudentBtn','रोकियो'),/Esha Magar \(अङ्क अपूरो\)/);
+ assert.equal(await sheets(),1);
+ console.log('PASS one student published with code BIKA-6; student with incomplete marks refused by name');
+
+ // One class: 39 of 40; the Nepali-only name is reported and does not block the class.
+ await open('7');
+ const text=await act('onlineResultPublishBtn','प्रकाशित भयो');
+ assert.match(text,/\(v1\): 39 विद्यार्थी/);assert.match(text,/सीता राई \(अङ्ग्रेजी नाम छैन/);
+ const codes=(await db.doc(base+'/result_codes/7').get()).data().codes;
+ assert.deepEqual(['c7s01','c7s02','c7s03','c7s04','c7s05','c7s06'].map(id=>codes[id]),['BAKH-7','BAKH-7-2','RA-7','SABK-7',undefined,'GITH-7']);
+ const download=p.waitForEvent('download');await sheet.locator('#onlineResultCodesBtn').click();
+ const slips=await readFile(await (await download).path(),'utf8');assert.match(slips,/BAKH-7-2/);assert.match(slips,/सीता राई<\/td><td[^>]*>—/);
+ console.log('PASS one class: 39 published, codes for one-word/initials/same-letter names, Nepali-only name reported');
+
+ // All classes.
+ const all=await act('onlineResultPublishAllBtn',/कक्षा 10:/);
+ assert.match(all,/कक्षा 6: 3 प्रकाशित/);assert.match(all,/कक्षा 7: 39 प्रकाशित/);assert.match(all,/कक्षा 8: अङ्क अपूरो/);
+ assert.deepEqual((await catalog()).versions,{'2083_6_1st':'v2','2083_7_1st':'v2'});
+ console.log('PASS all classes: complete classes published, incomplete class left out');
+
+ // Parent on a phone.
+ await mkdir(shots,{recursive:true});
+ for(const width of [320,360,390,430]){
+  const s=await session({viewport:{width,height:800},isMobile:true,hasTouch:true,deviceScaleFactor:2}),q=s.page;
+  await q.goto(origin+'/');await q.waitForFunction(()=>!document.getElementById('dashboardLogin').disabled);
+  await q.locator('#dashboardSchool').fill(sid);await q.locator('#onlineResultToggle').tap();
+  const message=q.locator('#onlineResultMessage');
+  await q.waitForFunction(()=>document.getElementById('onlineResultYear').options.length>1);
+  const find=async(c,code,want)=>{
+   await q.locator('#onlineResultYear').selectOption('2083');await q.locator('#onlineResultClass').selectOption(c);
+   await q.locator('#onlineResultExam').selectOption({label:'First Term'});await q.locator('#onlineResultCode').fill(code);
+   await q.locator('#onlineResultSearchBtn').tap();await message.filter({hasText:want}).waitFor();
+  };
+  await find('7','XXXX-7','Result Code मिलेन');assert.equal(await q.locator('#onlineResultOutput iframe').count(),0);
+  for(const [c,code,name] of [['7','bakh 7','Babukrishna Khanal'],['7','BAKH-7-2','Bal Bahadur Khatri'],['7','ra7','Ram'],['6','BIKA-6','Bimal Karki']]){
+   await find(c,code,'नतिजा भेटियो');
+   const body=q.frameLocator('#onlineResultOutput iframe').locator('body');
+   await body.getByText(name,{exact:true}).first().waitFor();assert.doesNotMatch(await body.textContent(),/UNAPPROVED|NOT VALID/);
+  }
+  await q.waitForTimeout(300);
+  const fit=await q.evaluate(()=>{const f=document.querySelector('#onlineResultOutput iframe'),d=f.contentDocument,e=d.documentElement,r=d.querySelector('.sheet').getBoundingClientRect(),k=Number(getComputedStyle(e).zoom)||1;
+   return {pageFits:document.documentElement.scrollWidth<=innerWidth,frame:f.clientWidth,frameHeight:f.clientHeight,sheetWidth:Math.round(r.width),sheetHeight:Math.round(r.height),zoom:k,sideways:e.scrollWidth-e.clientWidth,below:e.scrollHeight-e.clientHeight,print:document.querySelector('#onlineResultOutput button').getBoundingClientRect().height}});
+  console.log('phone '+width+': '+JSON.stringify(fit));
+  await q.screenshot({path:shots+'/phone-'+width+'.png',fullPage:true});
+  assert.ok(fit.pageFits,'page must not scroll sideways');assert.ok(fit.sideways<=1&&fit.below<=1,'whole sheet must be visible');assert.ok(fit.frame>=width-12);assert.ok(fit.print>=44);
+  assert.deepEqual(s.errors,[]);await s.context.close();
+ }
+ console.log('PASS parent opens only the matching result on 320–430px phones; wrong code refused');
+
+ await open('7');await sheet.locator('#student').selectOption('c7s03');
+ const before=await sheets();await act('onlineResultUnpublishStudentBtn','हटाइयो');assert.equal(await sheets(),before-1);
+ await act('onlineResultUnpublishBtn','Online Result हटाइयो');assert.equal((await catalog()).versions['2083_7_1st'],undefined);assert.equal((await catalog()).versions['2083_6_1st'],'v2');
+ assert.deepEqual(a.errors,[]);
+ console.log('PASS withdraw one student and one class; other classes stay published');
+}finally{
+ await browser?.close();server?.close();await rm(temp,{recursive:true,force:true});await deleteWeb(web);await deleteApp(app);
+}

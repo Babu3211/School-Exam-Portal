@@ -66,6 +66,9 @@ function resetPair(){if(pairSelect){pairSelect.replaceChildren(new Option('Singl
 function selectedPair(){return pairSelect?.value||''}
 function sheetKey(){return JSON.stringify([$('student').value,selectedPair()])}
 function selectedSheet(){return selectedPair()?combineTerminalGradeSheets(id=>report.printFor(id),[$('student').value,selectedPair()],$('term').value):report.printFor($('student').value)}
+// Online Result reasons (switch off, incomplete marks, no English name) are already in
+// plain Nepali; neError would replace them with a general message.
+const onlineResultError=e=>/^smss\/(?:online-result|result-code)-/.test(e?.code??'')?e.message:neError(e);
 // V47 Online Result: School Admin publishes the verified Main Ledger Grade Sheets of
 // this class/term, sealed per student with secret Result Codes (Spark, no servers).
 function installOnlineResultPanel({data,source,member,klass,term,check}){
@@ -92,7 +95,7 @@ function installOnlineResultPanel({data,source,member,klass,term,check}){
  const run=async(button,fn)=>{
   if(busy||report!==data)return;busy=true;for(const b of buttons)b.disabled=true;
   try{if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');guard();await fn()}
-  catch(e){say('रोकियो: '+(e?.code==='smss/online-result-disabled'?e.message:neError(e)))}
+  catch(e){say('रोकियो: '+onlineResultError(e))}
   finally{busy=false;if(report===data){for(const b of buttons)b.disabled=false;publish.disabled=!data.summary.complete}}
  };
  publish.onclick=()=>run(publish,async()=>{
@@ -100,7 +103,7 @@ function installOnlineResultPanel({data,source,member,klass,term,check}){
   if(!window.confirm('कक्षा '+klass+' / '+term+' ('+y+') को नतिजा Online प्रकाशन गर्ने? पहिले प्रकाशित भए नयाँ संस्करणले पुरानोलाई बदल्छ।'))return;
   const expiresAt=new Date(Date.now()+400*86400000);
   const r=await publishClassOnlineResult({db,api,auth,actor:member,schoolId:member.schoolId,year:y,report:data,expiresAt,check:guard,onProgress:say});
-  say('प्रकाशित भयो ('+r.version+'): '+r.published+' विद्यार्थी'+(r.skipped.length?'; प्रकाशन नभएका (अनुपस्थित आदि): '+r.skipped.map(s=>s.name).join(', '):'')+(r.newCodes?'; नयाँ Result Code: '+r.newCodes:'')+'। Result Code सूची छापेर विद्यार्थीलाई दिनुहोस्।');
+  say('प्रकाशित भयो ('+r.version+'): '+r.published+' विद्यार्थी'+(r.skipped.length?'; प्रकाशन नभएका: '+r.skipped.map(s=>s.name+' ('+s.reason+')').join(', '):'')+(r.newCodes?'; नयाँ Result Code: '+r.newCodes:'')+'। Result Code सूची छापेर विद्यार्थीलाई दिनुहोस्।');
  });
  withdraw.onclick=()=>run(withdraw,async()=>{
   const y=year.value.trim();if(!/^\d{4}$/.test(y))throw Error('शैक्षिक वर्ष चार अङ्कमा लेख्नुहोस्');
@@ -132,17 +135,17 @@ function installOnlineResultPanel({data,source,member,klass,term,check}){
     const rep=await loadSparkReviewedSaveReport({configuredMarks:false,configuredGrade:true,db,api,auth,actor:member,schoolId:member.schoolId,classNo:k,term,assertCurrent:session,onProgress:()=>session()});session();
     if(rep.summary?.complete!==true){lines.push('कक्षा '+k+': अङ्क अपूरो');continue}
     const r=await publishClassOnlineResult({db,api,auth,actor:member,schoolId:member.schoolId,year:y,report:rep,expiresAt:new Date(Date.now()+400*86400000),check:session});
-    lines.push('कक्षा '+k+': '+r.published+' प्रकाशित');
-   }catch(e){session();lines.push('कक्षा '+k+': '+(e?.code==='smss/online-result-disabled'?e.message:neError(e)));if(e?.code==='smss/online-result-disabled')break}
+    lines.push('कक्षा '+k+': '+r.published+' प्रकाशित'+(r.skipped.length?', '+r.skipped.length+' बाँकी ('+r.skipped.map(s=>s.name+': '+s.reason).join(', ')+')':''));
+   }catch(e){session();lines.push('कक्षा '+k+': '+onlineResultError(e));if(e?.code==='smss/online-result-disabled')break}
   }
   say(lines.join(' · '));
  });
  slips.onclick=()=>run(slips,async()=>{
-  const {codes}=await ensureResultCodes({db,api,auth,actor:member,schoolId:member.schoolId,classId:klass,students:data.students,check:guard});
+  const {codes,unnamed}=await ensureResultCodes({db,api,auth,actor:member,schoolId:member.schoolId,classId:klass,students:data.students,check:guard});
   const html=resultCodeSlipsHtml({schoolName:data.school?.nameEnglish||member.schoolId,classId:klass,students:data.students,codes});
   const url=URL.createObjectURL(new Blob([html],{type:'text/html'})),a=el('a',{href:url,download:'Result-Code-Class-'+klass+'.html'});
   try{doc.body.append(a);a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
-  say('Result Code सूची download भयो।');
+  say('Result Code सूची download भयो।'+(unnamed.length?' अङ्ग्रेजी नाम नभएकाले Code नबनेका: '+unnamed.map(s=>s.name||s.nameNepali||s.id).join(', ')+'। विद्यार्थी विवरणमा अङ्ग्रेजी नाम थप्नुहोस्।':''));
  });
 }
 function clearReview(){
