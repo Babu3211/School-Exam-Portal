@@ -7,7 +7,11 @@ assert.match(html,/आधिकारिक नतिजा प्रकाश�
 assert.match(html,/viewport/);
 assert.match(html,/grid-template-columns:repeat\(auto-fit/);
 const scriptTags=[...html.matchAll(/<script\b[^>]*>/gi)].map(match=>match[0]);
-assert.deepEqual(scriptTags,['<script type="module" src="./pwa-install.mjs">','<script type="module" src="./dashboard-console.mjs">'],'Landing page may load only the explicit local install and verified Dashboard modules, with no inline scripts');
+assert.deepEqual(scriptTags,['<script type="module" src="./pwa-install.mjs">','<script type="module" src="./dashboard-console.mjs">','<script type="module" src="./login-loader.mjs">'],'Landing page may load only the explicit local install, verified Dashboard and login loading-screen modules, with no inline scripts');
+// The login loading screen only observes the login flow: no imports, network, storage, credentials or submit control.
+{const loader=readFileSync(new URL('../v47/login-loader.mjs',import.meta.url),'utf8');
+ assert.doesNotMatch(loader,/\bimport\b|fetch\(|XMLHttpRequest|firebase|localStorage|sessionStorage|\.value\b|preventDefault|stopPropagation|onsubmit\s*=|signIn|password/i,'Login loader must stay a passive observer');
+ assert.match(loader,/addEventListener\('submit'/);assert.match(loader,/verified-school/);assert.match(loader,/aria-busy/);}
 assert.doesNotMatch(html,/firebaseConfig|apiKey|password[^>]*value=/i,'Do not embed Firebase credentials or hard-coded passwords in HTML');
 assert.match(html,/data-school-module/,'School modules must remain restricted until login verification');
 const pages=['admin','school-admin','school-settings','students','staff','attendance','records','teacher-assigned-class','teacher-draft-review','subjects','assignments','question-paper','marks-entry','computer-marks','marks-preview','report-preview','grade-ledger','grade-sheet','ledger-exceptions','exams'];
