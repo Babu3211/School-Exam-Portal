@@ -84,8 +84,8 @@ for(const name of assets){
  const relative=name.startsWith('accounting/')?'../':'./';
  const script='<script type="module" src="'+relative+savePresentation+'"></script>';
  if(!/<\/body\s*>/i.test(html))throw Error('Missing body end for Save presentation: '+name);
- // Only the public first page belongs in search results; module and login shells do not.
- const indexable=name==='index.html'||/<meta\s+name=["']robots["']/i.test(html);
+ // Only the public first page and About page belong in search results; module and login shells do not.
+ const indexable=name==='index.html'||name==='about.html'||/<meta\s+name=["']robots["']/i.test(html);
  if(!indexable&&!/<head\b[^>]*>/i.test(html))throw Error('Missing head for robots meta: '+name);
  const marked=indexable?html:html.replace(/<head\b[^>]*>/i,match=>match+'<meta name="robots" content="noindex">');
  await writeFile(url,marked.replace(/<\/body\s*>/i,match=>script+match));
