@@ -538,7 +538,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  assert.equal(r.summary.rows[0].subjects[0].creditHour,5);
  assert.match(html,/<th>S\.N\.<\/th><th>Subjects<\/th><th>CH<\/th><th>Grade<\/th>/);
  assert.match(html,/<td>Nepali<\/td><td>1\.25<\/td><td>A\+<\/td><td>4\.0<\/td>/);
- assert.match(html,/<b>Total<\/b><\/td><td>3\.75<\/td>/);
+ assert.doesNotMatch(html,/<b>Total<\/b>/);assert.match(html,/REMARKS:<\/b> <span>Outstanding! Keep it up\.<\/span>/);
  assert.match(html,/GPA: 4\.00/);
  assert.match(html,/NOT VALID FOR OFFICIAL USE/);
  assert.equal(r.publicationAllowed,false);

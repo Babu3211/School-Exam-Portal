@@ -109,7 +109,7 @@ for(const klass of ['1','2','3','4','5'])for(const exam of ['1st','2nd','final']
  const sheet=report.printFor('s1').html;
  assert.match(sheet,/NOT VALID FOR OFFICIAL USE/);
  assert.ok(sheet.includes('<td>Nepali</td><td>'+(exam==='final'?5:2.5)+'</td>'));
- if(exam!=='final')assert.ok(sheet.includes('<td><b>TOTAL</b></td><td><b>4.50</b></td>'));
+ assert.ok(!sheet.includes('<b>TOTAL</b>'),'No total credit row');
  assert.ok(sheet.includes('GRADE POINT AVERAGE (GPA): ')&&sheet.includes('One Credit Hour equals 26 hours'));
  for(const mutate of [
   a=>a.publications[0].components[1].fullMarks=39,

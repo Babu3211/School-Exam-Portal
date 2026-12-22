@@ -162,7 +162,7 @@ console.log('PASS blank Terminal and Final design previews reuse the existing re
  assert.match(main,/<th>S\.N\.<\/th><th>Subjects<\/th><th>CH<\/th><th>Grade<\/th><th>Grade Point\(GP\)<\/th>/);
  assert.match(main,/<td>Nepali<\/td><td>1\.25<\/td><td>A\+<\/td><td>4\.0<\/td>/);
  assert.match(main,/<td>OPT\.II COMPUTER SCIENCE<\/td><td>2\.00<\/td>/);
- assert.match(main,/<b>Total<\/b><\/td><td>9\.00<\/td>/);
+ assert.doesNotMatch(main,/<b>Total<\/b>/,'No total credit row');assert.match(printed.html,/<div class="remark-box"><b>REMARKS:<\/b>/);
  assert.ok(main.indexOf('Nepali')<main.indexOf('English')&&main.indexOf('OPT.I ENVIRONMENT SCIENCE')<main.indexOf('OPT.II COMPUTER SCIENCE'));
  assert.doesNotMatch(main,/Obtained \/ Full|Internal Grade|Theory Grade/);
  if(Number.isFinite(projection.student.gpa))assert.ok(printed.html.includes('GPA: '+projection.student.gpa.toFixed(2)));else assert.ok(printed.html.includes('GPA: Missing'));
