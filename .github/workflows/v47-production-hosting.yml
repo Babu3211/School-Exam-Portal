@@ -171,6 +171,7 @@ jobs:
             "STAGE V47 DAILY WORK $GITHUB_SHA DRAFT ONLY NO PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED") ;;
             "STAGE V47 DAILY WORK UPDATE $GITHUB_SHA DRAFT ONLY PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED") ;;
             "STAGE V47 DAILY WORK ADMIN INTERNAL UPDATE $GITHUB_SHA NO OFFICIAL PUBLICATION PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED") ;;
+            "STAGE V47 DAILY WORK ADMIN AND TEACHER INTERNAL UPDATE $GITHUB_SHA NO OFFICIAL PUBLICATION PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED") ;;
             *) echo "::error::Exact staged owner approval required"; exit 1 ;;
           esac
           [[ "$PREVIEW_RUN_ID" =~ ^[0-9]+$ ]]
@@ -193,7 +194,7 @@ jobs:
           node v47/test-class-mark-ui.mjs
           node v47/test-teacher-assigned-class-ui.mjs
           node --input-type=module -e 'import fs from "node:fs";const c=JSON.parse(fs.readFileSync("v47/firebase.json"));if(Object.keys(c).join(",")!=="hosting"||c.hosting.public!=="dist"||c.hosting.target||c.hosting.site)throw Error("Only exact V47 Hosting allowed");'
-          echo 'LIMITED HOSTING ONLY: daily work, Admin internal ledger Save where explicitly enabled, no Teacher direct Save activation, official marks or CDC publication, APK force update or migration.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'LIMITED HOSTING ONLY: daily work, Admin and (only in the ADMIN AND TEACHER mode) assigned-Teacher internal ledger Save where explicitly enabled; no official marks or CDC publication, APK force update or migration.' >> "$GITHUB_STEP_SUMMARY"
   stage-deploy:
     needs: stage-preflight
     if: needs.stage-preflight.result == 'success' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1
@@ -231,7 +232,7 @@ jobs:
           unset V47_SERVICE_ACCOUNT
           node v47/diagnostics/check-live-access.mjs --rules-only
           node v47/diagnostics/check-production-hosting-rollback.mjs > "$RUNNER_TEMP/v47-prior-hosting.json"
-          if [ "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK UPDATE $GITHUB_SHA DRAFT ONLY PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ] || [ "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK ADMIN INTERNAL UPDATE $GITHUB_SHA NO OFFICIAL PUBLICATION PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ]; then
+          if [ "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK UPDATE $GITHUB_SHA DRAFT ONLY PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ] || [ "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK ADMIN INTERNAL UPDATE $GITHUB_SHA NO OFFICIAL PUBLICATION PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ] || [ "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK ADMIN AND TEACHER INTERNAL UPDATE $GITHUB_SHA NO OFFICIAL PUBLICATION PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ]; then
             node v47/staged-daily-work-gate.mjs --update-release "$RUNNER_TEMP/v47-prior-hosting.json"
           else
             node v47/staged-daily-work-gate.mjs --first-release "$RUNNER_TEMP/v47-prior-hosting.json"
@@ -239,6 +240,8 @@ jobs:
           node v47/diagnostics/check-live-school-release-evidence.mjs > "$RUNNER_TEMP/v47-stage-school-evidence.txt"
           if [ "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK ADMIN INTERNAL UPDATE $GITHUB_SHA NO OFFICIAL PUBLICATION PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ]; then
             node v47/staged-daily-work-gate.mjs --admin-internal-school "$RUNNER_TEMP/v47-stage-school-evidence.txt"
+          elif [ "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK ADMIN AND TEACHER INTERNAL UPDATE $GITHUB_SHA NO OFFICIAL PUBLICATION PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ]; then
+            node v47/staged-daily-work-gate.mjs --teacher-internal-school "$RUNNER_TEMP/v47-stage-school-evidence.txt"
           else
             node v47/staged-daily-work-gate.mjs --school "$RUNNER_TEMP/v47-stage-school-evidence.txt"
           fi
@@ -265,7 +268,7 @@ jobs:
           node v47/diagnostics/check-live-access.mjs --rules-only
           node v47/diagnostics/check-production-hosting-rollback.mjs > "$RUNNER_TEMP/v47-current-hosting.json"
           cmp "$RUNNER_TEMP/v47-prior-hosting.json" "$RUNNER_TEMP/v47-current-hosting.json"
-          if [ "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK UPDATE $GITHUB_SHA DRAFT ONLY PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ] || [ "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK ADMIN INTERNAL UPDATE $GITHUB_SHA NO OFFICIAL PUBLICATION PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ]; then
+          if [ "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK UPDATE $GITHUB_SHA DRAFT ONLY PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ] || [ "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK ADMIN INTERNAL UPDATE $GITHUB_SHA NO OFFICIAL PUBLICATION PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ] || [ "$RELEASE_APPROVAL" = "STAGE V47 DAILY WORK ADMIN AND TEACHER INTERNAL UPDATE $GITHUB_SHA NO OFFICIAL PUBLICATION PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ]; then
             node v47/staged-daily-work-gate.mjs --update-release "$RUNNER_TEMP/v47-current-hosting.json"
           else
             node v47/staged-daily-work-gate.mjs --first-release "$RUNNER_TEMP/v47-current-hosting.json"
@@ -315,6 +318,19 @@ jobs:
               test "$matched" = true || { echo "::error::Admin internal Save asset mismatch: $asset"; exit 1; }
             done
             echo 'ADMIN INTERNAL HOSTING UPDATE verified for explicitly enabled school 300160003; real school Save acceptance, Teacher direct Save and official publication are not certified. Prior Hosting version retained.' >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$RELEASE_APPROVAL" == "STAGE V47 DAILY WORK ADMIN AND TEACHER INTERNAL UPDATE $GITHUB_SHA NO OFFICIAL PUBLICATION PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ]]; then
+            for asset in admin-internal-subject-save.mjs spark-reviewed-class-save.mjs v46-grid-workspace.mjs marks-entry-console.mjs teacher-direct-main-ledger-save.mjs teacher-v46-grid-workspace.mjs teacher-assigned-class-console.mjs login-loader.mjs; do
+              matched=false
+              for attempt in $(seq 1 4); do
+                if curl -fsSL --proto '=https' --max-time 20 -H 'Cache-Control: no-cache' "${URL}${asset}?build=${GITHUB_SHA}&probe=${attempt}" -o "$RUNNER_TEMP/$asset" && cmp -s "v47/dist/$asset" "$RUNNER_TEMP/$asset"; then
+                  matched=true
+                  break
+                fi
+                if [ "$attempt" -lt 4 ]; then sleep 3; fi
+              done
+              test "$matched" = true || { echo "::error::Admin/Teacher internal Save asset mismatch: $asset"; exit 1; }
+            done
+            echo 'ADMIN AND TEACHER INTERNAL HOSTING UPDATE verified for school 300160003 (Admin and assigned-Teacher direct Main Ledger Save enabled, no Term freeze); official publication is not certified. Prior Hosting version retained.' >> "$GITHUB_STEP_SUMMARY"
           elif [[ "$RELEASE_APPROVAL" == "STAGE V47 DAILY WORK UPDATE $GITHUB_SHA DRAFT ONLY PRIOR ROLLBACK SPARK BACKUP QUOTA VERIFIED" ]]; then
             echo 'STAGED HOSTING UPDATE verified; prior release metadata retained for reviewed rollback. Official publication and APK distribution remain blocked. Do not retry deploy automatically.' >> "$GITHUB_STEP_SUMMARY"
           else

@@ -60,6 +60,14 @@ export function adminInternalSchoolEvidence(log){
  assert.deepEqual(JSON.parse(rows[0].slice(prefix.length)),{schoolId:'300160003',active:true,ready:true,freezeClear:true,adminEnabled:true,teacherDisabled:true},'School Admin Save must be active and direct Teacher Save must remain disabled');
  console.log('Verified limited Admin internal ledger scope; no official publication or Teacher direct Save approval.');
 }
+// Admin and assigned-Teacher direct Main Ledger Save, both explicitly enabled for the activated school.
+export function teacherInternalSchoolEvidence(log){
+ schoolEvidence(log);
+ const prefix='INTERNAL SAVE STATUS: ',rows=log.split('\n').filter(l=>l.startsWith(prefix));
+ assert.equal(rows.length,1,'Exact internal Save status required');
+ assert.deepEqual(JSON.parse(rows[0].slice(prefix.length)),{schoolId:'300160003',active:true,ready:true,freezeClear:true,adminEnabled:true,teacherDisabled:false},'School Admin Save and assigned-Teacher direct Save must both be explicitly enabled, with no Term freeze');
+ console.log('Verified Admin and assigned-Teacher internal Main Ledger scope; no official publication approval.');
+}
 const args=process.argv.slice(2);
 if(args[0]==='--select')console.log(selectRuns(read(args[1]),args[2]).join(' '));
 else if(args[0]==='--jobs')requireJobs(read(args[1]),read(args[2]));
@@ -67,6 +75,7 @@ else if(args[0]==='--first-release')firstRelease(read(args[1]));
 else if(args[0]==='--update-release')updateRelease(read(args[1]));
 else if(args[0]==='--school')schoolEvidence(readFileSync(args[1],'utf8'));
 else if(args[0]==='--admin-internal-school')adminInternalSchoolEvidence(readFileSync(args[1],'utf8'));
+else if(args[0]==='--teacher-internal-school')teacherInternalSchoolEvidence(readFileSync(args[1],'utf8'));
 else if(args[0]==='--self-test'){
  const sha='a'.repeat(40),common={head_sha:sha,head_branch:'smss-v47-multischool-work',event:'push',status:'completed',run_attempt:1,path:'.github/workflows/test.yml'};
  const f={...common,id:1,name:'V47 Full Verification (No Deployment)',conclusion:'failure'},b={...common,id:2,name:'V47 real browser emulator E2E (No Deployment)',conclusion:'success'};
@@ -93,5 +102,12 @@ else if(args[0]==='--self-test'){
  assert.throws(()=>adminInternalSchoolEvidence(log()));
  for(const key of ['active','ready','freezeClear','adminEnabled','teacherDisabled'])assert.throws(()=>adminInternalSchoolEvidence(withInternal({...internal,[key]:false})));
  assert.throws(()=>adminInternalSchoolEvidence(withInternal({...internal,schoolId:'other'})));
+ const teacherOn={...internal,teacherDisabled:false};
+ teacherInternalSchoolEvidence(withInternal(teacherOn));
+ assert.throws(()=>teacherInternalSchoolEvidence(withInternal(internal)),'Teacher mode requires the Teacher flag on');
+ assert.throws(()=>adminInternalSchoolEvidence(withInternal(teacherOn)),'Admin-only mode still refuses an enabled Teacher flag');
+ for(const key of ['active','ready','freezeClear','adminEnabled'])assert.throws(()=>teacherInternalSchoolEvidence(withInternal({...teacherOn,[key]:false})));
+ assert.throws(()=>teacherInternalSchoolEvidence(withInternal({...teacherOn,schoolId:'other'})));
+ assert.throws(()=>teacherInternalSchoolEvidence(log()));
  console.log('PASS exact staged daily-work evidence, no prior-release overwrite, Auth/roster/Settings fail-closed guards');
 }else throw Error('Explicit staged evidence operation required');
