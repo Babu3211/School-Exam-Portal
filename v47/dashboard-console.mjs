@@ -984,9 +984,11 @@ for(const eventName of ['pointerdown','keydown'])document.addEventListener(event
  lastActivity=Date.now();if(!event.target?.closest?.('#adminSystemTest,#roleAcceptanceTest'))void noteDashboardActivity();
 },{passive:true,capture:true});
 $('dashboardConnect').onclick=async()=>{if(busy||auth)return;busy=true;$('dashboardConnect').disabled=true;$('dashboardConnect').hidden=true;loginProgress('Connecting…','सुरक्षित जडान हुँदैछ। यसैबीच विवरण राख्न सक्नुहुन्छ।');try{
- ({auth,authSdk,db,api}=await connectSchoolFirebase());schoolBranding.connect({db,api});
+ ({auth,authSdk,db,api}=await connectSchoolFirebase());
  authSdk.onAuthStateChanged(auth,user=>{if(verified&&user?.uid!==verified.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र परिवर्तन भयो। फेरि प्रमाणित गर्नुहोस्।')}else if(pendingSessionRecovery&&user?.uid!==pendingSessionRecovery.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र उपलब्ध छैन। फेरि Login गर्नुहोस्।')}});
  message($('rememberedSchool').hidden?'विद्यालयको IEMIS ID, इमेल र पासवर्ड राख्नुहोस्।':'इमेल र पासवर्ड राख्नुहोस्। विद्यालय परिवर्तन गर्न Change School थिच्नुहोस्।');await restoreVerifiedSchool();
+ // Pictures only after the session check, so they never delay or disturb sign-in.
+ schoolBranding.connect({db,api});
  }catch(e){message('जडान असफल: '+neError(e));$('dashboardConnect').disabled=false;$('dashboardConnect').hidden=false}finally{$('dashboardLoginForm').hidden=false;busy=false;finishLoginProgress()}};
 $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||!auth)return;busy=true;$('dashboardLogin').disabled=true;$('changeSchool').disabled=true;
  const fields=['dashboardSchool','dashboardEmail','dashboardPassword','dashboardTrustedDevice','dashboardPasswordToggle'];

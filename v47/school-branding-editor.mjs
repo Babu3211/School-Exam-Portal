@@ -66,16 +66,17 @@ export function mountBrandingEditor({root,host,connection,schoolId,uid,isCurrent
   return URL.createObjectURL(file);
  };
  async function prepare(file,convert){const url=readFile(file);try{return await convert(url)}finally{URL.revokeObjectURL(url)}}
- $('brandingLogoFile').onchange=async event=>{
-  const file=event.target.files?.[0];if(!file||busy)return;lock(true);say('Logo तयार हुँदैछ…');
+ $('brandingLogoFile').onchange=async()=>{
+  // Keep the element: event.target is cleared after an await inside a shadow root.
+  const input=$('brandingLogoFile'),file=input.files?.[0];if(!file||busy)return;lock(true);say('Logo तयार हुँदैछ…');
   try{logo=await prepare(file,smallLogo);dirty=true;say('Logo तयार भयो। Save थिच्नुहोस्।')}catch(e){say(e.message)}
-  event.target.value='';busy=false;if(!disposed)paint();
+  input.value='';busy=false;if(!disposed)paint();
  };
- $('brandingPhotoFiles').onchange=async event=>{
-  const files=[...(event.target.files??[])];if(!files.length||busy)return;
+ $('brandingPhotoFiles').onchange=async()=>{
+  const input=$('brandingPhotoFiles'),files=[...(input.files??[])];if(!files.length||busy)return;
   const room=MAX_LOGIN_PHOTOS-photos.length,picked=files.slice(0,room);lock(true);say('Photo तयार हुँदैछ…');
   try{for(const file of picked){photos.push(await prepare(file,smallPhoto));dirty=true}say(files.length>room?'५ वटा मात्र राख्न मिल्छ, बाँकी छोडियो। Save थिच्नुहोस्।':'Photo तयार भयो। Save थिच्नुहोस्।')}catch(e){say(e.message)}
-  event.target.value='';busy=false;if(!disposed)paint();
+  input.value='';busy=false;if(!disposed)paint();
  };
  $('brandingSave').onclick=async()=>{
   if(busy||!dirty||!active())return;lock(true);say('Save हुँदैछ…');
