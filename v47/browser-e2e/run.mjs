@@ -401,7 +401,7 @@ try{
    assert.equal(await assessmentQuick.locator('.module-icon').textContent(),'📝');
    // The owner observed invisible icons on the actual phone. Check computed
    // artwork, not merely presence of the icon's text/span.
-   for(const selector of ['a[href="./grade-sheet.html"]','a[href="./subject-manager.html"][data-quick-style="10"]','a[data-quick-style="7"]']){
+   for(const selector of ['a[href="./grade-sheet.html"]','a[href="./subject-manager.html"][data-quick-style="10"]','a[href="./question-paper.html"]']){
     const icon=page.locator('.quick-links[aria-label="Daily school work"] '+selector+' .module-icon');
     assert.equal(await icon.count(),1);
     assert.match(await icon.evaluate(el=>getComputedStyle(el).backgroundImage),/data:image\/svg\+xml/);
