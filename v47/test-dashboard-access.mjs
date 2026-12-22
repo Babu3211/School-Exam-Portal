@@ -120,7 +120,7 @@ const dailyMenu=html.slice(html.indexOf('aria-label="Daily school work"'),html.i
 assert.equal((dailyMenu.match(/class="quick-action\b/g)??[]).length,14);
 assert.equal((dailyMenu.match(/class="module-icon\b/g)??[]).length,14);
 assert.match(dailyMenu,/<span data-quick-style="7" class="quick-action locked" aria-disabled="true"><span class="module-icon" aria-hidden="true">📝<\/span>Question Paper Builder/);
-assert.match(dailyMenu,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/marks-entry\.html#settingsCreateArea"/);
+assert.match(dailyMenu,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/subject-manager\.html"/);
 for(const id of ['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))??[]).length,1);
 const originalOrder=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];
 assert.ok(originalOrder.every((id,i)=>i===0||html.indexOf('id="'+id+'"')>html.indexOf('id="'+originalOrder[i-1]+'"')),'V46 panel order followed by V47 additional panels');
@@ -239,7 +239,7 @@ assert.match(html,/id="sidebarMarksEntry"/);
 const familiar=['Home','School Profile','Student Record','Manage Exam','Teacher | Staff','Reports','Settings','Data Import/Export','Help &amp; Guide','Logout'];
 let previous=-1;for(const label of familiar){const next=sidebar.indexOf('>'+label+'<',previous+1);assert.ok(next>previous,'Missing or reordered sidebar item '+label);previous=next;}
 for(const route of ['./students.html','./staff.html','./attendance.html','./marks-entry.html','./teacher-assigned-class.html','./teacher-draft-review.html','./mark-ledger.html','./mark-entry-ledger.html','./grade-ledger.html','./grade-sheet.html','./report-preview.html','./primary-assessment.html#portfolioArea','./subjects.html','./exams.html','./question-paper.html','./primary-assessment.html','./school-settings.html','./school-admin.html','./admin.html'])assert.ok(sidebar.includes('href="'+route+'"'),'Existing V47 route lost: '+route);
-assert.match(sidebar,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/marks-entry\.html#settingsCreateArea">Assessment Settings<\/a>/);
+assert.match(sidebar,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/subject-manager\.html">Assessment Settings<\/a>/);
 console.log('PASS V46 familiar sidebar ordering and retained V47 destinations');
 
 assert.match(sidebar,/<a data-school-module[^>]*href="\.\/school-settings\.html"><span class="module-icon icon-school" aria-hidden="true">🏫<\/span>School Profile<\/a>/);
