@@ -382,11 +382,12 @@ document.querySelector('.portal-home').addEventListener('click',event=>{event.pr
 $('verifiedSidebar').querySelector('a[href="#dashboardHelp"]').addEventListener('click',event=>{if(workspace.hidden)return;event.preventDefault();if(!mayLeaveWorkspace())return;closeWorkspace();const help=$('dashboardHelp');help.open=true;help.scrollIntoView({block:'start'});});
 
 const activityGate=createActivityGate();
+let autoWork=false,homeRosters=null;
 let activityRequest=0,workRequest=0,workSession=null,sessionStartedAt=null,workObserver=null;
 function stopWorkObserver(){workObserver?.disconnect();workObserver=null;}
 function loadWorkWhenNear(selected){
  if(selected.role!=='school_admin'||workSession===selected||workObserver)return;
- const start=()=>{if(verified!==selected||auth?.currentUser?.uid!==selected.uid||workSession===selected)return;stopWorkObserver();$('progressLoad').click();};
+ const start=()=>{if(verified!==selected||auth?.currentUser?.uid!==selected.uid||workSession===selected)return;stopWorkObserver();autoWork=true;try{$('progressLoad').click()}finally{autoWork=false}};
  if(typeof IntersectionObserver!=='function'){start();return;}
  // Prefetch as the detailed work section approaches the viewport; skip expensive reads if the user opens a module first.
  workObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))start();},{rootMargin:'250px'});
@@ -663,13 +664,16 @@ async function refreshStats(){
    $('dashboardClassAnalytics').hidden=false;
    $('dashboardClassStatus').textContent='कक्षागत विद्यार्थी सूची जाँच हुँदैछ…';
    try{
-    const context={schoolId:selected.schoolId,uid:selected.uid,role:selected.role,readDocument,assertSession};
+    // Keep the class rosters just read, so the work section below need not read them again.
+    const rosters=new Map(),rosterPath='schools/'+selected.schoolId+'/class_roster_manifests/';
+    const context={schoolId:selected.schoolId,uid:selected.uid,role:selected.role,assertSession,readDocument:async path=>{const d=await readDocument(path);if(path.startsWith(rosterPath))rosters.set(path,d);return d}};
     const data=selected.role==='viewer'?await loadViewerDashboardClassCounts({...context,readClassCount:async({schoolId,classId,active})=>{
      assertSession();
      const query=api.query(api.collection(db,'schools',schoolId,'students'),api.where('schoolId','==',schoolId),api.where('class','==',classId),api.where('active','==',active));
      const count=(await countFromServer(query)).data().count;assertSession();return count;
     }}):await loadDashboardClassCounts(context);
     assertSession();
+    homeRosters={selected,at:Date.now(),rosters};
     if(!data){$('dashboardClassStatus').textContent='प्रमाणित कक्षागत सूची उपलब्ध छैन।';}
     else{
      const rows=data.rows.filter(r=>r.students>0),max=Math.max(1,...rows.map(r=>r.students));
@@ -1070,7 +1074,7 @@ function resetWorkProgress(){workRequest++;clearAttendanceSummary();$('markProgr
 $('sidebarLogout').onclick=()=>$('dashboardLogout').click();
 for(const id of ['progressClass','progressTerm','progressDate'])$(id).onchange=resetWorkProgress;
 $('progressLoad').onclick=async()=>{
- const selected=verified,request=++workRequest,classId=$('progressClass').value,term=$('progressTerm').value,date=$('progressDate').value;
+ const automatic=autoWork,selected=verified,request=++workRequest,classId=$('progressClass').value,term=$('progressTerm').value,date=$('progressDate').value;
  if(selected?.role!=='school_admin')return;
  workSession=selected;stopWorkObserver();
  const check=()=>{if(workRequest!==request||verified!==selected||auth?.currentUser?.uid!==selected.uid||classId!==$('progressClass').value||term!==$('progressTerm').value||date!==$('progressDate').value)throw Error('Selection changed')};
@@ -1078,7 +1082,10 @@ $('progressLoad').onclick=async()=>{
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');check();
   const {loadDashboardWork}=await import('./dashboard-work-progress.mjs');check();
-  const result=await loadDashboardWork({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,classId,term,date,assertSession:check,readDocument,
+  // The automatic load reuses rosters read by this Home page within the last minute; the button always reads afresh.
+  const recent=automatic&&homeRosters?.selected===selected&&Date.now()-homeRosters.at<60_000?homeRosters.rosters:null;
+  const result=await loadDashboardWork({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,classId,term,date,assertSession:check,withResults:!automatic,
+   readDocument:async path=>recent?.has(path)?recent.get(path):readDocument(path),
    list:async(name,filters,cap)=>{check();const q=api.query(api.collection(db,'schools',selected.schoolId,name),...filters.map(([k,v])=>api.where(k,'==',v)),api.limit(cap+1));const snap=await api.getDocsFromServer(q);check();if(snap.size>cap)throw Error('Inventory cap');return snap.docs.map(d=>({...d.data(),id:d.id}));}});
   check();
   for(const [target,rows] of [['markProgressRows',result.markRows],['attendanceProgressRows',result.attendanceRows]]){
@@ -1095,7 +1102,7 @@ $('progressLoad').onclick=async()=>{
    check();$('dashboardResultBars').replaceChildren(resultBars);
    $('dashboardResultSummary').hidden=false;
    $('dashboardResultStatus').textContent=s.included===0?'जोड्न मिल्ने अङ्क भेटिएन। कक्षा १–५ का लागि Assessment (1–5) हेर्नुहोस्।':s.included+' अङ्क जोडियो'+(s.excluded?', '+s.excluded+' जोडिएन':'')+'।';
-  }else $('dashboardResultStatus').textContent='यो कक्षा र परीक्षाको नतिजा सारांश अझै बनेको छैन।';
+  }else $('dashboardResultStatus').textContent=automatic?'नतिजा सारांश हेर्न तल "View Progress" थिच्नुहोस्।':'यो कक्षा र परीक्षाको नतिजा सारांश अझै बनेको छैन।';
   $('dashboardAttendanceDate').textContent=date;
   if(result.attendanceSummary){
    for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent=String(result.attendanceSummary[node.dataset.attendanceTotal]);

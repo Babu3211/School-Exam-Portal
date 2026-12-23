@@ -83,3 +83,22 @@ for(const term of ['1st','2nd','3rd','final']) assert.doesNotThrow(()=>summarize
 assert.throws(()=>summarizeDashboardWork({...base,term:'midterm'}),/Invalid scope/);
 await assert.rejects(readLedgerProgress({schoolId,classId:'6',term:'midterm',subjects:[],settings:[],readDocument:async()=>null,assertSession:()=>{} }),/Invalid scope/);
 console.log('PASS dashboard progress supports First, Second, optional Third and Final terms; invalid scopes refused');
+
+{
+ // The automatic Home load reads old marks only for subjects not yet in the Main Ledger.
+ const {loadDashboardWork}=await import('./dashboard-work-progress.mjs');
+ const subjects=[...base.subjects,{schoolId,id:'eng',class:'6',name:'English',active:true}],settings=[cfg,{...cfg,id:'6_eng_1st',settingsId:'6_eng_1st',subjectId:'eng'}];
+ const old=['math','eng'].map(subjectId=>({id:'p1_'+subjectId,schoolId,class:'6',subjectId,term:'1st',academicYear:'2083',studentId:'p1',examId:'old'}));
+ const load=async withResults=>{
+  const reads=[];
+  const result=await loadDashboardWork({schoolId,uid:'a',role:'school_admin',classId:'6',term:'1st',date,assertSession:()=>{},withResults,
+   readDocument:async path=>path==='schools/'+schoolId?{id:schoolId,active:true,rosterManifestMode:'ready'}:path.includes('/members/')?{uid:'a',schoolId,role:'school_admin',active:true}:path.endsWith('/class_roster_manifests/6')?{schoolId,classId:'6',ids:['p1','p2']}:path.endsWith('/6_math_1st')?ledgerDoc:null,
+   list:async(name,filters)=>{const rows=({subjects,settings,mark_settings:settings,marks:old}[name]??[]).filter(r=>filters.every(([k,v])=>r[k]===v));if(name==='marks')reads.push(rows.length);return rows}});
+  return {result,reads};
+ };
+ const full=await load(true),auto=await load(false);
+ assert.deepEqual(full.reads,[2]);assert.deepEqual(auto.reads,[1],'Main Ledger subject needs no old marks');
+ assert.deepEqual(auto.result.markRows,full.result.markRows);assert.deepEqual(auto.result.attendanceRows,full.result.attendanceRows);
+ assert.equal(auto.result.resultSummary,null);
+ console.log('PASS automatic Home load: same progress rows, old marks read only for subjects outside the Main Ledger');
+}
