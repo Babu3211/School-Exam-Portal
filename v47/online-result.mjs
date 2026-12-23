@@ -1,5 +1,6 @@
 import {assertIemisSchoolId} from './iemis-school-identity.mjs';
 import {openSealedSheet} from './online-result-seal.mjs';
+import {brandingMain} from './school-branding.mjs';
 import {renderGradeSheetJpeg,gradeSheetPdf} from './grade-sheet-jpeg.mjs?v=2';
 // iPhone and iPad save a picture through the share sheet (Save Image / Save to Files); others download.
 async function saveFile(root,blob,name){
@@ -23,6 +24,13 @@ export function installResult(root,read){
  const school=root.getElementById('dashboardSchool'),panel=$('Panel'),status=$('Message');
  const year=$('Year'),grade=$('Class'),exam=$('Exam'),code=$('Code'),search=$('SearchBtn');
  let revision=0,list=[],url=null,timer;
+ // The logo saved in School Profile, read once per school. Published sheets hold none, so it is added on opening:
+ // results published earlier show it too. A slow or missing logo never keeps a result from opening.
+ const logos=new Map();
+ const schoolLogo=sid=>{
+  if(!logos.has(sid))logos.set(sid,read(sid,'login_branding','main').then(d=>brandingMain(sid,d)?.logo??'').catch(()=>{logos.delete(sid);return ''}));
+  return Promise.race([logos.get(sid),new Promise(done=>setTimeout(done,4000,''))]);
+ };
  // An opened Grade Sheet gets the whole screen: everything else on the page is hidden until Back.
  const output=$('Output'),home=output.parentNode,after=output.nextSibling,OPEN='online-result-open';
  const isOpen=()=>root.body.classList.contains(OPEN);
@@ -87,7 +95,7 @@ export function installResult(root,read){
   if(!item||item.schoolId!==sid||item.year!==year.value||item.classId!==grade.value||search.disabled)return;
   clear();const n=revision;search.disabled=code.disabled=true;status.textContent='Result Code जाँच हुँदैछ…';
   try{
-   const sheet=await openSealedSheet(item,value,read);
+   const logoReady=schoolLogo(sid),sheet=await openSealedSheet(item,value,read),logo=sheet.kind==='html'?await logoReady:'';
    if(!current(n,sid))return;
    if(sheet.kind==='pdf'){
     url=URL.createObjectURL(sheet.blob);
@@ -100,13 +108,13 @@ export function installResult(root,read){
     frame.title='Grade Sheet';
     // Lay the sheet out at its real paper width and scale the finished picture to the screen. CSS zoom is
     // not used: Safari rounds zoomed table lines down to nothing. The two size rules keep iPhone Safari from
-    // enlarging single lines by itself; set here so sheets published earlier are right too.
+    // enlarging single lines by itself, and the ribbon stays clear of the logo; set here so sheets published earlier are right too.
     const holder=root.createElement('div');holder.className='online-result-paper';holder.append(frame);
     const fit=()=>{try{
      const d=frame.contentDocument,paper=d?.querySelector('.terminal-pair,.sheet');if(!paper)return;
      if(!d.getElementById('smssOnlineResultStyle')){
       const st=d.createElement('style');st.id='smssOnlineResultStyle';
-      st.textContent='html{-webkit-text-size-adjust:100%;text-size-adjust:100%}.sheet .wm{font-size:5.5pt;line-height:12px}.sheet .wm div:nth-child(even){margin-left:-20mm}.sheet .remark-box{border-top:1px solid #1000cc;margin-top:2.5mm;width:fit-content;max-width:100%;box-sizing:border-box;padding:.7mm 2.2mm;min-height:0}';d.head.append(st);
+      st.textContent='html{-webkit-text-size-adjust:100%;text-size-adjust:100%}.sheet .wm{font-size:5.5pt;line-height:12px}.sheet .wm div:nth-child(even){margin-left:-20mm}.sheet .remark-box{border-top:1px solid #1000cc;margin-top:2.5mm;width:fit-content;max-width:100%;box-sizing:border-box;padding:.7mm 2.2mm;min-height:0}.sheet .school-logo~.ribbon{width:74%}';d.head.append(st);
      }
      // Measure on a wide frame first, so a narrow phone never squeezes the sheet.
      frame.style.width='1200px';const box=paper.getBoundingClientRect(),width=Math.ceil(box.width)+2,height=Math.ceil(box.height)+2;
@@ -116,7 +124,9 @@ export function installResult(root,read){
     // Draw the 300 dpi JPG as soon as the sheet is ready: Safari allows sharing only right after a tap.
     let picture=null;const draw=()=>picture??=(async()=>{const d=frame.contentDocument;return {blob:await renderGradeSheetJpeg(d,d.querySelector('.sheet').dataset.term),term:d.querySelector('.sheet').dataset.term,
      name:['Grade-Sheet',(d.querySelector('.student-info .fill')?.textContent||'').trim().replace(/[^A-Za-z0-9]+/g,'-'),item.year,'Class-'+item.classId].filter(Boolean).join('-')}})().catch(e=>{picture=null;throw e});
-    frame.onload=()=>{fit();setTimeout(()=>{if(holder.isConnected)draw().catch(()=>{})},200)};
+    const addLogo=()=>{const d=frame.contentDocument;if(logo)for(const paper of d?.querySelectorAll('.sheet')??[])if(!paper.querySelector('.school-logo')){
+     const img=d.createElement('img');img.className='school-logo';img.alt='School logo';img.src=logo;paper.prepend(img)}};
+    frame.onload=()=>{addLogo();fit();setTimeout(()=>{if(holder.isConnected)draw().catch(()=>{})},200)};
     let fitWidth=0;window.addEventListener('resize',()=>{if(holder.isConnected&&holder.clientWidth!==fitWidth){fitWidth=holder.clientWidth;fit()}});
     frame.srcdoc=sheet.html;
     const bar=root.createElement('div'),note=root.createElement('p');bar.className='online-result-bar';note.className='online-result-note';note.setAttribute('role','status');note.hidden=true;

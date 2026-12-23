@@ -162,7 +162,9 @@ try{
  assert.doesNotMatch(await ledger.evaluate(e=>e.shadowRoot.querySelector('main').textContent),/आन्तरिक समीक्षा/);
  console.log('PASS published class prints the final Grade Sheet, unpublished class stays marked; ledger has no standing notice');
 
- // Parent on a phone.
+ // Parent on a phone. The results above were published before the school had a logo; it must still appear.
+ const logo='data:image/png;base64,'+(await readFile(new URL('../icon-192.png',import.meta.url))).toString('base64');assert.ok(logo.length<120000);
+ await db.doc(base+'/login_branding/main').set({schoolId:sid,version:1,logo,banner:''});
  await mkdir(shots,{recursive:true});
  for(const width of [320,360,390,430]){
   const s=await session({viewport:{width,height:800},isMobile:true,hasTouch:true,deviceScaleFactor:2}),q=s.page;
@@ -190,6 +192,10 @@ try{
    }
   }
   await q.waitForTimeout(300);
+  const mark=await q.evaluate(()=>{const d=document.querySelector('#onlineResultOutput iframe').contentDocument,all=d.querySelectorAll('.sheet .school-logo'),i=all[0],box=e=>e.getBoundingClientRect(),r=box(i),p=box(d.querySelector('.sheet'));
+   const text=d.createRange();text.selectNodeContents(d.querySelector('.card-head h1'));const t=box(text);
+   return {count:all.length,src:i.getAttribute('src'),drawn:i.complete&&i.naturalWidth>0,at:[(r.left-p.left)/p.width,(r.top-p.top)/p.height,r.width/p.width],clear:t.left-r.right,ribbon:(b=>b.left+b.width*41/1940-r.right)(box(d.querySelector('.ribbon')))}});
+  assert.equal(mark.count,1);assert.equal(mark.src,logo);assert.ok(mark.drawn&&mark.at[0]<.1&&mark.at[1]<.1&&mark.at[2]>.1&&mark.clear>=0&&mark.ribbon>=0,'School Profile logo, top left: '+JSON.stringify({...mark,src:''}));
   const fit=await q.evaluate(()=>{const f=document.querySelector('#onlineResultOutput iframe'),d=f.contentDocument,e=d.documentElement,r=d.querySelector('.sheet').getBoundingClientRect(),b=f.getBoundingClientRect(),h=f.parentElement.getBoundingClientRect(),css=s=>d.defaultView.getComputedStyle(d.querySelector(s)),size=s=>parseFloat(css(s).fontSize);
    return {pageFits:document.documentElement.scrollWidth<=innerWidth,left:b.left,right:b.right,scale:b.width/f.clientWidth,sheetOnScreen:r.width*b.width/f.clientWidth,holderCut:b.bottom-h.bottom,sideways:e.scrollWidth-e.clientWidth,below:e.scrollHeight-e.clientHeight,remarks:size('.remark-box'),remarkHeight:d.querySelector('.remark-box').getBoundingClientRect().height,remarkTop:css('.remark-box').borderTopWidth,remarkGap:d.querySelector('.remark-box').getBoundingClientRect().top-d.querySelector('.marks-table').getBoundingClientRect().bottom,subject:size('.marks-table td'),watermark:size('.wm'),adjust:css('html').webkitTextSizeAdjust??css('html').textSizeAdjust,lines:[...new Set([...d.querySelectorAll('.marks-table td,.grade-scale td')].map(x=>d.defaultView.getComputedStyle(x).borderBottomWidth))],buttons:[...document.querySelectorAll('.online-result-bar button')].map(x=>x.getBoundingClientRect().height)}});
   console.log('phone '+width+': '+JSON.stringify(fit));
@@ -199,6 +205,9 @@ try{
   const jpg=await file('JPG'),pdf=await file('PDF');
   assert.equal(jpg.name,'Grade-Sheet-Bimal-Karki-2083-Class-6.jpg');assert.equal(pdf.name,'Grade-Sheet-Bimal-Karki-2083-Class-6.pdf');
   const size=await q.evaluate(async b=>{const i=await createImageBitmap(new Blob([new Uint8Array(b)]));return [i.width,i.height]},[...jpg.bytes]);assert.deepEqual(size,[1748,2480]);
+  // The logo is in the JPG (and so in the PDF): its corner is not blank paper.
+  const ink=await q.evaluate(async b=>{const i=await createImageBitmap(new Blob([new Uint8Array(b)])),c=new OffscreenCanvas(i.width,i.height).getContext('2d');c.drawImage(i,0,0);const mm=i.width/148,x=c.getImageData(13*mm,15*mm,14*mm,14*mm).data;let n=0;for(let k=0;k<x.length;k+=4)if(Math.min(x[k],x[k+1],x[k+2])<200)n++;return n/(x.length/4)},[...jpg.bytes]);
+  assert.ok(ink>.1,'logo in the JPG: '+ink);
   assert.equal(pdf.bytes.subarray(0,8).toString(),'%PDF-1.4');assert.ok(pdf.bytes.includes(jpg.bytes),'PDF holds the same HD picture');
   assert.equal(await q.locator('.online-result-note').isVisible(),false);
   if(width===390){await writeFile(shots+'/grade-sheet-hd.jpg',jpg.bytes);await writeFile(shots+'/grade-sheet-hd.pdf',pdf.bytes)}
@@ -218,6 +227,7 @@ try{
 
  // The school's own Online Result link: no login page, also on a device where the Admin is signed in.
  const linkOf=()=>page.locator('#link').inputValue();
+ let withLogo=true;
  const openLink=async(q,width)=>{
   await q.waitForFunction(()=>document.getElementById('onlineResultYear').value==='2083');
   assert.equal(await q.locator('#dashboardSchool').isVisible(),false);assert.match(await q.locator('#schoolLine').textContent(),new RegExp(sid));
@@ -228,6 +238,7 @@ try{
   await q.locator('#onlineResultCode').fill('BAKH-7');await q.locator('#onlineResultSearchBtn').click();
   await q.frameLocator('#onlineResultOutput iframe').locator('body').getByText('Babukrishna Khanal',{exact:true}).first().waitFor();
   assert.equal(await q.locator('.result-page').isVisible(),false);await q.waitForTimeout(300);
+  assert.equal(await q.frameLocator('#onlineResultOutput iframe').locator('.sheet .school-logo').count(),withLogo?1:0);
   assert.equal(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   if(width)await q.screenshot({path:shots+'/link-result-'+width+'.png',fullPage:true});
   await q.goBack();await q.locator('#onlineResultCode').waitFor();assert.equal(new URL(q.url()).pathname,'/result/'+sid);
@@ -237,6 +248,8 @@ try{
  await a.context.grantPermissions(['clipboard-read','clipboard-write'],{origin});
  await page.locator('#copyLink').click();await page.locator('#linkNote').filter({hasText:'Copy भयो'}).waitFor();assert.equal(await p.evaluate(()=>navigator.clipboard.readText()),await linkOf());
  for(const width of [320,390,430]){
+  // A school without a logo: the result opens as before.
+  if(width===430){await db.doc(base+'/login_branding/main').delete();withLogo=false}
   const s=await session({viewport:{width,height:800},isMobile:true,hasTouch:true,deviceScaleFactor:2});
   await s.page.goto(origin+'/result/'+sid);await openLink(s.page,width);
   if(width===390){
