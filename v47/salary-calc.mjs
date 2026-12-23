@@ -3,20 +3,42 @@
 // No Firestore access here.
 
 export const NEPALI_MONTHS=Object.freeze(['बैशाख','जेठ','असार','साउन','भदौ','असोज','कात्तिक','मंसिर','पुष','माघ','फागुन','चैत']);
-export const APPOINTMENT_TYPES=Object.freeze(['स्थायी','अस्थायी','अस्थायी (करार)','करार','राहत','निजी स्रोत']);
+export const APPOINTMENT_TYPES=Object.freeze(['स्थायी','अस्थायी','अस्थायी (करार)','करार','राहत','निजी स्रोत','शिक्षण सहयोग अनुदान','बालविकास','प्राविधिक धार','कक्षा ११–१२ अनुदान','विद्यालय कर्मचारी','पालिका अनुदान']);
 export const GENDERS=Object.freeze(['पुरुष','महिला','महिला (छुट बाहेक)']);
 export const POSTS=Object.freeze(['प्रधानाध्यापक','शिक्षक','लेखापाल','कार्यालय सहयोगी','अन्य कर्मचारी']);
+// Salary types: what the staff form fills in when a type is chosen. Teacher scale effective
+// Shrawan 1, 2083 (Ministry of Finance, 2083/04/20). Teaching grant, ECD, school assistant and
+// helper: Cabinet decision 2083/05/03 (federal grant only; a local level may add more).
+// basic 0 = the school or local level decides the amount. Rules allow at most 40 rows.
+const T_=(basic,gradeRate,appType,{post='शिक्षक',mahangi=0,incentivePct=0,epfPercent=0}={})=>Object.freeze({basic,gradeRate,appType,post,mahangi,incentivePct,epfPercent});
+const PERMANENT={mahangi:5000,incentivePct:10,epfPercent:20},LIKE_PERMANENT={mahangi:5000,incentivePct:10};
+const THIRD=[['मा. शि. तृ.',48058],['नि. मा. शि. तृ.',38203],['प्रा. शि. तृ.',36192]];
+export const MAX_SCALES=40;
 export const DEFAULT_SCALES=Object.freeze({
- 'मा. शि. प्र.':{basic:62466,gradeRate:2082},
- 'मा. शि. द्वि.':{basic:53611,gradeRate:1787},
- 'मा. शि. तृ.':{basic:48058,gradeRate:1602},
- 'नि. मा. शि. प्र.':{basic:50448,gradeRate:1682},
- 'नि. मा. शि. द्वि.':{basic:48058,gradeRate:1602},
- 'नि. मा. शि. तृ.':{basic:38203,gradeRate:1273},
- 'प्रा. शि. प्र.':{basic:48058,gradeRate:1602},
- 'प्रा. शि. द्वि.':{basic:38203,gradeRate:1273},
- 'प्रा. शि. तृ.':{basic:36192,gradeRate:1206},
- 'श्रेणीविहिन':{basic:26000,gradeRate:867}
+ 'मा. शि. प्र.':T_(62466,2082,'स्थायी',PERMANENT),
+ 'मा. शि. द्वि.':T_(53611,1787,'स्थायी',PERMANENT),
+ 'मा. शि. तृ.':T_(48058,1602,'स्थायी',PERMANENT),
+ 'नि. मा. शि. प्र.':T_(50448,1682,'स्थायी',PERMANENT),
+ 'नि. मा. शि. द्वि.':T_(48058,1602,'स्थायी',PERMANENT),
+ 'नि. मा. शि. तृ.':T_(38203,1273,'स्थायी',PERMANENT),
+ 'प्रा. शि. प्र.':T_(48058,1602,'स्थायी',PERMANENT),
+ 'प्रा. शि. द्वि.':T_(38203,1273,'स्थायी',PERMANENT),
+ 'प्रा. शि. तृ.':T_(36192,1206,'स्थायी',PERMANENT),
+ 'प्रा. शि. (२ विषयसम्म SLC अनुत्तीर्ण)':T_(30373,1012,'स्थायी',PERMANENT),
+ 'प्रा. शि. (२ भन्दा बढी विषय SLC अनुत्तीर्ण)':T_(28690,956,'स्थायी',PERMANENT),
+ ...Object.fromEntries(['अस्थायी','राहत','करार'].flatMap(type=>THIRD.map(([rank,basic])=>[type+' '+rank,T_(basic,0,type,LIKE_PERMANENT)]))),
+ 'अनुदान शिक्षक (कक्षा ९–१०)':T_(48058,0,'शिक्षण सहयोग अनुदान'),
+ 'अनुदान शिक्षक (कक्षा ६–८)':T_(38203,0,'शिक्षण सहयोग अनुदान'),
+ // Technical stream: paid at the starting scale of the matching third class.
+ 'प्राविधिक धार प्रशिक्षक':T_(48058,0,'प्राविधिक धार',LIKE_PERMANENT),
+ 'प्राविधिक धार सहायक प्रशिक्षक':T_(38203,0,'प्राविधिक धार',LIKE_PERMANENT),
+ 'कक्षा ११–१२ अनुदान शिक्षक':T_(0,0,'कक्षा ११–१२ अनुदान'),
+ 'बालविकास सहजकर्ता (ECD)':T_(17000,0,'बालविकास'),
+ 'विद्यालय कर्मचारी (लेखा)':T_(20000,0,'विद्यालय कर्मचारी',{post:'लेखापाल'}),
+ 'विद्यालय सहयोगी':T_(15000,0,'विद्यालय कर्मचारी',{post:'कार्यालय सहयोगी'}),
+ 'श्रेणीविहिन':Object.freeze({basic:26000,gradeRate:867}),
+ 'पालिका शिक्षक':T_(0,0,'पालिका अनुदान'),
+ 'निजी स्रोत शिक्षक':T_(0,0,'निजी स्रोत')
 });
 export const FESTIVAL_OPTIONS=Object.freeze({festival:'चाडपर्व भत्ता',dress:'पोशाक भत्ता',no:'समावेश नगर्ने'});
 

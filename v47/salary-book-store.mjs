@@ -48,6 +48,13 @@ export function cleanStaff(t){
  };
 }
 
+// Older books have only basic and gradeRate; the other details stay absent until they are filled in.
+export function cleanScale(v){
+ const o={basic:amount(v?.basic,1_000_000),gradeRate:amount(v?.gradeRate,100_000)};
+ for(const k of ['appType','post'])if(v?.[k])o[k]=text(v[k],k==='post'?60:40);
+ for(const [k,max] of [['mahangi',1_000_000],['incentivePct',100],['epfPercent',100]])if(v?.[k]!==undefined&&v[k]!==null&&v[k]!=='')o[k]=amount(v[k],max);
+ return o;
+}
 export function emptyBook(fiscalYear='२०८३/०८४'){
  return {
   settings:{fiscalYear,fromMonth:4,toMonth:6,festivalOption:'festival',dressAmount:5000,bankLetterDate:''},
@@ -74,7 +81,7 @@ export function cleanBook(b){
   festivalOption:['festival','dress','no'].includes(s.festivalOption)?s.festivalOption:'festival',dressAmount:amount(s.dressAmount??5000,1_000_000),
   bankLetterDate:text(s.bankLetterDate,20),paid:cleanPaid(s.paid)};
  const scales={};
- for(const [k,v] of Object.entries(b?.scales??base.scales).slice(0,40)){const key=text(k,60);if(key&&key!=='अन्य')scales[key]={basic:amount(v?.basic,1_000_000),gradeRate:amount(v?.gradeRate,100_000)}}
+ for(const [k,v] of Object.entries(b?.scales??base.scales).slice(0,40)){const key=text(k,60);if(key&&key!=='अन्य')scales[key]=cleanScale(v)}
  const staff=(Array.isArray(b?.staff)?b.staff:[]).slice(0,MAX_SALARY_STAFF+1).map(cleanStaff);
  if(staff.length>MAX_SALARY_STAFF)throw new RangeError('एउटा तलब किताबमा बढीमा '+toNepaliDigits(MAX_SALARY_STAFF)+' जना मात्र');
  const seen=new Set();for(const t of staff){while(seen.has(t.id))t.id=newStaffId();seen.add(t.id)}

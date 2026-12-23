@@ -2,7 +2,7 @@
 // paid-period history, and the accounting vouchers for one paid period. Pure functions.
 import {resolveStaffAppointment} from './staff-appointment-types.mjs';
 import {cleanStaff} from './salary-book-store.mjs?v=payroll-2';
-import {calculateBook,periodText,periodMonths,fiscalIndex,NEPALI_MONTHS} from './salary-calc.mjs?v=payroll-2';
+import {calculateBook,periodText,periodMonths,fiscalIndex,NEPALI_MONTHS,APPOINTMENT_TYPES,DEFAULT_SCALES,MAX_SCALES} from './salary-calc.mjs?v=payroll-2';
 
 // Teacher scale effective Shrawan 1, 2083 (Ministry of Finance letter 2083/04/20, Schedule 7).
 export const GOVERNMENT_SCALES_2083=Object.freeze({
@@ -10,10 +10,32 @@ export const GOVERNMENT_SCALES_2083=Object.freeze({
  'नि. मा. शि. प्र.':{basic:50448,gradeRate:1682},'नि. मा. शि. द्वि.':{basic:48058,gradeRate:1602},'नि. मा. शि. तृ.':{basic:38203,gradeRate:1273},
  'प्रा. शि. प्र.':{basic:48058,gradeRate:1602},'प्रा. शि. द्वि.':{basic:38203,gradeRate:1273},'प्रा. शि. तृ.':{basic:36192,gradeRate:1206}
 });
-// Same schedule: primary teachers who have not passed SLC. Never matched from a register level by name.
-export const GOVERNMENT_SCALES_2083_LEGACY=Object.freeze({
- 'प्रा. शि. (२ विषयसम्म SLC अनुत्तीर्ण)':{basic:30373,gradeRate:1012},'प्रा. शि. (२ भन्दा बढी विषय SLC अनुत्तीर्ण)':{basic:28690,gradeRate:956}
-});
+// Fill the scale table with every standard type. Rows the school made itself, and amounts the
+// school set where the standard has none, are kept.
+export function withStandardScales(scales){
+ const out={...scales};
+ for(const [k,v] of Object.entries(DEFAULT_SCALES))if(!out[k]||(v.basic>0&&k!=='श्रेणीविहिन'))out[k]={...v};
+ if(Object.keys(out).length>MAX_SCALES)throw Error('तालिकामा बढीमा '+ne(MAX_SCALES)+' प्रकार मात्र अट्छ। नचाहिने प्रकार हटाएर फेरि गर्नुहोस्।');
+ return out;
+}
+// Grouped by appointment, highest scale first (the database does not keep the row order).
+export function scaleGroups(scales){
+ const groups=new Map(APPOINTMENT_TYPES.map(k=>[k,[]]));
+ for(const [name,v] of Object.entries(scales)){const g=v.appType||DEFAULT_SCALES[name]?.appType||'अन्य';if(!groups.has(g))groups.set(g,[]);groups.get(g).push([name,v])}
+ const order=Object.keys(DEFAULT_SCALES),at=n=>{const i=order.indexOf(n);return i<0?999:i};
+ return [...groups].filter(([,rows])=>rows.length).map(([type,rows])=>({type,rows:rows.sort((a,b)=>at(a[0])-at(b[0])||b[1].basic-a[1].basic||a[0].localeCompare(b[0]))}));
+}
+// What a staff row takes from its type. A head teacher stays head teacher; amounts the type does not state stay as they are.
+export function staffFromType(t,name,scale){
+ const o={rank:name,scale:scale.basic,gradeRate:scale.gradeRate};
+ if(!scale.gradeRate)o.gradeCount=0;
+ if(scale.appType)o.appType=scale.appType;
+ if(scale.post&&!(t.post==='प्रधानाध्यापक'&&scale.post==='शिक्षक'))o.post=scale.post;
+ for(const k of ['mahangi','epfPercent'])if(scale[k]!==undefined)o[k]=scale[k];
+ if(scale.incentivePct!==undefined)o.incentive=Math.round(scale.basic*scale.incentivePct)/100;
+ return {...t,...o};
+}
+export const incentivePct=(scales,rank)=>scales[rank]?.incentivePct??(GOVERNMENT_SCALES_2083[rank]?10:0);
 const squash=v=>String(v??'').normalize('NFC').toLowerCase().replace(/[\s.।,/()\-–]+/g,'');
 // "मा.वि. तृतीय", "निमावि/द्वितीय", "Secondary Third"… → one scale row, or '' when unsure.
 export function rankFromLevel(level){

@@ -48,3 +48,23 @@ assert.equal(postedParts(rec,vs).size,plan.length);assert.equal(postedParts({id:
 vs[0].status='cancelled';assert.equal(postedParts(rec,vs).size,plan.length-1);
 assert.deepEqual(salaryVoucherPlan(rec,{date:'2083-06-30',bankId:'main',source:'local',heads:ab.heads,advances:[]}).missingAdvances,['सीता राई']);
 console.log('PASS salary vouchers balance to the bank payment and are never posted twice');
+
+// Salary types: the table fills the staff row; standard rows can be refreshed without losing the school's own.
+{
+ const {withStandardScales,scaleGroups,staffFromType}=await import('./salary-extras.mjs');
+ const {DEFAULT_SCALES,APPOINTMENT_TYPES,MAX_SCALES}=await import('./salary-calc.mjs');
+ for(const [k,v] of Object.entries(GOVERNMENT_SCALES_2083))assert.deepEqual([DEFAULT_SCALES[k].basic,DEFAULT_SCALES[k].gradeRate],[v.basic,v.gradeRate],k);
+ for(const v of Object.values(DEFAULT_SCALES))assert(!v.appType||APPOINTMENT_TYPES.includes(v.appType),v.appType);
+ assert.deepEqual(cleanBook(emptyBook()).scales,emptyBook().scales);
+ assert.deepEqual(cleanBook({scales:{'मा. शि. प्र.':{basic:1,gradeRate:2}}}).scales,{'मा. शि. प्र.':{basic:1,gradeRate:2}});// older books unchanged
+ const mine=withStandardScales({'मा. शि. प्र.':{basic:1,gradeRate:2},'मेरो':{basic:9,gradeRate:0},'पालिका शिक्षक':{basic:25000,gradeRate:0},'श्रेणीविहिन':{basic:27000,gradeRate:0}});
+ assert.deepEqual([mine['मा. शि. प्र.'].basic,mine['मेरो'].basic,mine['पालिका शिक्षक'].basic,mine['श्रेणीविहिन'].basic],[62466,9,25000,27000]);
+ assert.throws(()=>withStandardScales(Object.fromEntries(Array.from({length:MAX_SCALES},(_,i)=>['x'+i,{basic:1,gradeRate:0}]))),/४०/);
+ const sorted=Object.fromEntries(Object.entries(mine).sort((a,b)=>a[0]<b[0]?-1:1));assert.deepEqual(scaleGroups(sorted),scaleGroups(mine));
+ assert.equal(scaleGroups(mine).flatMap(g=>g.rows).length,Object.keys(mine).length);assert.equal(scaleGroups(mine)[0].rows[0][0],'मा. शि. प्र.');
+ const head=staffFromType({post:'प्रधानाध्यापक',gradeCount:3,account:'1'},'मा. शि. द्वि.',DEFAULT_SCALES['मा. शि. द्वि.']);
+ assert.deepEqual([head.post,head.gradeCount,head.scale,head.epfPercent,head.incentive,head.account],['प्रधानाध्यापक',3,53611,20,5361.1,'1']);
+ const helper=staffFromType({gradeCount:3,mahangi:5000},'विद्यालय सहयोगी',DEFAULT_SCALES['विद्यालय सहयोगी']);
+ assert.deepEqual([helper.post,helper.gradeCount,helper.scale,helper.mahangi,helper.epfPercent],['कार्यालय सहयोगी',0,15000,0,0]);
+ console.log('PASS salary types fill the staff row; standard rates refresh without losing school rows');
+}
