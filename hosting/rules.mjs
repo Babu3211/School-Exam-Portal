@@ -165,10 +165,10 @@ const UNSET = Symbol('unset'), METHOD_NAMES = new Set(Object.keys(METHOD_TABLE))
 const ARITY = {get: 2, size: 0, keys: 0, values: 0, lower: 0, upper: 0, trim: 0, toSet: 0, toMillis: 0, affectedKeys: 0, addedKeys: 0, removedKeys: 0, changedKeys: 0, unchangedKeys: 0};
 
 /* ---------- decisions ---------- */
-export function decide(root, {method, path, auth, time, resource, after, lookup, unknownId = false}) {
+export function decide(root, {method, path, auth, time, resource, after, lookup, unknownId = false, query = null}) {
   const parts = ['databases', '(default)', 'documents', ...path];
   const wrap = (p, d) => d === null || d === undefined ? null : new Resource(p, d);
-  const request = {auth: auth ? {uid: auth.uid, token: auth.token ?? {}} : null, method, time, path: new RulePath(parts), resource: wrap(parts, after)};
+  const request = {auth: auth ? {uid: auth.uid, token: auth.token ?? {}} : null, method, time, path: new RulePath(parts), resource: wrap(parts, after), ...(query ? {query} : {})};
   const base = {request, resource: wrap(parts, resource), duration: null};
   let steps = 0;
   const boolean = v => typeof v === 'boolean' ? v : no('expected true or false');

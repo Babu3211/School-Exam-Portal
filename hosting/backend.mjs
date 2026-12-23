@@ -117,7 +117,7 @@ export function createBackend({rules, storage, now = Date.now, order = sorted}) 
     const q = readQuery(raw);
     return storage.transaction(true, async tx => {
       const cache = new Map(), time = Timestamp.fromMillis(now());
-      const allowed = (path, resource, unknownId) => settle(tx, cache, () => decide(root, {method: 'list', path: path.split('/'), auth: user.auth, time, resource, lookup: lookupIn(cache), unknownId}));
+      const allowed = (path, resource, unknownId) => settle(tx, cache, () => decide(root, {method: 'list', path: path.split('/'), auth: user.auth, time, resource, lookup: lookupIn(cache), unknownId, query: {offset: 0, ...(q.limit === null ? {} : {limit: q.limit})}}));
       if (!user.unrestricted) {
         // "Rules are not filters": the query itself must prove it is allowed, whatever is stored.
         let cases = [{known: {}, id: null}];
