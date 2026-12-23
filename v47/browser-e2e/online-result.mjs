@@ -104,6 +104,12 @@ try{
  const sheets=async()=>(await db.collection(base+'/released_sheets').get()).size;
 
  await page.locator('#overview').filter({hasText:'अहिले कुनै कक्षाको नतिजा Online मा छैन'}).waitFor();
+ // Every class is on the page as a button; a tap opens its student list, and another class can be chosen again.
+ await mkdir(shots,{recursive:true});assert.equal(await page.locator('#classes button:enabled').count(),10);
+ await page.locator('#classes button').filter({hasText:'कक्षा ६'}).click();await page.locator('#publish').waitFor();assert.equal(await page.locator('#students input[value]').count(),3);assert.equal(await page.locator('#classPick').isVisible(),false);
+ await page.locator('#otherClass').click();await page.locator('#classPick').waitFor();assert.equal(await page.locator('#work').isVisible(),false);
+ await p.waitForFunction(()=>!document.elementFromPoint(innerWidth/2,innerHeight/2)?.closest('[id*=splash i],[class*=splash i]'));
+ await p.setViewportSize({width:390,height:800});await page.screenshot({path:shots+'/publish-classes-phone.png'});await p.setViewportSize({width:1280,height:900});
  await open('6');assert.equal(await page.locator('#students input:checked').count(),0,'nobody is chosen beforehand');assert.equal(await page.locator('#publish').isDisabled(),true);
  await page.locator('#chooseAll').check();assert.match(await page.locator('#publish').textContent(),/३ विद्यार्थीको/);
  await act('publish','Super Admin');

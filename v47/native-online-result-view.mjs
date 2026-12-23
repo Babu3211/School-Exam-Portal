@@ -30,9 +30,10 @@ button{font:inherit;font-weight:600;min-height:44px;padding:9px 16px;border-radi
 button.main{background:#0f766e;border-color:#0f766e;color:#fff;font-size:16px;min-height:50px}button.stop{background:#fdecec;border-color:#f1b9b9;color:#a11d1d}
 .list{border:1px solid #dbe5f0;border-radius:10px;max-height:420px;overflow:auto;margin:10px 0}.list label{display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 12px;border-bottom:1px solid #eef3f8;font-weight:500}.list label:last-child{border:0}.list label.off{color:#7b8a99}.list .all{background:#f3f8fd;font-weight:700;position:sticky;top:0}
 input[type=checkbox]{width:22px;height:22px;flex:none;margin:0}.why{margin-left:auto;font-size:13px;color:#b45309;text-align:right}.on{color:#15803d;font-weight:700}.tip{font-size:13px;color:#55697e}.two{display:flex;flex-wrap:wrap;gap:8px}.two button{margin:0 0 6px;min-height:50px}.state{border-radius:10px;padding:10px 12px;background:#fff6dd;border:1px solid #f0d58a}.state.live{background:#e8f7ee;border-color:#a9dcbd}
+.classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.classes button{margin:0;min-height:52px}.classes button.live{background:#e8f7ee;border-color:#a9dcbd;color:#15803d}
 #status{white-space:pre-line;font-weight:600}#status.err{color:#b42318}#status.ok{color:#15803d}#status:empty{display:none}details{margin-top:10px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:#175eb5}
 @media(max-width:560px){.two button{width:100%}}`;
-const MARKUP=`<section><div class="pick"><label>परीक्षा<select id="term"></select></label><label>कक्षा<select id="classId"></select></label></div></section>
+const MARKUP=`<section><h2>कक्षा र विद्यार्थी छानेर प्रकाशन</h2><div class="pick"><label>परीक्षा<select id="term"></select></label><label>कक्षा<select id="classId"></select></label></div><div id="classPick"><p class="tip">कक्षा थिच्नुहोस्। विद्यार्थीको सूची आउँछ, अनि पूरा कक्षा वा चाहिएका विद्यार्थी मात्र छान्न मिल्छ।</p><div class="classes" id="classes"></div></div><button type="button" id="otherClass" style="margin-top:10px">← अर्को कक्षा छान्ने</button></section>
 <section id="work" hidden><p id="state" class="state"></p><p class="tip">जसको नतिजा राख्ने वा हटाउने हो, उसमा ✓ लगाउनुहोस्।</p><div class="list" id="students"></div>
 <div class="two"><button type="button" class="main" id="publish"></button><button type="button" class="stop" id="remove"></button></div><button type="button" id="codes">Result Code सूची छाप्ने</button></section>
 <p id="status" role="status" aria-live="polite"></p>
@@ -52,6 +53,8 @@ export function mountNativeOnlineResult({host,connection,member,isCurrent,author
  $('classId').add(new Option('— छान्नुहोस् —',''));for(const c of CLASSES)$('classId').add(new Option('Class '+c,c));
  const asked=destination?.searchParams;if(TERMS.some(t=>t[0]===asked?.get('term')))$('term').value=asked.get('term');
  if(member.role!=='school_admin'){root.querySelector('main').textContent='Online Result School Admin ले मात्र प्रकाशन गर्न मिल्छ।';return ()=>{disposed=true;element.remove()}}
+ for(const c of CLASSES){const b=doc.createElement('button');b.type='button';b.dataset.class=c;b.onclick=()=>{$('classId').value=c;void open()};$('classes').append(b)}
+ $('otherClass').onclick=()=>{$('classId').value='';void open()};
  const link=onlineResultLink(member.schoolId),nav=doc.defaultView.navigator;$('link').value=link;$('shareLink').hidden=!nav.share;
  $('link').onclick=()=>$('link').select();
  $('copyLink').onclick=async()=>{try{await nav.clipboard.writeText(link);$('linkNote').textContent='✓ Link Copy भयो।'}catch{$('link').focus();$('link').select();$('linkNote').textContent='माथिको Link थिचेर Copy गर्नुहोस्।'}};
@@ -67,6 +70,8 @@ export function mountNativeOnlineResult({host,connection,member,isCurrent,author
   $('remove').disabled=busy||!off;$('remove').textContent=off?nepali(off)+' विद्यार्थीको Online बाट हटाउने':'Online बाट हटाउने';$('remove').hidden=!online.size;
   const live=CLASSES.filter(version);
   for(const o of $('classId').options)if(o.value)o.textContent='Class '+o.value+(version(o.value)?' ✓ Online':'');
+  const picked=!!$('classId').value;$('classPick').hidden=picked;$('otherClass').hidden=!picked;$('otherClass').disabled=busy;
+  for(const b of $('classes').children){const on=!!version(b.dataset.class);b.disabled=busy;b.className=on?'live':'';b.textContent='कक्षा '+nepali(b.dataset.class)+(on?' ✓ Online':'')}
   $('overview').textContent=catalog===undefined?'':live.length?'अहिले Online मा: कक्षा '+live.map(nepali).join(', '):'अहिले कुनै कक्षाको नतिजा Online मा छैन।';
   $('removeAll').disabled=busy||!live.length;
  }
@@ -87,7 +92,7 @@ export function mountNativeOnlineResult({host,connection,member,isCurrent,author
  async function open(){
   const mine=++request,classNo=$('classId').value,term=$('term').value;report=null;online=new Set();$('students').replaceChildren();$('work').hidden=true;say('');
   if(!classNo){sync();return}
-  const check=()=>{session();if(mine!==request)throw Error('Selection changed')};
+  sync();const check=()=>{session();if(mine!==request)throw Error('Selection changed')};
   say('कक्षा '+nepali(classNo)+' को अङ्क जाँचिँदैछ…');
   try{if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');check();if(catalog===undefined)await readCatalog();const data=await load(classNo,term,check);check();report=data;await readOnline();check();say('');show()}
   catch(e){if(mine===request&&live())say(classProblem(e),'err')}
