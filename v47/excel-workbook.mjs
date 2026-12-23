@@ -9,7 +9,7 @@ const crc32=bytes=>{let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^
 export function officeZip(files,type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'){
  const chunks=[],central=[];let offset=0;
  for(const [name,body] of files){
-  const n=enc.encode(name),data=enc.encode(body),crc=crc32(data),h=[];
+  const n=enc.encode(name),data=body instanceof Uint8Array?body:enc.encode(body),crc=crc32(data),h=[];
   u32(h,0x04034b50);u16(h,20);u16(h,0x0800);u16(h,0);u16(h,0);u16(h,0);u32(h,crc);u32(h,data.length);u32(h,data.length);u16(h,n.length);u16(h,0);
   chunks.push(Uint8Array.from(h),n,data);
   const c=[];u32(c,0x02014b50);u16(c,20);u16(c,20);u16(c,0x0800);u16(c,0);u16(c,0);u16(c,0);u32(c,crc);u32(c,data.length);u32(c,data.length);u16(c,n.length);u16(c,0);u16(c,0);u16(c,0);u16(c,0);u32(c,0);u32(c,offset);

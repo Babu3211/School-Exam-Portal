@@ -18,13 +18,13 @@ const {initializeApp,deleteApp}=requireAdmin('firebase-admin/app');
 const app=initializeApp({projectId},'payroll-e2e');
 const admin=requireAdmin('firebase-admin/auth').getAuth(app),db=requireAdmin('firebase-admin/firestore').getFirestore(app);
 const sid='33333004',base='schools/'+sid,password='Synthetic-Test-Only-47!',email=u=>u+'@example.invalid',shots='v47-online-result-artifacts';
-const PROFILE={name:'श्री परीक्षण माध्यमिक विद्यालय',nameEn:'Synthetic Secondary School',address:'धादिङ'};
+const PROFILE={name:'श्री परीक्षण माध्यमिक विद्यालय',nameEn:'Synthetic Secondary School',address:'धादिङ',addressEn:'Dhading'};
 let browser,server;const temp=await mkdtemp(resolve('.v47-payroll-sdk-'));
 try{
  await db.doc(base).set({id:sid,iemisCode:sid,name:'Payroll Synthetic School',active:true});
  for(const [uid,role] of [['pay-admin','school_admin'],['pay-teacher','teacher']]){await admin.createUser({uid,email:email(uid),password});await db.doc(base+'/members/'+uid).set({uid,schoolId:sid,role,active:true})}
  for(const [i,s] of PAYROLL_STAFF.entries())await db.doc(base+'/staff/pay'+i).set({schoolId:sid,...s});
- await db.doc(base+'/school_settings/profile').set({schoolId:sid,nameNepali:PROFILE.name,nameEnglish:PROFILE.nameEn,addressNepali:PROFILE.address,addressEnglish:'Test'});
+ await db.doc(base+'/school_settings/profile').set({schoolId:sid,nameNepali:PROFILE.name,nameEnglish:PROFILE.nameEn,addressNepali:PROFILE.address,addressEnglish:PROFILE.addressEn});
  await db.doc(base+'/login_branding/main').set({schoolId:sid,version:1,logo:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',banner:''});
  const sources={
   'firebase-app.js':"export * from 'firebase/app';",
