@@ -62,7 +62,8 @@ try{
  const sources={
   'firebase-app.js':"export * from 'firebase/app';",
   'firebase-auth.js':"export * from 'firebase/auth'; import {getAuth as actual,connectAuthEmulator} from 'firebase/auth'; const seen=new WeakSet(); export function getAuth(app){const auth=actual(app);if(!seen.has(auth)){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});seen.add(auth)}return auth}",
-  'firebase-firestore.js':"export * from 'firebase/firestore'; import {getFirestore as actual,connectFirestoreEmulator} from 'firebase/firestore'; const seen=new WeakSet(); export function getFirestore(app){const db=actual(app);if(!seen.has(db)){connectFirestoreEmulator(db,'127.0.0.1',8081);seen.add(db)}return db}"
+  'firebase-firestore.js':"export * from 'firebase/firestore'; import {getFirestore as actual,connectFirestoreEmulator} from 'firebase/firestore'; const seen=new WeakSet(); export function getFirestore(app){const db=actual(app);if(!seen.has(db)){connectFirestoreEmulator(db,'127.0.0.1',8081);seen.add(db)}return db}",
+  'firebase-firestore-lite.js':"export * from 'firebase/firestore/lite'; import {getFirestore as actual,connectFirestoreEmulator} from 'firebase/firestore/lite'; const seen=new WeakSet(); export function getFirestore(app){const db=actual(app);if(!seen.has(db)){connectFirestoreEmulator(db,'127.0.0.1',8081);seen.add(db)}return db}"
  };
  for(const [n,s] of Object.entries(sources))await writeFile(join(temp,n),s);
  const out=join(temp,'out'),root=resolve('v47/dist');
@@ -78,6 +79,8 @@ try{
    const url=route.request().url();
    if(url.startsWith(cdn)){const n=url.slice(cdn.length);return /^[A-Za-z0-9_-]+\.js$/.test(n)?route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:await readFile(join(out,n))}):route.abort()}
    if(url===origin+'/v47-firebase-config.mjs')return route.fulfill({contentType:'application/javascript',body:config});
+   // Same rewrite as v47/firebase.json.
+   if(/^\/result(?:\/[^/]*)?$/.test(new URL(url).pathname)&&url.startsWith(origin))return route.continue({url:origin+'/result.html'});
    if(url===origin+'/school-firebase-client.mjs')return route.fulfill({contentType:'application/javascript',body:(await readFile(join(root,'school-firebase-client.mjs'),'utf8')).replaceAll('smss-exam-portal-v47',projectId)});
    return /^http:\/\/127\.0\.0\.1:(8081|9099)\//.test(url)||url.startsWith(origin+'/')?route.continue():route.abort();
   });
@@ -199,6 +202,41 @@ try{
   assert.deepEqual(s.errors,[]);await s.context.close();
  }
  console.log('PASS parent opens only the matching result on 320–430px phones; wrong code refused');
+
+ // The school's own Online Result link: no login page, also on a device where the Admin is signed in.
+ const linkOf=()=>page.locator('#link').inputValue();
+ const openLink=async(q,width)=>{
+  await q.waitForFunction(()=>document.getElementById('onlineResultYear').value==='2083');
+  assert.equal(await q.locator('#dashboardSchool').isVisible(),false);assert.match(await q.locator('#schoolLine').textContent(),new RegExp(sid));
+  assert.equal(await q.locator('input[type=password],input[type=email]').count(),0,'no login on this page');
+  if(width)await q.screenshot({path:shots+'/link-page-'+width+'.png',fullPage:true});
+  await q.locator('#onlineResultClass').selectOption('7');await q.locator('#onlineResultExam').selectOption({label:'First Term'});
+  await q.locator('#onlineResultCode').fill('XXXX-7');await q.locator('#onlineResultCode').press('Enter');await q.locator('#onlineResultMessage').filter({hasText:'Result Code मिलेन'}).waitFor();
+  await q.locator('#onlineResultCode').fill('BAKH-7');await q.locator('#onlineResultSearchBtn').click();
+  await q.frameLocator('#onlineResultOutput iframe').locator('body').getByText('Babukrishna Khanal',{exact:true}).first().waitFor();
+  assert.equal(await q.locator('.result-page').isVisible(),false);await q.waitForTimeout(300);
+  assert.equal(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  if(width)await q.screenshot({path:shots+'/link-result-'+width+'.png',fullPage:true});
+  await q.goBack();await q.locator('#onlineResultCode').waitFor();assert.equal(new URL(q.url()).pathname,'/result/'+sid);
+ };
+ await goto('online-result-publish.html');await page.locator('#classId:enabled').waitFor();
+ assert.equal(await linkOf(),'https://smss.babukrishnakhanal.com.np/result/'+sid);
+ await a.context.grantPermissions(['clipboard-read','clipboard-write'],{origin});
+ await page.locator('#copyLink').click();await page.locator('#linkNote').filter({hasText:'Copy भयो'}).waitFor();assert.equal(await p.evaluate(()=>navigator.clipboard.readText()),await linkOf());
+ for(const width of [320,390,430]){
+  const s=await session({viewport:{width,height:800},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+  await s.page.goto(origin+'/result/'+sid);await openLink(s.page,width);
+  if(width===390){
+   // Without a school in the address the page asks for the IEMIS ID; nothing is guessed.
+   await s.page.goto(origin+'/result');await s.page.locator('#dashboardSchool').fill(sid);await s.page.locator('#dashboardSchool').press('Tab');
+   await s.page.waitForFunction(()=>document.getElementById('onlineResultYear').options.length>1);
+   await s.page.goto(origin+'/result/99999');await s.page.locator('#onlineResultMessage').filter({hasText:'प्रकाशित भएको छैन'}).waitFor();
+  }
+  assert.deepEqual(s.errors,[]);await s.context.close();
+ }
+ {const q=await a.context.newPage(),errors=[];q.on('pageerror',e=>errors.push(e.message));await q.goto(origin+'/result/'+sid);await openLink(q);assert.deepEqual(errors,[]);await q.close()}
+ assert.equal(await p.locator('#nativeOnlineResult #classId').isEnabled(),true,'Admin stays signed in');
+ console.log('PASS school result link opens the form without login, also beside a signed-in Admin; copy button gives the exact link');
 
  await goto('online-result-publish.html');await page.locator('#classId:enabled').waitFor();await open('7');await only('c7s03','c7s04');
  await mkdir(shots,{recursive:true});await page.screenshot({path:shots+'/publish-page.png'});

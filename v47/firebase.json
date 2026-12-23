@@ -18,6 +18,16 @@
         "destination": "/school-archive.html",
         "type": 302
       }
+    ],
+    "rewrites": [
+      {
+        "source": "/result",
+        "destination": "/result.html"
+      },
+      {
+        "source": "/result/*",
+        "destination": "/result.html"
+      }
     ]
   }
 }

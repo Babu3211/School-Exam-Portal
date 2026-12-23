@@ -16,7 +16,8 @@ assert.deepEqual(hostingConfig.hosting.redirects,[
  {source:'/certificates.html',destination:'/school-archive.html',type:302}
 ]);
 for(const route of hostingConfig.hosting.redirects)assert(publicNames.has(route.destination.slice(1)),'Redirect target not hosted');
-assert.equal(hostingConfig.hosting.rewrites,undefined,'No catch-all route may hide missing modules');
+// Only the public Online Result address (/result/<IEMIS ID>) is rewritten.
+assert.deepEqual(hostingConfig.hosting.rewrites,['/result','/result/*'].map(source=>({source,destination:'/result.html'})),'No catch-all route may hide missing modules');
 
 
 for(const name of ['school-archive.html','school-archive-reader.mjs','school-archive-console.mjs','native-school-archive-view.mjs','archive-certificate-layout.mjs','native-school-admin-view.mjs','index.html','admin.html','school-login.html','school-login.mjs','students.html','staff.html','staff-console.mjs','grade-ledger.html','grade-sheet.html','mark-ledger.html','mark-entry-ledger.html','question-paper.html','question-paper-console.mjs','question-paper-cdc-preview.mjs','cdc-source-register-2083.json','cdc-grade8-science-practice-pack-v1.json','cdc-grade10-science-practice-pack-v1.json','grade-report-console.mjs','attendance.html','student-import-preview.html','v46-iemis-student-import-panel.mjs','require-xlsx-preview-file.mjs','pwa-install.mjs','v47-service-worker.js','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'])
