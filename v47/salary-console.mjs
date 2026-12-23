@@ -1,17 +1,18 @@
 // V47 Salary Book page: simple, like the school's earlier salary system.
 // School Admin only. Open = 1 read, Save = 1 transaction (1 read + 1 write).
 import {neError} from './nepali-feedback.mjs';
+import {brandingMain} from './school-branding.mjs';
 import {openPrintable} from './print-preview.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {readV47StudentXlsx} from './read-v47-student-xlsx.mjs';
-import {NEPALI_MONTHS,APPOINTMENT_TYPES,GENDERS,POSTS,calculateBook,calculateSalary,periodText,periodEndDate,MAX_SCALES,SCALE_SOURCES,epfSplit,amountInNepaliWords,money,rateTimeline,withRateTimeline,fiscalIndex} from './salary-calc.mjs?v=payroll-3';
+import {NEPALI_MONTHS,APPOINTMENT_TYPES,GENDERS,POSTS,calculateBook,calculateSalary,periodText,periodEndDate,MAX_SCALES,SCALE_SOURCES,epfSplit,amountInNepaliWords,money,rateTimeline,withRateTimeline,fiscalIndex} from './salary-calc.mjs?v=payroll-5';
 import {emptyBook,cleanBook,cleanStaff,newStaffId,fiscalYearKey,fiscalYearLabel,toNepaliDigits,toAsciiDigits,cleanScale,bookFromBackup,backupJson,
- SALARY_EXCEL_HEADERS,staffFromExcelRows,staffExcelRow,listSalaryYears,loadSalaryBook,saveSalaryBook} from './salary-book-store.mjs?v=payroll-3';
-import {followEnglishName} from './nepali-name.mjs?v=payroll-3';
-import {staffFromRegister,withNepaliNames,registerNames,salaryGaps,paidConflicts,paidRecord,nextPeriod,splitText,changeInPaidPeriod,withStandardScales,scaleGroups,scaleSource,staffFromType,incentivePct} from './salary-extras.mjs?v=payroll-3';
+ SALARY_EXCEL_HEADERS,staffFromExcelRows,staffExcelRow,listSalaryYears,loadSalaryBook,saveSalaryBook} from './salary-book-store.mjs?v=payroll-5';
+import {followEnglishName} from './nepali-name.mjs?v=payroll-5';
+import {syncStaff,salaryGaps,paidConflicts,paidRecord,nextPeriod,splitText,changeInPaidPeriod,withStandardScales,scaleGroups,scaleSource,staffFromType,incentivePct} from './salary-extras.mjs?v=payroll-5';
 
 const TAB_ALIASES={'reference-import':'import','reference-backup':'import','monthly-advance':'monthly','paid-period':'paid','reference-cit':'cit','reference-tds':'tds','reference-epf':'epf','reference-insurance':'insurance','restricted-epfFatwari':'epf','restricted-insuranceFatwari':'insurance'};
 const errText=e=>/[\u0900-\u097F]/.test(String(e?.message??''))?e.message:neError(e);
@@ -21,7 +22,7 @@ const AUTOSAVE_MS=20000;
 export function mountSalaryBook({root=document,requestedSchool=schoolRouteHint(location.search)}={}){
 const $=id=>root.getElementById(id);
 let auth,authSdk,api,db,actor=null,busy=false,epoch=0;
-let book=null,version=0,fyKey='',dirty=false,autosaveTimer=null,schoolInfo={},pendingImport=null,editingId=null;
+let book=null,version=0,newestYear=true,fyKey='',dirty=false,autosaveTimer=null,schoolInfo={},profileInfo={},schoolLogo='',pendingImport=null,editingId=null;
 const message=(text,kind='')=>{const m=$('message');m.textContent=text;m.className=kind};
 const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null};
 
@@ -54,10 +55,12 @@ $('login').onclick=async()=>{
   const uid=cred.user.uid;
   const session=await verifySchoolSession({schoolId:id,uid,readDocument});
   if(session.role!=='school_admin')throw new Error('तलब विवरण School Admin ले मात्र खोल्न पाउनुहुन्छ।');
-  const [school,profile,years]=await Promise.all([readDocument('schools/'+id),readDocument('schools/'+id+'/school_settings/profile').catch(()=>null),listSalaryYears({db,api,schoolId:id})]);
+  const [school,profile,branding,years]=await Promise.all([readDocument('schools/'+id),readDocument('schools/'+id+'/school_settings/profile').catch(()=>null),readDocument('schools/'+id+'/login_branding/main').catch(()=>null),listSalaryYears({db,api,schoolId:id})]);
   if(request!==epoch||auth.currentUser?.uid!==uid)return;
   actor={uid,schoolId:id,role:session.role};
   schoolInfo={name:profile?.nameNepali||school?.name||'',nameEn:profile?.nameEnglish||'',address:profile?.addressNepali||profile?.addressEnglish||''};
+  schoolLogo=brandingMain(id,branding)?.logo??'';$('schoolLogo').hidden=!schoolLogo;if(schoolLogo)$('schoolLogo').src=schoolLogo;else $('schoolLogo').removeAttribute('src');
+  profileInfo={name:profile?.nameNepali||'',nameEn:schoolInfo.nameEn,address:schoolInfo.address};
   $('schoolTitle').textContent=schoolInfo.name||school?.name||'';$('schoolMeta').textContent='EMIS: '+id;
   fillYearSelect(years);
   if(fresh)startVerifiedSchoolActivity();
@@ -90,11 +93,17 @@ async function openYear(key,years){
   book=emptyBook(fiscalYearLabel(key));
   if(base){book.scales=base.scales;book.bank=base.bank;book.school=base.school;book.staff=base.staff.map(({rateHistory,...t})=>({...t,advanceDed:0,partialDays:30,included:true}))}
   book.settings.fiscalYear=fiscalYearLabel(key);
+  for(const k of ['removedStaff','staffSynced'])if(base?.settings[k])book.settings[k]=base.settings[k];
  }
  for(const k of ['name','nameEn','address'])if(!book.school[k])book.school[k]=schoolInfo[k]||'';
+ // School Profile is the source of these; an earlier year keeps what it was saved with.
+ newestYear=!(years??[]).some(y=>y>key);if(newestYear)for(const [k,v] of Object.entries(profileInfo))if(v)book.school[k]=v;
  setDirty(!r.exists&&book.staff.length>0);
  renderAll();
- message(r.exists?'आ.व. '+fiscalYearLabel(key)+' को तलब विवरण खुल्यो।':'आ.व. '+fiscalYearLabel(key)+' नयाँ हो।'+(book.staff.length?' अघिल्लो वर्षको कर्मचारी विवरण सारियो; जाँचेर Save गर्नुहोस्।':' कर्मचारी थप्नुहोस् वा Excel/Backup बाट ल्याउनुहोस्।'));
+ const carried=!r.exists&&book.staff.length>0;let brought='',failed=false;
+ // An earlier year keeps the people it had.
+ if(newestYear)try{brought=await bringStaff()}catch(e){failed=true;brought=' Teacher/Staff सूची ल्याउन सकिएन: '+errText(e)}
+ message((r.exists?'आ.व. '+fiscalYearLabel(key)+' को तलब विवरण खुल्यो।':'आ.व. '+fiscalYearLabel(key)+' नयाँ हो।'+(carried?' अघिल्लो वर्षको कर्मचारी विवरण सारियो; जाँचेर Save गर्नुहोस्।':' कर्मचारी थप्नुहोस् वा Excel/Backup बाट ल्याउनुहोस्।'))+brought,failed?'err':'');
 }
 $('yearSelect').onchange=async e=>{
  const key=e.target.value;
@@ -137,6 +146,7 @@ $('tabs').onclick=e=>{const t=e.target.closest('button')?.dataset.tab;if(t){hist
 addEventListener('hashchange',()=>showTab(currentHashTab()));
 
 // ---------------- rendering ----------------
+const NEEDED_DETAILS=['school.name','school.principal','school.accountOfficer','bank.bankName'];// what the reports and the bank letter cannot do without
 let scaleFilter='';
 const calc=()=>calculateBook(book);
 const n=v=>'<td class="n">'+money(v)+'</td>';
@@ -146,23 +156,24 @@ function renderAll(){
  // dashboard
  $('dashCards').innerHTML=[['कुल शिक्षक/कर्मचारी',c.totals.count+' जना'],['अवधि',periodText(s.fromMonth,s.toMonth)+' ('+c.months+' महिना)'],['खुद निकासा','रू. '+money(c.totals.netPayable)],['कुल कट्टी','रू. '+money(c.totals.periodTotalDed)],['सा.सु. कर','रू. '+money(c.totals.taxAmount)],['पेश्की कट्टी','रू. '+money(c.totals.advanceDed)]]
   .map(([k,v])=>'<div class="card">'+esc(k)+'<b>'+esc(v)+'</b></div>').join('');
- $('dashRows').innerHTML=c.included.map((t,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(t.name)+'</td><td>'+esc(t.rank||'-')+'</td>'+n(t.monthlyGross)+n(t.periodTotalDed)+n(t.taxAmount)+n(t.netPayable)+'</tr>').join('')||'<tr><td colspan="7" class="hint">अहिलेसम्म कर्मचारी छैनन्। "कर्मचारी विवरण" वा "Excel / Backup" मा जानुहोस्।</td></tr>';
+ $('dashRows').innerHTML=c.included.map((t,i)=>'<tr><td>'+(i+1)+'</td><td class="who"><b>'+esc(t.name)+'</b></td><td>'+esc(t.rank||'-')+'</td>'+n(t.monthlyGross)+n(t.periodTotalDed)+n(t.taxAmount)+n(t.netPayable)+'<td class="act"><button class="light" data-edit="'+esc(t.id)+'">Edit</button></td></tr>').join('')||'<tr><td colspan="8" class="hint">अहिलेसम्म कर्मचारी छैनन्। "कर्मचारी विवरण" वा "Excel / Backup" मा जानुहोस्।</td></tr>';
  // staff
  const gaps=salaryGaps(book),missing=new Map(gaps.rows.map(g=>[g.id,g.missing])),staffTotal=book.staff.length;
  $('staffCount').innerHTML='जम्मा '+staffTotal+' जना'+(staffTotal?' · <span class="saved">✓ '+(staffTotal-missing.size)+' जनाको मिलेको</span>'+(missing.size?' · <span class="dirty">⚠ '+missing.size+' जनाको भर्न बाँकी</span>':''):'');
+ const gone=book.settings.removedStaff?.length??0;$('staffBringBack').hidden=!gone;$('staffBringBack').textContent='हटाइएका '+toNepaliDigits(gone)+' जना फेरि ल्याउने';
  const typeOptions=typeOptionsHtml();
  $('staffRows').innerHTML=book.staff.map((t,i)=>staffRowHtml(t,i,missing.get(t.id)??[],typeOptions)).join('')||'<tr><td colspan="17" class="hint">कर्मचारी छैनन्।</td></tr>';
  for(const el of root.querySelectorAll('[data-staff-type]')){const rank=staffById(el.dataset.staffType)?.rank??'';if(rank&&!book.scales[rank])el.add(new Option(rank,rank));el.value=rank}
  // scales
  $('scaleFilter').innerHTML=['',...SCALE_SOURCES].map(k=>'<button class="light" data-scale-source="'+esc(k)+'" aria-pressed="'+(k===scaleFilter)+'">'+esc(k||'सबै')+'</button>').join('');
- $('scaleRows').innerHTML=scaleGroups(book.scales,scaleFilter).map(g=>'<tr class="group"><th colspan="4">'+esc(g.type)+'</th></tr>'+g.rows.map(([k,v])=>{
-  const used=book.staff.filter(t=>t.rank===k).length,about=[v.post,v.mahangi?'महँगी '+money(v.mahangi):'',v.incentivePct?'प्रोत्साहन '+toNepaliDigits(v.incentivePct)+'%':'',v.epfPercent?'क.सं.को. '+toNepaliDigits(v.epfPercent)+'%':'',used?toNepaliDigits(used)+' जना':''].filter(Boolean).join(' · ');
-  return '<tr><td><b>'+esc(k)+'</b><br><span class="hint">'+esc(about)+'</span></td><td class="n">'+(v.basic?money(v.basic):'<span class="dirty">भर्नुहोस्</span>')+'</td>'+n(v.gradeRate)+'<td><button data-scale-staff="'+esc(k)+'">कर्मचारी थप्ने</button><button class="light" data-scale-edit="'+esc(k)+'">सच्याउने</button><button class="danger" data-scale-remove="'+esc(k)+'">हटाउने</button></td></tr>'}).join('')).join('')||'<tr><td colspan="4" class="hint">कुनै प्रकार छैन।</td></tr>';
+ const types=Object.values(book.scales),unfilled=types.filter(v=>!v.basic).length;
+ $('scaleCount').innerHTML='जम्मा '+toNepaliDigits(types.length)+' प्रकार · <span class="saved">✓ '+toNepaliDigits(types.length-unfilled)+' को रकम भरिएको</span>'+(unfilled?' · <span class="dirty">⚠ '+toNepaliDigits(unfilled)+' को भर्न बाँकी</span>':'');
+ $('scaleRows').innerHTML=scaleGroups(book.scales,scaleFilter).map(g=>'<tr class="group"><th colspan="11"><span>'+esc(g.type)+'</span></th></tr>'+g.rows.map(([k,v])=>scaleRowHtml(k,v)).join('')).join('')||'<tr><td colspan="11" class="hint">कुनै प्रकार छैन।</td></tr>';
  // monthly
  for(const [id,val] of [['fromMonth',s.fromMonth],['toMonth',s.toMonth]]){const sel=$(id);if(!sel.options.length)NEPALI_MONTHS.forEach((m,i)=>sel.add(new Option(m,i+1)));sel.value=String(val)}
  $('periodShow').value=periodText(s.fromMonth,s.toMonth)+' — '+c.months+' महिना';$('festivalOption').value=s.festivalOption;$('dressAmount').value=s.dressAmount;$('dressAmount').disabled=s.festivalOption!=='dress';
- $('monthlyRows').innerHTML=c.rows.map((t,i)=>'<tr class="'+(t.included===false?'off':'')+'"><td><input type="checkbox" data-include="'+esc(t.id)+'"'+(t.included===false?'':' checked')+' aria-label="समावेश"></td><td>'+(i+1)+'</td><td>'+esc(t.name)+(t.rateSplit?'<br><span class="hint">'+esc(splitText(t))+'</span>':'')+'</td><td class="n"><b>'+money(t.netPayable)+'</b></td><td><input class="days" type="number" min="1" max="30" data-days="'+esc(t.id)+'" value="'+t.daysWorked+'"></td><td><input type="number" min="0" step="0.01" data-advance="'+esc(t.id)+'" value="'+(t.advanceDed||0)+'"></td>'+n(t.gradeInclusiveBasic)+n(t.monthlyGross)+n(t.periodTotalDed)+n(t.festivalAllowance)+n(t.taxAmount)+'</tr>').join('');
- $('monthlyFoot').innerHTML='<tr><th colspan="3">जम्मा ('+c.totals.count+' जना)</th><td class="n"><b>'+money(c.totals.netPayable)+'</b></td><td colspan="3"></td>'+n(c.totals.monthlyGross)+n(c.totals.periodTotalDed)+n(c.totals.festivalAllowance)+n(c.totals.taxAmount)+'</tr>';
+ $('monthlyRows').innerHTML=c.rows.map((t,i)=>'<tr class="'+(t.included===false?'off':'')+'"><td><input type="checkbox" data-include="'+esc(t.id)+'"'+(t.included===false?'':' checked')+' aria-label="समावेश"></td><td>'+(i+1)+'</td><td class="who"><b>'+esc(t.name)+'</b></td><td class="n"><b>'+money(t.netPayable)+'</b></td><td><input class="days" type="number" min="1" max="30" data-days="'+esc(t.id)+'" value="'+t.daysWorked+'"></td><td><input type="number" min="0" step="0.01" data-advance="'+esc(t.id)+'" value="'+(t.advanceDed||0)+'"></td>'+n(t.gradeInclusiveBasic)+n(t.monthlyGross)+n(t.periodTotalDed)+n(t.festivalAllowance)+n(t.taxAmount)+'<td class="act"><button class="light" data-edit="'+esc(t.id)+'">Edit</button></td><td>'+(t.rateSplit?esc(splitText(t)):'')+'</td></tr>').join('');
+ $('monthlyFoot').innerHTML='<tr><th colspan="3">जम्मा ('+c.totals.count+' जना)</th><td class="n"><b>'+money(c.totals.netPayable)+'</b></td><td colspan="3"></td>'+n(c.totals.monthlyGross)+n(c.totals.periodTotalDed)+n(c.totals.festivalAllowance)+n(c.totals.taxAmount)+'<td colspan="2"></td></tr>';
  // reports
  $('sheetNote').textContent='भरपाइमा '+c.totals.count+' जना (तलब हिसाबमा "समावेश" छानिएका)।';
  $('sheetHost').innerHTML=salarySheetHtml(c);
@@ -171,13 +182,18 @@ function renderAll(){
  $('letterHost').innerHTML=bankLetterHtml(c);
  // still to fill in
  const paid=[...(s.paid??[])].reverse();
- $('salaryTodo').innerHTML=!book.staff.length?'<p class="hint">पहिले "कर्मचारी विवरण" मा गएर <b>विद्यालयको Staff सूचीबाट ल्याउने</b> थिच्नुहोस्।</p>':gaps.rows.length||gaps.school.length?'<h3>भर्न बाँकी</h3>'+(gaps.school.length?'<p class="dirty">विद्यालय/बैंक विवरण: '+esc(gaps.school.join(', '))+'</p>':'')+(gaps.rows.length?'<div class="scroll"><table><thead><tr><th>नाम</th><th>बाँकी विवरण</th><th></th></tr></thead><tbody>'+gaps.rows.map(g=>'<tr><td>'+esc(g.name)+'</td><td>'+esc(g.missing.join(', '))+'</td><td><button class="light" data-edit="'+esc(g.id)+'">भर्ने</button></td></tr>').join('')+'</tbody></table></div>':''):'<p class="saved">✓ सबै आवश्यक विवरण भरिएको छ।</p>';
+ $('salaryTodo').innerHTML=!book.staff.length?'<p class="hint">"कर्मचारी विवरण" मा अहिलेसम्म कोही छैनन्। Teacher / Staff मा थपेपछि यहाँ आफैं आउँछन्।</p>':gaps.rows.length||gaps.school.length?'<h3>भर्न बाँकी</h3>'+(gaps.school.length?'<p class="dirty">विद्यालय/बैंक विवरण: '+esc(gaps.school.join(', '))+'</p>':'')+(gaps.rows.length?'<div class="scroll"><table class="lines"><thead><tr><th class="who">नाम</th><th>कार्य</th><th>बाँकी विवरण</th></tr></thead><tbody>'+gaps.rows.map(g=>'<tr><td class="who"><b>'+esc(g.name)+'</b></td><td class="act"><button class="light" data-edit="'+esc(g.id)+'">भर्ने</button></td><td>'+esc(g.missing.join(', '))+'</td></tr>').join('')+'</tbody></table></div>':''):'<p class="saved">✓ सबै आवश्यक विवरण भरिएको छ।</p>';
  $('paidWarn').textContent=paidConflicts(book).join(' · ');
- $('paidRows').innerHTML=paid.map(p=>'<tr class="'+(p.status==='cancelled'?'off':'')+'"><td>'+esc(p.date)+'</td><td>'+esc(periodText(p.fromMonth,p.toMonth))+(p.status==='cancelled'?'<br><span class="err">रद्द: '+esc(p.cancelReason)+'</span>':'')+'</td><td>'+p.totals.count+'</td>'+[p.totals.netPayable,p.totals.taxAmount,p.totals.epfPeriod,p.totals.citPeriod,p.totals.insPeriod].map(n).join('')+'<td><button class="light" data-paidprint="'+esc(p.id)+'">प्रिन्ट</button>'+(p.status==='paid'?'<button class="danger" data-paidcancel="'+esc(p.id)+'">रद्द</button>':'')+'</td></tr>').join('')||'<tr><td colspan="9" class="hint">अहिलेसम्म भुक्तानी पक्का गरिएको छैन।</td></tr>';
+ $('paidRows').innerHTML=paid.map(p=>'<tr class="'+(p.status==='cancelled'?'off':'')+'"><td>'+esc(p.date)+'</td><td class="who"><b>'+esc(periodText(p.fromMonth,p.toMonth))+'</b></td><td>'+(p.status==='cancelled'?'<span class="err">रद्द: '+esc(p.cancelReason)+'</span>':'<b class="saved">✓ भुक्तानी</b>')+'</td><td>'+p.totals.count+'</td>'+[p.totals.netPayable,p.totals.taxAmount,p.totals.epfPeriod,p.totals.citPeriod,p.totals.insPeriod].map(n).join('')+'<td class="act"><button class="light" data-paidprint="'+esc(p.id)+'">प्रिन्ट</button>'+(p.status==='paid'?'<button class="danger" data-paidcancel="'+esc(p.id)+'">रद्द</button>':'')+'</td></tr>').join('')||'<tr><td colspan="10" class="hint">अहिलेसम्म भुक्तानी पक्का गरिएको छैन।</td></tr>';
  // school/bank
- for(const i of root.querySelectorAll('[data-school]'))if(document.activeElement!==i)i.value=book.school[i.dataset.school]??'';
+ for(const i of root.querySelectorAll('[data-school]')){i.readOnly=fromProfile(i.dataset.school);if(document.activeElement!==i)i.value=book.school[i.dataset.school]??''}
+ $('logoShow').hidden=!schoolLogo;if(schoolLogo)$('logoShow').src=schoolLogo;$('logoMark').innerHTML=schoolLogo?'<b class="saved">✓ School Profile बाट</b>':'<span class="hint">School Profile मा राख्नुहोस्</span>';
  for(const i of root.querySelectorAll('[data-bank]'))if(document.activeElement!==i)i.value=book.bank[i.dataset.bank]??'';
+ for(const el of root.querySelectorAll('[data-mark]')){const [k,f]=el.dataset.mark.split('.');el.innerHTML=book[k][f]?'<b class="saved">✓ '+(k==='school'&&fromProfile(f)?'School Profile बाट':'मिलेको')+'</b>':NEEDED_DETAILS.includes(el.dataset.mark)?'<b class="dirty">⚠ भर्न बाँकी</b>':'<span class="hint">चाहिए मात्र</span>'}
 }
+const fromProfile=k=>newestYear&&!!profileInfo[k];
+// The school's logo at the left of a printed heading.
+const withLogo=html=>schoolLogo?'<div style="position:relative;min-height:64px"><img src="'+esc(schoolLogo)+'" alt="" style="position:absolute;left:0;top:0;height:60px;width:auto;max-width:90px;object-fit:contain">'+html+'</div>':html;
 const fiscalYearKeyLabel=()=>fyKey.split('-')[0];
 const fyText=()=>book.settings.fiscalYear||fiscalYearLabel(fyKey);
 
@@ -190,13 +206,13 @@ function splitNoteHtml(c,kind){
  return '<div class="split-note" style="margin-top:8px"><b>दर्जा परिवर्तन (प्रत्येक महिना ३० दिन मानी):</b>'+list.map(t=>'<div>'+esc(t.name)+': '+esc(splitText(t))+'। '+label+': '+t.rateSplit.perMonth.map(m=>esc(NEPALI_MONTHS[m.month-1])+' '+money(m[field])).join(', ')+'</div>').join('')+(c.months>1&&(kind==='sheet'||kind==='epf')?'<div>तालिकाको मासिक अङ्क यी महिनाको औसत हो; अवधिको जम्मा ठीक महिनैपिच्छेको जोड हो।</div>':'')+'</div>';
 }
 function salarySheetHtml(c){
- const s=book.settings,head='<div style="text-align:center"><div>तलवी भरपाइ, आ.व. '+esc(fyText())+'</div><h3 style="margin:2px">'+esc(book.school.name)+'</h3><div>'+esc(periodText(s.fromMonth,s.toMonth))+' ('+c.months+' महिना)</div></div>';
+ const s=book.settings,head='<div style="text-align:center"><div>तलवी भरपाइ, आ.व. '+esc(fyText())+'</div><h3 style="margin:2px">'+esc(book.school.name)+'</h3><div>'+esc(periodText(s.fromMonth,s.toMonth))+' ('+c.months+' महिना)</div></div>',top=withLogo(head);
  const th='<thead><tr><th rowspan="2">क्र.सं.</th><th rowspan="2">नाम थर</th><th rowspan="2">दर्जा</th><th rowspan="2">तलब स्केल</th><th rowspan="2">ग्रेड</th><th rowspan="2">ग्रेड रकम</th><th rowspan="2">जम्मा</th><th colspan="3">थप रकम</th><th rowspan="2">महँगी</th><th rowspan="2">प्र.अ.</th><th rowspan="2">स्थानीय</th><th rowspan="2">प्रोत्साहन</th><th rowspan="2">मासिक कुल</th><th colspan="3">१ महिना कट्टी</th><th colspan="4">अवधि कट्टी</th><th rowspan="2">'+(s.festivalOption==='dress'?'पोशाक':'चाडपर्व')+'</th><th rowspan="2">कर सहित</th><th rowspan="2">सा.सु. कर</th><th rowspan="2">पेश्की</th><th rowspan="2">खुद पाउने</th><th rowspan="2">हस्ताक्षर</th></tr><tr><th>क.सं.को.</th><th>बिमा</th><th>प्रोत्साहन</th><th>क.सं.को.</th><th>ना.ल.को</th><th>बिमा</th><th>क.सं.को.</th><th>ना.ल.को</th><th>बिमा</th><th>जम्मा</th></tr></thead>';
- const rows=c.included.map((t,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(t.name)+'</td><td>'+esc(t.rank||'-')+'</td>'+['scale','gradeCount','gradeAmount','gradeInclusiveBasic','epfAdd','insAdd','incAdd'].map(k=>splitCell(t,k)).join('')+[t.mahangi,t.ht,t.local].map(n).join('')+splitCell(t,'incentive')+[t.monthlyGross,t.epfDedMonthly,t.citDedMonthly,t.insDedMonthly,t.epfPeriod,t.citPeriod,t.insPeriod,t.periodTotalDed,t.festivalAllowance,t.taxableGross,t.taxAmount,t.advanceDed].map(n).join('')+'<td class="n"><b>'+money(t.netPayable)+'</b></td><td style="min-width:60px"></td></tr>').join('');
+ const rows=c.included.map((t,i)=>'<tr><td>'+(i+1)+'</td><td class="who">'+esc(t.name)+'</td><td>'+esc(t.rank||'-')+'</td>'+['scale','gradeCount','gradeAmount','gradeInclusiveBasic','epfAdd','insAdd','incAdd'].map(k=>splitCell(t,k)).join('')+[t.mahangi,t.ht,t.local].map(n).join('')+splitCell(t,'incentive')+[t.monthlyGross,t.epfDedMonthly,t.citDedMonthly,t.insDedMonthly,t.epfPeriod,t.citPeriod,t.insPeriod,t.periodTotalDed,t.festivalAllowance,t.taxableGross,t.taxAmount,t.advanceDed].map(n).join('')+'<td class="n"><b>'+money(t.netPayable)+'</b></td><td style="min-width:60px"></td></tr>').join('');
  const T=c.totals,sum=k=>money(c.included.reduce((a,t)=>a+t[k],0));
  const foot='<tr><th colspan="14">जम्मा</th><td class="n">'+sum('monthlyGross')+'</td><td class="n">'+sum('epfDedMonthly')+'</td><td class="n">'+sum('citDedMonthly')+'</td><td class="n">'+sum('insDedMonthly')+'</td><td class="n">'+money(T.epfPeriod)+'</td><td class="n">'+money(T.citPeriod)+'</td><td class="n">'+money(T.insPeriod)+'</td><td class="n">'+money(T.periodTotalDed)+'</td><td class="n">'+money(T.festivalAllowance)+'</td><td class="n">'+money(T.taxableGross)+'</td><td class="n">'+money(T.taxAmount)+'</td><td class="n">'+money(T.advanceDed)+'</td><td class="n"><b>'+money(T.netPayable)+'</b></td><td></td></tr>';
  const sign='<table style="border:0;margin-top:40px;width:100%"><tr>'+['तयार गर्ने','लेखापाल','प्रधानाध्यापक'].map(x=>'<td style="border:0;text-align:center">.....................<br>'+x+'</td>').join('')+'</tr></table>';
- return head+'<table class="sheet">'+th+'<tbody>'+(rows||'<tr><td colspan="29">कुनै कर्मचारी समावेश छैन।</td></tr>')+'</tbody><tfoot>'+foot+'</tfoot></table>'+splitNoteHtml(c,'sheet')+sign;
+ return top+'<table class="sheet lines">'+th+'<tbody>'+(rows||'<tr><td colspan="29">कुनै कर्मचारी समावेश छैन।</td></tr>')+'</tbody><tfoot>'+foot+'</tfoot></table>'+splitNoteHtml(c,'sheet')+sign;
 }
 function reportData(kind,c){
  const L=c.included,s=book.settings;
@@ -211,12 +227,13 @@ function reportTable(kind,c){
  const total=d.money.map(i=>d.rows.reduce((a,r)=>a+Number(r[i]),0));
  return '<table><thead><tr>'+d.headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+(d.rows.map(r=>'<tr>'+r.map((v,i)=>d.money.includes(i)?n(v):'<td>'+esc(v||(v===0?'0':'-'))+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="'+d.headers.length+'" class="hint">कुनै विवरण छैन।</td></tr>')+'</tbody>'+(d.rows.length?'<tfoot><tr>'+d.headers.map((h,i)=>d.money.includes(i)?n(total[d.money.indexOf(i)]):(i===0?'<th>जम्मा</th>':'<td></td>')).join('')+'</tr></tfoot>':'')+'</table>';
 }
-function bankLetterHtml(c){
+function bankLetterHtml(c,logo=true){
  const b=book.bank,sc=book.school,s=book.settings,L=c.included;
  if(!L.length)return '<p class="hint">कुनै कर्मचारी समावेश छैन।</p>';
  const total=c.totals.netPayable,date=s.bankLetterDate||$('bankLetterDate').value;
  const rows=L.map((t,i)=>'<tr><td style="text-align:center">'+(i+1)+'</td><td>'+esc(t.rank||t.post||'-')+'</td><td>'+esc(t.name)+'</td><td>'+esc(t.account||'-')+'</td><td class="n">'+money(t.netPayable)+'</td><td></td></tr>').join('');
- return '<div style="text-align:center"><h2 style="margin:0">'+esc(sc.name)+'</h2><div>'+esc(sc.nameEn)+'</div><div>'+esc(sc.address)+'</div></div>'+
+ const head='<div style="text-align:center"><h2 style="margin:0">'+esc(sc.name)+'</h2><div>'+esc(sc.nameEn)+'</div><div>'+esc(sc.address)+'</div></div>';
+ return (logo?withLogo(head):head)+
   '<div style="display:flex;justify-content:space-between;margin:10px 0"><div>प.सं.: '+esc(b.patraSankhya||fyText())+'<br>च.नं.: '+esc(b.chalanNumber)+'</div><div>मिति: '+esc(date)+'</div></div>'+
   '<p>श्रीमान् प्रबन्धक ज्यू,<br><b>'+esc(b.bankName)+'</b><br>'+esc([b.bankBranch,b.bankAddress].filter(Boolean).join(', '))+'</p>'+
   '<p style="text-align:center"><b><u>विषय :- रकम जम्मा गरिदिने बारे ।</u></b></p>'+
@@ -241,10 +258,10 @@ $('sheetExcel').onclick=()=>{
 root.addEventListener('click',e=>{
  const ex=e.target.closest('[data-export]')?.dataset.export,pr=e.target.closest('[data-print]')?.dataset.print;
  if(ex){const d=reportData(ex,calc());download(excelWorkbook(d.headers,d.rows.map(r=>r.map(v=>v??'')),{sheetName:ex.toUpperCase()}),fileBase()+'_'+ex.toUpperCase()+'.xlsx')}
- if(pr){const d=reportData(pr,calc());printHtml(d.title,'<h3 style="text-align:center">'+esc(book.school.name)+'</h3><p style="text-align:center">'+esc(d.title)+' — आ.व. '+esc(fyText())+', '+esc(periodText(book.settings.fromMonth,book.settings.toMonth))+'</p>'+reportTable(pr,calc())+splitNoteHtml(calc(),pr))}
+ if(pr){const d=reportData(pr,calc());printHtml(d.title,withLogo('<h3 style="text-align:center">'+esc(book.school.name)+'</h3><p style="text-align:center">'+esc(d.title)+' — आ.व. '+esc(fyText())+', '+esc(periodText(book.settings.fromMonth,book.settings.toMonth))+'</p>')+reportTable(pr,calc())+splitNoteHtml(calc(),pr))}
 });
 $('letterPrint').onclick=()=>printHtml('बैंक पत्र',bankLetterHtml(calc()));
-$('letterWord').onclick=()=>download(new Blob(['<html><head><meta charset="utf-8"><style>table{border-collapse:collapse;width:100%}td,th{border:1px solid #333;padding:2px 4px}</style></head><body>'+bankLetterHtml(calc())+'</body></html>'],{type:'application/msword'}),fileBase()+'_Bank_Letter.doc');
+$('letterWord').onclick=()=>download(new Blob(['<html><head><meta charset="utf-8"><style>table{border-collapse:collapse;width:100%}td,th{border:1px solid #333;padding:2px 4px}</style></head><body>'+bankLetterHtml(calc(),false)+'</body></html>'],{type:'application/msword'}),fileBase()+'_Bank_Letter.doc');
 $('bankLetterDate').onchange=e=>{book.settings.bankLetterDate=e.target.value.trim();changed()};
 
 // ---------------- edits ----------------
@@ -270,26 +287,31 @@ root.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!book)return;
  if(b.dataset.edit)openStaff(b.dataset.edit);
  if(b.dataset.promote)openPromote(b.dataset.promote);
- if(b.dataset.remove){const t=staffById(b.dataset.remove);if(t&&confirm(t.name+' लाई तलब सूचीबाट हटाउने?')){book.staff=book.staff.filter(x=>x!==t);changed()}}
+ if(b.dataset.remove){const t=staffById(b.dataset.remove);if(t&&confirm(t.name+' लाई तलब सूचीबाट हटाउने? Teacher/Staff को विवरण भने रहन्छ।')){if(t.regId)book.settings.removedStaff=[...(book.settings.removedStaff??[]),t.regId];book.staff=book.staff.filter(x=>x!==t);changed()}}
  if(b.dataset.scaleSource!==undefined){scaleFilter=b.dataset.scaleSource;renderAll();return}
- if(b.dataset.scaleEdit)openScale(b.dataset.scaleEdit);
+ if(b.dataset.scaleEdit||b.dataset.scaleFill)openScale(b.dataset.scaleEdit||b.dataset.scaleFill);
  if(b.dataset.scaleStaff)openStaff(null,b.dataset.scaleStaff);
  if(b.dataset.scaleRemove){const used=book.staff.filter(t=>t.rank===b.dataset.scaleRemove).length;if(confirm(b.dataset.scaleRemove+' तालिकाबाट हटाउने?'+(used?'\n'+toNepaliDigits(used)+' जना कर्मचारीमा यही प्रकार छ; उनीहरूको अहिलेको रकम भने बदलिँदैन।':''))){delete book.scales[b.dataset.scaleRemove];changed()}}
 });
-$('staffFromSchool').onclick=async()=>{
- if(busy||!actor||!book)return;lock(true);
- try{
-  const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',actor.schoolId,'staff'),api.limit(201)));
-  if(snap.docs.length>200)throw new Error('Staff सूचीमा २०० भन्दा बढी छन्। Excel बाट ल्याउनुहोस्।');
-  const records=snap.docs.map(d=>d.data()),add=staffFromRegister(records,{schoolId:actor.schoolId,existing:book.staff,scales:book.scales});
-  const names=withNepaliNames(book.staff,records),made=new Set([...names.made,...records.map(registerNames).filter(p=>p.made&&add.some(t=>t.name===p.nepali)).map(p=>p.nepali)]);
-  const nameNote=(names.changed?' '+names.changed+' जनाको नाम नेपालीमा राखियो।':'')+(made.size?' English बाट बनेका नेपाली नामको हिज्जे जाँच्नुहोस्: '+[...made].slice(0,10).join(', ')+(made.size>10?' …':'')+'।':'');
-  if(!add.length){if(names.changed){book.staff=names.staff;changed()}message('Staff सूचीका सबै कर्मचारी पहिल्यै तलब सूचीमा छन्।'+nameNote+(names.changed?' Save गर्नुहोस्।':''));return}
-  if(book.staff.length+add.length>200)throw new Error('जम्मा २०० भन्दा बढी हुन्छ।');
-  book.staff=[...names.staff,...add];changed();
-  const open=add.filter(t=>!t.included).length;
-  message(add.length+' जना कर्मचारी थपिए।'+(open?' '+open+' जनाको दर्जा, स्केल वा नियुक्ति प्रकार मिलेन; भरेपछि मात्र "तलब हिसाब" मा समावेश गर्नुहोस्।':'')+' महिला कर्मचारीको लिङ्ग र सबैको ग्रेड संख्या मिलाएर Save गर्नुहोस्।'+nameNote);
- }catch(e){message('कर्मचारी ल्याउन सकिएन: '+errText(e),'err')}finally{lock(false)}
+// Teacher/Staff → salary list, each time the newest fiscal year is opened (one read per person).
+async function bringStaff(){
+ const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',actor.schoolId,'staff'),api.limit(201)));
+ if(snap.docs.length>200)throw new Error('Staff सूचीमा २०० भन्दा बढी छन्। Excel बाट ल्याउनुहोस्।');
+ const r=syncStaff(book,snap.docs.map(d=>({...d.data(),id:d.id})),{schoolId:actor.schoolId});
+ if(r.staff.length>200)throw new Error('तलब सूची जम्मा २०० जनाभन्दा बढी हुन्छ।');
+ if(!r.changed)return '';
+ book.staff=r.staff;book.settings.staffSynced=true;
+ changed();
+ const open=r.added.filter(t=>!t.included&&!r.check.includes(t.name)).length,few=list=>list.slice(0,10).join(', ')+(list.length>10?' …':'');
+ return (r.added.length?' Teacher/Staff बाट '+r.added.length+' जना आफैं थपिए: '+few(r.added.map(t=>t.name))+'। लिङ्ग र ग्रेड संख्या मिलाउनुहोस्।':'')+
+  (open?' '+open+' जनाको दर्जा, स्केल वा नियुक्ति प्रकार मिलेन; भरेपछि "तलब हिसाब" मा समावेश गर्नुहोस्।':'')+
+  (r.check.length?' पहिल्यै सूचीमा भएकै मान्छे हुन् कि जाँच्नुहोस् (हो भने Delete, होइन भने "तलब हिसाब" मा समावेश): '+few(r.check)+'।':'')+
+  (r.renamed?' '+r.renamed+' जनाको नाम नेपालीमा राखियो।':'')+(r.made.length?' English बाट बनेका नेपाली नामको हिज्जे जाँच्नुहोस्: '+few(r.made)+'।':'')+(version?'':' Save गर्नुहोस्।');
+}
+$('staffBringBack').onclick=async()=>{
+ if(busy||!actor||!book)return;const before=book.settings.removedStaff;lock(true);
+ try{delete book.settings.removedStaff;setDirty(true);message((await bringStaff()).trim()||'थप्नुपर्ने कोही छैनन्।')}
+ catch(e){book.settings.removedStaff=before;message('कर्मचारी ल्याउन सकिएन: '+errText(e),'err')}finally{lock(false);renderAll()}
 };
 $('govScales').onclick=()=>{if(!confirm('आ.व. २०८३/०८४ का सबै प्रकार र दर तालिकामा भर्ने? यी प्रकारको दर सरकारी दरमा फर्किन्छ। तपाईंले आफैं थपेका प्रकार बदलिँदैनन्।'))return;try{book.scales=withStandardScales(book.scales)}catch(e){message(errText(e),'err');return}changed();message('सबै प्रकार भरियो। भइरहेका कर्मचारीमा लागू गर्न "सबै कर्मचारीमा नयाँ स्केल लागू गर्ने" थिच्नुहोस्।')};
 $('fillIncentive').onclick=()=>{
@@ -316,7 +338,7 @@ $('nextPeriod').onclick=()=>{try{const next=nextPeriod(book);if(!confirm('अर
 root.addEventListener('click',async e=>{
  const d=e.target.closest('button')?.dataset;if(!d||!book)return;
  const p=(book.settings.paid??[]).find(x=>x.id===(d.paidprint??d.paidcancel));if(!p)return;
- if(d.paidprint)printHtml('तलब भुक्तानी','<h3 style="text-align:center">'+esc(book.school.name)+'</h3><p style="text-align:center">तलब भुक्तानी — आ.व. '+esc(fyText())+', '+esc(periodText(p.fromMonth,p.toMonth))+' · मिति '+esc(p.date)+(p.status==='cancelled'?' · रद्द':'')+'</p><table><thead><tr><th>क्र.सं.</th><th>नाम</th><th>दर्जा</th><th>खाता नं.</th><th>कुल</th><th>कट्टी</th><th>कर</th><th>पेश्की</th><th>खुद</th></tr></thead><tbody>'+p.rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.rank)+'</td><td>'+esc(r.account)+'</td>'+[r.gross,r.ded,r.tax,r.adv,r.net].map(n).join('')+'</tr>').join('')+'<tr><th colspan="8">जम्मा खुद</th><td class="n"><b>'+money(p.totals.netPayable)+'</b></td></tr></tbody></table>');
+ if(d.paidprint)printHtml('तलब भुक्तानी',withLogo('<h3 style="text-align:center">'+esc(book.school.name)+'</h3><p style="text-align:center">तलब भुक्तानी — आ.व. '+esc(fyText())+', '+esc(periodText(p.fromMonth,p.toMonth))+' · मिति '+esc(p.date)+(p.status==='cancelled'?' · रद्द':'')+'</p>')+'<table><thead><tr><th>क्र.सं.</th><th>नाम</th><th>दर्जा</th><th>खाता नं.</th><th>कुल</th><th>कट्टी</th><th>कर</th><th>पेश्की</th><th>खुद</th></tr></thead><tbody>'+p.rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.rank)+'</td><td>'+esc(r.account)+'</td>'+[r.gross,r.ded,r.tax,r.adv,r.net].map(n).join('')+'</tr>').join('')+'<tr><th colspan="8">जम्मा खुद</th><td class="n"><b>'+money(p.totals.netPayable)+'</b></td></tr></tbody></table>');
  if(d.paidcancel){const reason=prompt('रद्द गर्नुको कारण लेख्नुहोस् (लेखामा भौचर बनेको भए त्यो पनि छुट्टै रद्द गर्नुहोस्):');if(!reason?.trim())return;p.status='cancelled';p.cancelReason=reason.trim();changed();await save(false)}
 });
 $('addScale').onclick=()=>openScale(null);
@@ -342,6 +364,14 @@ function staffRowHtml(t,i,missing,typeOptions){
   cell('बिमा',t.bima==='Yes'?['छ',t.bimaCard].filter(Boolean).join(' · '):'छैन','बिमा परिचयपत्र नं.')+cell('क.सं.',[t.epfPercent+'%',t.epfNo].filter(Boolean).join(' · '),'क.सं.को. नं.')+
   cell('ना.ल.को.',t.citVal?[t.citType==='percent'?t.citVal+'%':'रू. '+t.citVal,t.citNo].filter(Boolean).join(' · '):'-','ना.ल.को. नं.')+cell('खाता नं.',t.account,'खाता नं.')+cell('PAN',t.pan,'PAN')+cell('टिप्पणी',notes)+
   '<td class="act"><button class="light" data-edit="'+id+'">Edit</button><button class="light" data-promote="'+id+'">बढुवा</button><button class="danger" data-remove="'+id+'">Delete</button></td></tr>';
+}
+// One line per salary type, with everything the type fills in for a person.
+function scaleRowHtml(k,v){
+ const id=esc(k),used=book.staff.filter(t=>t.rank===k).length,percent=x=>x?toNepaliDigits(x)+'%':'-',cell=(label,text)=>'<td data-label="'+label+'">'+esc(text||'-')+'</td>';
+ return '<tr><td class="who"><b>'+id+'</b></td><td class="state">'+(v.basic?'<b class="saved">✓ भरिएको</b>':'<b class="dirty">⚠ रकम बाँकी</b>')+'</td>'+
+  '<td class="n" data-label="स्केल">'+(v.basic?money(v.basic):'<button class="gap" data-scale-fill="'+id+'" aria-label="'+id+' को तलब स्केल भर्ने">भर्नुहोस्</button>')+'</td><td class="n" data-label="ग्रेड दर">'+(v.gradeRate?money(v.gradeRate):'-')+'</td>'+
+  cell('नियुक्ति',v.appType)+cell('पद',v.post)+'<td class="n" data-label="महँगी">'+(v.mahangi?money(v.mahangi):'-')+'</td>'+cell('प्रोत्साहन',percent(v.incentivePct))+cell('क.सं.को.',percent(v.epfPercent))+cell('कर्मचारी',used?toNepaliDigits(used)+' जना':'')+
+  '<td class="act"><button data-scale-staff="'+id+'">कर्मचारी थप्ने</button><button class="light" data-scale-edit="'+id+'">Edit</button><button class="danger" data-scale-remove="'+id+'">Delete</button></td></tr>';
 }
 // staff dialog
 const form=$('staffForm'),F=name=>form.elements[name];
@@ -495,13 +525,13 @@ $('importReplace').onclick=()=>{
  if(!pendingImport)return;
  if(book.staff.length&&!confirm('अहिलेको '+book.staff.length+' जनाको सूची हटाएर नयाँ '+pendingImport.staff.length+' जना राख्ने?'))return;
  if(pendingImport.book){const b=pendingImport.book;book.staff=b.staff;book.scales=b.scales;book.bank=b.bank;for(const k of Object.keys(b.school))if(b.school[k])book.school[k]=b.school[k];const paid=book.settings.paid?.length||b.settings.fiscalYear!==book.settings.fiscalYear?book.settings.paid:b.settings.paid;book.settings={...b.settings,fiscalYear:book.settings.fiscalYear,paid}}
- else book.staff=pendingImport.staff;
+ else{book.staff=pendingImport.staff;delete book.settings.staffSynced;delete book.settings.removedStaff}
  $('importCancel').click();changed();showTab('staff');message('विवरण आयो। जाँचेर Save गर्नुहोस्।');
 };
 $('importAppend').onclick=()=>{
  if(!pendingImport)return;
  if(book.staff.length+pendingImport.staff.length>200){message('जम्मा २०० भन्दा बढी हुन्छ।','err');return}
- book.staff.push(...pendingImport.staff.map(t=>({...t,id:newStaffId()})));$('importCancel').click();changed();showTab('staff');message('थपियो। जाँचेर Save गर्नुहोस्।');
+ book.staff.push(...pendingImport.staff.map(({regId,regName,...t})=>({...t,id:newStaffId()})));delete book.settings.staffSynced;$('importCancel').click();changed();showTab('staff');message('थपियो। जाँचेर Save गर्नुहोस्।');
 };
 $('downloadTemplate').onclick=()=>download(excelWorkbook([...SALARY_EXCEL_HEADERS],[["बिना लामा तामाङ","BINA LAMA TAMANG","M.BS","मा. शि. द्वि.","शिक्षक","महिला","अस्थायी (करार)","2080","","","","53610","0","1787","No","","5000","0","0","0","","10","","0","","" ]],{sheetName:'Teacher_Master'}),'Teacher_Master_Template.xlsx');
 $('exportStaffExcel').onclick=()=>download(excelWorkbook([...SALARY_EXCEL_HEADERS],book.staff.map(staffExcelRow),{sheetName:'Teacher_Master'}),fileBase()+'_Staff.xlsx');

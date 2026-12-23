@@ -1,9 +1,9 @@
 // Salary Book additions: staff from the school register, what is still missing,
 // paid-period history, and the accounting vouchers for one paid period. Pure functions.
 import {resolveStaffAppointment} from './staff-appointment-types.mjs';
-import {nepaliName,isNepali} from './nepali-name.mjs?v=payroll-3';
-import {cleanStaff} from './salary-book-store.mjs?v=payroll-3';
-import {calculateBook,periodText,periodMonths,fiscalIndex,NEPALI_MONTHS,APPOINTMENT_TYPES,DEFAULT_SCALES,MAX_SCALES,SCALE_SOURCES} from './salary-calc.mjs?v=payroll-3';
+import {nepaliName,isNepali} from './nepali-name.mjs?v=payroll-5';
+import {cleanStaff} from './salary-book-store.mjs?v=payroll-5';
+import {calculateBook,periodText,periodMonths,fiscalIndex,NEPALI_MONTHS,APPOINTMENT_TYPES,DEFAULT_SCALES,MAX_SCALES,SCALE_SOURCES} from './salary-calc.mjs?v=payroll-5';
 
 // Teacher scale effective Shrawan 1, 2083 (Ministry of Finance letter 2083/04/20, Schedule 7).
 export const GOVERNMENT_SCALES_2083=Object.freeze({
@@ -94,6 +94,38 @@ export function staffFromRegister(records,{schoolId,existing=[],scales={}}){
    mahangi:scale?5000:0,incentive:scale?Math.round(scale.basic*incentivePct(scales,rank,TYPE[type]))/100:0,epfPercent:type==='permanent'?20:0,included:!!scale&&!!TYPE[type]&&working}));
  }
  return out;
+}
+// Teacher/Staff is the source of the salary list: every registered person has one row, joined by
+// the record's id so that a corrected name never makes a second row. Someone the Admin took out
+// of the salary list stays out. Records carry their document id.
+export function syncStaff(book,records,{schoolId}){
+ if(records.some(r=>!r||r.schoolId!==schoolId||!r.id))throw Error('अर्को विद्यालयको कर्मचारी अस्वीकृत');
+ const removed=new Set(book.settings.removedStaff??[]),first=!book.settings.staffSynced&&book.staff.length>0;
+ const names=withNepaliNames(book.staff,records),staff=[...names.staff],made=new Set(names.made),added=[],check=[];
+ const nameOf=p=>p.english+'|'+(p.made?'':p.nepali),keysOf=t=>[t.name,t.nameEn,nepaliName(t.nameEn)].map(personKey).filter(Boolean);
+ const rowOf=new Map(staff.flatMap((t,i)=>t.regId?[[t.regId,i]]:[])),taken=new Set(staff.flatMap(keysOf));
+ let changed=names.changed>0||first;
+ const fresh=[];
+ for(const r of records){
+  const p=registerNames(r),regName=nameOf(p),at=rowOf.get(r.id);
+  if(at!==undefined){
+   // Renamed in Teacher/Staff since the last time: the salary row follows.
+   if(staff[at].regName!==regName&&(p.nepali||p.english)){staff[at]={...staff[at],name:p.nepali||p.english,nameEn:p.english,regName};if(p.made)made.add(p.nepali);changed=true}
+   continue;
+  }
+  const keys=[p.nepali,p.english].map(personKey).filter(Boolean),i=staff.findIndex(t=>!t.regId&&keysOf(t).some(k=>keys.includes(k)));
+  if(i>=0){staff[i]={...staff[i],regId:r.id,regName};changed=true}
+  else if(!removed.has(r.id))fresh.push([r,p,regName,keys]);
+ }
+ for(const [r,p,regName,keys] of fresh){
+  const [row]=staffFromRegister([r],{schoolId,scales:book.scales});if(!row)continue;
+  // Possibly the same person as an existing row (same name, or a list made before this link):
+  // shown, but not paid until the Admin includes the person.
+  const doubtful=first||keys.some(k=>taken.has(k));keys.forEach(k=>taken.add(k));
+  const t={...row,regId:r.id,regName,included:row.included&&!doubtful};
+  staff.push(t);added.push(t);if(doubtful)check.push(t.name);if(p.made)made.add(p.nepali);changed=true;
+ }
+ return {staff,added,check,renamed:names.changed,made:[...made],changed};
 }
 // What the Admin still has to fill in, per person.
 export function salaryGaps(book){

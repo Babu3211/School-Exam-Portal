@@ -1,6 +1,6 @@
 import {nepaliName} from './nepali-name.mjs';
 import assert from 'node:assert/strict';
-import {rankFromLevel,staffFromRegister,withNepaliNames,registerNames,salaryGaps,paidConflicts,paidRecord,nextPeriod,salaryVoucherPlan,postedParts,GOVERNMENT_SCALES_2083} from './salary-extras.mjs';
+import {rankFromLevel,staffFromRegister,withNepaliNames,registerNames,syncStaff,salaryGaps,paidConflicts,paidRecord,nextPeriod,salaryVoucherPlan,postedParts,GOVERNMENT_SCALES_2083} from './salary-extras.mjs';
 import {emptyBook,cleanBook,cleanStaff,backupJson,bookFromBackup} from './salary-book-store.mjs';
 import {calculateBook,periodEndDate} from './salary-calc.mjs';
 import {emptyAccountBook} from './accounts-store.mjs';
@@ -32,6 +32,25 @@ assert.deepEqual([rows[1].nameEn,registerNames(reg[1]).made,registerNames(reg[0]
  assert.equal(withNepaliNames(n.staff,reg).staff[2].name,'सिता राइ');
  // A name corrected later in Staff replaces the one that was only made from the English.
  assert.equal(withNepaliNames([cleanStaff({name:'सीता राई',nameEn:'Sita Rai'})],[{nameNepali:'सिता राई',nameEnglish:'Sita Rai'}]).staff[0].name,'सिता राई');
+}
+// The salary list follows Teacher/Staff by itself, joined by the record's id.
+{
+ const people=[{...reg[0],id:'a'},{...reg[1],id:'b'},{...reg[2],id:'c'}],start=()=>{const b=emptyBook('२०८३/०८४');Object.assign(b.scales,GOVERNMENT_SCALES_2083);return b};
+ const apply=(b,r)=>cleanBook({...b,staff:r.staff,settings:{...b.settings,staffSynced:true}});
+ let b=start(),r=syncStaff(b,people,{schoolId:sid});assert.deepEqual(r.added.map(t=>[t.name,t.regId,t.included]),[['राम थापा','a',true],['सीता राई','b',false],['गीता राई','c',false]]);assert.deepEqual(r.made,['सीता राई']);
+ b=apply(b,r);assert.equal(b.staff[0].regId,'a');assert.equal(syncStaff(b,people,{schoolId:sid}).changed,false);// nothing new: nothing to save
+ // Pay details stay; a name corrected in Teacher/Staff follows and never makes a second row.
+ b.staff[0].account='99';b.staff[0].name='राम थापा (स्थायी)';assert.equal(syncStaff(b,people,{schoolId:sid}).staff[0].name,'राम थापा (स्थायी)');
+ r=syncStaff(b,[{...people[0],nameNepali:'रामु थापा',nameEnglish:'Ramu Thapa'},...people.slice(1)],{schoolId:sid});assert.deepEqual([r.staff.length,r.staff[0].name,r.staff[0].nameEn,r.staff[0].account],[3,'रामु थापा','Ramu Thapa','99']);
+ // Taken out of the salary list: stays out. A namesake is shown but not paid until checked.
+ r=syncStaff({...b,staff:b.staff.slice(1),settings:{...b.settings,removedStaff:['a']}},people,{schoolId:sid});assert.deepEqual([r.changed,r.staff.length],[false,2]);
+ r=syncStaff(b,[...people,{...people[0],id:'d'}],{schoolId:sid});assert.deepEqual([r.added.length,r.added[0].included,r.check],[1,false,['राम थापा']]);
+ r=syncStaff(b,[...people,{schoolId:sid,id:'e',nameNepali:'हरि राई',nameEnglish:'Hari Rai',levelCategory:'प्रा.वि. तृतीय',appointmentType:'permanent'}],{schoolId:sid});assert.deepEqual([r.added[0].included,r.check],[true,[]]);
+ // A list made before this link: rows join by name, anyone unmatched waits for the Admin.
+ b=start();b.staff=[cleanStaff({name:'Ram Thapa',account:'5',scale:1}),cleanStaff({name:'सीता कु. राई'})];
+ r=syncStaff(b,people.slice(0,2).concat({...people[0],id:'f',nameNepali:'श्याम राई',nameEnglish:'Shyam Rai'}),{schoolId:sid});
+ assert.deepEqual(r.staff.map(t=>[t.name,t.regId??'',t.included]),[['राम थापा','a',true],['सीता कु. राई','',true],['सीता राई','b',false],['श्याम राई','f',false]]);assert.equal(r.staff[0].account,'5');assert.equal(r.check.length,2);
+ assert.throws(()=>syncStaff(b,[{...people[0],schoolId:'22222222'}],{schoolId:sid}));
 }
 console.log('PASS school staff import: no duplicates, unknown pay stays 0 and out of the payment');
 

@@ -5,21 +5,39 @@ export const PAYROLL_STAFF=[
  {name:'राम थापा',nameNepali:'राम थापा',nameEnglish:'Ram Thapa',levelCategory:'मा.वि. तृतीय',appointmentType:'permanent',status:'कार्यरत'},
  {name:'सीता राई',nameNepali:'सीता राई',nameEnglish:'Sita Rai',levelCategory:'प्राथमिक तृतीय',appointmentType:'relief',status:'कार्यरत'},
  {name:'गीता मगर',nameNepali:'गीता मगर',nameEnglish:'Gita Magar',position:'Office',appointmentType:'officeHelper',status:'कार्यरत'}];
-export async function runPayroll({page:p,openSalary,staffPage=null,openAccounts,readVouchers,shot=async()=>{}}){
+export async function runPayroll({page:p,openSalary,staffPage=null,registerPerson=null,schoolProfile=null,openAccounts,readVouchers,shot=async()=>{}}){
  const dialogs=[];let answer=()=>true;
  p.on('dialog',d=>{dialogs.push(d.message());return answer(d.message())?d.accept(d.type()==='prompt'?'परीक्षण':undefined):d.dismiss()});
+ // Every list is a table with one line per record; it scrolls sideways inside its box and the name stays in view.
+ const oneLine=async(table,last,name)=>{
+  const size=p.viewportSize();for(const width of [390,1280]){await p.setViewportSize({width,height:800});
+   const look=await p.locator(table).evaluate(async(t,last)=>{const box=t.parentElement,rows=[...t.querySelectorAll('tbody tr:not(.group)')],who=rows[0].querySelector('.who');
+    box.scrollLeft=0;const start=who.getBoundingClientRect().left-box.getBoundingClientRect().left;box.scrollLeft=1e4;await new Promise(requestAnimationFrame);const b=box.getBoundingClientRect(),w=who.getBoundingClientRect();
+    return {tall:Math.max(...rows.map(r=>r.getBoundingClientRect().height)),columns:[t.querySelectorAll('thead th').length,rows[0].cells.length],name:Math.round(w.left-b.left-Math.max(0,start-box.scrollLeft)),nameWidth:w.width/b.width,last:rows[0].querySelector(last).getBoundingClientRect().right<=b.right+1,page:document.documentElement.scrollWidth<=innerWidth+2}},last);
+   assert.ok(look.tall<=60&&look.columns[0]===look.columns[1]&&Math.abs(look.name)<=2&&look.nameWidth<.55&&look.last&&look.page,table+' '+width+' '+JSON.stringify(look));
+   await shot(name+'-right-'+width);await p.locator(table).evaluate(t=>{t.parentElement.scrollLeft=0});await shot(name+'-left-'+width)}
+  await p.setViewportSize(size)};
  const said=text=>p.locator('#message').filter({hasText:text}).waitFor();
  await openSalary();await p.locator('#salaryWork').waitFor();
  if(staffPage){await staffPage();await p.goto('about:blank');await openSalary();await p.locator('#salaryWork').waitFor()}
  await p.locator('#tabs [data-tab=staff]').click();
- await p.locator('#staffFromSchool').click();await said('3 जना कर्मचारी थपिए');
+ // People registered in Teacher/Staff are already there: no button to press.
+ await said('Teacher/Staff बाट 3 जना आफैं थपिए');
  assert.match(await p.locator('#message').textContent(),/1 जनाको/);
  assert.equal(await p.locator('#staffRows tr').count(),3);
- await p.locator('#staffFromSchool').click();await said('पहिल्यै तलब सूचीमा');
  await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
+ if(registerPerson){
+  // Someone added later appears on the next opening; taken out of the salary list, the person stays out until brought back.
+  const reload=async()=>{await p.locator('#reloadBook').click();await said('तलब विवरण खुल्यो')},hari=p.locator('#staffRows tr').filter({hasText:'हरि'});
+  await registerPerson();await reload();await said('बाट 1 जना आफैं थपिए');assert.equal(await p.locator('#staffRows tr').count(),4);
+  await hari.locator('[data-remove]').click();await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
+  await reload();assert.equal(await hari.count(),0);await p.locator('#staffBringBack').click();await hari.waitFor();await hari.locator('[data-remove]').click();
+  await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
+ }
  // Salary types: every standard type is listed; one can be added, corrected and removed, and used for a new staff member.
  await p.locator('#tabs [data-tab=scale]').click();assert.equal(await p.locator('[data-scale-edit]').count(),77);await shot('salary-types');
  const size0=p.viewportSize();await p.setViewportSize({width:390,height:800});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await shot('salary-types-phone');await p.setViewportSize(size0);
+ await oneLine('#scaleTable','.act button:last-child','salary-types');
  await p.locator('[data-scale-source="गाउँपालिका"]').click();assert.equal(await p.locator('[data-scale-edit]').count(),8);await shot('salary-types-palika');
  // A local level decides its own amount: filled in once, it is in the dropdown for everyone.
  await p.locator('[data-scale-edit="गाउँपालिका शिक्षक (कक्षा ६–८)"]').click();await p.locator('#scaleForm [name=basic]').fill('25000');await p.locator('#scaleSave').click();await said('गाउँपालिका शिक्षक (कक्षा ६–८) सच्याइयो');
@@ -75,11 +93,24 @@ export async function runPayroll({page:p,openSalary,staffPage=null,openAccounts,
  await p.locator('#reloadBook').click();await said('तलब विवरण खुल्यो');assert.equal(await p.locator('[data-scale-edit]').count(),77);assert.match(await p.locator('#scaleRows').textContent(),/25,000\.00/);
  await p.locator('#tabs [data-tab=dashboard]').click();
  assert.match(await p.locator('#salaryTodo').textContent(),/बैंकको नाम.*राम थापा.*PAN/s);await shot('salary-todo');
+ // School and bank details: corrected in the table itself, with what is missing marked.
+ await p.locator('#tabs [data-tab=school]').click();const bank=p.locator('[data-mark="bank.bankName"]');
+ if(schoolProfile){
+  // Name, address and logo come from School Profile, also on the printed sheet and the bank letter.
+  for(const [k,v] of Object.entries(schoolProfile)){const el=p.locator('[data-school='+k+']');assert.equal(await el.inputValue(),v);assert.equal(await el.getAttribute('readonly'),'')}
+  assert.equal(await p.locator('[data-school=principal]').getAttribute('readonly'),null);assert.equal(await p.locator('#logoShow').isVisible(),true);assert.equal(await p.locator('#schoolLogo').isVisible(),true);
+  for(const id of ['#sheetHost','#letterHost']){assert.equal(await p.locator(id+' img').count(),1);assert.ok((await p.locator(id).textContent()).includes(schoolProfile.name))}
+ }
+ assert.match(await bank.textContent(),/बाँकी/);
+ await p.locator('[data-bank=bankName]').fill('परीक्षण बैंक');await p.locator('[data-bank=bankName]').press('Tab');await bank.filter({hasText:'मिलेको'}).waitFor();await shot('salary-school');
+ {const size=p.viewportSize();await p.setViewportSize({width:390,height:800});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await shot('salary-school-phone');await p.setViewportSize(size)}
+ await p.locator('[data-bank=bankName]').fill('');await p.locator('[data-bank=bankName]').press('Tab');await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
  await p.locator('#tabs [data-tab=monthly]').click();
+ await oneLine('#monthlyTable','td:last-child','salary-monthly');
  await p.locator('#markPaid').click();await said('भुक्तानी मिति');
  await p.locator('#paidDate').fill('2083-06-30');await shot('salary-monthly');
  await p.locator('#markPaid').click();await said('भुक्तानी इतिहासमा राखियो');
- assert.equal(await p.locator('#paidRows tr').count(),1);await shot('salary-paid');
+ assert.equal(await p.locator('#paidRows tr').count(),1);await p.locator('#tabs [data-tab=paid]').click();await shot('salary-paid');
  // A second payment for the same period is stopped by the warning.
  await p.locator('#tabs [data-tab=monthly]').click();assert.match(await p.locator('#paidWarn').textContent(),/पहिले नै भुक्तानी/);
  answer=t=>!/दोहोरो/.test(t);await p.locator('#markPaid').click();answer=()=>true;

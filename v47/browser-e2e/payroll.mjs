@@ -18,11 +18,14 @@ const {initializeApp,deleteApp}=requireAdmin('firebase-admin/app');
 const app=initializeApp({projectId},'payroll-e2e');
 const admin=requireAdmin('firebase-admin/auth').getAuth(app),db=requireAdmin('firebase-admin/firestore').getFirestore(app);
 const sid='33333004',base='schools/'+sid,password='Synthetic-Test-Only-47!',email=u=>u+'@example.invalid',shots='v47-online-result-artifacts';
+const PROFILE={name:'श्री परीक्षण माध्यमिक विद्यालय',nameEn:'Synthetic Secondary School',address:'धादिङ'};
 let browser,server;const temp=await mkdtemp(resolve('.v47-payroll-sdk-'));
 try{
  await db.doc(base).set({id:sid,iemisCode:sid,name:'Payroll Synthetic School',active:true});
  for(const [uid,role] of [['pay-admin','school_admin'],['pay-teacher','teacher']]){await admin.createUser({uid,email:email(uid),password});await db.doc(base+'/members/'+uid).set({uid,schoolId:sid,role,active:true})}
  for(const [i,s] of PAYROLL_STAFF.entries())await db.doc(base+'/staff/pay'+i).set({schoolId:sid,...s});
+ await db.doc(base+'/school_settings/profile').set({schoolId:sid,nameNepali:PROFILE.name,nameEnglish:PROFILE.nameEn,addressNepali:PROFILE.address,addressEnglish:'Test'});
+ await db.doc(base+'/login_branding/main').set({schoolId:sid,version:1,logo:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',banner:''});
  const sources={
   'firebase-app.js':"export * from 'firebase/app';",
   'firebase-auth.js':"export * from 'firebase/auth'; import {getAuth as actual,connectAuthEmulator} from 'firebase/auth'; const seen=new WeakSet(); export function getAuth(app){const auth=actual(app);if(!seen.has(auth)){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});seen.add(auth)}return auth}",
@@ -56,11 +59,19 @@ try{
  const a=await session({viewport:{width:1280,height:900}}),p=a.page;
  await runPayroll({page:p,openSalary:()=>login(p,'pay-admin'),
   openAccounts:async tab=>{await p.goto('about:blank');await p.goto(origin+'/accounts.html?schoolId='+sid+'#'+tab)},
+  registerPerson:()=>db.doc(base+'/staff/pay9').set({schoolId:sid,name:'Hari Magar',nameEnglish:'Hari Magar',nameNepali:'हरि मगर',levelCategory:'प्राथमिक तृतीय',appointmentType:'permanent',status:'कार्यरत'}),
+  schoolProfile:PROFILE,
   staffPage:async()=>{
    // Names: the English field takes English only, Nepali follows, and a linked login is untouched.
    const ref=db.doc(base+'/staff/pay1');await ref.update({authUid:'pay-teacher',email:email('pay-teacher'),nameNepali:'',position:'Teacher',name:'Sita Rai'});
    const before=(await ref.get()).data(),member=(await db.doc(base+'/members/pay-teacher').get()).data();
    await p.goto('about:blank');await p.goto(origin+'/staff.html?schoolId='+sid);
+   // Every detail of a person on one line for the Admin, with what is missing.
+   await p.locator('#staffRows tr').first().waitFor();
+   for(const width of [390,1280]){await p.setViewportSize({width,height:900});
+    const look=await p.locator('#staffRows').evaluate(b=>{const t=b.closest('table');return {columns:[t.querySelectorAll('th').length,b.rows[0].cells.length],tall:Math.max(...[...b.rows].map(r=>r.getBoundingClientRect().height)),page:document.documentElement.scrollWidth<=innerWidth+2}});
+    assert.deepEqual(look.columns,[14,14]);assert.ok(look.tall<=60&&look.page,JSON.stringify(look));await p.screenshot({path:shots+'/payroll-staff-list-'+width+'.png',fullPage:true})}
+   assert.match(await p.locator('#staffRows tr').filter({hasText:'Sita Rai'}).textContent(),/बाँकी.*राहत/s);
    const row=p.locator('#staffRows tr').filter({hasText:'Sita Rai'});await row.getByRole('button',{name:'Edit',exact:true}).click();
    const en=p.locator('#editStaff-nameEnglish'),ne=p.locator('#editStaff-nameNepali');await p.locator('#staffEditArea').waitFor();
    assert.deepEqual([await en.inputValue(),await ne.inputValue()],['Sita Rai','सीता राई']);
