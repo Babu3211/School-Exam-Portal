@@ -116,6 +116,11 @@ try{
  for(const id of ['5b','5c'])await deleteStudent({...admin,studentId:id,classId:'5'});assert.deepEqual((await read('class_roster_manifests/5')).ids,[]);
  console.log('PASS interrupted delete is completed later; a class can become empty');
 
+ // A school that does not use the saved class ledger.
+ await seed();await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await api.updateDoc(api.doc(db,'schools/'+S),{sparkReviewedClassSavesEnabled:false});for(const t of ['1st','2nd'])await api.deleteDoc(api.doc(db,p('spark_reviewed_class_saves/7_s7_'+t)))});
+ assert.equal((await reviewStudentDelete({...admin,studentId:'7a',classId:'7'})).counts.marks,2);await deleteStudent({...admin,studentId:'7a',classId:'7'});assert.deepEqual(await mentions('7a'),['class_roster_manifests/7']);
+ console.log('PASS delete in a school without the saved class ledger');
+
  // ---- what the Rules refuse
  await seed();const A=as('admin'),d=(db,x)=>api.doc(db,p(x)),marker=(id,cls)=>({schoolId:S,studentId:id,classId:cls,rosterFrom:3,startedBy:'admin',startedAt:api.serverTimestamp()});
  const roster=await read('class_roster_manifests/7'),shorter=(m,id)=>({version:m.version+1,ids:m.ids.filter(x=>x!==id),names:Object.fromEntries(Object.entries(m.names).filter(([x])=>x!==id)),lastRemoved:id});

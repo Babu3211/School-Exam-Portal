@@ -43,8 +43,10 @@ function context({db,api,auth,actor,schoolId,check=()=>{}}){
  return {db,api,auth,actor,schoolId,uid,verify,ref,col,one,list,check};
 }
 const classScope=async(c,classId)=>{
- const [subjects,members]=await Promise.all([c.list(c.api.query(c.col('subjects'),c.api.where('class','==',classId))),c.list(c.col('members'))]);
- return {subjects:subjects.map(d=>({...d.data(),id:d.id})),uids:members.map(d=>d.id)};
+ const [school,subjects,members]=await Promise.all([c.one(c.ref()),c.list(c.api.query(c.col('subjects'),c.api.where('class','==',classId))),c.list(c.col('members'))]);
+ // Rules open the saved ledgers only in a school that uses them; elsewhere there is nothing to read.
+ const ledgers=(school?.rosterManifestMode??'legacy')==='ready'&&school?.sparkReviewedClassSavesEnabled===true;
+ return {ledgers,subjects:subjects.map(d=>({...d.data(),id:d.id})),uids:members.map(d=>d.id)};
 };
 const studentRecords=async(c,studentId)=>{
  const found=await Promise.all(STUDENT_RECORDS.map(name=>c.list(c.api.query(c.col(name),c.api.where('schoolId','==',c.schoolId),c.api.where('studentId','==',studentId)))));
@@ -76,7 +78,7 @@ const prunedShared=(name,data,studentId)=>{
  return next&&(saved?{'draft.entries':next.entries,'draft.rosterCount':next.rosterCount}:next);
 };
 async function sharedWith(c,studentId,scope){
- const places=sharedIds(scope).flatMap(id=>SHARED.map(name=>[name,id]));
+ const places=sharedIds(scope).flatMap(id=>SHARED.filter(name=>name!==SHARED[0]||scope.ledgers).map(name=>[name,id]));
  const found=await pool(places,async([name,id])=>prunedShared(name,await c.one(c.ref(name,id)),studentId));
  return places.map((at,i)=>[at,found[i]]).filter(([,next])=>next);
 }
