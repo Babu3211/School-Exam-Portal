@@ -28,6 +28,7 @@ jobs:
           npm init -y >/dev/null && npm install --ignore-scripts --no-audit --no-fund pg@8 && npm install --no-audit --no-fund esbuild@0.25
           npx esbuild app.js --bundle --platform=node --target=node16 --external:pg-native --outfile="$GITHUB_WORKSPACE/dist/app.js"
           cp "$GITHUB_WORKSPACE/ops/hosting/app/page.html" "$GITHUB_WORKSPACE/dist/"
+          echo '{"type":"commonjs"}' > "$GITHUB_WORKSPACE/dist/package.json"
       - name: Test before upload
         run: node ops/hosting/test-check.mjs && node ops/hosting/app/test-app.mjs dist
       - name: Put on test hosting
