@@ -7,10 +7,11 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {readV47StudentXlsx} from './read-v47-student-xlsx.mjs';
-import {NEPALI_MONTHS,APPOINTMENT_TYPES,GENDERS,POSTS,calculateBook,calculateSalary,periodText,periodEndDate,MAX_SCALES,SCALE_SOURCES,epfSplit,amountInNepaliWords,money,rateTimeline,withRateTimeline,fiscalIndex} from './salary-calc.mjs?v=payroll-2';
+import {NEPALI_MONTHS,APPOINTMENT_TYPES,GENDERS,POSTS,calculateBook,calculateSalary,periodText,periodEndDate,MAX_SCALES,SCALE_SOURCES,epfSplit,amountInNepaliWords,money,rateTimeline,withRateTimeline,fiscalIndex} from './salary-calc.mjs?v=payroll-3';
 import {emptyBook,cleanBook,cleanStaff,newStaffId,fiscalYearKey,fiscalYearLabel,toNepaliDigits,toAsciiDigits,cleanScale,bookFromBackup,backupJson,
- SALARY_EXCEL_HEADERS,staffFromExcelRows,staffExcelRow,listSalaryYears,loadSalaryBook,saveSalaryBook} from './salary-book-store.mjs?v=payroll-2';
-import {staffFromRegister,salaryGaps,paidConflicts,paidRecord,nextPeriod,splitText,changeInPaidPeriod,withStandardScales,scaleGroups,scaleSource,staffFromType,incentivePct} from './salary-extras.mjs?v=payroll-2';
+ SALARY_EXCEL_HEADERS,staffFromExcelRows,staffExcelRow,listSalaryYears,loadSalaryBook,saveSalaryBook} from './salary-book-store.mjs?v=payroll-3';
+import {followEnglishName} from './nepali-name.mjs?v=payroll-3';
+import {staffFromRegister,withNepaliNames,registerNames,salaryGaps,paidConflicts,paidRecord,nextPeriod,splitText,changeInPaidPeriod,withStandardScales,scaleGroups,scaleSource,staffFromType,incentivePct} from './salary-extras.mjs?v=payroll-3';
 
 const TAB_ALIASES={'reference-import':'import','reference-backup':'import','monthly-advance':'monthly','paid-period':'paid','reference-cit':'cit','reference-tds':'tds','reference-epf':'epf','reference-insurance':'insurance','restricted-epfFatwari':'epf','restricted-insuranceFatwari':'insurance'};
 const errText=e=>/[\u0900-\u097F]/.test(String(e?.message??''))?e.message:neError(e);
@@ -279,12 +280,14 @@ $('staffFromSchool').onclick=async()=>{
  try{
   const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',actor.schoolId,'staff'),api.limit(201)));
   if(snap.docs.length>200)throw new Error('Staff सूचीमा २०० भन्दा बढी छन्। Excel बाट ल्याउनुहोस्।');
-  const add=staffFromRegister(snap.docs.map(d=>d.data()),{schoolId:actor.schoolId,existing:book.staff,scales:book.scales});
-  if(!add.length){message('Staff सूचीका सबै कर्मचारी पहिल्यै तलब सूचीमा छन्।');return}
+  const records=snap.docs.map(d=>d.data()),add=staffFromRegister(records,{schoolId:actor.schoolId,existing:book.staff,scales:book.scales});
+  const names=withNepaliNames(book.staff,records),made=new Set([...names.made,...records.map(registerNames).filter(p=>p.made&&add.some(t=>t.name===p.nepali)).map(p=>p.nepali)]);
+  const nameNote=(names.changed?' '+names.changed+' जनाको नाम नेपालीमा राखियो।':'')+(made.size?' English बाट बनेका नेपाली नामको हिज्जे जाँच्नुहोस्: '+[...made].slice(0,10).join(', ')+(made.size>10?' …':'')+'।':'');
+  if(!add.length){if(names.changed){book.staff=names.staff;changed()}message('Staff सूचीका सबै कर्मचारी पहिल्यै तलब सूचीमा छन्।'+nameNote+(names.changed?' Save गर्नुहोस्।':''));return}
   if(book.staff.length+add.length>200)throw new Error('जम्मा २०० भन्दा बढी हुन्छ।');
-  book.staff.push(...add);changed();
+  book.staff=[...names.staff,...add];changed();
   const open=add.filter(t=>!t.included).length;
-  message(add.length+' जना कर्मचारी थपिए।'+(open?' '+open+' जनाको दर्जा, स्केल वा नियुक्ति प्रकार मिलेन; भरेपछि मात्र "तलब हिसाब" मा समावेश गर्नुहोस्।':'')+' महिला कर्मचारीको लिङ्ग र सबैको ग्रेड संख्या मिलाएर Save गर्नुहोस्।');
+  message(add.length+' जना कर्मचारी थपिए।'+(open?' '+open+' जनाको दर्जा, स्केल वा नियुक्ति प्रकार मिलेन; भरेपछि मात्र "तलब हिसाब" मा समावेश गर्नुहोस्।':'')+' महिला कर्मचारीको लिङ्ग र सबैको ग्रेड संख्या मिलाएर Save गर्नुहोस्।'+nameNote);
  }catch(e){message('कर्मचारी ल्याउन सकिएन: '+errText(e),'err')}finally{lock(false)}
 };
 $('govScales').onclick=()=>{if(!confirm('आ.व. २०८३/०८४ का सबै प्रकार र दर तालिकामा भर्ने? यी प्रकारको दर सरकारी दरमा फर्किन्छ। तपाईंले आफैं थपेका प्रकार बदलिँदैनन्।'))return;try{book.scales=withStandardScales(book.scales)}catch(e){message(errText(e),'err');return}changed();message('सबै प्रकार भरियो। भइरहेका कर्मचारीमा लागू गर्न "सबै कर्मचारीमा नयाँ स्केल लागू गर्ने" थिच्नुहोस्।')};
@@ -343,6 +346,7 @@ function openStaff(id,type=''){
  if(type)chooseType(type);
  previewStaff();$('staffDialog').showModal();
 }
+followEnglishName(F('nameEn'),F('name'));
 function formStaff(){const o={};for(const el of form.elements)if(el.name)o[el.name]=el.value;return o}
 function previewStaff(){const t=calculateSalary(cleanStaff(formStaff()),{months:1,festivalOption:'no'});$('staffPreview').textContent='मासिक कुल: रू. '+money(t.monthlyGross)+' · मासिक कट्टी: रू. '+money(t.epfDedMonthly+t.citDedMonthly+t.insDedMonthly)+(t.hasBima?' · बिमा लागू':'')}
 form.addEventListener('input',previewStaff);

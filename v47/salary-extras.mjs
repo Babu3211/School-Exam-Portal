@@ -1,8 +1,9 @@
 // Salary Book additions: staff from the school register, what is still missing,
 // paid-period history, and the accounting vouchers for one paid period. Pure functions.
 import {resolveStaffAppointment} from './staff-appointment-types.mjs';
-import {cleanStaff} from './salary-book-store.mjs?v=payroll-2';
-import {calculateBook,periodText,periodMonths,fiscalIndex,NEPALI_MONTHS,APPOINTMENT_TYPES,DEFAULT_SCALES,MAX_SCALES,SCALE_SOURCES} from './salary-calc.mjs?v=payroll-2';
+import {nepaliName,isNepali} from './nepali-name.mjs?v=payroll-3';
+import {cleanStaff} from './salary-book-store.mjs?v=payroll-3';
+import {calculateBook,periodText,periodMonths,fiscalIndex,NEPALI_MONTHS,APPOINTMENT_TYPES,DEFAULT_SCALES,MAX_SCALES,SCALE_SOURCES} from './salary-calc.mjs?v=payroll-3';
 
 // Teacher scale effective Shrawan 1, 2083 (Ministry of Finance letter 2083/04/20, Schedule 7).
 export const GOVERNMENT_SCALES_2083=Object.freeze({
@@ -55,14 +56,34 @@ export function rankFromLevel(level){
 const TYPE={permanent:'स्थायी',temporary:'अस्थायी',contract:'करार',relief:'राहत',privateSource:'निजी स्रोत'};
 const POST={schoolAssistant:'लेखापाल',officeHelper:'कार्यालय सहयोगी',cook:'अन्य कर्मचारी',supportStaff:'अन्य कर्मचारी'};
 const personKey=v=>squash(v);
+// Both names of a registered person; the Nepali one is made from the English when the school has not written it.
+export function registerNames(r){
+ const modern=['position','nameEnglish','nameNepali'].some(k=>Object.hasOwn(r,k));
+ const nepali=String(r.nameNepali||(!modern?r.name:'')||'').trim(),english=String(r.nameEn||r.nameEnglish||(modern?r.name:'')||'').trim()||(isNepali(nepali)?'':nepali);
+ return isNepali(nepali)||!english?{nepali,english,made:false}:{nepali:nepaliName(english),english,made:!isNepali(english)};
+}
+// Salary rows whose name is still in English, or was only made from the English, take the
+// Nepali name of the same registered person. A Nepali name the school wrote itself stays.
+export function withNepaliNames(staff,records){
+ const byName=new Map();
+ for(const r of records){const p=registerNames(r);for(const k of new Set([p.nepali,p.english,r.name].map(personKey)))if(k)byName.set(k,byName.has(k)?null:p)}
+ let changed=0;const made=[];
+ const rows=staff.map(t=>{
+  const english=t.nameEn||(isNepali(t.name)?'':t.name);
+  if(!english||(isNepali(t.name)&&t.name!==nepaliName(english)))return t;
+  const p=byName.get(personKey(english)),name=p&&isNepali(p.nepali)?p.nepali:nepaliName(english);
+  if(!isNepali(name)||name===t.name)return t;
+  changed++;if(!p||p.made)made.push(name);return {...t,name,nameEn:english};
+ });
+ return {staff:rows,changed,made};
+}
 // New salary rows for registered staff who are not in the book yet. Pay is never guessed:
 // without a recognised level and appointment the person is left out of the payment.
 export function staffFromRegister(records,{schoolId,existing=[],scales={}}){
  const known=new Set(existing.flatMap(t=>[t.name,t.nameEn]).map(personKey).filter(Boolean)),out=[];
  for(const r of records){
   if(!r||r.schoolId!==schoolId)throw Error('अर्को विद्यालयको कर्मचारी अस्वीकृत');
-  const modern=['position','nameEnglish','nameNepali'].some(k=>Object.hasOwn(r,k));
-  const nepali=String(r.nameNepali||(!modern?r.name:'')||'').trim(),english=String(r.nameEn||r.nameEnglish||(modern?r.name:'')||'').trim();
+  const {nepali,english}=registerNames(r);
   const keys=[nepali,english].map(personKey).filter(Boolean);
   if(!keys.length||keys.some(k=>known.has(k)))continue;
   keys.forEach(k=>known.add(k));
@@ -108,7 +129,7 @@ export function paidRecord(book,{date,id}){
  return {id,status:'paid',date,fromMonth:s.fromMonth,toMonth:s.toMonth,festivalOption:s.festivalOption,
   totals:{count:T.count,taxableGross:T.taxableGross,taxAmount:T.taxAmount,advanceDed:T.advanceDed,netPayable:T.netPayable,epfPeriod:T.epfPeriod,citPeriod:T.citPeriod,insPeriod:T.insPeriod,festivalAllowance:T.festivalAllowance,
    mahangi:r2(c.included.reduce((a,t)=>a+t.mahangi*t.daysWorked/30*c.months,0))},
-  rows:c.included.map(t=>({name:t.name,rank:t.rank,account:t.account,gross:r2(t.taxableGross+t.periodTotalDed),ded:t.periodTotalDed,tax:t.taxAmount,adv:t.advanceDed,net:t.netPayable}))};
+  rows:c.included.map(t=>({name:t.name,...(t.nameEn?{nameEn:t.nameEn}:{}),rank:t.rank,account:t.account,gross:r2(t.taxableGross+t.periodTotalDed),ded:t.periodTotalDed,tax:t.taxAmount,adv:t.advanceDed,net:t.netPayable}))};
 }
 // "प्रा. शि. तृ. ३५ दिन; भदौ ६ गतेदेखि प्रा. शि. द्वि. ५५ दिन"
 const ne=n=>String(n).replace(/[0-9]/g,d=>'०१२३४५६७८९'[d]);
@@ -135,7 +156,7 @@ export function salaryVoucherPlan(record,{date,bankId,source,chequeNo='',heads,a
  expense('cit','नागरिक लगानी कोष','e_salary',P(T.citPeriod),0,period+' को ना.ल.को. दाखिला');
  expense('bima','शिक्षक बिमा','e_salary',P(T.insPeriod),0,period+' को बिमा दाखिला');
  const missing=[];
- record.rows.forEach((r,i)=>{if(!(r.adv>0))return;const a=advances.find(x=>personKey(x.party)===personKey(r.name));
+ record.rows.forEach((r,i)=>{if(!(r.adv>0))return;const a=advances.find(x=>[r.name,r.nameEn].some(n=>n&&personKey(x.party)===personKey(n)));
   if(!a||a.balance<P(r.adv)){missing.push(r.name);return}
   add('adv'+i,{type:'advance_settle',party:a.party,returned:P(r.adv),lines:[],narration:period+' को तलबबाट पेश्की कट्टी'})});
  return {plan,missingAdvances:missing};

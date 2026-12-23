@@ -5,11 +5,12 @@ export const PAYROLL_STAFF=[
  {name:'राम थापा',nameNepali:'राम थापा',nameEnglish:'Ram Thapa',levelCategory:'मा.वि. तृतीय',appointmentType:'permanent',status:'कार्यरत'},
  {name:'सीता राई',nameNepali:'सीता राई',nameEnglish:'Sita Rai',levelCategory:'प्राथमिक तृतीय',appointmentType:'relief',status:'कार्यरत'},
  {name:'गीता मगर',nameNepali:'गीता मगर',nameEnglish:'Gita Magar',position:'Office',appointmentType:'officeHelper',status:'कार्यरत'}];
-export async function runPayroll({page:p,openSalary,openAccounts,readVouchers,shot=async()=>{}}){
+export async function runPayroll({page:p,openSalary,staffPage=null,openAccounts,readVouchers,shot=async()=>{}}){
  const dialogs=[];let answer=()=>true;
  p.on('dialog',d=>{dialogs.push(d.message());return answer(d.message())?d.accept(d.type()==='prompt'?'परीक्षण':undefined):d.dismiss()});
  const said=text=>p.locator('#message').filter({hasText:text}).waitFor();
  await openSalary();await p.locator('#salaryWork').waitFor();
+ if(staffPage){await staffPage();await p.goto('about:blank');await openSalary();await p.locator('#salaryWork').waitFor()}
  await p.locator('#tabs [data-tab=staff]').click();
  await p.locator('#staffFromSchool').click();await said('3 जना कर्मचारी थपिए');
  assert.match(await p.locator('#message').textContent(),/1 जनाको/);
