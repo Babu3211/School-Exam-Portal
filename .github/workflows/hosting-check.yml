@@ -3,7 +3,7 @@ name: Test hosting check (read only)
 # it deploys nothing and does not touch Firebase or the live portal.
 on:
   push:
-    branches: [ops/hosting-check]
+    branches: [ops/hosting-diagnose]
 permissions:
   contents: read
 jobs:
@@ -23,4 +23,4 @@ jobs:
           CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
           CPANEL_USER: ${{ secrets.CPANEL_USER }}
           CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
-        run: node ops/hosting/check.mjs && node ops/hosting/discover.mjs
+        run: node ops/hosting/diagnose.mjs

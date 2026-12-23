@@ -1,0 +1,14 @@
+// Read-only: why does the test app not answer? Prints statuses and scrubbed log lines.
+import https from 'node:https'; import http from 'node:http'; import net from 'node:net'; import {endpoint} from './check.mjs';
+const [host, user, token] = ['CPANEL_HOST', 'CPANEL_USER', 'CPANEL_TOKEN'].map(k => (process.env[k] ?? '').trim());
+const secrets = [host, token, user];
+const clean = s => { let t = String(s ?? ''); for (const x of secrets) if (x) t = t.replaceAll(x, '***'); return t.replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, '***').replace(/[a-f0-9]{12,}/g, '***'); };
+const uapi = async (c, p) => { const r = await fetch(endpoint(host, c), {method: 'POST', headers: {Authorization: `cpanel ${user}:${token}`}, body: new URLSearchParams(p), signal: AbortSignal.timeout(30000)}); const b = await r.json(); if (Number(b.status) !== 1) throw Error(clean((b.errors ?? []).join(';'))); return b.data; };
+const d = await uapi('DomainInfo/list_domains', {}); secrets.unshift(d.main_domain);
+for (const port of [80, 443, 2083]) await new Promise(done => { const s = net.connect({host, port, timeout: 8000}, () => { console.log(`port ${port}: open`); s.destroy(); done(); }); s.on('timeout', () => { console.log(`port ${port}: no answer`); s.destroy(); done(); }); s.on('error', e => { console.log(`port ${port}: ${e.code}`); done(); }); });
+const ask = (lib, name, p) => new Promise(done => { const q = lib.request({host, servername: name, path: p, headers: {Host: name}, rejectUnauthorized: false, timeout: 15000}, r => { let b = ''; r.on('data', x => b += x); r.on('end', () => done(`HTTP ${r.statusCode} server=${clean(r.headers.server)} to=${clean(r.headers.location)} ${clean(b.replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/\s+/g, ' ')).slice(0, 120)}`)); }); q.on('timeout', () => q.destroy(Error('timeout'))); q.on('error', e => done(e.code ?? e.message)); q.end(); });
+for (const [label, name, p] of [['test /', `smss-test.${d.main_domain}`, '/'], ['test /health', `smss-test.${d.main_domain}`, '/health'], ['main /', d.main_domain, '/']]) { console.log(`https ${label}: ${await ask(https, name, p)}`); console.log(`http  ${label}: ${await ask(http, name, p)}`); }
+const apps = await uapi('PassengerApps/list_applications', {}); const a = apps.smss_test ?? {};
+console.log('app:', JSON.stringify({enabled: a.enabled, mode: a.deployment_mode, base: a.base_uri, deps: a.deps}));
+for (const dir of ['smss_test_app', 'smss_test_web', 'logs']) try { console.log(dir + ':', clean((await uapi('Fileman/list_files', {dir, include_hidden: '1'})).map(f => `${f.file}(${f.size})`).join(' '))); } catch (e) { console.log(dir + ': ' + clean(e.message)); }
+for (const [dir, file] of [['smss_test_app', 'stderr.log'], ['smss_test_web', '.htaccess']]) try { console.log(file + ':', clean((await uapi('Fileman/get_file_content', {dir, file})).content).slice(-1500)); } catch { console.log(file + ': none'); }
