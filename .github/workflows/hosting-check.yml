@@ -23,4 +23,4 @@ jobs:
           CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
           CPANEL_USER: ${{ secrets.CPANEL_USER }}
           CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
-        run: node ops/hosting/check.mjs
+        run: node ops/hosting/check.mjs && node ops/hosting/discover.mjs
