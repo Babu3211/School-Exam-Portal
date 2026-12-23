@@ -1,0 +1,46 @@
+name: V47 on own hosting - all checks (invented data)
+# Tests only. No Firebase project, no live portal, no hosting secret is used here.
+on:
+  push:
+    branches: [ops/hosting-server]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: {part: [rules, run, online-result, payroll, daily-work, server]}
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
+    env: {GCLOUD_PROJECT: demo-smss-v47-browser, FIRESTORE_EMULATOR_HOST: '127.0.0.1:8081', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', V47_TEACHER_INTERNAL_CANDIDATE: 'false', SMSS_TEST_PG: '1'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm install --no-package-lock --no-audit --no-fund --no-save --ignore-scripts pg@8 esbuild@0.25.5 playwright@1.52.0 jsdom@26 && node node_modules/esbuild/install.js
+      - if: contains(fromJSON('["run","online-result","payroll","daily-work"]'), matrix.part)
+        run: npx playwright install --with-deps chromium || { sudo apt-get -o Acquire::Retries=3 update && npx playwright install --with-deps chromium; }
+      - run: node v47/build-hosting.mjs
+      - name: Rules, accounts and storage
+        if: matrix.part == 'rules'
+        env: {EXTRA_RULES_TESTS: v47/accounting/finance-rules-emulator.mjs v47/accounting/finance-full-draft-release-emulator.mjs}
+        run: |
+          node hosting/test/test-accounts.mjs
+          node hosting/test/test-storage.mjs
+          SMSS_TEST_PG= node hosting/test/test-storage.mjs
+          bash hosting/test/run-rules-tests.sh
+      - name: Real browser on PostgreSQL
+        if: contains(fromJSON('["run","online-result","payroll","daily-work"]'), matrix.part)
+        run: node --import ./hosting/test/browser-hooks.mjs v47/browser-e2e/${{ matrix.part }}.mjs
+      - name: The packed program
+        if: matrix.part == 'server'
+        run: |
+          node hosting/build-release.mjs rel && npx esbuild hosting/server.mjs --bundle --platform=node --format=cjs --target=node20 --external:pg-native --outfile=rel/app.js && echo '{"type":"commonjs"}' > rel/package.json
+          node hosting/test/test-server.mjs rel
