@@ -22,6 +22,7 @@ import {readAssessmentDraftProgress} from './primary-assessment-draft-progress.m
 import {readSavedAssessmentDraftReport,exportSavedAssessmentDraft,readClassAssessmentDraftReports,exportClassAssessmentDraftReports,summarizeClassDraftCoverage,readClassSubjectCoverage,classSubjectCoverageWorkbook} from './primary-assessment-draft-export.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {readTeacherDashboardDuties} from './teacher-dashboard-duties.mjs';
+import {readMemberDisplayNames,memberAccountLabel} from './teacher-staff-link.mjs';
 export function mountPrimaryAssessment({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true,requestedHash=location.hash,printDocument=null}={}){
 let disposed=false,unsubscribe=null;
 const active=()=>!disposed&&isCurrent();
@@ -473,7 +474,8 @@ $('adminDraftLoad').onclick=async()=>{
  const check=()=>{if(request!==adminReviewEpoch||actor!==member||member?.role!=='school_admin'||auth.currentUser?.uid!==member.uid||$('portfolioGrade').value!==grade||$('portfolioStudent').value!==studentId)throw Error('Review selection changed')};
  try{await verify();check();const [subjects,teachers]=await Promise.all([readSchoolSubjectCatalog({db,api,actor:member,schoolId:member.schoolId,schoolClass:grade,assertCurrent:check}),api.getDocsFromServer(api.query(api.collection(db,'schools',member.schoolId,'members'),api.where('role','==','teacher'),api.where('active','==',true),api.limit(101)))]);check();
  if(teachers.docs.length>100||teachers.docs.some(d=>d.data().schoolId!==member.schoolId||d.data().uid!==d.id||d.data().role!=='teacher'||d.data().active!==true))throw Error('Teacher list invalid');
- $('adminDraftTeacher').replaceChildren(...teachers.docs.map(d=>new Option(d.id,d.id)));
+ const names=await readMemberDisplayNames({db,api,actor:member,schoolId:member.schoolId,assertCurrent:check}).then(x=>x.names).catch(()=>new Map());check();
+ $('adminDraftTeacher').replaceChildren(...teachers.docs.map(d=>[memberAccountLabel(names,d.id),d.id]).sort((a,b)=>a[0].localeCompare(b[0])).map(x=>new Option(...x)));
  $('adminDraftSubject').replaceChildren(...subjects.filter(s=>s.active===true).map(s=>new Option(s.name,s.id)));
  $('adminDraftStatus').textContent='शिक्षक र विषय छानेर Open Review थिच्नुहोस्।';
  }catch(e){if(request===adminReviewEpoch)$('adminDraftStatus').textContent=neError(e)}

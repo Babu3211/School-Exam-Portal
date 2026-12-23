@@ -32,3 +32,19 @@ console.log('Teacher Staff matching and atomic inactive membership link passed')
  assert.throws(()=>verifiedMemberDisplayNames([{...r('a','uid1','A'),schoolId:'99999'}],sid));
  console.log('PASS exact UID Staff display labels and conflicts');
 }
+{
+ const {memberDisplayNames,memberAccountLabel,readMemberDisplayNames}=await import('./teacher-staff-link.mjs');
+ const sid='300160003',staff=[{id:'a',schoolId:sid,authUid:'uid-linked',nameEn:'Linked Staff'},{id:'b',schoolId:sid,name:'सीता राई',nameEn:'Sita Rai'},{id:'c',schoolId:sid,name:'गीता थापा'}];
+ const role=(id,x)=>({id,uid:id,schoolId:sid,...x}),names=memberDisplayNames(staff,[
+  role('uid-linked',{displayName:'Old Name'}),role('uid-b',{staffDocId:'b',displayName:'Old Spelling'}),role('uid-c',{staffDocId:'c'}),
+  role('uid-gone',{staffDocId:'gone',displayName:' Ram Karki '}),role('uid-mail',{email:'t@example.invalid'}),role('uid-none',{}),
+  role('uid-other-staff',{staffDocId:'a',displayName:'Own Name'}),{...role('uid-foreign',{displayName:'X'}),schoolId:'99999'},{...role('uid-mixed',{displayName:'X'}),uid:'other'}],sid);
+ assert.deepEqual(Object.fromEntries(names),{'uid-linked':'Linked Staff','uid-b':'Sita Rai','uid-c':'गीता थापा','uid-gone':'Ram Karki','uid-mail':'t@example.invalid','uid-other-staff':'Own Name'});
+ assert.equal(memberAccountLabel(names,'uid-b'),'Sita Rai');assert.equal(memberAccountLabel(names,'uid-unknown'),'नाम नजोडिएको खाता (…nknown)');
+ assert.equal(memberAccountLabel(new Map([['aaaaaa1','Same'],['bbbbbb2','Same']]),'aaaaaa1'),'Same (…aaaaa1)');
+ // Refused or missing role records must not hide the names Staff links already give.
+ const snapshot=rows=>({docs:rows.map(({id,...d})=>({id,data:()=>d}))}),api={doc:()=>({}),collection:(_,...p)=>p.join('/'),query:(path,...c)=>path,limit:()=>0,orderBy:()=>0,startAfter:()=>0,getDocs:async path=>{if(path.endsWith('/staff'))return snapshot(staff);throw Error('denied')}};
+ const read=await readMemberDisplayNames({db:{},api,actor:{uid:'admin-1',role:'school_admin',active:true,schoolId:sid},schoolId:sid,assertCurrent(){}});
+ assert.deepEqual([...read.names],[['uid-linked','Linked Staff']]);assert.deepEqual([...read.staffNames],[...read.names]);
+ console.log('PASS names of accounts moved from V46 come from their own role record');
+}

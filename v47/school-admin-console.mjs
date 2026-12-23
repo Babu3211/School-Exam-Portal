@@ -1,7 +1,7 @@
 import {requestPermanentDeleteReview,requestPermanentDeleteExecution} from './delete-review-client.mjs';
 import {showProtectedRecordReview,clearProtectedRecordReview} from './native-academic-presentation.mjs';
 import {createFinanceRoleManager,financeRoleChoices} from './finance-role-management.mjs';
-import {matchTeacherStaff,readTeacherStaffRoster,addLinkedTeacherMember,verifiedMemberDisplayNames} from './teacher-staff-link.mjs';
+import {matchTeacherStaff,readTeacherStaffRoster,addLinkedTeacherMember,readMemberDisplayNames,memberAccountLabel} from './teacher-staff-link.mjs';
 import {readV47StudentXlsx} from './read-v47-student-xlsx.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {TEACHER_ACCOUNT_HEADERS,MAX_TEACHER_ACCOUNTS,validateTeacherAccountRows,provisionTeacherAccountBatch} from './teacher-account-excel.mjs';
@@ -40,13 +40,8 @@ function fillSelect(select,placeholder,rows){
  const previous=select.value,options=[['',placeholder],...rows].map(([value,label])=>{const o=document.createElement('option');o.value=value;o.textContent=label;return o});
  select.replaceChildren(...options);select.value=rows.some(([value])=>value===previous)?previous:'';
 }
-// Names come only from exact Staff UID links. An unnamed or shared name keeps
-// a short UID suffix so two accounts can never look identical.
-function memberLabel(uid){
- const name=memberNames.get(uid);
- if(!name)return (uid===actor?.uid?'तपाईंको खाता':'नाम नजोडिएको खाता')+' (…'+uid.slice(-6)+')';
- return [...memberNames.values()].filter(other=>other===name).length>1?name+' (…'+uid.slice(-6)+')':name;
-}
+// Names come only from exact UID links: the Staff record, or the V46 role record of the same account.
+const memberLabel=uid=>memberAccountLabel(memberNames,uid,uid===actor?.uid?'तपाईंको खाता':undefined);
 function clearMembers(){
  members=[];memberNames=new Map();linkedAccounts=[];extraAccounts=[];subjectNames=new Map();subjectRequest++;dutyRequest++;
  clearProtectedRecordReview(root);$('members').replaceChildren();$('dutyList').replaceChildren();$('dutyArea').hidden=true;$('assignmentStatus').textContent='';$('assignmentClass').value='';$('manualMemberUid').value='';
@@ -127,16 +122,16 @@ async function loadMembersPage(){
    if(current!==sessionEpoch||request!==memberRequest||actor!==requestActor||schoolId!==requestSchool||auth.currentUser?.uid!==requestActor.uid)return false;
    records.push(...page.records);memberCursor=page.nextCursor;memberHasMore=page.hasMore;
   }while(memberHasMore);
-  let names=new Map(),labelUnavailable=false;
+  let names=new Map(),staffNames=new Map(),labelUnavailable=false;
   try{
    currentPage();
-   const store=createSchoolStore({db,api:{...api,getDocs:api.getDocsFromServer??api.getDocs},member:requestActor,schoolId:requestSchool,assertSession:currentPage});
-   names=verifiedMemberDisplayNames(await readTeacherStaffRoster({store,assertCurrent:currentPage}),requestSchool);
+   ({names,staffNames}=await readMemberDisplayNames({db,api,actor:requestActor,schoolId:requestSchool,assertCurrent:currentPage}));
   }catch{labelUnavailable=true;}
   if(current!==sessionEpoch||request!==memberRequest||actor!==requestActor||schoolId!==requestSchool||auth.currentUser?.uid!==requestActor.uid)return false;
+  if(!names.has(requestActor.uid)&&auth.currentUser.email)names.set(requestActor.uid,'तपाईंको खाता ('+auth.currentUser.email+')');
   memberNames=names;
   members=records.sort((a,b)=>ROLE_ORDER.indexOf(a.role)-ROLE_ORDER.indexOf(b.role)||memberNames.has(b.uid)-memberNames.has(a.uid)||memberLabel(a.uid).localeCompare(memberLabel(b.uid)));
-  linkedAccounts=[...names].filter(([uid])=>/^[A-Za-z0-9_-]{6,128}$/.test(uid)).map(([uid])=>[uid,memberLabel(uid)]);
+  linkedAccounts=[...staffNames].filter(([uid])=>/^[A-Za-z0-9_-]{6,128}$/.test(uid)).map(([uid])=>[uid,memberLabel(uid)]);
   renderMemberChoices();renderMembers();
   status(members.length+' सदस्य लोड भए।'+(labelUnavailable?' कर्मचारीको नाम उपलब्ध भएन; UID बाट सदस्य जाँच्नुहोस्।':''));
   return true;

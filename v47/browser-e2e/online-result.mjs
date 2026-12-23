@@ -344,6 +344,28 @@ try{
   assert.deepEqual(a.errors,[]);
   console.log('PASS student delete: typed name required; marks, attendance and online sheet gone, classmates and the class stay usable');
  }
+ // An account moved from V46 has no UID on its Staff record; its own V46 role record names it.
+ {
+  await db.doc(base+'/staff/st1').set({schoolId:sid,name:'सीता राई',nameEn:'Sita Synthetic Rai'});
+  await db.doc(base+'/user_roles/or-teacher').set({uid:'or-teacher',schoolId:sid,staffDocId:'st1',displayName:'Old Spelling',active:true});
+  await admin.createUser({uid:'or-second',email:email('or-second'),password});await db.doc(base+'/members/or-second').set({uid:'or-second',schoolId:sid,role:'teacher',active:true});
+  await goto('school-admin.html');const users=p.locator('#nativeSchoolAdmin'),card=uid=>users.locator('.member-card[data-uid="'+uid+'"]');
+  await card('or-teacher').waitFor();assert.equal(await card('or-teacher').locator('.member-name').textContent(),'Sita Synthetic Rai');assert.equal(await card('or-teacher').locator('.member-uid').count(),0);
+  assert.equal(await card('or-admin').locator('.member-name').textContent(),'तपाईंको खाता ('+email('or-admin')+')');
+  assert.match(await card('or-second').textContent(),/नाम नजोडिएको खाता.*UID: or-second/,'an account without any record keeps its UID');
+  assert.ok((await users.locator('#assignmentUid').textContent()).includes('Sita Synthetic Rai'));assert.equal(await users.locator('#memberUid option').count(),1,'no account is offered for adding because of its old record');
+  await p.setViewportSize({width:390,height:800});await p.screenshot({path:shots+'/users-roles-names-phone.png',fullPage:true});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await p.setViewportSize({width:1280,height:900});
+  await goto('primary-assessment.html');const primary=p.locator('#nativePrimaryAssessment');
+  await primary.locator('#status').filter({hasText:'अनुमति पुष्टि भयो'}).waitFor({state:'attached'});
+  await primary.locator('#portfolioGrade').evaluate(e=>{e.value='4';e.dispatchEvent(new Event('change'))});
+  await primary.locator('#portfolioRoster:enabled').waitFor({state:'attached'});await primary.locator('#portfolioRoster').evaluate(e=>e.click());
+  await primary.locator('#portfolioStudent option').first().waitFor({state:'attached'});
+  await primary.locator('#adminDraftLoad:enabled').waitFor({state:'attached'});await primary.locator('#adminDraftLoad').evaluate(e=>e.click());
+  await primary.locator('#adminDraftTeacher option').first().waitFor({state:'attached'});
+  assert.deepEqual(await primary.locator('#adminDraftTeacher option').evaluateAll(x=>x.map(o=>[o.textContent,o.value]).sort((a,b)=>a[1]<b[1]?-1:1)),[['नाम नजोडिएको खाता (…second)','or-second'],['Sita Synthetic Rai','or-teacher']]);
+  assert.deepEqual(a.errors,[]);
+  console.log('PASS Users & Roles and the assessment review show the name of an account moved from V46; an unknown account keeps its UID');
+ }
 }finally{
  await browser?.close();server?.close();await rm(temp,{recursive:true,force:true});await deleteWeb(web);await deleteApp(app);
 }
