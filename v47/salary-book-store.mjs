@@ -1,7 +1,7 @@
 // V47 Salary Book storage: one private Firestore document per school and fiscal year.
 // Open = 1 read. Save = 1 transaction (1 read + 1 write) with a version check, so two
 // Admins can never silently overwrite each other.
-import {DEFAULT_SCALES,MAX_SCALES,APPOINTMENT_TYPES,GENDERS} from './salary-calc.mjs?v=payroll-3';
+import {DEFAULT_SCALES,MAX_SCALES,APPOINTMENT_TYPES,GENDERS} from './salary-calc.mjs?v=payroll-5';
 import {validateSchoolId} from './school-paths.mjs';
 
 export const MAX_SALARY_STAFF=200;
@@ -44,7 +44,9 @@ export function cleanStaff(t){
   epfNo:text(t.epfNo,60),epfPercent:Math.min(amount(t.epfPercent,100),100),citNo:text(t.citNo,60),
   citType:t.citType==='amount'||t.citType==='percent'?t.citType:(citVal>50?'amount':'percent'),citVal,
   pan:text(t.pan,30),account:text(t.account,40),
-  advanceDed:amount(t.advanceDed),partialDays:int(t.partialDays,1,30,30),included:t.included!==false,...(rateHistory.length?{rateHistory}:{})
+  advanceDed:amount(t.advanceDed),partialDays:int(t.partialDays,1,30,30),included:t.included!==false,...(rateHistory.length?{rateHistory}:{}),
+  // The Teacher/Staff record this row belongs to, and its names when they were last taken over.
+  ...(t.regId?{regId:text(t.regId,128),regName:text(t.regName,330)}:{})
  };
 }
 
@@ -79,7 +81,8 @@ export function cleanBook(b){
  const s=b?.settings??{};
  const settings={fiscalYear:text(s.fiscalYear||base.settings.fiscalYear,20),fromMonth:int(s.fromMonth,1,12,4),toMonth:int(s.toMonth,1,12,6),
   festivalOption:['festival','dress','no'].includes(s.festivalOption)?s.festivalOption:'festival',dressAmount:amount(s.dressAmount??5000,1_000_000),
-  bankLetterDate:text(s.bankLetterDate,20),paid:cleanPaid(s.paid)};
+  bankLetterDate:text(s.bankLetterDate,20),paid:cleanPaid(s.paid),
+  ...(s.staffSynced===true?{staffSynced:true}:{}),...(Array.isArray(s.removedStaff)&&s.removedStaff.length?{removedStaff:[...new Set(s.removedStaff.map(v=>text(v,128)).filter(Boolean))].slice(-500)}:{})};
  const scales={};
  for(const [k,v] of Object.entries({...(b?.scales??base.scales),...s.moreScales}).slice(0,MAX_SCALES)){const key=text(k,60);if(key&&key!=='अन्य')scales[key]=cleanScale(v)}
  const staff=(Array.isArray(b?.staff)?b.staff:[]).slice(0,MAX_SALARY_STAFF+1).map(cleanStaff);

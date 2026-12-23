@@ -270,7 +270,7 @@ $('manualStaffForm').onsubmit=async e=>{
   const liveStore=createSchoolStore({db,api:{...api,getDocs:api.getDocsFromServer},member:selectedActor,schoolId:selectedSchool,assertSession:check});
   const saved=await importNewStaff({db,api,actor:selectedActor,schoolId:selectedSchool,cells,store:liveStore,confirmed:true,assertCurrent:check});
   check();if(saved.count!==1)throw Error('Staff save not verified');
-  $('manualStaffForm').reset();$('manualStaffStatus').textContent='नयाँ कर्मचारी दर्ता भयो। Salary Setup को सूची पुनः खोल्नुहोस्।';window.alert('Saved successfully.');
+  $('manualStaffForm').reset();$('manualStaffStatus').textContent='नयाँ कर्मचारी दर्ता भयो। Salary को कर्मचारी विवरणमा आफैं आउँछ; खाता नं., PAN जस्ता बाँकी विवरण त्यहीँ थप्नुहोस्।';window.alert('Saved successfully.');
   await loadPage(true);
  }catch(e){if(token===epoch&&actor===selectedActor)$('manualStaffStatus').textContent='दर्ता पुष्टि भएन: '+neError(e)+'। पुनः प्रयास गर्नुअघि सूची रुजु गर्नुहोस्।';}
  finally{importing=false;$('manualStaffSave').disabled=false;$('staffImportFile').disabled=false;$('previewStaffImport').disabled=actor?.role!=='school_admin';$('login').disabled=!auth;$('logout').disabled=!actor;}

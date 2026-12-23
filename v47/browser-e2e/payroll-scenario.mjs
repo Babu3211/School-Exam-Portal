@@ -5,7 +5,7 @@ export const PAYROLL_STAFF=[
  {name:'राम थापा',nameNepali:'राम थापा',nameEnglish:'Ram Thapa',levelCategory:'मा.वि. तृतीय',appointmentType:'permanent',status:'कार्यरत'},
  {name:'सीता राई',nameNepali:'सीता राई',nameEnglish:'Sita Rai',levelCategory:'प्राथमिक तृतीय',appointmentType:'relief',status:'कार्यरत'},
  {name:'गीता मगर',nameNepali:'गीता मगर',nameEnglish:'Gita Magar',position:'Office',appointmentType:'officeHelper',status:'कार्यरत'}];
-export async function runPayroll({page:p,openSalary,staffPage=null,openAccounts,readVouchers,shot=async()=>{}}){
+export async function runPayroll({page:p,openSalary,staffPage=null,registerPerson=null,schoolProfile=null,openAccounts,readVouchers,shot=async()=>{}}){
  const dialogs=[];let answer=()=>true;
  p.on('dialog',d=>{dialogs.push(d.message());return answer(d.message())?d.accept(d.type()==='prompt'?'परीक्षण':undefined):d.dismiss()});
  // Every list is a table with one line per record; it scrolls sideways inside its box and the name stays in view.
@@ -21,11 +21,19 @@ export async function runPayroll({page:p,openSalary,staffPage=null,openAccounts,
  await openSalary();await p.locator('#salaryWork').waitFor();
  if(staffPage){await staffPage();await p.goto('about:blank');await openSalary();await p.locator('#salaryWork').waitFor()}
  await p.locator('#tabs [data-tab=staff]').click();
- await p.locator('#staffFromSchool').click();await said('3 जना कर्मचारी थपिए');
+ // People registered in Teacher/Staff are already there: no button to press.
+ await said('Teacher/Staff बाट 3 जना आफैं थपिए');
  assert.match(await p.locator('#message').textContent(),/1 जनाको/);
  assert.equal(await p.locator('#staffRows tr').count(),3);
- await p.locator('#staffFromSchool').click();await said('पहिल्यै तलब सूचीमा');
  await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
+ if(registerPerson){
+  // Someone added later appears on the next opening; taken out of the salary list, the person stays out until brought back.
+  const reload=async()=>{await p.locator('#reloadBook').click();await said('तलब विवरण खुल्यो')},hari=p.locator('#staffRows tr').filter({hasText:'हरि'});
+  await registerPerson();await reload();await said('बाट 1 जना आफैं थपिए');assert.equal(await p.locator('#staffRows tr').count(),4);
+  await hari.locator('[data-remove]').click();await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
+  await reload();assert.equal(await hari.count(),0);await p.locator('#staffBringBack').click();await hari.waitFor();await hari.locator('[data-remove]').click();
+  await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
+ }
  // Salary types: every standard type is listed; one can be added, corrected and removed, and used for a new staff member.
  await p.locator('#tabs [data-tab=scale]').click();assert.equal(await p.locator('[data-scale-edit]').count(),77);await shot('salary-types');
  const size0=p.viewportSize();await p.setViewportSize({width:390,height:800});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await shot('salary-types-phone');await p.setViewportSize(size0);
@@ -86,7 +94,14 @@ export async function runPayroll({page:p,openSalary,staffPage=null,openAccounts,
  await p.locator('#tabs [data-tab=dashboard]').click();
  assert.match(await p.locator('#salaryTodo').textContent(),/बैंकको नाम.*राम थापा.*PAN/s);await shot('salary-todo');
  // School and bank details: corrected in the table itself, with what is missing marked.
- await p.locator('#tabs [data-tab=school]').click();const bank=p.locator('[data-mark="bank.bankName"]');assert.match(await bank.textContent(),/बाँकी/);
+ await p.locator('#tabs [data-tab=school]').click();const bank=p.locator('[data-mark="bank.bankName"]');
+ if(schoolProfile){
+  // Name, address and logo come from School Profile, also on the printed sheet and the bank letter.
+  for(const [k,v] of Object.entries(schoolProfile)){const el=p.locator('[data-school='+k+']');assert.equal(await el.inputValue(),v);assert.equal(await el.getAttribute('readonly'),'')}
+  assert.equal(await p.locator('[data-school=principal]').getAttribute('readonly'),null);assert.equal(await p.locator('#logoShow').isVisible(),true);assert.equal(await p.locator('#schoolLogo').isVisible(),true);
+  for(const id of ['#sheetHost','#letterHost']){assert.equal(await p.locator(id+' img').count(),1);assert.ok((await p.locator(id).textContent()).includes(schoolProfile.name))}
+ }
+ assert.match(await bank.textContent(),/बाँकी/);
  await p.locator('[data-bank=bankName]').fill('परीक्षण बैंक');await p.locator('[data-bank=bankName]').press('Tab');await bank.filter({hasText:'मिलेको'}).waitFor();await shot('salary-school');
  {const size=p.viewportSize();await p.setViewportSize({width:390,height:800});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await shot('salary-school-phone');await p.setViewportSize(size)}
  await p.locator('[data-bank=bankName]').fill('');await p.locator('[data-bank=bankName]').press('Tab');await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
