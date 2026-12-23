@@ -1,5 +1,6 @@
 // Staff linking is descriptive only. Firestore membership remains the authorization source.
 import {schoolDocumentPath} from './school-paths.mjs';
+import {createSchoolStore} from './firestore-adapter.mjs';
 import {v46StaffExcelRow} from './v46-staff-excel-schema.mjs';
 const nameKey=v=>String(v??'').trim().replace(/\s+/g,' ').normalize('NFC').toLowerCase();
 const emailKey=v=>String(v??'').trim().toLowerCase();
@@ -88,4 +89,33 @@ export function verifiedMemberDisplayNames(staff,schoolId){
  }
  for(const uid of conflicts)names.delete(uid);
  return names;
+}
+// Accounts moved from V46 have no UID on their Staff record. The V46 role record of the same UID
+// (user_roles, readable by the School Admin only) names its Staff record, so no name is guessed.
+export function memberDisplayNames(staff,roles,schoolId){
+ const names=verifiedMemberDisplayNames(staff,schoolId),byId=new Map(staff.map(s=>[s.id,s]));
+ const clean=v=>typeof v==='string'&&v.trim().length<=160?v.trim():'';
+ for(const role of roles){
+  if(role?.schoolId!==schoolId||typeof role.id!=='string'||role.uid&&role.uid!==role.id||names.has(role.id))continue;
+  const record=byId.get(role.staffDocId),row=record&&!linked(record)?v46StaffExcelRow(record):[];
+  const name=clean(row[2])||clean(row[1])||clean(role.displayName)||clean(role.email);
+  if(name)names.set(role.id,name);
+ }
+ return names;
+}
+// staffNames holds only accounts linked to Staff by UID; names also holds the V46 accounts.
+export async function readMemberDisplayNames({db,api,actor,schoolId,assertCurrent}){
+ const getDocs=api.getDocsFromServer??api.getDocs;
+ const store=createSchoolStore({db,api:{...api,getDocs},member:actor,schoolId,assertSession:assertCurrent});
+ const staff=await readTeacherStaffRoster({store,assertCurrent}),staffNames=verifiedMemberDisplayNames(staff,schoolId);
+ let roles=[];
+ try{roles=(await getDocs(api.query(api.collection(db,'schools',schoolId,'user_roles'),api.limit(500)))).docs.map(d=>({...d.data(),id:d.id}))}catch{/* Staff links still give names */}
+ assertCurrent();
+ return {staffNames,names:memberDisplayNames(staff,roles,schoolId)};
+}
+// An unnamed or shared name keeps a short UID suffix so two accounts can never look identical.
+export function memberAccountLabel(names,uid,unnamed='नाम नजोडिएको खाता'){
+ const name=names.get(uid),suffix=' (…'+uid.slice(-6)+')';
+ if(!name)return unnamed+suffix;
+ return [...names.values()].filter(other=>other===name).length>1?name+suffix:name;
 }

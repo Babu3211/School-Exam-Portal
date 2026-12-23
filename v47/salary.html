@@ -29,7 +29,9 @@ tr.off td{color:#8a97a5;background:#fafafa}
 dialog{border:0;border-radius:12px;max-width:920px;width:96vw;padding:16px}dialog::backdrop{background:#0006}
 .letter{font-size:14px;line-height:1.6;max-width:820px}
 td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;background:#fff8ec}#scaleFilter button[aria-pressed=true]{background:#1764b2;color:#fff}tr.group th{text-align:left;background:#e3ecf7}
-@media(max-width:700px){#scaleTable thead{display:none}#scaleTable tr{display:flex;flex-wrap:wrap;border:1px solid #cfd9e4;margin-top:-1px}#scaleTable td,#scaleTable tr.group th{border:0}#scaleTable td:first-child{flex:1 1 60%}#scaleTable td:nth-child(3){display:none}#scaleTable td:last-child,#scaleTable tr.group th{flex:1 1 100%}#scaleTable td button{padding:6px 10px;width:auto;min-height:0}main{padding:8px}section{padding:10px}.tabs button{flex:1 1 30%;font-size:13px;padding:8px 4px}}
+#staffTable{width:auto;min-width:100%}#staffTable th,#staffTable td{white-space:nowrap;vertical-align:middle;padding:5px 8px}#staffTable th{text-align:left}#staffTable button,#staffTable select{min-height:36px;margin:0;padding:5px 10px;font-size:13px;white-space:nowrap;overflow-wrap:normal}#staffTable .act button{margin-right:4px}#staffTable button.gap{min-height:30px;padding:3px 9px;background:#fff8ec;color:#b45309;border:1px solid #b45309}
+#staffTable .who{position:sticky;left:-1px;z-index:1;background:#fff;box-shadow:inset -2px 0 #b8c8d8}#staffTable th.who{background:#eef3f9}
+@media(max-width:700px){#staffTable td.who{max-width:42vw;overflow:hidden;text-overflow:ellipsis}#scaleTable thead{display:none}#scaleTable tr{display:flex;flex-wrap:wrap;border:1px solid #cfd9e4;margin-top:-1px}#scaleTable td,#scaleTable tr.group th{border:0}#scaleTable td:first-child{flex:1 1 60%}#scaleTable td:nth-child(3){display:none}#scaleTable td:last-child,#scaleTable tr.group th{flex:1 1 100%}#scaleTable td button{padding:6px 10px;width:auto;min-height:0}main{padding:8px}section{padding:10px}.tabs button{flex:1 1 30%;font-size:13px;padding:8px 4px}}
 </style><link rel="stylesheet" href="./mobile-module.css"></head>
 <body><main>
 <h1>शिक्षक तथा कर्मचारी तलब व्यवस्थापन</h1>
@@ -57,7 +59,7 @@ td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;b
 <h3>तलब सारांश</h3><div class="scroll"><table><thead><tr><th>क्र.सं.</th><th>नाम</th><th>दर्जा</th><th>मासिक कुल</th><th>अवधि कट्टी</th><th>सा.सु. कर</th><th>खुद पाउने</th></tr></thead><tbody id="dashRows"></tbody></table></div></div>
 
 <div data-panel="staff"><div class="bar"><p class="hint" id="staffCount"></p><div><button id="staffFromSchool" class="light">विद्यालयको Staff सूचीबाट ल्याउने</button><button id="addStaff">+ नयाँ कर्मचारी</button></div></div>
-<div class="scroll"><table><thead><tr><th>क्र.सं.</th><th>नाम</th><th>दर्जा / पद</th><th>नियुक्ति</th><th>स्केल</th><th>ग्रेड</th><th>बिमा</th><th>क.सं.%</th><th>ना.ल.को</th><th>खाता नं.</th><th>कार्य</th></tr></thead><tbody id="staffRows"></tbody></table></div></div>
+<div class="scroll"><table id="staffTable"><thead><tr><th>क्र.सं.</th><th class="who">नाम</th><th>स्थिति</th><th>Name (English)</th><th>दर्जा / तलब</th><th>पद</th><th>नियुक्ति</th><th>स्केल</th><th>ग्रेड</th><th>भत्ता</th><th>बिमा</th><th>क.सं.</th><th>ना.ल.को.</th><th>खाता नं.</th><th>PAN</th><th>टिप्पणी</th><th>कार्य</th></tr></thead><tbody id="staffRows"></tbody></table></div></div>
 
 <div data-panel="scale"><p class="hint">संघ, प्रदेश, नगरपालिका (उप/महानगर समेत), गाउँपालिका, निजी स्रोत र अन्य सबैको दर यहीँ राखिन्छ। "भर्नुहोस्" लेखिएको रकम आफ्नो पालिका/प्रदेशको पत्र हेरेर एकपटक भर्नुहोस्। कर्मचारीमा प्रकार छान्दा नियुक्ति, पद, स्केल, ग्रेड दर, महँगी, प्रोत्साहन र क.सं.को. आफैं भरिन्छ। प्रोत्साहन भत्ता स्थायीलाई मात्र, ग्रेड बाहेक शुद्ध स्केलको १०% राखिएको छ; अरूलाई चाहिए "सच्याउने" मा प्रतिशत भर्नुहोस्।</p>
 <div><button id="govScales" class="light">सबै प्रकार र सरकारी दर २०८३/०८४ भर्ने</button><button id="addScale">+ नयाँ प्रकार</button><button id="applyScales" class="light">सबै कर्मचारीमा नयाँ स्केल लागू गर्ने</button><button id="fillIncentive" class="light">प्रोत्साहन भत्ता भर्ने</button></div>
@@ -141,4 +143,4 @@ td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;b
 <button value="save" id="promoteSave">ठीक छ</button><button value="cancel" class="light" formnovalidate>रद्द</button></form></dialog>
 
 <p id="message" role="status" aria-live="polite">जोडिँदैछ…</p>
-</main><script type="module" src="./salary-console.mjs?v=payroll-3"></script></body></html>
+</main><script type="module" src="./salary-console.mjs?v=payroll-4"></script></body></html>
