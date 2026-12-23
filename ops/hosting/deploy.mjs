@@ -35,12 +35,21 @@ try {
   const files = {'app.js': fs.readFileSync('dist/app.js', 'utf8'), 'page.html': fs.readFileSync('ops/hosting/app/page.html', 'utf8'), 'package.json': '{"name":"smss-test","private":true,"main":"app.js"}',
     'config.json': JSON.stringify({db: {host: '127.0.0.1', port: 5432, user: dbUser, password, database: name}, sessionSecret: crypto.randomBytes(32).toString('hex'), loginPassword}, null, 1)};
   for (const [file, content] of Object.entries(files)) await step('upload ' + file, () => uapi('Fileman/save_file_content', {dir: APP, file, content, from_charset: 'UTF-8', to_charset: 'UTF-8'}));
+  // Application Manager has no Node.js here; the plan's Node.js is CloudLinux's (Setup Node.js App).
+  // Remove our own earlier registration and use the same web server settings that tool writes.
   const apps = await step('read apps', () => uapi('PassengerApps/list_applications'));
-  if (!apps?.smss_test) await step('register the app', () => uapi('PassengerApps/register_application', {name: 'smss_test', path: APP, domain, deployment_mode: 'production', enabled: '1'}));
-  else { await uapi('PassengerApps/disable_application', {name: 'smss_test'}); await step('restart the app', () => uapi('PassengerApps/enable_application', {name: 'smss_test'})); }
+  if (apps?.smss_test) await step('remove our earlier app registration', () => uapi('PassengerApps/unregister_application', {name: 'smss_test'}));
+  const home = (await step('read home folder', () => uapi('Variables/get_user_information', {name: 'home'}))).home; if (!/^\/[\w/-]+$/.test(home)) throw Error('home folder not readable'); secrets.push(home);
   // No DNS points here yet, so ask the hosting server directly for this name. Only a health read with no login is sent.
   const ask = p => new Promise(done => { const q = https.request({host, servername: domain, path: p, headers: {Host: domain}, rejectUnauthorized: false, timeout: 30000}, r => { let b = ''; r.on('data', x => b += x); r.on('end', () => done({status: r.statusCode, body: b, server: r.headers.server})); }); q.on('timeout', () => q.destroy(Error('timeout'))); q.on('error', e => done({status: 0, body: e.code ?? 'timeout'})); q.end(); });
-  let h; for (let i = 0; i < 8; i++) { await new Promise(r => setTimeout(r, 8000)); h = await ask('/health'); if (h.status === 200 && h.body.includes('"ok":true')) break; }
+  let h;
+  for (const v of ['22', '20', '24', '18']) {
+    await step(`try Node.js ${v}`, () => uapi('Fileman/save_file_content', {dir: 'public_html/smss_test_web', file: '.htaccess', from_charset: 'UTF-8', to_charset: 'UTF-8',
+      content: `PassengerAppRoot "${home}/${APP}"\nPassengerBaseURI "/"\nPassengerNodejs "/opt/alt/alt-nodejs${v}/root/usr/bin/node"\nPassengerAppType node\nPassengerStartupFile app.js\n`}));
+    await new Promise(r => setTimeout(r, 5000)); h = await ask('/health');
+    console.log(`  Node.js ${v}: HTTP ${h.status} ${h.status ? '' : clean(h.body)}`);
+    if (h.status === 200 && h.body.includes('"ok":true')) break;
+  }
   console.log(`health: HTTP ${h.status} ${/^\{"ok":true,"node":"v[\d.]+"\}$/.test(h.body) ? h.body : 'not the app: ' + clean(h.body.replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, 160)}`);
   process.exitCode = h.status === 200 && h.body.includes('"ok":true') ? 0 : 1;
 } catch (e) { if (e.message !== 'stopped') console.log('FAIL ' + clean(e.message)); process.exitCode = 1; }
