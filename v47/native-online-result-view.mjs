@@ -3,6 +3,7 @@
 // it is chosen; publishing itself stays in online-result-publish.mjs and the Rules.
 import {neError} from './nepali-feedback.mjs';
 import {enforceSchoolIdle} from './school-firebase-client.mjs';
+import {onlineResultLink} from './online-result-link.mjs';
 import {loadSparkReviewedSaveReport} from './spark-reviewed-save-report.mjs';
 import {resultMarksIncomplete,resultCodeName,publishedStudents,publishClassOnlineResult,unpublishClassOnlineResult,ensureResultCodes,resultCodeSlipsHtml,withdrawStudentsOnlineResult} from './online-result-publish.mjs?v=2';
 const CLASSES=['1','2','3','4','5','6','7','8','9','10'],TERMS=[['1st','First Term'],['2nd','Second Term'],['final','Final Term']];
@@ -36,7 +37,8 @@ const MARKUP=`<section><div class="pick"><label>परीक्षा<select id=
 <div class="two"><button type="button" class="main" id="publish"></button><button type="button" class="stop" id="remove"></button></div><button type="button" id="codes">Result Code सूची छाप्ने</button></section>
 <p id="status" role="status" aria-live="polite"></p>
 <section id="everyone"><h2>सबै कक्षा एकैपटक</h2><p id="overview"></p><button type="button" id="publishAll">सबै कक्षाको प्रकाशन गर्ने</button><button type="button" class="stop" id="removeAll">सबै कक्षाको हटाउने</button><p class="tip">प्रकाशन गर्दा अङ्क पूरा भएका कक्षा मात्र Online मा जान्छन्।</p></section>
-<p class="tip">बटन नथिचेसम्म कुनै नतिजा Online मा जाँदैन। प्रकाशित नतिजा विद्यार्थीले Login पृष्ठको <b>Online Result</b> मा Result Code राखेर हेर्छन्।</p>`;
+<section id="share"><h2>नतिजा हेर्ने Link</h2><p class="tip">यो Link विद्यार्थी र अभिभावकलाई पठाउनुहोस्। Login चाहिँदैन; आफ्नो Result Code राखेर नतिजा हेर्छन्।</p><input type="text" id="link" readonly aria-label="नतिजा हेर्ने Link"><div class="two" style="margin-top:8px"><button type="button" id="copyLink">Link Copy गर्ने</button><button type="button" id="shareLink">Link पठाउने (Share)</button></div><p id="linkNote" class="on" role="status"></p></section>
+<p class="tip">बटन नथिचेसम्म कुनै नतिजा Online मा जाँदैन। प्रकाशित नतिजा विद्यार्थीले माथिको Link वा Login पृष्ठको <b>Online Result</b> मा Result Code राखेर हेर्छन्।</p>`;
 export function mountNativeOnlineResult({host,connection,member,isCurrent,authorization=Promise.resolve(true),destination=null}){
  const element=host.ownerDocument.createElement('div');element.id='nativeOnlineResult';
  const root=element.attachShadow({mode:'open'}),doc=element.ownerDocument;
@@ -50,6 +52,10 @@ export function mountNativeOnlineResult({host,connection,member,isCurrent,author
  $('classId').add(new Option('— छान्नुहोस् —',''));for(const c of CLASSES)$('classId').add(new Option('Class '+c,c));
  const asked=destination?.searchParams;if(TERMS.some(t=>t[0]===asked?.get('term')))$('term').value=asked.get('term');
  if(member.role!=='school_admin'){root.querySelector('main').textContent='Online Result School Admin ले मात्र प्रकाशन गर्न मिल्छ।';return ()=>{disposed=true;element.remove()}}
+ const link=onlineResultLink(member.schoolId),nav=doc.defaultView.navigator;$('link').value=link;$('shareLink').hidden=!nav.share;
+ $('link').onclick=()=>$('link').select();
+ $('copyLink').onclick=async()=>{try{await nav.clipboard.writeText(link);$('linkNote').textContent='✓ Link Copy भयो।'}catch{$('link').focus();$('link').select();$('linkNote').textContent='माथिको Link थिचेर Copy गर्नुहोस्।'}};
+ $('shareLink').onclick=()=>nav.share({title:'Online Result',url:link}).catch(()=>{});
  const boxes=()=>[...$('students').querySelectorAll('input[value]')],chosen=()=>boxes().filter(b=>b.checked).map(b=>b.value);
  const scope=(c=$('classId').value)=>year+'_'+c+'_'+$('term').value,version=c=>catalog?.versions?.[scope(c)];
  function sync(){
