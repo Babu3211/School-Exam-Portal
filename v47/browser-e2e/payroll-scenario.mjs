@@ -16,6 +16,18 @@ export async function runPayroll({page:p,openSalary,openAccounts,readVouchers,sh
  assert.equal(await p.locator('#staffRows tr').count(),3);
  await p.locator('#staffFromSchool').click();await said('पहिल्यै तलब सूचीमा');
  await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
+ // Promotion on Bhadra 6: the old scale for 5 days, the new one for 25; it can be corrected and removed.
+ await p.locator('#staffRows tr').filter({hasText:'सीता राई'}).locator('[data-promote]').click();
+ const pf=p.locator('#promoteForm');await pf.locator('[name=month]').selectOption('5');await pf.locator('[name=day]').fill('७');await pf.locator('[name=rank]').selectOption('प्रा. शि. द्वि.');
+ assert.equal(await pf.locator('[name=scale]').inputValue(),'38203');await p.locator('#changeAdd').click();
+ await p.locator('[data-change-edit="0"]').click();await pf.locator('[name=day]').fill('6');await p.locator('#changeAdd').click();
+ await pf.locator('[name=month]').selectOption('7');await pf.locator('[name=day]').fill('1');await pf.locator('[name=rank]').selectOption('प्रा. शि. प्र.');await p.locator('#changeAdd').click();
+ assert.equal(await p.locator('#changeRows li').count(),3);await p.locator('[data-change-remove="1"]').click();assert.equal(await p.locator('#changeRows li').count(),2);
+ assert.match(await p.locator('#promotePreview').textContent(),/३५ दिन; भदौ ६ गतेदेखि प्रा\. शि\. द्वि\. ५५ दिन.*37,867\.83/s);await shot('salary-promotion');
+ const size=p.viewportSize();await p.setViewportSize({width:390,height:800});assert.equal(await p.locator('#promoteDialog').evaluate(d=>d.scrollWidth<=d.clientWidth+2),true);await shot('salary-promotion-phone');await p.setViewportSize(size);
+ await p.locator('#promoteSave').click();await said('दर्जा परिवर्तन मिल्यो');
+ await p.locator('#tabs [data-tab=salary-sheet]').click();assert.match(await p.locator('#sheetHost').textContent(),/भदौ ६ गतेदेखि/);await shot('salary-promotion-sheet');
+ await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
  await p.locator('#tabs [data-tab=dashboard]').click();
  assert.match(await p.locator('#salaryTodo').textContent(),/बैंकको नाम.*राम थापा.*PAN/s);await shot('salary-todo');
  await p.locator('#tabs [data-tab=monthly]').click();

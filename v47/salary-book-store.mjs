@@ -1,7 +1,7 @@
 // V47 Salary Book storage: one private Firestore document per school and fiscal year.
 // Open = 1 read. Save = 1 transaction (1 read + 1 write) with a version check, so two
 // Admins can never silently overwrite each other.
-import {DEFAULT_SCALES,APPOINTMENT_TYPES,GENDERS} from './salary-calc.mjs?v=payroll-1';
+import {DEFAULT_SCALES,APPOINTMENT_TYPES,GENDERS} from './salary-calc.mjs?v=payroll-2';
 import {validateSchoolId} from './school-paths.mjs';
 
 export const MAX_SALARY_STAFF=200;
@@ -25,7 +25,13 @@ const int=(v,min,max,fallback)=>{const n=Number(toAsciiDigits(v));return Number.
 
 export function newStaffId(){return 'st_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 
+// Earlier ranks of a promoted person; day = first day of the next rank.
+function cleanRateHistory(list){
+ return (Array.isArray(list)?list:[]).filter(h=>int(h?.month,1,12,0)&&int(h?.day,1,32,0)).slice(-10).map(h=>({
+  month:int(h.month,1,12,4),day:int(h.day,1,32,1),rank:text(h.rank,60),scale:amount(h.scale,1_000_000),gradeCount:int(h.gradeCount,0,60,0),gradeRate:amount(h.gradeRate,100_000),incentive:amount(h.incentive,1_000_000)}));
+}
 export function cleanStaff(t){
+ const rateHistory=cleanRateHistory(t.rateHistory);
  const citVal=amount(t.citVal,1_000_000);
  return {
   id:/^[A-Za-z0-9_-]{1,40}$/.test(String(t.id??''))?String(t.id):newStaffId(),
@@ -38,7 +44,7 @@ export function cleanStaff(t){
   epfNo:text(t.epfNo,60),epfPercent:Math.min(amount(t.epfPercent,100),100),citNo:text(t.citNo,60),
   citType:t.citType==='amount'||t.citType==='percent'?t.citType:(citVal>50?'amount':'percent'),citVal,
   pan:text(t.pan,30),account:text(t.account,40),
-  advanceDed:amount(t.advanceDed),partialDays:int(t.partialDays,1,30,30),included:t.included!==false
+  advanceDed:amount(t.advanceDed),partialDays:int(t.partialDays,1,30,30),included:t.included!==false,...(rateHistory.length?{rateHistory}:{})
  };
 }
 

@@ -130,3 +130,40 @@ assert.equal(fiscalYearKey('२०८३/०८४'),'2083-84');assert.equal(fis
 assert.throws(()=>cleanBook({staff:Array(201).fill({name:'x'})}),/२००/);
 console.log('PASS earlier-system backup and 26-column Excel import, V47 backup round trip');
 console.log('V47 salary formulas equal the earlier system for '+cases+' random cases; period, Nepali words and EPF split passed.');
+
+// Promotion inside a month: old rate up to the day before, new rate from that day, 30-day months.
+{
+ const {rateTimeline,withRateTimeline,monthRates}=await import('./salary-calc.mjs');
+ const {cleanStaff}=await import('./salary-book-store.mjs');
+ const old={rank:'प्रा. शि. तृ.',scale:36192,gradeCount:2,gradeRate:1206,incentive:3619.2},now={rank:'प्रा. शि. द्वि.',scale:38203,gradeCount:0,gradeRate:1273,incentive:3820.3};
+ const base={name:'क',appType:'स्थायी',gender:'पुरुष',bima:'Yes',epfPercent:20,citVal:1500,citType:'amount',mahangi:5000};
+ const settings=(fromMonth,toMonth,festivalOption='no')=>({fromMonth,toMonth,festivalOption,dressAmount:5000}),run=(t,...s)=>calculateBook({settings:settings(...s),staff:[t]}).rows[0];
+ const r=n=>Math.round(n*100)/100,promoted=(...dates)=>cleanStaff(withRateTimeline({...base,...old},{start:old,changes:dates.map(([month,day,x=now])=>({month,day,...x}))}));
+ const t=promoted([5,6]);
+ assert.deepEqual([t.rank,t.scale,t.rateHistory.length,t.rateHistory[0].scale],[now.rank,38203,1,36192]);
+ assert.deepEqual(monthRates(t,4).map(p=>[p.days,p.rate.scale]),[[30,36192]]);
+ assert.deepEqual(monthRates(t,5).map(p=>[p.days,p.rate.scale]),[[5,36192],[25,38203]]);
+ assert.deepEqual(monthRates(t,3).map(p=>[p.days,p.rate.scale]),[[30,38203]]);// Asar is the end of the fiscal year
+ const one=run(t,5,5);
+ assert.equal(r(one.gradeInclusiveBasic),r((36192+2412)*5/30+38203*25/30));
+ assert.equal(one.epfPeriod,r(((36192+2412)*5/30+38203*25/30)*0.2));
+ assert.equal(one.citPeriod,1500);assert.equal(one.insPeriod,800);
+ // A whole month at one rate, before or after, equals the ordinary calculation.
+ const plain=(x,...s)=>run(cleanStaff({...base,...x}),...s);
+ for(const [m,x] of [[4,old],[6,now]])for(const k of ['monthlyGross','periodTotalDed','taxableGross','taxAmount','netPayable','rank'])assert.equal(run(t,m,m)[k],plain(x,m,m)[k],m+k);
+ // The period is the sum of its months; festival allowance follows the rate at the end of the period.
+ const three=run(t,4,6),sum=[4,5,6].reduce((a,m)=>a+run(t,m,m).taxableGross,0);
+ assert.equal(three.taxableGross,r(sum));assert.equal(run(t,4,6,'festival').festivalAllowance,38203);
+ assert.deepEqual(three.rateSplit.segments.map(s=>[s.days,s.from.month,s.from.day]),[[35,4,1],[55,5,6]]);
+ for(let day=1;day<=32;day++)for(const [from,to] of [[5,5],[4,6],[10,3]]){const x=run(promoted([5,day]),from,to);assert.equal(x.citPeriod,1500*periodMonths(from,to));assert.equal(x.netPayable,r(x.taxableGross-x.taxAmount));assert.equal((x.rateSplit?.segments??[{days:30*periodMonths(from,to)}]).reduce((a,s)=>a+s.days,0),30*periodMonths(from,to))}
+ assert.equal(run(promoted([5,1]),5,5).netPayable,plain(now,5,5).netPayable);
+ // Two changes in one month, days worked and round trip.
+ const third={rank:'प्रा. शि. प्र.',scale:48058,gradeCount:0,gradeRate:1602,incentive:0},two=promoted([5,21,third],[5,6]);
+ assert.deepEqual(monthRates(two,5).map(p=>[p.days,p.rate.scale]),[[5,36192],[15,38203],[10,48058]]);
+ assert.equal(run({...t,partialDays:15},5,5).citPeriod,750);
+ assert.deepEqual(withRateTimeline(t,rateTimeline(t)),t);assert.deepEqual(cleanStaff(t),t);
+ assert.equal('rateHistory' in withRateTimeline(t,{start:old,changes:[]}),false);assert.equal(withRateTimeline(t,{start:old,changes:[]}).scale,36192);
+ assert.equal('rateHistory' in cleanStaff(base),false);
+ assert.throws(()=>promoted([5,6],[5,6]),/एउटै मिति/);
+ console.log('PASS promotion inside a month: split by date, exact month sums, unchanged pay before and after');
+}

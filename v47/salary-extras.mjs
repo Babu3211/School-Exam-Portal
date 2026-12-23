@@ -1,14 +1,18 @@
 // Salary Book additions: staff from the school register, what is still missing,
 // paid-period history, and the accounting vouchers for one paid period. Pure functions.
 import {resolveStaffAppointment} from './staff-appointment-types.mjs';
-import {cleanStaff} from './salary-book-store.mjs?v=payroll-1';
-import {calculateBook,periodText,periodMonths} from './salary-calc.mjs?v=payroll-1';
+import {cleanStaff} from './salary-book-store.mjs?v=payroll-2';
+import {calculateBook,periodText,periodMonths,fiscalIndex,NEPALI_MONTHS} from './salary-calc.mjs?v=payroll-2';
 
 // Teacher scale effective Shrawan 1, 2083 (Ministry of Finance letter 2083/04/20, Schedule 7).
 export const GOVERNMENT_SCALES_2083=Object.freeze({
  'मा. शि. प्र.':{basic:62466,gradeRate:2082},'मा. शि. द्वि.':{basic:53611,gradeRate:1787},'मा. शि. तृ.':{basic:48058,gradeRate:1602},
  'नि. मा. शि. प्र.':{basic:50448,gradeRate:1682},'नि. मा. शि. द्वि.':{basic:48058,gradeRate:1602},'नि. मा. शि. तृ.':{basic:38203,gradeRate:1273},
  'प्रा. शि. प्र.':{basic:48058,gradeRate:1602},'प्रा. शि. द्वि.':{basic:38203,gradeRate:1273},'प्रा. शि. तृ.':{basic:36192,gradeRate:1206}
+});
+// Same schedule: primary teachers who have not passed SLC. Never matched from a register level by name.
+export const GOVERNMENT_SCALES_2083_LEGACY=Object.freeze({
+ 'प्रा. शि. (२ विषयसम्म SLC अनुत्तीर्ण)':{basic:30373,gradeRate:1012},'प्रा. शि. (२ भन्दा बढी विषय SLC अनुत्तीर्ण)':{basic:28690,gradeRate:956}
 });
 const squash=v=>String(v??'').normalize('NFC').toLowerCase().replace(/[\s.।,/()\-–]+/g,'');
 // "मा.वि. तृतीय", "निमावि/द्वितीय", "Secondary Third"… → one scale row, or '' when unsure.
@@ -76,6 +80,11 @@ export function paidRecord(book,{date,id}){
    mahangi:r2(c.included.reduce((a,t)=>a+t.mahangi*t.daysWorked/30*c.months,0))},
   rows:c.included.map(t=>({name:t.name,rank:t.rank,account:t.account,gross:r2(t.taxableGross+t.periodTotalDed),ded:t.periodTotalDed,tax:t.taxAmount,adv:t.advanceDed,net:t.netPayable}))};
 }
+// "प्रा. शि. तृ. ३५ दिन; भदौ ६ गतेदेखि प्रा. शि. द्वि. ५५ दिन"
+const ne=n=>String(n).replace(/[0-9]/g,d=>'०१२३४५६७८९'[d]);
+export const splitText=t=>!t.rateSplit?'':t.rateSplit.segments.map((s,i)=>(i?NEPALI_MONTHS[s.from.month-1]+' '+ne(s.from.day)+' गतेदेखि ':'')+(s.rate.rank||'दर्जा नभएको')+' '+ne(s.days)+' दिन').join('; ');
+// A change dated inside a period that is already paid: the difference is arrears.
+export const changeInPaidPeriod=(book,month)=>activePaid(book).some(p=>monthsOf(p).some(m=>fiscalIndex(m)>=fiscalIndex(month)));
 export function nextPeriod(book){
  const s=book.settings,n=periodMonths(s.fromMonth,s.toMonth),fiscal=m=>(m+8)%12,from=s.toMonth%12+1;
  if(fiscal(s.toMonth)===11)throw Error('असारसम्मको तलब सकियो। माथिबाट नयाँ आर्थिक वर्ष छान्नुहोस्।');

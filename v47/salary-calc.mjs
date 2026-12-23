@@ -42,6 +42,59 @@ export function periodEndDate(fiscalYear,toMonth){
  return year+'.'+String(toMonth).padStart(2,'0')+'.30';
 }
 
+// ---------- promotion: a new rank and scale from a given date ----------
+// The staff row always holds the newest rate. rateHistory holds the earlier ones, each with
+// the date (month, day) on which it was replaced. Every month counts as 30 days, like "दिन (३० मध्ये)".
+export const RATE_FIELDS=Object.freeze(['rank','scale','gradeCount','gradeRate','incentive']);
+export const fiscalIndex=month=>(Number(month)+8)%12;
+const byDate=(a,b)=>fiscalIndex(a.month)-fiscalIndex(b.month)||a.day-b.day;
+const rateOf=t=>Object.fromEntries(RATE_FIELDS.map(k=>[k,k==='rank'?String(t[k]??''):num(t[k])]));
+export function rateTimeline(t){
+ const past=[...(t.rateHistory??[])].sort(byDate),rates=[...past.map(rateOf),rateOf(t)];
+ return {start:rates[0],changes:past.map((h,i)=>({month:h.month,day:h.day,...rates[i+1]}))};
+}
+export function withRateTimeline(t,{start,changes}){
+ const list=[...changes].sort(byDate),rates=[rateOf(start),...list.map(rateOf)];
+ if(list.some((c,i)=>i&&byDate(c,list[i-1])===0))throw new Error('एउटै मितिमा दुई पटक दर्जा परिवर्तन राख्न मिल्दैन।');
+ const {rateHistory,...rest}=t;
+ return {...rest,...rates.at(-1),...(list.length?{rateHistory:list.map((c,i)=>({month:c.month,day:c.day,...rates[i]}))}:{})};
+}
+// Days (of 30) at each rate in one month.
+export function monthRates(t,month){
+ const {start,changes}=rateTimeline(t),at=fiscalIndex(month);
+ let rate=start,used=0,from=1;const out=[];
+ for(const c of changes){
+  const i=fiscalIndex(c.month);if(i>at)break;
+  if(i===at){const until=Math.min(30,c.day-1);if(until>used)out.push({days:until-used,from,rate});used=Math.max(used,until);from=c.day}
+  rate=rateOf(c);
+ }
+ if(used<30)out.push({days:30-used,from,rate});
+ return out;
+}
+const SPLIT_FIELDS=['scale','gradeAmount','gradeInclusiveBasic','epfAdd','insAdd','incAdd','monthlyGross','epfDedMonthly','citDedMonthly','insDedMonthly'];
+function salaryForPeriod(t,options){
+ const {fromMonth,months}=options;
+ if(!t.rateHistory?.length||!fromMonth)return calculateSalary(t,options);
+ const {rateHistory,...plain}=t,one=r=>calculateSalary({...plain,...r},{...options,months:1});
+ const perMonth=Array.from({length:months},(_,i)=>{
+  const month=(fromMonth-1+i)%12+1,parts=monthRates(t,month).map(p=>({...p,calc:one(p.rate)}));
+  return {month,parts,...Object.fromEntries(SPLIT_FIELDS.map(k=>[k,r2(parts.reduce((a,p)=>a+p.calc[k]*p.days,0)/30)]))};
+ });
+ // Only one rate in this period: the ordinary calculation at that rate.
+ const all=perMonth.flatMap(m=>m.parts),same=(a,b)=>RATE_FIELDS.every(k=>a[k]===b[k]),last=all.at(-1).rate;
+ if(all.every(p=>same(p.rate,last)))return {...calculateSalary({...plain,...rateOf(last)},options),rateHistory};
+ // Monthly figures become the (unrounded) average of the period; period figures are the exact month-by-month sum.
+ const total=k=>r2(perMonth.reduce((a,m)=>a+m[k],0)),avg=Object.fromEntries(SPLIT_FIELDS.map(k=>[k,total(k)/months]));
+ const end=one(last),epfPeriod=total('epfDedMonthly'),citPeriod=total('citDedMonthly'),insPeriod=total('insDedMonthly');
+ const periodTotalDed=r2(epfPeriod+citPeriod+insPeriod),festivalAllowance=end.festivalAllowance;
+ const taxableGross=r2(total('monthlyGross')+festivalAllowance-periodTotalDed),taxAmount=r2(taxableGross*end.taxRate);
+ const segments=[];
+ for(const m of perMonth)for(const p of m.parts){const s=segments.at(-1);if(s&&same(s.rate,p.rate))s.days+=p.days;else segments.push({rate:p.rate,calc:p.calc,days:p.days,from:{month:m.month,day:p.from}})}
+ return {...end,...avg,incentive:avg.incAdd,rateHistory,hasBima:all.some(p=>p.calc.hasBima),
+  epfPeriod,citPeriod,insPeriod,periodTotalDed,festivalAllowance,taxableGross,taxAmount,
+  netPayable:r2(taxableGross-taxAmount-end.advanceDed),rateSplit:{perMonth,segments}};
+}
+
 export function calculateSalary(t,{months=3,festivalOption='festival',dressAmount=5000}={}){
  const gradeCount=num(t.gradeCount),gradeRate=num(t.gradeRate),scale=num(t.scale);
  const gradeAmount=Math.round(gradeCount*gradeRate);
@@ -78,7 +131,7 @@ export function calculateSalary(t,{months=3,festivalOption='festival',dressAmoun
 
 export function calculateBook(book){
  const s=book.settings,months=periodMonths(s.fromMonth,s.toMonth);
- const rows=(book.staff||[]).map(t=>calculateSalary(t,{months,festivalOption:s.festivalOption,dressAmount:s.dressAmount}));
+ const rows=(book.staff||[]).map(t=>salaryForPeriod(t,{fromMonth:Number(s.fromMonth),months,festivalOption:s.festivalOption,dressAmount:s.dressAmount}));
  const sum=k=>r2(rows.reduce((n,r)=>n+(r.included===false?0:r[k]),0));
  const included=rows.filter(r=>r.included!==false);
  return {months,rows,included,totals:{

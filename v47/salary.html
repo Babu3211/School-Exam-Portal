@@ -119,5 +119,17 @@ dialog{border:0;border-radius:12px;max-width:920px;width:96vw;padding:16px}dialo
 <p class="hint" id="staffPreview"></p>
 <button value="save" id="staffSave">ठीक छ</button><button value="cancel" class="light" formnovalidate>रद्द</button></form></dialog>
 
+<dialog id="promoteDialog"><form method="dialog" id="promoteForm"><h2 id="promoteTitle">बढुवा / दर्जा परिवर्तन</h2>
+<p class="hint">नयाँ दर्जा लागू हुने मिति राख्नुहोस्। त्यसको अघिल्लो दिनसम्म पुरानो र त्यही मितिदेखि नयाँ स्केलले तलब हिसाब हुन्छ (महिना ३० दिन मानी)।</p>
+<ul id="changeRows"></ul>
+<div class="grid"><label>लागू महिना<select name="month"></select></label><label>लागू गते<input name="day" inputmode="numeric" maxlength="2" placeholder="६"></label>
+<label>नयाँ दर्जा<select name="rank"></select></label><label>नयाँ तलब स्केल<input name="scale" type="number" min="0" step="0.01"></label>
+<label>नयाँ ग्रेड संख्या<input name="gradeCount" type="number" min="0" max="60" step="1"></label><label>नयाँ ग्रेड दर<input name="gradeRate" type="number" min="0" step="0.01"></label>
+<label>नयाँ प्रोत्साहन भत्ता<input name="incentive" type="number" min="0" step="0.01"></label></div>
+<p id="promoteError" class="err" role="alert"></p>
+<button type="button" id="changeAdd" class="light">यो परिवर्तन थप्ने</button><button type="button" id="changeNew" class="light" hidden>सच्याउन छोड्ने</button>
+<p id="promotePreview"></p><p id="promotePaid" class="dirty"></p>
+<button value="save" id="promoteSave">ठीक छ</button><button value="cancel" class="light" formnovalidate>रद्द</button></form></dialog>
+
 <p id="message" role="status" aria-live="polite">जोडिँदैछ…</p>
-</main><script type="module" src="./salary-console.mjs?v=payroll-1"></script></body></html>
+</main><script type="module" src="./salary-console.mjs?v=payroll-2"></script></body></html>
