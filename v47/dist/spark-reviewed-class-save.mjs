@@ -81,11 +81,9 @@ export async function readReviewedClass({db,api,auth,actor,...input}){
 }
 
 // Used by the multi-subject report inside its single read transaction.
-// Correcting a student's name also raises the class roster version. Marks are stored by student ID,
-// so an earlier version stays valid while the exact same students are in the class (checked below).
 export function verifyReviewedClassSnapshot({manifest,settings,saved,elective,...input}){
  const s=scope(input);
- if(saved?.format!=='smss-v47-spark-reviewed-class-save-v1'||Object.keys(saved).sort().join(',')!=='classId,components,draft,examId,format,rosterVersion,saveRevision,savedAt,savedBy,schoolId,subjectId'||['schoolId','classId','subjectId','examId'].some(k=>saved[k]!==s[k])||!Number.isSafeInteger(saved.rosterVersion)||saved.rosterVersion<1||!(saved.rosterVersion<=manifest?.version)||!Number.isSafeInteger(saved.saveRevision)||saved.saveRevision<1||!uidOk(saved.savedBy)||!same(saved.components,settings?.components))throw Error('Saved class is missing or stale');
+ if(saved?.format!=='smss-v47-spark-reviewed-class-save-v1'||Object.keys(saved).sort().join(',')!=='classId,components,draft,examId,format,rosterVersion,saveRevision,savedAt,savedBy,schoolId,subjectId'||['schoolId','classId','subjectId','examId'].some(k=>saved[k]!==s[k])||saved.rosterVersion!==manifest?.version||!Number.isSafeInteger(saved.saveRevision)||saved.saveRevision<1||!uidOk(saved.savedBy)||!same(saved.components,settings?.components))throw Error('Saved class is missing or stale');
  const teacherSaved=saved.draft?.format===TEACHER_MAIN_LEDGER_DRAFT_FORMAT;
  if(teacherSaved&&saved.draft.updatedBy!==saved.savedBy)throw Error('Teacher saved record identity mismatch');
  const verified=teacherSaved?verifyStoredTeacherMainLedgerDraft({...s,actor:{uid:saved.savedBy,schoolId:s.schoolId,role:'teacher',active:true},settings:{...settings,settingsId:s.id},expectedStudentIds:eligibleRoster(manifest,s,elective),stored:saved.draft}):validateData({s,manifest,settings,stored:saved.draft,elective});

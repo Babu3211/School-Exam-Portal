@@ -1,4 +1,4 @@
-import {installResult} from './online-result.mjs?build=1bae802b402c10493a54b29939b758be73158415';
+import {installResult} from './online-result.mjs?build=e9260b74df20c9c84fde919623ecfd14f94d8290';
 import {mountNativeSchoolProfile} from './native-school-profile.mjs';
 let publicResult;
 import {readAcademicWorkspaceHint} from './academic-workspace-route.mjs';
@@ -9,7 +9,6 @@ import {neError} from './nepali-feedback.mjs';
 import {retrySchoolRead,isRecoverableSchoolSessionReadError} from './school-read-retry.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touchSchoolActivity,verifiedSchoolActivity,trustedSchoolHint,useTrustedSchoolDevice,clearTrustedSchoolSession} from './school-firebase-client.mjs';
 import {validateSchoolId} from './school-paths.mjs';
-import {verifiedMemberDisplayNames} from './teacher-staff-link.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {schoolDashboardAccess,assignedSalaryRoute as salaryAssignmentAllows} from './dashboard-access.mjs';
 import {readTeacherDashboardDuties,teacherRouteAllowed} from './teacher-dashboard-duties.mjs';
@@ -19,9 +18,6 @@ import {createActivityGate,recordDashboardActivity,readRecentDashboardActivity} 
 import {loadVerifiedSchoolStats,loadDashboardClassCounts,loadViewerDashboardClassCounts,dashboardStatsText,createForegroundStatsGate} from './dashboard-stats.mjs';
 
 import {installNativeAcademicPresentation} from './native-academic-presentation.mjs';
-import {desktopLayoutStyle} from './desktop-layout-style.mjs';
-import {installSchoolBranding} from './school-branding.mjs';
-import {renderLevelPie} from './dashboard-pie.mjs';
 // Read-only archive and diagnostic views are not needed to sign in or open Home.
 function deferredNativeMount(load){
  return options=>{
@@ -43,17 +39,17 @@ function deferredNativeMount(load){
   return close;
  };
 }
-const mountNativeReportView=lazyNativeMount(()=>import('./native-report-view.mjs?build=1bae802b402c10493a54b29939b758be73158415').then(m=>m.mountNativeReportView));
+const mountNativeReportView=lazyNativeMount(()=>import('./native-report-view.mjs?build=e9260b74df20c9c84fde919623ecfd14f94d8290').then(m=>m.mountNativeReportView));
 const mountNativeStudents=lazyNativeMount(()=>import('./native-students-view.mjs').then(m=>m.mountNativeStudents));
-const mountNativeMarksEntry=lazyNativeMount(()=>import('./native-marks-entry-view.mjs?build=1bae802b402c10493a54b29939b758be73158415').then(m=>m.mountNativeMarksEntry));
+const mountNativeMarksEntry=lazyNativeMount(()=>import('./native-marks-entry-view.mjs?build=e9260b74df20c9c84fde919623ecfd14f94d8290').then(m=>m.mountNativeMarksEntry));
 const mountNativeTeacherAssignedClass=lazyNativeMount(()=>import('./native-teacher-assigned-class-view.mjs').then(m=>m.mountNativeTeacherAssignedClass));
 const mountNativeExams=lazyNativeMount(()=>import('./native-exams-view.mjs').then(m=>m.mountNativeExams));
 const mountNativeAttendance=lazyNativeMount(()=>import('./native-attendance-view.mjs').then(m=>m.mountNativeAttendance));
-const mountNativeGradeReport=lazyNativeMount(()=>import('./native-grade-report-view.mjs?build=1bae802b402c10493a54b29939b758be73158415').then(m=>m.mountNativeGradeReport));
+const mountNativeGradeReport=lazyNativeMount(()=>import('./native-grade-report-view.mjs?build=e9260b74df20c9c84fde919623ecfd14f94d8290').then(m=>m.mountNativeGradeReport));
 const mountNativeSubjectWorkspace=lazyNativeMount(()=>import('./native-subject-workspace.mjs').then(m=>m.mountNativeSubjectWorkspace));
 const mountNativeStaff=lazyNativeMount(()=>import('./native-staff-view.mjs').then(m=>m.mountNativeStaff));
 const mountNativeReviewWorkspace=lazyNativeMount(()=>import('./native-review-workspace.mjs').then(m=>m.mountNativeReviewWorkspace));
-const mountNativePrimaryAssessment=lazyNativeMount(()=>import('./native-primary-assessment-view.mjs?build=1bae802b402c10493a54b29939b758be73158415').then(m=>m.mountNativePrimaryAssessment));
+const mountNativePrimaryAssessment=lazyNativeMount(()=>import('./native-primary-assessment-view.mjs?build=e9260b74df20c9c84fde919623ecfd14f94d8290').then(m=>m.mountNativePrimaryAssessment));
 const mountNativeSchoolAdmin=lazyNativeMount(()=>import('./native-school-admin-view.mjs').then(m=>m.mountNativeSchoolAdmin));
 // Login and Home download little; each workspace module loads in the background
 // right after sign-in. Once loaded it mounts synchronously exactly as before;
@@ -70,15 +66,12 @@ let nativeViewsWarmed=false;
 setTimeout(()=>warmNativeViews(),0);
 function warmNativeViews(){
  if(nativeViewsWarmed)return;nativeViewsWarmed=true;
- // Daily work first (Mark Entry, Teacher entry, reports); readiness is observable for acceptance tests.
- globalThis.__v47NativeViewsReady=Promise.allSettled([mountNativeMarksEntry,mountNativeTeacherAssignedClass,mountNativeGradeReport,mountNativeAttendance,mountNativePrimaryAssessment,mountNativeStudents,mountNativeReportView,mountNativeExams,mountNativeSubjectWorkspace,mountNativeStaff,mountNativeReviewWorkspace,mountNativeSchoolAdmin].map(mount=>mount.warm()));
+ for(const mount of [mountNativeReportView,mountNativeStudents,mountNativeMarksEntry,mountNativeTeacherAssignedClass,mountNativeExams,mountNativeAttendance,mountNativeGradeReport,mountNativeSubjectWorkspace,mountNativeStaff,mountNativeReviewWorkspace,mountNativePrimaryAssessment,mountNativeSchoolAdmin])mount.warm().catch(()=>{});
 }
 const mountNativeRawDiagnostics=deferredNativeMount(()=>import('./native-raw-diagnostics-view.mjs').then(m=>m.mountNativeRawDiagnostics));
 const mountNativeSchoolArchive=deferredNativeMount(()=>import('./native-school-archive-view.mjs').then(m=>m.mountNativeSchoolArchive));
-const mountNativeOnlineResult=deferredNativeMount(()=>import('./native-online-result-view.mjs?v=6').then(m=>m.mountNativeOnlineResult));
-const NATIVE_ROUTES=new Map([['./online-result-publish.html',mountNativeOnlineResult],['./school-admin.html',mountNativeSchoolAdmin],['./school-archive.html',mountNativeSchoolArchive],['./marks-preview.html',mountNativeRawDiagnostics],['./ledger-exceptions.html',mountNativeRawDiagnostics],['./computer-marks.html',mountNativeRawDiagnostics],['./primary-assessment.html',mountNativePrimaryAssessment],['./records.html',mountNativeReviewWorkspace],['./question-paper.html',mountNativeReviewWorkspace],['./teacher-draft-review.html',mountNativeReviewWorkspace],['./staff.html',mountNativeStaff],['./subjects.html',mountNativeSubjectWorkspace],['./assignments.html',mountNativeSubjectWorkspace],['./mark-ledger.html',mountNativeGradeReport],['./mark-entry-ledger.html',mountNativeGradeReport],['./grade-ledger.html',mountNativeGradeReport],['./grade-sheet.html',mountNativeGradeReport],['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
+const NATIVE_ROUTES=new Map([['./school-admin.html',mountNativeSchoolAdmin],['./school-archive.html',mountNativeSchoolArchive],['./marks-preview.html',mountNativeRawDiagnostics],['./ledger-exceptions.html',mountNativeRawDiagnostics],['./computer-marks.html',mountNativeRawDiagnostics],['./primary-assessment.html',mountNativePrimaryAssessment],['./records.html',mountNativeReviewWorkspace],['./question-paper.html',mountNativeReviewWorkspace],['./teacher-draft-review.html',mountNativeReviewWorkspace],['./staff.html',mountNativeStaff],['./subjects.html',mountNativeSubjectWorkspace],['./assignments.html',mountNativeSubjectWorkspace],['./mark-ledger.html',mountNativeGradeReport],['./mark-entry-ledger.html',mountNativeGradeReport],['./grade-ledger.html',mountNativeGradeReport],['./grade-sheet.html',mountNativeGradeReport],['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
 const $=id=>document.getElementById(id);
-if(location.hash==='#diagnostics')document.body.classList.add('show-diagnostics');
 function setMobileMenu(open){
  const sidebar=$('verifiedSidebar'),toggle=$('mobileMenuToggle'),workspaceToggle=$('moduleWorkspaceMenu'),expanded=String(open),label=open?'× Close':'☰ Menu';
  if(sidebar.classList.contains('mobile-menu-open')!==open)sidebar.classList.toggle('mobile-menu-open',open);
@@ -222,7 +215,6 @@ function refineEmbeddedModule(child,url,frame,member){
  const chrome=child.createElement('style');
  chrome.textContent='@media screen{body{padding:0!important;max-width:none!important;width:auto!important}main{padding:4px 0 12px!important;margin:0!important}main>h1,main>header>h1{display:none!important}main>header{margin:0 0 8px!important;padding:6px 8px!important;background:transparent!important;color:inherit!important;border:0!important;box-shadow:none!important}main>header:has(>h1):not(:has(>p,>div,>button,>section)){display:none!important}main>p[data-shell-home-only],main>header>a[data-shell-home-only]{display:none!important}}';
  child.head.append(chrome);
- const desktop=child.createElement('style');desktop.textContent=desktopLayoutStyle;child.head.append(desktop);
  for(const link of child.querySelectorAll('main>header>a[href],main>p>a[href]')){
   const destination=new URL(link.href);
   if(destination.origin!==location.origin||!(destination.pathname===new URL('./index.html',location.href).pathname||destination.pathname===new URL('./',location.href).pathname))continue;
@@ -421,10 +413,8 @@ function displayRememberedSchoolLabel(sid){
  for(const [id,key] of Object.entries(loginProfileFields))$(id).textContent=typeof data?.[key]==='string'?data[key].slice(0,200):'';
  $('loginSchoolIdentity').hidden=!data||!Object.values(loginProfileFields).some(key=>typeof data[key]==='string'&&data[key].trim());
 }
-const schoolBranding=installSchoolBranding(document,{isSignedIn:()=>!!verified});
 function showRememberedSchool(sid){
  publicResult?.reset();
- schoolBranding.select(sid);
  displayRememberedSchoolLabel(sid);
  $('dashboardSchool').value=sid??'';
  $('dashboardSchoolField').hidden=!!sid;
@@ -479,12 +469,10 @@ async function loadSchoolBanner(selected){
  const current=()=>verified===selected&&auth?.currentUser?.uid===selected.uid;
  try{
   const base='schools/'+selected.schoolId;
-  // Home shows only the first of the Admin's five photos; earlier pictures only until one is saved.
-  const own=await schoolBranding.banner(selected.schoolId).catch(()=>null);if(!current())return;
-  const branding=own===null?await readDocument(base+'/school_public_branding/main'):null;if(!current())return;
-  let src=own===null?schoolBannerPhoto(selected.schoolId,[branding]):own;
-  if(own===null&&!src){const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',selected.schoolId,'school_gallery'),api.limit(21)));if(!current())return;if(snap.size<=20)src=schoolBannerPhoto(selected.schoolId,snap.docs.map(d=>d.data()));}
-  if(own===null&&!src){const settings=await readDocument(base+'/school_settings/main');if(!current())return;src=schoolBannerPhoto(selected.schoolId,[settings]);}
+  const branding=await readDocument(base+'/school_public_branding/main');if(!current())return;
+  let src=schoolBannerPhoto(selected.schoolId,[branding]);
+  if(!src){const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',selected.schoolId,'school_gallery'),api.limit(21)));if(!current())return;if(snap.size<=20)src=schoolBannerPhoto(selected.schoolId,snap.docs.map(d=>d.data()));}
+  if(!src){const settings=await readDocument(base+'/school_settings/main');if(!current())return;src=schoolBannerPhoto(selected.schoolId,[settings]);}
   const live=await verifySchoolSession({schoolId:selected.schoolId,uid:selected.uid,readDocument});
   if(!current()||live.role!==selected.role||!src)return;
   const img=$('dashboardWelcomePhoto');img.onerror=()=>{if(current()){img.hidden=true;img.removeAttribute('src')}};img.src=src;img.hidden=false;
@@ -508,23 +496,6 @@ async function currentSalaryDraftAssignment({uid,schoolId,role}){
  if(role!=='teacher')return false;
  try{const {readSalaryDraftAssignment}=await import('./accounting/finance-hosted-salary-draft-access.mjs');await readSalaryDraftAssignment({schoolId,uid,currentUid:()=>auth?.currentUser?.uid,readDocument});return auth?.currentUser?.uid===uid;}catch{return false;}
 }
-// V46-style greeting: the signed-in person's own name from the linked Staff record (one small read).
-const greetedNames=new WeakMap();
-async function greetByStaffName(member,roleLabel){
- if(!member||!db||!api)return;
- if(greetedNames.has(member)){const n=greetedNames.get(member);if(n)$('dashboardGreeting').textContent='नमस्ते '+n+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।';return}
- greetedNames.set(member,'');
- try{
-  for(const field of ['authUid','uid','firebaseUid','userUid']){
-   const snap=await api.getDocs(api.query(api.collection(db,'schools',member.schoolId,'staff'),api.where(field,'==',member.uid),api.limit(1)));
-   if(verified!==member)return;
-   if(snap.empty)continue;
-   const name=verifiedMemberDisplayNames([{id:snap.docs[0].id,...snap.docs[0].data()}],member.schoolId).get(member.uid);
-   if(name){greetedNames.set(member,name);$('dashboardGreeting').textContent='नमस्ते '+name+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।'}
-   return;
-  }
- }catch{}
-}
 function teacherLinkAllowed(member,link){
  return member.role!=='teacher'||teacherRouteAllowed(link.getAttribute('href'),member.duties);
 }
@@ -544,12 +515,11 @@ function lock(){
  $('dashboardSchoolAddress').textContent=[verified?.profile?.addressNepali,verified?.profile?.addressEnglish].filter(Boolean).join(' · ');
  $('dashboardRole').textContent=signedIn?roleLabel:'';
  $('dashboardBuild').textContent=signedIn?$('portalBuild').textContent.replace(/^Build\s*/i,'· '):'';
- for(const tile of document.querySelectorAll('.quick-action[href="./marks-entry.html"]')){const state=tile.querySelector('.tile-state');if(state)state.textContent=verified?.role==='teacher'?'तोकिएको विषय':verified?.role==='viewer'?'हेर्ने मात्र':'अङ्क राख्ने';tile.setAttribute('aria-label',verified?.role==='teacher'?'Marks Entry (Assigned Class)':verified?.role==='viewer'?'Marks Entry (Read-only)':'Marks Entry');}
+ for(const tile of document.querySelectorAll('.quick-action[href="./marks-entry.html"]')){const state=tile.querySelector('.tile-state');if(state)state.textContent=verified?.role==='teacher'?'Assigned Class / Draft':verified?.role==='viewer'?'Read-only':'Class Draft / Review';tile.setAttribute('aria-label',verified?.role==='teacher'?'Marks Entry (Assigned Class Draft)':verified?.role==='viewer'?'Marks Entry (Read-only)':'Marks Entry (Class Draft / Review)');}
  $('sidebarMarksEntry').textContent='Marks Entry';
  $('sidebarMarksEntry').title=verified?.role==='teacher'?'Assigned classes and subjects':verified?.role==='viewer'?'Read-only':'School marks';
  const displayName=auth?.currentUser?.uid===verified?.uid&&typeof auth?.currentUser?.displayName==='string'?auth.currentUser.displayName.trim().slice(0,100):'';
  $('dashboardGreeting').textContent=signedIn?'नमस्ते '+(displayName||roleLabel)+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।':'';
- if(signedIn&&!displayName)void greetByStaffName(verified,roleLabel);
  $('dashboardWelcome').textContent='Welcome to Exam Management Portal';
  const bs=todayAssessmentDate2083();$('dashboardToday').textContent=signedIn?(bs?bs+' B.S.':nepalGregorianDate()+' A.D.'):'';
  if(!signedIn){sessionStartedAt=null;workSession=null;stopWorkObserver()}
@@ -597,7 +567,7 @@ function resetMetricCards(){
  resetAssessmentCounts();
  $('dashboardMetricCards').hidden=true;$('dashboardActiveClassCount').textContent='—';
  $('dashboardAnalytics').hidden=true;
- $('dashboardClassAnalytics').hidden=true;$('dashboardLevelAnalytics').hidden=true;$('dashboardLevelPie').replaceChildren();$('dashboardClassBars').replaceChildren();$('dashboardClassStatus').textContent='';
+ $('dashboardClassAnalytics').hidden=true;$('dashboardClassBars').replaceChildren();$('dashboardClassStatus').textContent='';
  for(const node of document.querySelectorAll('[data-chart-value]'))node.textContent='—';
  for(const node of document.querySelectorAll('[data-chart-bar]'))node.style.height='0%';
  for(const name of DASHBOARD_METRICS){
@@ -684,7 +654,6 @@ async function refreshStats(){
       item.append(count,track,label);classBars.append(item);
      }
      assertSession();$('dashboardClassBars').replaceChildren(classBars);
-     const pie=renderLevelPie(document,rows);$('dashboardLevelPie').replaceChildren(...(pie?[pie]:[]));$('dashboardLevelAnalytics').hidden=!pie;
      $('dashboardClassStatus').textContent=(data.explicitActiveRecords?'सक्रिय भनी चिनाइएका विद्यार्थी अभिलेख: ':'प्रमाणित सक्रिय विद्यार्थी सूची: ')+data.total+'। विद्यार्थी विवरणको कुल अभिलेख सङ्ख्याभन्दा फरक हुन सक्छ।';
     }
    }catch(e){if(request===statsRequest&&verified===selected){$('dashboardClassBars').replaceChildren();$('dashboardClassStatus').textContent='कक्षागत सूची पुष्टि भएन: '+neError(e)}}
@@ -799,7 +768,7 @@ $('assessmentClassLoad').onclick=async()=>{
   check();for(const [target,fragment] of Object.entries(assessmentFragments))$(target).replaceChildren(fragment);
   $('assessmentClassRows').replaceChildren(assessmentRows);
   $('assessmentClassChart').hidden=false;
-  $('assessmentClassStatus').textContent='कक्षाअनुसार सुरक्षित मूल्याङ्कन अभिलेखको संख्या।';
+  $('assessmentClassStatus').textContent='पहिचान भएका कक्षाका पुराना अभिलेखको सङ्ख्या मात्र हो। नयाँ Draft, विद्यार्थी सङ्ख्या वा अन्तिम ग्रेड होइन। नमिलेका कक्षा नाम समावेश छैनन्।';
  }catch(e){try{check();$('assessmentClassStatus').textContent='कक्षागत अभिलेख उपलब्ध भएन: '+neError(e)}catch{}}
  finally{try{check();$('assessmentClassLoad').disabled=false}catch{}}
 };
@@ -989,8 +958,6 @@ $('dashboardConnect').onclick=async()=>{if(busy||auth)return;busy=true;$('dashbo
  ({auth,authSdk,db,api}=await connectSchoolFirebase());
  authSdk.onAuthStateChanged(auth,user=>{if(verified&&user?.uid!==verified.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र परिवर्तन भयो। फेरि प्रमाणित गर्नुहोस्।')}else if(pendingSessionRecovery&&user?.uid!==pendingSessionRecovery.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र उपलब्ध छैन। फेरि Login गर्नुहोस्।')}});
  message($('rememberedSchool').hidden?'विद्यालयको IEMIS ID, इमेल र पासवर्ड राख्नुहोस्।':'इमेल र पासवर्ड राख्नुहोस्। विद्यालय परिवर्तन गर्न Change School थिच्नुहोस्।');await restoreVerifiedSchool();
- // Pictures only after the session check, so they never delay or disturb sign-in.
- schoolBranding.connect({db,api});
  }catch(e){message('जडान असफल: '+neError(e));$('dashboardConnect').disabled=false;$('dashboardConnect').hidden=false}finally{$('dashboardLoginForm').hidden=false;busy=false;finishLoginProgress()}};
 $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||!auth)return;busy=true;$('dashboardLogin').disabled=true;$('changeSchool').disabled=true;
  const fields=['dashboardSchool','dashboardEmail','dashboardPassword','dashboardTrustedDevice','dashboardPasswordToggle'];
@@ -1016,9 +983,7 @@ $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||
  verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties,salaryDraftAssigned};foregroundStatsGate.seed({schoolId,uid,now:Date.now()});sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);startVerifiedSchoolActivity();lastActivity=Date.now();lock();
  message('विद्यालय प्रमाणित भयो। साझा Session समर्थित Module मा पुनः Password आवश्यक पर्दैन।');openRequestedAcademicWorkspace();void refreshStats();
  }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();try{await authSdk.signOut(auth)}catch{}message('Login असफल: '+neError(e))}finally{busy=false;for(const id of fields)$(id).disabled=false;$('changeSchool').disabled=false;finishLoginProgress()}};
-$('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();$('dashboardTrustedDevice').checked=false;try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।');schoolBranding.select($('dashboardSchool').value.trim())}catch(e){message('Logout असफल: '+neError(e))}};
-$('dashboardSchool').addEventListener('change',()=>{if(!verified)schoolBranding.select($('dashboardSchool').value.trim())});
-window.addEventListener('smss-branding-changed',event=>{const id=event.detail?.schoolId;if(!verified||verified.schoolId!==id)return;schoolBranding.changed(id);resetBanner();void loadSchoolBanner(verified);});
+$('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();$('dashboardTrustedDevice').checked=false;try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।')}catch(e){message('Logout असफल: '+neError(e))}};
 $('dashboardPasswordToggle').onclick=()=>{
  const field=$('dashboardPassword'),show=field.type==='password';
  field.type=show?'text':'password';$('dashboardPasswordToggle').textContent=show?'Hide':'Show';$('dashboardPasswordToggle').setAttribute('aria-pressed',String(show));$('dashboardPasswordToggle').setAttribute('aria-label',show?'Hide password':'Show password');
@@ -1047,18 +1012,17 @@ let resetBusy=false,resetLast=0;
 $('forgotPasswordForm').onsubmit=async event=>{
  event.preventDefault();
  const feedback=$('forgotPasswordStatus');
- if(resetBusy)return;
- if(verified){feedback.textContent='तपाईं login भइसक्नुभएको छ। Password बदल्न Logout गरेर यहाँ Reset Link माग्नुहोस्।';return}
+ if(resetBusy||verified||auth?.currentUser)return;
  if(!auth||!authSdk){feedback.textContent='जडान भएपछि पुनः प्रयास गर्नुहोस्।';return}
  if(Date.now()-resetLast<60000){feedback.textContent='कृपया केही समयपछि पुनः प्रयास गर्नुहोस्।';return}
  const email=$('forgotPasswordEmail').value.trim();
- if(!email||email.length>254||!$('forgotPasswordEmail').validity.valid){feedback.textContent='दर्ता भएको सही Email लेख्नुहोस् (जस्तै name@gmail.com)।';return}
+ if(!email||email.length>254||!$('forgotPasswordEmail').validity.valid)return;
  resetBusy=true;resetLast=Date.now();$('sendPasswordResetLink').disabled=true;
  try{
   await authSdk.sendPasswordResetEmail(auth,email);
-  feedback.textContent='यदि यो Email दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
+  feedback.textContent='यदि यो Email V47 मा दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
  }catch(e){
-  feedback.textContent=['auth/network-request-failed','auth/too-many-requests'].includes(e?.code)?'अहिले अनुरोध पूरा हुन सकेन। केही समयपछि पुनः प्रयास गर्नुहोस्।':'यदि यो Email दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
+  feedback.textContent=['auth/network-request-failed','auth/too-many-requests'].includes(e?.code)?'अहिले अनुरोध पूरा हुन सकेन। केही समयपछि पुनः प्रयास गर्नुहोस्।':'यदि यो Email V47 मा दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
  }finally{resetBusy=false;$('sendPasswordResetLink').disabled=false;$('forgotPasswordEmail').value=''}
 };
 // Automatically connect, without authenticating or opening any school data.
@@ -1094,8 +1058,8 @@ $('progressLoad').onclick=async()=>{
    for(const r of s.subjects){const item=document.createElement('div');item.className='analytics-bar-item';const value=document.createElement('b');value.textContent=r.percent.toFixed(1)+'%';const track=document.createElement('div');track.className='analytics-bar-track';const bar=document.createElement('div');bar.className='analytics-bar-fill';bar.style.height=(r.percent?Math.max(3,r.percent/max*100):0)+'%';if(!r.percent)bar.style.minHeight='0';track.append(bar);const label=document.createElement('small');label.textContent=r.label;item.append(value,track,label);resultBars.append(item)}
    check();$('dashboardResultBars').replaceChildren(resultBars);
    $('dashboardResultSummary').hidden=false;
-   $('dashboardResultStatus').textContent=s.included===0?'जोड्न मिल्ने अङ्क भेटिएन। कक्षा १–५ का लागि Assessment (1–5) हेर्नुहोस्।':s.included+' अङ्क जोडियो'+(s.excluded?', '+s.excluded+' जोडिएन':'')+'।';
-  }else $('dashboardResultStatus').textContent='यो कक्षा र परीक्षाको नतिजा सारांश अझै बनेको छैन।';
+   $('dashboardResultStatus').textContent=s.included===0?'छानिएको कक्षा र Term का '+s.records+' पुराना अभिलेख भेटिए। साधारण अङ्कको गणनाका लागि कुनै प्रमाणित अभिलेख समावेश भएन; यो शून्य प्राप्ताङ्क होइन। सिकाइ उपलब्धिका लागि Assessment (1–5) हेर्नुहोस्।': 'छानिएको कक्षा र Term का पुराना अङ्क अभिलेख: '+s.included+' समावेश, '+s.excluded+' समावेश नभएका। आधिकारिक ग्रेड वा GPA होइन।';
+  }else $('dashboardResultStatus').textContent='छानिएको कक्षा र Term का पुराना अङ्क अभिलेखबाट पुष्टि भएको सारांश उपलब्ध छैन।';
   $('dashboardAttendanceDate').textContent=date;
   if(result.attendanceSummary){
    for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent=String(result.attendanceSummary[node.dataset.attendanceTotal]);

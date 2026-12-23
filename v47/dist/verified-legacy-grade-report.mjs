@@ -38,11 +38,7 @@ export async function loadVerifiedLegacyGradeReport({db,api,auth,actor,schoolId,
  // The logo saved in the school's own profile/branding/settings (never another school's).
  const safeLogo=v=>typeof v==='string'&&v.length<=900000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
  const logoOf=r=>r&&r.schoolId===schoolId?[r.logoDataUrl,r.schoolLogo,r.logo,r.schoolLogoDataUrl].find(safeLogo)??'':'';
- // The logo the School Admin chose in School Profile comes first.
- let logoDataUrl='';
- try{logoDataUrl=logoOf(await readDocument('schools/'+schoolId+'/login_branding/main'))}catch{}
- check();
- if(!logoDataUrl)logoDataUrl=logoOf(profile);
+ let logoDataUrl=logoOf(profile);
  for(const path of ['school_public_branding/main','school_settings/main']){
   if(logoDataUrl)break;
   try{logoDataUrl=logoOf(await readDocument('schools/'+schoolId+'/'+path))}catch{}

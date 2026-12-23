@@ -4,7 +4,7 @@ import {createV46ReadOnlyBridge} from './v46-readonly-bridge.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {assertIemisSchoolId} from './iemis-school-identity.mjs';
 import {auditV46ReportReferences} from './report-reference-audit.mjs';
-import {previewV46MarkSummaries,classReportExamOptions} from './mark-summary-preview.mjs?build=1bae802b402c10493a54b29939b758be73158415';
+import {previewV46MarkSummaries,classReportExamOptions} from './mark-summary-preview.mjs?build=e9260b74df20c9c84fde919623ecfd14f94d8290';
 import {inspectClassMarkCoverage} from './class-mark-coverage-preview.mjs';
 // A school selection is only a navigation hint, never permission. The shared
 // Auth session, idle timeout, and fresh server membership checks remain required.
@@ -35,7 +35,7 @@ $('connect').onclick=async()=>{
   $('login').disabled=false;
   const requestedSchool=schoolHint??(!connection&&auth.currentUser?(savedReportSchoolHint(sessionStorage)??trustedSchoolHint()):null);
   if(requestedSchool)$('schoolId').value=assertIemisSchoolId(requestedSchool);
-  status(auth.currentUser?'Login भेटियो। विद्यालय पुनः प्रमाणित गर्दै…':'Connected. Sign in to inspect your school.');
+  status(auth.currentUser?'V47 session भेटियो। विद्यालय पुनः प्रमाणित गर्दै…':'V47 connected. Sign in to inspect your school.');
   // Dashboard already passes the selected IEMIS school in its verified link.
   // Reuse that Firebase login, but always reload live school membership and records.
   if(requestedSchool&&auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()});

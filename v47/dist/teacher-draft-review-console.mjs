@@ -61,7 +61,7 @@ $('connect').onclick=async()=>{
    if(actor&&user?.uid!==actor.uid){clearSession();status('Login परिवर्तन भयो। फेरि लगइन गर्नुहोस्।')}
   });
   $('login').disabled=false;
-  status('जडान भयो।');
+  status('छुट्टै V47 Firebase परियोजनामा जडान भयो।');
   if(requestedSchool){
    $('schoolId').value=validateSchoolId(requestedSchool);
    $('adminBack').href='./school-admin.html?schoolId='+encodeURIComponent(requestedSchool);

@@ -1,6 +1,5 @@
 // Presentation only for authenticated native academic workspaces. No finance frames or data services.
 import {classifySaveLabel} from './save-control-presentation.mjs';
-import {desktopLayoutStyle} from './desktop-layout-style.mjs';
 export const NATIVE_ACADEMIC_ROUTES=Object.freeze(['school-admin','school-archive','marks-preview','ledger-exceptions','computer-marks','primary-assessment','records','question-paper','teacher-draft-review','staff','subjects','assignments','mark-ledger','mark-entry-ledger','grade-ledger','grade-sheet','attendance','exams','report-preview','school-settings','students','marks-entry','teacher-assigned-class']);
 // Ignore data-only table updates unless a control actually changed.
 export function academicControlMutation(records,selector){
@@ -235,7 +234,7 @@ export function installNativeAcademicPresentation({host,pathname}){
  const root=host.firstElementChild?.shadowRoot;
  if(!root)return ()=>{};
  const doc=host.ownerDocument,style=doc.createElement('style');
- style.id='nativeAcademicPresentation';style.textContent=styleText+dailyPresentationStyle(nativeAcademicRoute(pathname))+academicButtonAlignmentStyle(nativeAcademicRoute(pathname))+phoneAcademicPresentationStyle(nativeAcademicRoute(pathname))+desktopLayoutStyle;root.append(style);
+ style.id='nativeAcademicPresentation';style.textContent=styleText+dailyPresentationStyle(nativeAcademicRoute(pathname))+academicButtonAlignmentStyle(nativeAcademicRoute(pathname))+phoneAcademicPresentationStyle(nativeAcademicRoute(pathname));root.append(style);
  const stopActions=nativeAcademicRoute(pathname)==='question-paper'?()=>{}:installAcademicActionButtons(root);
  const original=new WeakMap();
  function decorate(button){

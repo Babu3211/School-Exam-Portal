@@ -99,35 +99,6 @@ export async function refreshElectiveRosterManifests({db,api,auth,actor,schoolId
  verify();
  return Object.freeze({classVersion:manifest.version,subjects:plan.map(p=>Object.freeze({subjectId:p.subjectId,name:p.name,count:p.count,written:!p.unchanged&&!p.empty,empty:p.empty}))});
 }
-// A corrected name or a deleted student raises the class roster version, but nobody's optional
-// subject changed. Carry every list that was current (fromVersion) on to the new version, without
-// the deleted student, so the class marks stay usable. An already stale list is left for review.
-export async function restampElectiveRosters({db,api,auth,actor,schoolId,classId,fromVersion,removedId=null,check=()=>{}}){
- if(!['9','10'].includes(classId)||!Number.isSafeInteger(fromVersion)||fromVersion<1)return 0;
- const uid=auth?.currentUser?.uid;
- const verify=()=>{check();if(!uid||auth.currentUser?.uid!==uid||actor?.uid!==uid||actor.role!=='school_admin'||actor.active!==true||actor.schoolId!==schoolId)throw Error('School session changed')};
- verify();
- const found=await api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'subjects'),api.where('class','==',classId)));verify();
- const subjects=found.docs.filter(d=>d.data().schoolId===schoolId&&d.data().active===true&&isElectiveSubject(classId,d.data().name));
- if(!subjects.length)return 0;
- return api.runTransaction(db,async tx=>{
-  const roster=await tx.get(api.doc(db,'schools',schoolId,'class_roster_manifests',classId));
-  const refs=subjects.map(d=>electiveManifestRef(api,db,schoolId,classId,d.id)),lists=await Promise.all(refs.map(r=>tx.get(r)));verify();
-  // One step only: if the class changed again meanwhile, the lists need the usual review.
-  if(!roster.exists()||roster.data().version!==fromVersion+1)return 0;
-  const members=new Set(roster.data().ids);let n=0;
-  for(const [i,snap] of lists.entries()){
-   const old=snap.exists()?snap.data():null;
-   if(old?.classVersion!==fromVersion||!Array.isArray(old.ids))continue;
-   const ids=old.ids.filter(id=>id!==removedId);
-   if(!ids.length)tx.delete(refs[i]);
-   else if(ids.every(id=>members.has(id)))tx.set(refs[i],{schoolId,classId,subjectId:subjects[i].id,classVersion:fromVersion+1,version:old.version+1,ids,updatedBy:uid,updatedAt:api.serverTimestamp()});
-   else continue;
-   n++;
-  }
-  return n;
- });
-}
 // Read the elective manifest of one subject (or null when the subject is not elective).
 export async function readElectiveManifestFor({db,api,schoolId,classId,subjectId,subjectName,get=r=>api.getDocFromServer(r)}){
  if(!isElectiveSubject(classId,subjectName))return null;

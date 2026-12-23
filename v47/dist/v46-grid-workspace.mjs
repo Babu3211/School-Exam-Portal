@@ -1,5 +1,5 @@
 import {createReadyGridData} from './ready-grid-data.mjs';
-import {arrangeRegisteredPicker,reportSubjectNames} from './registered-subject-picker.mjs?build=1bae802b402c10493a54b29939b758be73158415';
+import {arrangeRegisteredPicker,reportSubjectNames} from './registered-subject-picker.mjs?build=e9260b74df20c9c84fde919623ecfd14f94d8290';
 import {setRevisionAction} from './save-control-presentation.mjs';
 import {selectedGridSubject,gridExcelSample,gridExcelCurrent,applyGridExcel,pasteGridSubject} from './v46-grid-excel.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
@@ -15,10 +15,10 @@ import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {canFinalizeAdminSubject,verifyAdminInternalSaveEnabled,finalizeVerifiedAdminSubject} from './admin-internal-subject-save.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
-import {saveReviewedClass,readReviewedClass,verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs?build=1bae802b402c10493a54b29939b758be73158415';
+import {saveReviewedClass,readReviewedClass,verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs?build=e9260b74df20c9c84fde919623ecfd14f94d8290';
 import {readElectiveManifest} from './elective-roster-manifest.mjs';
 import {sameFirestoreRecord} from './firestore-record-equality.mjs';
-import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs?build=1bae802b402c10493a54b29939b758be73158415';
+import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs?build=e9260b74df20c9c84fde919623ecfd14f94d8290';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {enforceSchoolIdle} from './school-firebase-client.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
@@ -26,7 +26,6 @@ import {studentDisplayName} from './student-display-name.mjs';
 import {neError,confirmSaveReview} from './nepali-feedback.mjs';
 import {loadAdminLegacyMarks,createLegacyGridStudentReader} from './assigned-legacy-marks.mjs';
 import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
-import {iemisEntryValues} from './iemis-entry.js';
 
 // Keep the V46 subject order while overlapping at most two independent reads.
 // Settle the entire batch before propagating failure; never start a later
@@ -68,25 +67,6 @@ class RegisteredSubjectGrid extends ConfiguredV46Grid{
   super.render();
   arrangeRegisteredPicker(this.root.querySelector('.iemis-subject-picker'),this.options.registered,this.options.scopes,this.options.missing);
  }
- // A whole subject exactly as shown, edited or not: earlier marks fill the form
- // without counting as an edit, yet still need one Save to reach the Main Ledger.
- // Same validator as an ordinary Save; an incomplete subject gives null.
- completeSubject(j){
-  const scope=this.options.scopes[j],drafts=[];
-  try{
-   for(let i=0;i<this.options.students.length;i++){
-    const student=this.options.students[i];
-    if(!scope.studentIds.includes(student.id))continue;
-    if(!this.selectedStudents.has(student.id)||!this.allowed(i,j))return null;
-    const d=this.draft(i,j);
-    if(d.isAbsent){drafts.push({studentId:student.id,isAbsent:true});continue}
-    iemisEntryValues(scope.schema,d);
-    drafts.push({studentId:student.id,isAbsent:false,values:Object.fromEntries(scope.schema.filter(c=>!c.readonly).map(c=>[c.storageKey,d.values[c.key]]))});
-   }
-   return drafts.length&&inspectConfiguredClassMarks({...scope.context,settings:scope.settings,expectedStudentIds:scope.studentIds,drafts}).complete?{j,scope,drafts}:null;
-  }catch{return null}
- }
- changed(j){return [...this.drafts].some(([key,d])=>Number(key.split(':')[1])===j&&d.dirty)}
 }
 export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  if(member.role!=='school_admin')return ()=>{};
@@ -102,8 +82,6 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const ready=createReadyGridData();let prepareTimer;
  const sample=$('v46GridSample'),exportExcel=$('v46GridExport'),file=$('v46GridFile'),review=$('v46GridReview'),reviewStatus=$('v46GridReviewStatus');
  const internalSave=doc.createElement('button');internalSave.type='button';internalSave.id='v46GridReviewedSave';internalSave.textContent='Save Reviewed Marks';internalSave.hidden=true;internalSave.disabled=true;review.after(internalSave);
- const saveAll=doc.createElement('button');saveAll.type='button';saveAll.id='v46GridSaveAll';saveAll.hidden=true;internalSave.after(saveAll);
- let readyTimer=null;
  const selectedCleanScope=()=>{
   if(!grid||grid.selectedSubjects.size!==1)return null;
   const j=[...grid.selectedSubjects][0],scope=grid.options.scopes[j];
@@ -122,10 +100,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  // The existing reviewed-save service accepts complete ready-roster subjects
  // only. Keep private drafts explicit for unsupported/uncommissioned scopes.
  const canFinalize=scope=>!!scope&&canFinalizeAdminSubject({school:reviewedSchool,actor,...scope.context,loadedContext:scope.loadedContext});
- const waiting=()=>grid?grid.options.scopes.map((scope,j)=>({scope,j})).filter(({scope,j})=>canFinalize(scope)&&(!scope.inLedger||grid.changed(j))):[];
- const readyPlans=()=>waiting().map(({j})=>grid.completeSubject(j)).filter(Boolean);
- const syncSaveAll=()=>{clearTimeout(readyTimer);const count=grid?readyPlans().length:0;saveAll.hidden=!count;saveAll.disabled=busy||!count;saveAll.textContent='तयार '+count+' विषय एकैपटक Save गर्नुहोस्'};
- const syncExcel=()=>{const selected=grid?.selectedSubjects;const scope=selected?.size===1?grid.options.scopes[[...selected][0]]:null;setRevisionAction(save,scope?.revision,canFinalize(scope)?'one complete subject (school internal)':'one complete subject draft (not published)');const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();internalSave.hidden=!internalAvailable()||canFinalize(scope);review.hidden=canFinalize(scope);if(reviewStatus)reviewStatus.hidden=canFinalize(scope);internalSave.disabled=busy||!internalAvailable()||!selectedCleanScope();syncSavedSubjects();saveAll.disabled=busy;clearTimeout(readyTimer);if(!grid)saveAll.hidden=true;else readyTimer=setTimeout(()=>{if(!disposed)syncSaveAll()},250);};
+ const syncExcel=()=>{const selected=grid?.selectedSubjects;const scope=selected?.size===1?grid.options.scopes[[...selected][0]]:null;setRevisionAction(save,scope?.revision,canFinalize(scope)?'one complete subject (school internal)':'one complete subject draft (not published)');const disabled=busy||!grid||grid.selectedSubjects.size!==1;sample.disabled=disabled;exportExcel.disabled=disabled;file.disabled=disabled;review.disabled=busy||!selectedCleanScope();internalSave.hidden=!internalAvailable()||canFinalize(scope);review.hidden=canFinalize(scope);if(reviewStatus)reviewStatus.hidden=canFinalize(scope);internalSave.disabled=busy||!internalAvailable()||!selectedCleanScope();syncSavedSubjects();};
  const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;reviewedSchool=null;missing.hidden=true;missing.textContent='';body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;delete savedActions.dataset.scopeKey;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
  let previous=filters.map(f=>f.value);
@@ -199,7 +174,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
      entries=prefill.entries;loadedCount=prefill.loaded;
      needsReview=!!(prefill.reason||prefill.skipped);
     }
-    return {scope:{name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0,inLedger:!!mainLedger},loadedCount,needsReview};
+    return {scope:{name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0},loadedCount,needsReview};
    },check);
    for(const item of loaded){
     if(item.skipped!==undefined){skipped.push(item.skipped);continue}
@@ -286,11 +261,8 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  });
  save.onclick=async()=>{
   if(busy||!grid||disposed)return;const current=grid,n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);
-  // Earlier marks shown unchanged may be saved as they are, once, when complete.
-  const only=grid.selectedSubjects.size===1?[...grid.selectedSubjects][0]:null;
-  const asShown=only!==null&&!grid.options.scopes[only].inLedger&&!grid.changed(only)&&canFinalize(grid.options.scopes[only])?grid.completeSubject(only):null;
-  let plan;const pre=asShown?{total:asShown.drafts.length,absent:asShown.drafts.filter(d=>d.isAbsent).length}:blockSaveOnMistakes(grid,status);if(!pre)return;
-  try{check();plan=asShown??grid.prepareSubject()}catch(e){status.textContent=neError(e);window.alert('⚠️ Save भएन\n'+neError(e)+'\nOK थिचेर सच्याउनुहोस्।');return}
+  let plan;const pre=blockSaveOnMistakes(grid,status);if(!pre)return;
+  try{check();plan=grid.prepareSubject()}catch(e){status.textContent=neError(e);window.alert('⚠️ Save भएन\n'+neError(e)+'\nOK थिचेर सच्याउनुहोस्।');return}
   const finalize=canFinalize(plan.scope);
   if(!confirmSaveReview('Class: '+classId+' | Term: '+examId+' | Subject: '+plan.scope.name+'\nStudents: '+plan.scope.studentIds.length+(pre.total?' | अनुपस्थित: '+pre.absent:'')+'\n✔ सबै अङ्क जाँचियो, गल्ती छैन।\n'+(finalize?'Save verified marks for school-internal ledgers. No public result publication.':'Marks will be saved for review. Ledger Save is unavailable for this subject.'),plan.scope.revision>0?'Update':'Save'))return;
   setBusy(true);current.busy=true;
@@ -301,7 +273,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    s.revision=result.revision;reviewStatus.textContent='';
    for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
    if(finalize){
-    await finalizeVerifiedAdminSubject({db,api,auth,actor,context:s.context,settings:s.settings,studentIds:s.studentIds,drafts:plan.drafts,revision:result.revision,check});s.inLedger=true;
+    await finalizeVerifiedAdminSubject({db,api,auth,actor,context:s.context,settings:s.settings,studentIds:s.studentIds,drafts:plan.drafts,revision:result.revision,check});
     status.textContent=s.name+' · '+result.rosterCount+' विद्यार्थी · Save सफल। Ledger मा हेर्न मिल्छ।';
     window.alert((result.revision>1?'Updated successfully.':'Saved successfully.')+'\n✅ '+s.name+' — '+result.rosterCount+' विद्यार्थीको अङ्क Save भयो। OK थिच्नुहोस्।');
    }else{
@@ -310,33 +282,6 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    }
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+(finalize?'अङ्क सुरक्षित भएको हुन सक्छ; Ledger Save पुष्टि भएको छैन। ':'')+neError(e)}}
   finally{current.busy=false;setBusy(false)}
- };
- // One confirmation, then the ordinary verified Save for each complete subject in turn.
- // Any failure stops the run; subjects already saved stay saved and are named.
- saveAll.onclick=async()=>{
-  if(busy||!grid||disposed)return;
-  const current=grid,n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId),plans=readyPlans();
-  if(!plans.length)return;
-  const names=plans.map(p=>p.scope.name),left=waiting().filter(({j})=>!plans.some(p=>p.j===j)).map(({scope})=>scope.name);
-  if(!window.confirm('कक्षा '+classId+' | '+$('term').selectedOptions[0].textContent+'\n\n'+plans.length+' विषयका अङ्क एकैपटक सुरक्षित गर्ने?\n'+names.map((x,i)=>(i+1)+'. '+x).join('\n')+(left.length?'\n\nअङ्क अपूरो भएकाले छुट्ने: '+left.join(', '):'')+'\n\nफाराममा देखिएका अङ्क नै Ledger मा जान्छन्। नतिजा प्रकाशन हुँदैन।'))return;
-  setBusy(true);current.busy=true;const done=[];let failed=null,working='';
-  try{
-   await verify(check);
-   for(const plan of plans){
-    const s=plan.scope;working=s.name;status.textContent=(done.length+1)+'/'+plans.length+' — '+s.name+' सुरक्षित हुँदैछ… पेज बन्द नगर्नुहोस्।';
-    await verifyAdminInternalSaveEnabled({db,api,actor,context:s.context,loadedContext:s.loadedContext,check});
-    const result=await saveVerifiedCompleteClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext,assertCurrent:check});check();
-    if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
-    s.revision=result.revision;
-    await finalizeVerifiedAdminSubject({db,api,auth,actor,context:s.context,settings:s.settings,studentIds:s.studentIds,drafts:plan.drafts,revision:result.revision,check});
-    s.inLedger=true;for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
-    done.push(s.name);
-   }
-   reviewStatus.textContent='';
-   status.textContent=done.length+' विषय सुरक्षित भयो। Ledger मा हेर्न मिल्छ।'+(left.length?' अङ्क भर्न बाँकी: '+left.join(', ')+'।':'');
-  }catch(e){failed=e;if(n===seq&&!disposed){clear();status.textContent=(done.length?done.length+' विषय सुरक्षित भयो ('+done.join(', ')+')। ':'')+working+' मा रोकियो: '+neError(e)+' कक्षा फेरि खोलेर बाँकी विषय सुरक्षित गर्नुहोस्।'}}
-  finally{current.busy=false;setBusy(false)}
-  if(n===seq&&!disposed||failed)window.alert(failed?'⚠️ '+status.textContent:'✅ '+status.textContent);
  };
  const reviewSelected=async(internal=false)=>{
   if(busy||disposed||internal&&!internalAvailable())return;

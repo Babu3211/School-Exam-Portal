@@ -54,7 +54,7 @@ $('connect').onclick=async()=>{
   if(requestedSchool){
    try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()});}
    catch(e){status('विद्यालय छनोट अमान्य: '+neError(e));}
-  }else status('जडान भयो। विद्यालय Login प्रमाणित गर्नुहोस्।');
+  }else status('V47 जडान भयो। विद्यालय Login प्रमाणित गर्नुहोस्।');
  }catch(e){status('जडान असफल: '+neError(e))}finally{connecting=false}
 };
 $('login').onclick=async()=>{

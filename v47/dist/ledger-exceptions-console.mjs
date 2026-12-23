@@ -17,7 +17,7 @@ $('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=
  const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);
  unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){reset();status('लगइन परिवर्तन भयो। फेरि लगइन गर्नुहोस्।')}});
  $('connect').disabled=true;$('login').disabled=false;
- status('जडान भयो।');
+ status('छुट्टै V47 Firebase परियोजनामा जडान भयो।');
  if(connection&&requestedSchool&&auth.currentUser){$('schoolId').value=validateSchoolId(requestedSchool);queueMicrotask(()=>{if(active())$('login').click()})}
 }catch(error){status('जडान असफल: '+neError(error))}finally{connecting=false}};
 $('login').onclick=async()=>{
