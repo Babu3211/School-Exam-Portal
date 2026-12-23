@@ -9,7 +9,6 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {createSchoolStore} from './firestore-adapter.mjs';
 import {saveReviewedSchoolAttendance} from './attendance-service.mjs';
 import {saveAssignedTeacherAttendance} from './teacher-attendance-service.mjs';
-import {saveTeacherClassAttendance} from './teacher-class-attendance.mjs';
 import {verifyTeacherAttendanceDuty} from './verified-teacher-attendance-duty.mjs';
 import {saveLoadedClassAttendance} from './attendance-class-save.mjs';
 import {saveAuthoritativeClassAttendance} from './verified-class-attendance-save.mjs';
@@ -92,7 +91,7 @@ async function checkAttendanceDuty(member,sid,classId,assertCurrent){
  const serverApi={...api,getDoc:api.getDocFromServer};
  return verifyTeacherAttendanceDuty({db,api:serverApi,actor:member,schoolId:sid,classId,revalidate:async()=>{assertCurrent();const session=await verifySchoolSession({schoolId:sid,uid:member.uid,readDocument:async path=>{const doc=await api.getDocFromServer(api.doc(db,...path.split('/')));return doc.exists()?doc.data():null}});assertCurrent();if(session.role!=='teacher')throw Error('Teacher role changed')}});
 }
-function clear(){dailyAllowed=false;dailyArea.hidden=true;savedRosterScope=null;refreshAttendanceAction();directCalendar.clear();document.getElementById('smss-iemis-calendar-panel')?.remove();setAttendanceClasses(SCHOOL_CLASSES);resetLegacy();$('legacyAttendance').hidden=true;teacherDuty=null;$('teacherBulkArea').hidden=true;attendanceReviewRequired=false;attendanceReviewInProgress=false;rosterEpoch++;rosterCursor=null;rosterStudents=[];rosterSelections.clear();rosterBusy=false;$('bulkArea').hidden=true;$('teacherBulkSave').hidden=false;$('rosterRows').replaceChildren();$('rosterCount').textContent='';$('rosterNext').disabled=true;epoch++;busy=false;actor=null;schoolId=null;store=null;dailyExcelImport?.refresh();subjectPanel.reset();attendanceMode='daily';refreshAttendanceMode();cursor=null;records=[];$('rows').replaceChildren();$('work').hidden=true;$('writeArea').hidden=true;$('next').disabled=true;$('count').textContent=''}
+function clear(){dailyAllowed=false;dailyArea.hidden=true;savedRosterScope=null;refreshAttendanceAction();directCalendar.clear();document.getElementById('smss-iemis-calendar-panel')?.remove();setAttendanceClasses(SCHOOL_CLASSES);resetLegacy();$('legacyAttendance').hidden=true;teacherDuty=null;$('teacherBulkArea').hidden=true;attendanceReviewRequired=false;attendanceReviewInProgress=false;rosterEpoch++;rosterCursor=null;rosterStudents=[];rosterSelections.clear();rosterBusy=false;$('bulkArea').hidden=true;$('teacherBulkSave').hidden=true;$('rosterRows').replaceChildren();$('rosterCount').textContent='';$('rosterNext').disabled=true;epoch++;busy=false;actor=null;schoolId=null;store=null;dailyExcelImport?.refresh();subjectPanel.reset();attendanceMode='daily';refreshAttendanceMode();cursor=null;records=[];$('rows').replaceChildren();$('work').hidden=true;$('writeArea').hidden=true;$('next').disabled=true;$('count').textContent=''}
 let legacyEpoch=0;
 function resetLegacy(){legacyEpoch++;$('legacyRows').replaceChildren();$('legacyStatus').textContent='';}
 $('legacyDate').onchange=resetLegacy;
@@ -274,40 +273,7 @@ $('atomicSave').onclick=async()=>{
 
 $('teacherAllPresent').onclick=()=>markAll('true');
 $('teacherAllAbsent').onclick=()=>markAll('false');
-$('teacherBulkSave').onclick=async()=>{
- if(!active()||savingAttendance||rosterBusy||actor?.role!=='teacher'||!canSelectRoster())return;
- if(attendanceReviewRequired){status('पुनः प्रयास गर्नुअघि हाजिरीका सबै अभिलेख लोड गर्नुहोस्।');return}
- const selected=actor,sid=schoolId,classId=$('schoolClass').value,date=$('date').value,uid=selected.uid;
- const entries=rosterStudents.filter(s=>rosterSelections.has(s.id)).map(s=>({studentId:s.id,class:classId,date,present:rosterSelections.get(s.id)==='true'}));
- if(!entries.length)return status('पहिले Present वा Absent छान्नुहोस्।');
- if(!confirmSaveReview('Save '+entries.length+' selected students for '+date+'? Saves use groups of 5; earlier groups may remain saved on failure.'))return;
- const morePages=!$('rosterNext').disabled;
- savingAttendance=true;savedRosterScope=null;refreshSavedRosterStatus();epoch++;busy=false;rosterEpoch++;rosterBusy=false;
- const locks=['teacherBulkSave','teacherAllPresent','teacherAllAbsent','save','logout','login','schoolClass','date','rosterLoad','rosterNext','next','load'];
- for(const id of locks)$(id).disabled=true;
- const check=()=>{if(actor!==selected||schoolId!==sid||auth?.currentUser?.uid!==uid||$('schoolClass').value!==classId||$('date').value!==date)throw Error('School session changed')};
- renderRoster();
- let success=false;
- try{
-  check();
-  const result=await saveTeacherClassAttendance({db,api,actor:selected,schoolId:sid,entries,assertSession:check,onProgress:({saved,total,savedIds})=>{
-   if(actor!==selected)return;for(const id of savedIds)rosterSelections.delete(id);status('Verified '+saved+' / '+total+' attendance records');
-  }});
-  check();success=true;attendanceReviewRequired=false;
-  status('Saved/verified '+result.saved+' students; '+result.changed+' changed, '+result.unchanged+' unchanged.');window.alert('Saved successfully.');
- }catch(e){
-  if(e.name==='PartialAttendanceSaveError'){attendanceReviewRequired=true;attendanceReviewInProgress=false;status('Confirmed '+e.saved+' / '+e.total+'. Reload every attendance page before retrying; earlier commits are not rolled back. '+e.cause?.message)}
-  else{attendanceReviewRequired=true;status('सुरक्षित भएको अवस्था जाँच आवश्यक छ: '+neError(e))}
- }finally{
-  savingAttendance=false;renderRoster();
-  for(const id of locks)$(id).disabled=false;
-  $('logout').disabled=!actor;$('login').disabled=!auth;$('save').disabled=!['teacher','school_admin'].includes(actor?.role);
-  $('teacherBulkArea').hidden=actor?.role!=='teacher'||!canSelectRoster();
-  $('schoolClass').disabled=attendanceReviewRequired;$('date').disabled=attendanceReviewRequired;
-  $('rosterNext').disabled=!actor||!morePages;$('next').disabled=true;
-  if(success){const msg=$('message').textContent;reset();status(msg)}
- }
-};
+
 
 // Build a fresh, complete School Admin snapshot before Excel template or import preview.
 async function prepareDailyAttendanceExcelSnapshot(){
