@@ -1,7 +1,7 @@
 // The program that runs on the hosting: V47's own pages, plus the database and login service.
-import http from 'node:http'; import {readFileSync} from 'node:fs'; import {join, dirname} from 'node:path'; import {gunzipSync} from 'node:zlib'; import pg from 'pg';
+import http from 'node:http'; import {readFileSync} from 'node:fs'; import {join} from 'node:path'; import {gunzipSync} from 'node:zlib'; import pg from 'pg';
 import {createBackend} from './backend.mjs'; import {createAccounts} from './accounts.mjs'; import {createService} from './service.mjs'; import {pgStorage, pgAccounts, prepareDatabase} from './pg-storage.mjs'; import {PREFIX} from './transport.mjs'; import {seedInventedSchools} from './seed-test.mjs';
-const home = process.env.SMSS_HOME || dirname(process.argv[1]), read = n => readFileSync(join(home, n)), config = JSON.parse(read('config.json'));
+const home = process.env.SMSS_HOME || __dirname /* the packed file is CommonJS; the web server starts it through a loader */, read = n => readFileSync(join(home, n)), config = JSON.parse(read('config.json'));
 const site = JSON.parse(gunzipSync(read('site.json.gz'))); // {rules, redirects, rewrites, files: {name: {type, tag, gzip}}}
 const pool = new pg.Pool({...config.db, max: 6, connectionTimeoutMillis: 10000, idleTimeoutMillis: 60000, statement_timeout: 30000}); pool.on('error', () => {});
 const log = e => console.error(new Date().toISOString(), 'error', e?.code ?? '', e?.name ?? ''); // never request data
