@@ -3159,50 +3159,42 @@ try{
      assert.deepEqual(paint,{mounted:true,hidden:true,teacherHidden:true,adminHidden:true});
      const view=page.locator('#nativePrimaryAssessment');
      // V46-style page: entry first, other sections in collapsed "थप" boxes; open them to inspect.
+     const work=view.locator('#cdcWorkspace');
+     await work.locator('[data-f=grade] option').first().waitFor({state:'attached'});
+     await wait(page,()=>document.getElementById('nativePrimaryAssessment').shadowRoot.querySelector('.cw .msg').textContent!=='विषय खुल्दैछ…');
+     assert.equal(await work.locator('[data-tab=class]').isVisible(),role!=='viewer');
+     // Reference, local curriculum and older records load only when their box is opened.
+     await view.locator('#cdcMore').evaluate(d=>{d.open=true});
      await view.locator('details[data-for="referenceArea"]').waitFor({state:'attached'});
      await wait(page,()=>{const r=document.getElementById('nativePrimaryAssessment')?.shadowRoot;return !!r&&!r.getElementById('referenceArea').hidden});
      // The dashboard shows each collapsed box as a button panel; open them all to inspect.
      await view.locator('details.pa-more').evaluateAll(ds=>ds.forEach(d=>{d.open=true;d.hidden=false}));
      await view.locator('#referenceArea').waitFor({state:'visible'});
      assert.match(await view.locator('#identity').textContent(),new RegExp(school.sid));
-     assert.equal(await view.locator('#teacherWorksheet').isVisible(),['teacher','school_admin'].includes(role));
+     assert.equal(await view.locator('#teacherWorksheet').isVisible(),false);
      assert.equal(await view.locator('#portfolioArea').isVisible(),role!=='teacher');
      assert.equal(await view.locator('#adminDraftArea').isVisible(),role==='school_admin');
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     const settled=()=>wait(page,()=>['','ok'].includes(document.getElementById('nativePrimaryAssessment').shadowRoot.querySelector('.cw .msg').className.replace('msg','').trim())&&!/…$/.test(document.getElementById('nativePrimaryAssessment').shadowRoot.querySelector('.cw .msg').textContent));
+     const openMath=async()=>{await work.locator('[data-f=grade]').selectOption('1');await settled();await work.locator('[data-f=subject]').selectOption('math');await settled();await work.locator('.people li').first().waitFor()};
      if(role==='teacher'){
-      await view.locator('#teacherGrade').selectOption('1');
-      await view.locator('#teacherLoadSubjects').evaluate(b=>b.click());
-      await view.locator('#teacherSubject option[value="math"]').waitFor({state:'attached'});
-      await view.locator('#teacherSubject').selectOption('math');
-      await view.locator('[data-pa-mode=class]').click();
-      await view.locator('#teacherOpenWorksheet').evaluate(b=>b.click());
-      await view.locator('#teacherMatrixSave:enabled').waitFor({state:'visible'});
-      const rating=view.locator('#teacherMatrixRows select').first();
-      const changed=(await rating.inputValue())==='3'?'2':'3';
-      await rating.selectOption(changed);
+      await openMath();
+      const first=work.locator('.people li').first(),old=await first.locator('button').evaluateAll(b=>b.find(x=>x.getAttribute('aria-pressed')==='true')?.dataset.v??'');
+      const changed=old==='3'?'2':'3';
+      await first.locator('[data-v="'+changed+'"]').click();
       page.once('dialog',dialog=>dialog.dismiss());
       await page.locator('#moduleWorkspaceHome').click();
       assert.equal(await view.isVisible(),true,'Unsaved assessment must remain after declining navigation');
-      assert.equal(await rating.inputValue(),changed);
+      assert.equal(await first.locator('button[aria-pressed=true]').getAttribute('data-v'),changed);
       page.once('dialog',dialog=>dialog.accept());
      }
      if(role==='school_admin'&&school.sid===schools[0].sid){
-      await view.locator('#teacherGrade').selectOption('1');
-      await view.locator('#teacherLoadSubjects').evaluate(b=>b.click());
-      await view.locator('#teacherSubject option[value="math"]').waitFor({state:'attached'});
-      await view.locator('#teacherSubject').selectOption('math');
-      await view.locator('[data-pa-mode=single]').click();
-      await view.locator('#teacherOpenWorksheet').evaluate(b=>b.click());
-      await view.locator('#teacherSaveDraft:enabled').waitFor({state:'visible'});
-      const rating=view.locator('#teacherDraftRows select').first();await rating.selectOption('3');
-      await view.locator('#teacherSaveDraft').click();
-      // Admin entry now saves straight into the school's main CDC record (cdc_observations), not a private Admin Draft.
-      await wait(page,()=>document.getElementById('nativePrimaryAssessment')?.shadowRoot?.getElementById('teacherDraftSaveStatus').textContent.includes('सुरक्षित भयो'));
-      const savedStudentId=await view.locator('#teacherStudent').inputValue();
-      await view.locator('#teacherOpenWorksheet').evaluate(b=>b.click());
-      await view.locator('#teacherSaveDraft:enabled').waitFor({state:'visible'});
-      if(await view.locator('#teacherStudent').inputValue()!==savedStudentId){await view.locator('#teacherStudent').selectOption(savedStudentId);await view.locator('#teacherSaveDraft:enabled').waitFor({state:'visible'});}
-      assert.equal(await view.locator('#teacherDraftRows select').first().inputValue(),'3');
+      await openMath();
+      const first=work.locator('.people li').first(),savedStudentId=await first.getAttribute('data-row');
+      await first.locator('[data-v="3"]').click();await work.locator('[data-a=save]').click();
+      // Admin entry saves straight into the school's main CDC record (cdc_observations), not a private Admin Draft.
+      await wait(page,()=>document.getElementById('nativePrimaryAssessment')?.shadowRoot?.querySelector('.cw .msg').textContent.includes('सुरक्षित भयो'));
+      await openMath();assert.equal(await first.locator('button[aria-pressed=true]').getAttribute('data-v'),'3');
       const observations=(await db.collection('schools/'+school.sid+'/cdc_observations').get()).docs.map(d=>d.data()).filter(d=>d.studentId===savedStudentId&&d.level===3);
       assert.ok(observations.length>=1,'Admin rating saved in the main CDC record');
       console.log('PASS native Admin direct assessment saves to the main CDC record and reloads');
