@@ -24,16 +24,16 @@ try {
   const dirs = (await step('read folders', () => uapi('Fileman/list_files', {dir: '/', types: 'dir'}))).map(x => x.file);
   if (!dirs.includes(APP)) await step('create app folder', () => mkdir(APP));
   if (!d.sub_domains.includes(domain)) await step('create test subdomain on the hosting', () => uapi('SubDomain/addsubdomain', {domain: SUB, rootdomain: d.main_domain, dir: 'smss_test_web'}));
-  const {prefix} = await step('read database rules', () => uapi('Postgresql/get_restrictions')); const name = `${prefix ?? ''}smsstest`;
+  const {prefix} = await step('read database rules', () => uapi('Postgresql/get_restrictions')); const name = `${prefix ?? ''}smsstest`, dbUser = name + '_u'; // cPanel refuses a user named like a database
   const password = crypto.randomBytes(24).toString('hex'); secrets.push(password);
   const dbs = JSON.stringify(await uapi('Postgresql/list_databases')), users = JSON.stringify(await uapi('Postgresql/list_users'));
   if (!dbs.includes(`"${name}"`)) await step('create test database', () => uapi('Postgresql/create_database', {name}));
-  if (users.includes(`"${name}"`)) await step('renew database password', () => uapi('Postgresql/set_password', {user: name, password}));
-  else await step('create database user', () => uapi('Postgresql/create_user', {name, password}));
-  await step('give access to test database', () => uapi('Postgresql/grant_all_privileges', {user: name, database: name}));
+  if (users.includes(`"${dbUser}"`)) await step('renew database password', () => uapi('Postgresql/set_password', {user: dbUser, password}));
+  else await step('create database user', () => uapi('Postgresql/create_user', {name: dbUser, password}));
+  await step('give access to test database', () => uapi('Postgresql/grant_all_privileges', {user: dbUser, database: name}));
   const loginPassword = crypto.randomBytes(6).toString('hex'); secrets.push(loginPassword);
   const files = {'app.js': fs.readFileSync('dist/app.js', 'utf8'), 'page.html': fs.readFileSync('ops/hosting/app/page.html', 'utf8'), 'package.json': '{"name":"smss-test","private":true,"main":"app.js"}',
-    'config.json': JSON.stringify({db: {host: '127.0.0.1', port: 5432, user: name, password, database: name}, sessionSecret: crypto.randomBytes(32).toString('hex'), loginPassword}, null, 1)};
+    'config.json': JSON.stringify({db: {host: '127.0.0.1', port: 5432, user: dbUser, password, database: name}, sessionSecret: crypto.randomBytes(32).toString('hex'), loginPassword}, null, 1)};
   for (const [file, content] of Object.entries(files)) await step('upload ' + file, () => uapi('Fileman/save_file_content', {dir: APP, file, content, from_charset: 'UTF-8', to_charset: 'UTF-8'}));
   const apps = await step('read apps', () => uapi('PassengerApps/list_applications'));
   if (!apps?.smss_test) await step('register the app', () => uapi('PassengerApps/register_application', {name: 'smss_test', path: APP, domain, deployment_mode: 'production', enabled: '1'}));
