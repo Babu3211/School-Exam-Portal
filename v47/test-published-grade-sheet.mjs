@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {finalSheet,finalStudents} from './published-grade-sheet.mjs';
-import {studentMark,freshVersion,nextResultVersion} from './online-result-publish.mjs?v=2';
+import {studentMark,freshVersion,nextResultVersion} from './online-result-publish.mjs?v=3';
 import {combineTerminalGradeSheets} from './iemis-grade-sheet-print-preview.mjs';
 import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
 import {studentStates,classProblem} from './native-online-result-view.mjs';

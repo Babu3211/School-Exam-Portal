@@ -409,6 +409,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && request.resource.data.version==resource.data.version+1;
         allow list,delete: if false;
         allow delete: if smOpen() && resource.data.get('schoolId','') == sid && smSubjectGone(resource.data.get('subjectId',''));
+        allow delete: if smOpen() && resource.data.get('schoolId','') == sid && resource.data.ids.size() == 1 && studentGone(resource.data.ids[0]);
       }
       // V47 Online Result (Firebase Spark, no servers). Grade Sheets are encrypted per
       // student and open only with the student's secret Result Code; the document id is
@@ -580,6 +581,55 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && (smSubjectGone(d.get('subjectId', ''))
             || smSettingsGone(d.get('classId', d.get('class', '')), d.get('subjectId', ''), d.get('examId', d.get('term', ''))));
       }
+      // Student delete (School Admin). The student document, its row in the class roster and the
+      // delete marker change in ONE commit; what belonged to the student may go only after that.
+      // Shared class records keep every other student's row untouched.
+      function studentDoc(id) { return /databases/$(database)/documents/schools/$(sid)/students/$(id); }
+      function deleteMarker(id) { return /databases/$(database)/documents/schools/$(sid)/student_delete_pending/$(id); }
+      // Deleted through this marker; a record whose student was never here stays protected.
+      function studentGone(id) {
+        return id is string && id.matches('^[A-Za-z0-9_-]{1,128}$') && !existsAfter(studentDoc(id))
+          && existsAfter(deleteMarker(id));
+      }
+      function goneStudentRecord(d) {
+        return smOpen() && d.get('schoolId','') == sid && studentGone(d.get('studentId',''));
+      }
+      // Exactly one row removed, and it is the row of a student who no longer exists.
+      function rowListPruned(before, after) {
+        let gone = before.entries.removeAll(after.entries);
+        return after.diff(before).affectedKeys().hasOnly(['entries','rosterCount'])
+          && after.entries.size() == before.entries.size() - 1 && after.rosterCount == after.entries.size()
+          && gone.size() == 1 && before.entries.removeAll(gone) == after.entries
+          && studentGone(gone[0].studentId);
+      }
+      // Saved ledgers written by a teacher keep rows in a map keyed by student ID.
+      function rowMapPruned(before, after, id) {
+        return after.diff(before).affectedKeys().hasOnly(['entries','rosterCount'])
+          && after.rosterCount == after.entries.size() && after.entries.size() == before.entries.size() - 1
+          && before.entries.diff(after.entries).affectedKeys() == [id].toSet() && !(id in after.entries)
+          && studentGone(id);
+      }
+      function rosterRemove(cls, before, after) {
+        let id = after.lastRemoved;
+        return after.diff(before).affectedKeys().hasOnly(['ids','names','version','lastRemoved'])
+          && before.schoolId == sid && before.classId == cls && after.version == before.version + 1
+          && id in before.ids && after.ids == before.ids.removeAll([id])
+          && (!('names' in before) ? !('names' in after)
+            : after.names is map && !(id in after.names) && before.names.diff(after.names).affectedKeys() == [id].toSet())
+          && get(studentDoc(id)).data.class == cls && studentGone(id);
+      }
+      // Lets an interrupted delete be completed later, from any device. Holds no name.
+      match /student_delete_pending/{id} {
+        allow get, list: if memberRole(sid,'school_admin');
+        allow create: if smOpen() && exists(studentDoc(id)) && studentGone(id)
+          && request.resource.data.keys().hasOnly(['schoolId','studentId','classId','rosterFrom','startedBy','startedAt'])
+          && request.resource.data.keys().hasAll(['schoolId','studentId','classId','rosterFrom','startedBy','startedAt'])
+          && request.resource.data.schoolId == sid && request.resource.data.studentId == id
+          && request.resource.data.classId == get(studentDoc(id)).data.class && request.resource.data.rosterFrom is int
+          && request.resource.data.startedBy == request.auth.uid && request.resource.data.startedAt == request.time;
+        allow delete: if smOpen() && !existsAfter(studentDoc(id));
+        allow update: if false;
+      }
       match /class_roster_manifests/{cls} {
         function newStudentMatches() {
           let id=request.resource.data.lastAdded;
@@ -597,6 +647,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && newStudentMatches())
             || ('lastRenamed' in request.resource.data
               && displayRename(cls,resource.data,request.resource.data,request.resource.data.lastRenamed)));
+        allow update: if smOpen() && 'lastRemoved' in request.resource.data
+          && rosterRemove(cls,resource.data,request.resource.data);
         allow list,create,delete: if false;
       }
       match /students/{id} {
@@ -689,7 +741,9 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && request.resource.data.class == resource.data.class
           && (rosterMode()=='legacy'
             || (rosterMode()=='ready' && resource.data.get('active',true)==true && readyStudentDisplayMatches()));
-        allow delete: if false;
+        allow delete: if smOpen() && resource.data.schoolId == sid
+          && !exists(deleteMarker(id)) && existsAfter(deleteMarker(id))
+          && (rosterMode()=='legacy' || !(id in getAfter(classRosterPath(resource.data.class)).data.ids));
       }
       function teacherMarkAllowed(sid, id) {
         let mark = request.resource.data;
@@ -861,6 +915,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
                .hasOnly(['entries','rosterCount','revision','updatedAt'])
             && request.resource.data.revision == resource.data.get('revision', 0) + 1
             && validTeacherDraft();
+          allow update: if smOpen() && resource.data.get('schoolId','') == sid && rowListPruned(resource.data, request.resource.data);
           allow delete: if false;
           allow delete: if smOpen() && smOwned(resource.data);
         }
@@ -909,6 +964,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             .hasOnly(['entries','rosterCount','revision','updatedBy','updatedAt'])
           && request.resource.data.revision == resource.data.get('revision', 0) + 1
           && validClassDraft();
+        allow update: if smOpen() && resource.data.get('schoolId','') == sid && rowListPruned(resource.data, request.resource.data);
         allow delete: if false;
         allow delete: if smOpen() && smOwned(resource.data);
       }
@@ -935,7 +991,12 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         }
         allow get: if canAdmin(sid);
         allow create: if memberRole(sid,'school_admin') && validPrivateReview();
-        allow list, update, delete: if false;
+        // Only to take a deleted student's row out of the kept copies.
+        allow list: if memberRole(sid,'school_admin');
+        allow update: if smOpen() && resource.data.get('schoolId','') == sid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['draft'])
+          && rowListPruned(resource.data.draft, request.resource.data.draft);
+        allow delete: if false;
       }
    match /spark_reviewed_class_saves/{id}{
     // Classes 9/10 optional subjects use the elective roster (must match the current
@@ -950,7 +1011,9 @@ match /accounting_salary_full_profile_review_notes/{pid} {
      let school=get(schoolPath(sid)).data;
      return school.id==sid && school.get('rosterManifestMode','legacy')=='ready' && school.get('sparkReviewedClassSavesEnabled',false)==true;
     }
-    function current(d){
+    // A corrected name raises the class version without touching marks: the saved class stays readable.
+    function viewable(d){return current(d,get(classRosterPath(d.classId)).data.version>=d.rosterVersion);}
+    function current(d,versionOk){
      let r=get(/databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(d.classId)).data;
      let c=get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data;
      let sub=get(/databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId)).data;
@@ -958,7 +1021,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
        && d.schoolId==sid && d.classId in ['1','2','3','4','5','6','7','8','9','10']
        && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
        && d.examId in ['1st','2nd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
-       && r.schoolId==sid && r.classId==d.classId && r.version==d.rosterVersion
+       && r.schoolId==sid && r.classId==d.classId && versionOk
        && r.ids is list && r.ids.size()>0 && r.ids.size()<=100
        && adminRosterOk(d,rosterFor(d,r,sub))
        && c.schoolId==sid && c.id==id && c.classId==d.classId && c.subjectId==d.subjectId && c.examId==d.examId
@@ -976,7 +1039,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId && d.draft.examId==d.examId && d.draft.settingsId==id
       && d.draft==source && review.format=='smss-v47-private-class-review-v1' && review.schoolId==sid && review.draftId==id
       && review.reviewedBy==request.auth.uid && review.draft==source && review.components==d.components
-      && current(d);
+      && current(d,get(classRosterPath(d.classId)).data.version==d.rosterVersion);
     }
     // Admin may get the prior revision even if roster/settings changed. Supported reader still validates.
     // Assignment-scoped, bounded teacher access to the shared internal ledger.
@@ -1017,20 +1080,26 @@ match /accounting_salary_full_profile_review_notes/{pid} {
     }
     allow get: if memberRole(sid,'school_admin') && enabled()
       || (memberRole(sid,'teacher') && teacherDirectLookup())
-      || (resource != null && memberRole(sid,'viewer') && current(resource.data));
+      || (resource != null && memberRole(sid,'viewer') && viewable(resource.data));
     function writesOpen(){return get(schoolPath(sid)).data.get('academicWriteFrozen',false)==false;}
     allow create: if memberRole(sid,'school_admin')
       ? (writesOpen() && valid(request.resource.data) && request.resource.data.saveRevision==1)
       : (writesOpen() && validTeacherDirect(request.resource.data) && request.resource.data.saveRevision==1);
     allow update: if memberRole(sid,'school_admin')
-      ? (writesOpen() && valid(request.resource.data)
-        && request.resource.data.saveRevision==resource.data.saveRevision+1
+      // Revision first: valid() reads two more documents, and one commit may read only 20.
+      ? (writesOpen() && request.resource.data.saveRevision==resource.data.saveRevision+1
+        && valid(request.resource.data)
         && (resource.data.draft.format=='smss-v47-teacher-main-ledger-draft-v2'
           ? request.resource.data.draft.revision>=1
           : request.resource.data.draft.revision>resource.data.draft.revision))
       : (writesOpen() && validTeacherDirect(request.resource.data)
         && request.resource.data.saveRevision==resource.data.saveRevision+1
         && request.resource.data.draft.revision>resource.data.draft.revision);
+    allow update: if smOpen() && resource.data.get('schoolId','') == sid
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['draft'])
+      && (resource.data.draft.entries is list
+        ? rowListPruned(resource.data.draft, request.resource.data.draft)
+        : rowMapPruned(resource.data.draft, request.resource.data.draft, getAfter(classRosterPath(resource.data.classId)).data.lastRemoved));
     allow list,delete: if false;
     allow delete: if smOpen() && smOwned(resource.data);
    }
@@ -1041,6 +1110,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow get, list: if canRead(sid);
         allow create, update, delete: if false;
         allow delete: if smOpen() && smOwned(resource.data);
+        allow delete: if goneStudentRecord(resource.data);
       }
       function teacherAttendanceAllowed(sid, id) {
         return memberRole(sid, 'teacher')
@@ -1096,7 +1166,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           // Do not permit correcting a withdrawn/transferred student's old row.
           && (memberRole(sid, 'school_admin') && validAdminAttendance()
               || teacherAttendanceAllowed(sid, id));
-        allow delete: if false;
+        allow delete: if goneStudentRecord(resource.data);
       }
 
       // Subject attendance is independent from daily boolean and legacy batch attendance.
@@ -1137,7 +1207,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && resource.data.schoolId == sid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','remark','revision','updatedBy'])
           && request.resource.data.revision == resource.data.revision + 1;
-        allow delete: if false;
+        allow delete: if goneStudentRecord(resource.data);
       }
       match /exams/{id} {
         function validExamTerm() {
@@ -1158,6 +1228,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       match /component_marks/{id} {
         allow get, list: if canRead(sid);
         allow create, update, delete: if false;
+        allow delete: if goneStudentRecord(resource.data);
       }
       match /subjects/{id} {
         function validSubject() {
@@ -1221,6 +1292,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow create: if canAdmin(sid) && validAssignment();
         allow update, delete: if false;
         allow delete: if smOpen() && resource.data.get('schoolId','') == sid && smSubjectGone(resource.data.get('subjectId',''));
+        allow delete: if goneStudentRecord(resource.data);
       }
       // Legacy V46 collections: explicit, tenant-contained READ ONLY compatibility.
       // Never grant write until each V46 schema and cross-school authorization is audited.
@@ -1268,7 +1340,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && (!('remarks' in resource.data) || 'remarks' in request.resource.data)
           && request.resource.data.ratings.size() == resource.data.ratings.size()
           && request.resource.data.revision == resource.data.revision + 1;
-        allow list, delete: if false;
+        allow list: if memberRole(sid,'school_admin') && studentGone(studentId);
+        allow delete: if goneStudentRecord(resource.data);
       }
       // Private assessment worksheet drafts; never official observations.
       match /teacher_assessment_drafts/{teacherUid}/classes/{classId}/subjects/{subjectId}/students/{studentId}/themes/{themeId} {
@@ -1323,7 +1396,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && (!('remarks' in resource.data) || 'remarks' in request.resource.data)
           && request.resource.data.ratings.size() == resource.data.ratings.size()
           && request.resource.data.revision == resource.data.revision + 1;
-        allow list, delete: if false;
+        allow list: if memberRole(sid,'school_admin') && studentGone(studentId);
+        allow delete: if goneStudentRecord(resource.data);
       }
       // School-specific, immutable 2083 local curriculum source; never a national catalogue.
       match /primary_local_curricula/{id} {
@@ -1414,7 +1488,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow get, list: if canRead(sid) && resource.data.schoolId == sid
           && (!memberRole(sid,'teacher') || cdcAssigned(resource.data));
         allow create: if validObservation();
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if goneStudentRecord(resource.data);
       }
       match /cdc_serofero_indicators/{id} {
         function validIndicator() {
@@ -1435,11 +1510,13 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow get, list: if canRead(sid) && resource.data.schoolId == sid
           && (!memberRole(sid,'teacher') || cdcAssigned(resource.data));
         allow create: if validIndicator();
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if goneStudentRecord(resource.data);
       }
       match /certificates/{id} {
         allow get, list: if canRead(sid);
         allow create, update, delete: if false;
+        allow delete: if goneStudentRecord(resource.data);
       }
       match /school_public_branding/{id} {
         allow get, list: if canRead(sid);

@@ -101,12 +101,35 @@ export async function ensureResultCodes({db,api,auth,actor,schoolId,classId,stud
  const codes=planResultCodes({classId,students:named,stored});
  const changed=named.filter(st=>stored.get(st.id)!==codes.get(st.id)).map(st=>st.id);
  const extra=[...stored.keys()].some(id=>!codes.has(id));
+ let retired=[];
  if(changed.length||extra||!doc){
-  verify();
-  await api.setDoc(ref,{schoolId,classId:String(classId),codes:Object.fromEntries(codes),updatedBy:uid,updatedAt:api.serverTimestamp()});
-  verify();
+  const batch=api.writeBatch(db);
+  batch.set(ref,{schoolId,classId:String(classId),codes:Object.fromEntries(codes),updatedBy:uid,updatedAt:api.serverTimestamp()});
+  retired=await retireOldCodes({db,api,batch,uid,schoolId,classId:String(classId),old:[...stored].filter(([id,code])=>codes.get(id)!==code),verify});
+  verify();await batch.commit();verify();
  }
- return {codes,created:changed,unnamed};
+ return {codes,created:changed,unnamed,retired};
+}
+// A corrected name gives a new Result Code. The Grade Sheet with the old name must not stay
+// open under the old code: take it offline in every exam of the class, in the same write.
+// Returns the ids of students who were online and need publishing again.
+async function retireOldCodes({db,api,batch,uid,schoolId,classId,old,verify}){
+ if(!old.length)return [];
+ const catalogRef=api.doc(db,'schools',schoolId,'released_exam_catalog','current'),snap=await api.getDocFromServer(catalogRef);verify();
+ const first=snap.exists()?snap.data():null,retired=new Set();let prior=first;
+ for(const exam of (first?.exams??[]).filter(e=>e?.classId===classId&&first.versions?.[e.id])){
+  const online=await publishedStudents({catalog:first,schoolId,scopeId:exam.id,studentIds:old.map(([id])=>id)}),gone=new Set();
+  for(const [id,code] of old)if(online.has(id)){
+   batch.delete(api.doc(db,'schools',schoolId,'released_sheets',await resultDocumentId({schoolId,year:exam.year,classId,id:exam.id,version:exam.version},code)));
+   gone.add(await studentMark({schoolId,scopeId:exam.id,studentId:id}));retired.add(id);
+  }
+  if(!gone.size||!Array.isArray(exam.students))continue;
+  const students=exam.students.filter(m=>!gone.has(m));
+  prior=nextCatalog({schoolId,prior,scopeId:exam.id,exam:students.length?{...exam,students}:null,expiresAt:first.expiresAt?.toDate?.()??new Date(Date.now()+86400000*2),uid,timestamp:api.serverTimestamp()});
+ }
+ if(retired.size)await readSchool({db,api,schoolId,verify});
+ if(prior!==first){const at=prior.expiresAt?.toDate?.()??prior.expiresAt;batch.set(catalogRef,{...prior,expiresAt:api.Timestamp.fromDate(at)})}
+ return [...retired];
 }
 // studentIds omitted: whole class as a new version (corrections replace the old one).
 // studentIds given: only those students, added to the class's current version (or v1).
@@ -122,7 +145,7 @@ export async function publishClassOnlineResult({db,api,auth,actor,schoolId,year,
  if(!(expiresAt instanceof Date)||!(expiresAt.getTime()>Date.now()+86400000))throw Error('Future expiry required');
  await readSchool({db,api,schoolId,verify});
  onProgress('Result Code तयार हुँदैछ…');
- const {codes,created}=await ensureResultCodes({db,api,auth,actor,schoolId,classId,students:report.students,check});
+ const {codes,created,retired}=await ensureResultCodes({db,api,auth,actor,schoolId,classId,students:report.students,check});
  const catalogRef=api.doc(db,'schools',schoolId,'released_exam_catalog','current');
  const priorSnap=await api.getDocFromServer(catalogRef);verify();
  const prior=priorSnap.exists()?priorSnap.data():null;
@@ -154,7 +177,7 @@ export async function publishClassOnlineResult({db,api,auth,actor,schoolId,year,
  const catalog=nextCatalog({schoolId,prior,scopeId,exam,expiresAt,uid,timestamp:api.serverTimestamp()});
  batch.set(catalogRef,{...catalog,expiresAt:api.Timestamp.fromDate(catalog.expiresAt)});
  verify();await batch.commit();verify();
- return Object.freeze({scopeId,version,published:sheets.length,skipped,newCodes:created.length,codes:subset?new Map(studentIds.map(id=>[id,codes.get(id)])):undefined});
+ return Object.freeze({scopeId,version,published:sheets.length,skipped,newCodes:created.length,retired:retired.map(id=>({studentId:id,name:displayName(report.students.find(s=>s.id===id)??{id})})),codes:subset?new Map(studentIds.map(id=>[id,codes.get(id)])):undefined});
 }
 async function readPublished({db,api,schoolId,classId,scopeId,verify}){
  const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'released_exam_catalog','current'));verify();

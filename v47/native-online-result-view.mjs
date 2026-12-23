@@ -5,7 +5,7 @@ import {neError} from './nepali-feedback.mjs';
 import {enforceSchoolIdle} from './school-firebase-client.mjs';
 import {onlineResultLink} from './online-result-link.mjs';
 import {loadSparkReviewedSaveReport} from './spark-reviewed-save-report.mjs';
-import {resultMarksIncomplete,resultCodeName,publishedStudents,publishClassOnlineResult,unpublishClassOnlineResult,ensureResultCodes,resultCodeSlipsHtml,withdrawStudentsOnlineResult} from './online-result-publish.mjs?v=2';
+import {resultMarksIncomplete,resultCodeName,publishedStudents,publishClassOnlineResult,unpublishClassOnlineResult,ensureResultCodes,resultCodeSlipsHtml,withdrawStudentsOnlineResult} from './online-result-publish.mjs?v=3';
 const CLASSES=['1','2','3','4','5','6','7','8','9','10'],TERMS=[['1st','First Term'],['2nd','Second Term'],['final','Final Term']];
 const nameOf=st=>st.nameEnglish||st.name||st.nameNepali||st.id;
 const nepali=n=>String(n).replace(/\d/g,d=>'०१२३४५६७८९'[d]);
@@ -117,19 +117,21 @@ export function mountNativeOnlineResult({host,connection,member,isCurrent,author
   finally{busy=false;if(live()){try{await readCatalog();await readOnline()}catch{}if(live()){if(report)show();sync()}}}
  }
  const expiresAt=()=>new Date(Date.now()+400*86400000),skippedText=r=>r.skipped.length?'\nबाँकी: '+r.skipped.map(s=>s.name+' ('+s.reason+')').join(', '):'';
+ // A corrected name takes the old Grade Sheet offline in every exam; say whose to publish again.
+ const retiredText=r=>r.retired?.length?'\nनाम फेरिएकाले पुरानो Result Code बन्द भयो: '+r.retired.map(s=>s.name).join(', ')+'। अरू परीक्षाको नतिजा पनि Online मा थियो भने त्यो फेरि प्रकाशन गर्नुहोस्।':'';
  const termName=()=>$('term').selectedOptions[0].textContent;
  $('term').onchange=$('classId').onchange=()=>void open();
  $('students').onchange=e=>{if(e.target.id==='chooseAll')for(const b of boxes())if(!b.disabled)b.checked=e.target.checked;sync()};
  $('publish').onclick=()=>{const ready=new Set(studentStates(report).filter(s=>s.ready).map(s=>s.id)),ids=chosen().filter(id=>ready.has(id)),klass=$('classId').value,whole=ids.length===report?.students.length;
   return run('कक्षा '+nepali(klass)+', '+termName()+': '+nepali(ids.length)+' विद्यार्थीको नतिजा Online मा राख्ने?',async(check,data)=>{
    const r=await publishClassOnlineResult({...base,report:data,studentIds:whole?null:ids,expiresAt:expiresAt(),check,onProgress:t=>say(t)});
-   say('✓ '+nepali(r.published)+' विद्यार्थीको नतिजा प्रकाशन भयो।'+skippedText(r)+'\n"Result Code सूची" छापेर विद्यार्थीलाई दिनुहोस्।','ok');
+   say('✓ '+nepali(r.published)+' विद्यार्थीको नतिजा प्रकाशन भयो।'+skippedText(r)+retiredText(r)+'\n"Result Code सूची" छापेर विद्यार्थीलाई दिनुहोस्।','ok');
   })};
  $('codes').onclick=()=>run('',async(check,data)=>{
-  const klass=$('classId').value,{codes,unnamed}=await ensureResultCodes({db,api,auth,actor,schoolId:member.schoolId,classId:klass,students:data.students,check});
+  const klass=$('classId').value,{codes,unnamed,retired}=await ensureResultCodes({db,api,auth,actor,schoolId:member.schoolId,classId:klass,students:data.students,check});
   const url=URL.createObjectURL(new Blob([resultCodeSlipsHtml({schoolName:data.school?.nameEnglish||member.schoolId,classId:klass,students:data.students,codes})],{type:'text/html'})),a=doc.createElement('a');
   a.href=url;a.download='Result-Code-Class-'+klass+'.html';doc.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-  say('Result Code सूची Download भयो।'+(unnamed.length?'\nअङ्ग्रेजी नाम थप्नुपर्ने: '+unnamed.map(nameOf).join(', '):''),'ok');
+  say('Result Code सूची Download भयो।'+(unnamed.length?'\nअङ्ग्रेजी नाम थप्नुपर्ने: '+unnamed.map(nameOf).join(', '):'')+(retired.length?'\nनाम फेरिएकाले पुरानो Result Code बन्द भयो, नतिजा फेरि प्रकाशन गर्नुहोस्: '+data.students.filter(s=>retired.includes(s.id)).map(nameOf).join(', '):''),'ok');
  });
  $('remove').onclick=()=>{const ids=chosen().filter(id=>online.has(id)),klass=$('classId').value;return run('कक्षा '+nepali(klass)+', '+termName()+': '+nepali(ids.length)+' विद्यार्थीको नतिजा Online बाट हटाउने? अङ्क मेटिँदैन; पछि फेरि प्रकाशन गर्न मिल्छ।',async check=>{
   const r=await withdrawStudentsOnlineResult({...base,classId:klass,term:$('term').value,studentIds:ids,check});say('✓ '+nepali(r.removed)+' विद्यार्थीको नतिजा Online बाट हटाइयो।','ok')})};
@@ -144,7 +146,7 @@ export function mountNativeOnlineResult({host,connection,member,isCurrent,author
     const data=await load(c,term,session);session();
     if(data.summary?.complete!==true){lines.push('कक्षा '+nepali(c)+': अङ्क अपूरो');continue}
     const r=await publishClassOnlineResult({...base,report:data,expiresAt:expiresAt(),check:session});
-    lines.push('✓ कक्षा '+nepali(c)+': '+nepali(r.published)+' प्रकाशित'+(r.skipped.length?' ('+r.skipped.map(s=>s.name+': '+s.reason).join(', ')+')':''));
+    lines.push('✓ कक्षा '+nepali(c)+': '+nepali(r.published)+' प्रकाशित'+(r.skipped.length?' ('+r.skipped.map(s=>s.name+': '+s.reason).join(', ')+')':'')+(r.retired.length?' — नाम फेरिएका: '+r.retired.map(s=>s.name).join(', '):''));
    }catch(e){session();if(e?.code==='smss/online-result-disabled')throw e;lines.push('कक्षा '+nepali(c)+': '+(/^smss\/report-/.test(e?.code??'')?'अङ्क वा सेटिङ बाँकी':errorText(e)))}
   }
   say(lines.join('\n'),'ok');

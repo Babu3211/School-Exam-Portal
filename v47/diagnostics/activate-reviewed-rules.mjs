@@ -8,10 +8,11 @@ const releaseName=root+'/releases/cloud.firestore';
 // Exact live Rules API GET evidence: workflow 46255741298, Nov 29.
 // Unknown previous source cannot be overwritten. New rules blob is the
 // same tested source as publication/browser head 7afe880.
-// Live Rules activated 2026-12-21: reviewed blob 9ec99b0655cfe9522fca4aa6a59b4b001965c4c3.
-// Target adds only login_branding: School Admin logo and five login photos (owner approved 2026-12-22).
-const expectedPreviousBlob='9ec99b0655cfe9522fca4aa6a59b4b001965c4c3';
-const reviewedTargetBlob='9a64bccbb287e7dcb1f82f18a995f40447cfd5b0';
+// Live Rules activated 2026-12-22: reviewed blob 9a64bccbb287e7dcb1f82f18a995f40447cfd5b0.
+// Target adds School Admin student delete with everything of that student, and keeps saved
+// marks readable for Viewers after a name correction (asked by the owner 2026-12-23).
+const expectedPreviousBlob='9a64bccbb287e7dcb1f82f18a995f40447cfd5b0';
+const reviewedTargetBlob='2f9d3542c1a7e00042ccc2a90095be07d78aadea';
 if(process.env.GITHUB_ACTIONS!=='true'||process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'||process.env.V47_RULES_APPROVAL!=='ACTIVATE REVIEWED V47 RULES'||process.env.V47_EXPECTED_RULES_BLOB!==reviewedTargetBlob)throw Error('Explicit owner-approved V47 Rules workflow required');
 const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
 const {cert}=requireAdmin('firebase-admin/app');

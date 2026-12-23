@@ -9,6 +9,8 @@ on:
       - 'v47/test-firestore-emulator.mjs'
       - 'v47/test-subject-manager-rules-emulator.mjs'
       - 'v47/test-login-branding-rules-emulator.mjs'
+      - 'v47/test-student-delete-emulator.mjs'
+      - 'v47/student-delete.mjs'
       - 'v47/test-delete-execution-emulator.mjs'
       - 'src/v47/node-delete-execute-handler.mjs'
       - 'src/v47/delete-inventory-reader.mjs'
@@ -42,6 +44,8 @@ jobs:
         run: npx firebase-tools emulators:exec --config v47/firebase.v47.json --project v47-subject-manager --only firestore "node v47/test-subject-manager-rules-emulator.mjs"
       - name: Login logo and photo rules
         run: npx firebase-tools emulators:exec --config v47/firebase.v47.json --project v47-login-branding --only firestore "node v47/test-login-branding-rules-emulator.mjs"
+      - name: Student name correction and student delete
+        run: npx firebase-tools emulators:exec --config v47/firebase.v47.json --project v47-student-delete --only firestore "node v47/test-student-delete-emulator.mjs"
 
       - name: Run school student metadata and role boundary tests
         run: npx firebase-tools emulators:exec --project smss-v47-emulator-tests --config v47/firebase.emulator.json --only firestore "node v47/test-firestore-emulator.mjs"

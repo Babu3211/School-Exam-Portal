@@ -11,7 +11,7 @@ import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs
 import {refreshElectiveRosterManifests} from '../../elective-roster-manifest.mjs';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
 const rules=electiveRosterCandidateRules();
-assert.equal((await import('../../diagnostics/login-branding-candidate-rules.mjs')).loginBrandingCandidateRules(),readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8'),'canonical Rules must equal the candidate chain head');
+assert.equal((await import('../../diagnostics/student-delete-candidate-rules.mjs')).studentDeleteCandidateRules(),readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8'),'canonical Rules must equal the candidate chain head');
 const projectId='demo-v47-elective-ledger',schoolId='300160003',classId='9',examId='1st';
 const MATH='optmath',ACC='optacc',NEP='nepali';
 const env=await initializeTestEnvironment({projectId,firestore:{rules}});

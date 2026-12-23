@@ -60,9 +60,9 @@ function writePermissions(block){
   .filter(match=>match[1].split(',').map(x=>x.trim()).some(x=>['write','create','update','delete'].includes(x)))
   .map(match=>({permissions:match[1].trim(),condition:match[2].trim()}));
 }
-// The School Admin cascade delete of marks owned by a removed subject/setting is not a
+// The School Admin cascade delete of marks owned by a removed subject/setting or a deleted student is not a
 // mark write path (it cannot create or change marks); it is excluded from this audit.
-const rawWrites=writePermissions(marksRule).filter(rule=>!(rule.condition==='smOpen() && smOwned(resource.data)'&&rule.permissions==='delete'));
+const rawWrites=writePermissions(marksRule).filter(rule=>!(['smOpen() && smOwned(resource.data)','goneStudentRecord(resource.data)'].includes(rule.condition)&&rule.permissions==='delete'));
 if(marksRule&&!rawWrites.length)
  blockers.push('Firestore marks rules have no explicit write deny');
 if(rawWrites.some(rule=>rule.condition!=='false'))
@@ -72,7 +72,7 @@ if(rawWrites.length&&rawWrites.every(rule=>rule.condition==='false'))
 const componentRule=rules.match(/match \/component_marks\/\{id\} \{([\s\S]*?)\n      \}/)?.[1]??'';
 if(!componentRule)
  blockers.push('Computer component marks security rule is missing or unreadable');
-const computerWrites=writePermissions(componentRule);
+const computerWrites=writePermissions(componentRule).filter(rule=>!(rule.condition==='goneStudentRecord(resource.data)'&&rule.permissions==='delete'));
 if(componentRule&&!computerWrites.length)
  blockers.push('Computer component marks have no explicit write deny');
 if(computerWrites.some(rule=>rule.condition!=='false'))

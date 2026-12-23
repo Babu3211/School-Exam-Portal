@@ -35,7 +35,8 @@ function verifyTermGuards(source){
   const writes=[...component.matchAll(/allow\s+([^:;]+):\s*if\s*([^;]+);/g)]
     .filter(match=>match[1].split(',').some(part=>['write','create','update','delete'].includes(part.trim())));
   assert.ok(writes.length,'Component marks must explicitly deny writes');
-  for(const rule of writes)assert.equal(rule[2].trim(),'false','Component marks must remain read-only');
+  // Only exception: records of a student whose document is deleted.
+  for(const rule of writes)if(!(rule[1].trim()==='delete'&&rule[2].trim()==='goneStudentRecord(resource.data)'))assert.equal(rule[2].trim(),'false','Component marks must remain read-only');
 
   for(const path of ['/marks/{id}','/exams/{id}','/mark_settings/{id}'])
     assert.equal(source.split('match '+path).length-1,1,'Rules block must occur exactly once: '+path);

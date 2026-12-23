@@ -1,6 +1,6 @@
 // The school's own print of a result the Admin has already published: the same sheet
 // without the "unapproved preview" lines. Never used before publication.
-import {publishedStudents} from './online-result-publish.mjs?v=2';
+import {publishedStudents} from './online-result-publish.mjs?v=3';
 const YEAR='2083';
 // Students of this class and exam whose result the Admin has put online.
 export async function finalStudents({db,api,schoolId,classId,term,studentIds}){

@@ -6,7 +6,7 @@ import {resolve} from 'node:path';
 import {safeGoogleReadFailure} from './google-read-failure.mjs';
 const project='smss-exam-portal-v47',sid='300160003';
 const path='projects/'+project+'/databases/(default)/documents/schools/'+sid;
-const ruleBlob='9a64bccbb287e7dcb1f82f18a995f40447cfd5b0';
+const ruleBlob='2f9d3542c1a7e00042ccc2a90095be07d78aadea';
 const hash=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 // Fixed diagnostic labels only; never log API error text, document names or credentials.
 const apiPhases=['Rules release','Rules source','Firestore school read','Rules recheck','Firestore setting write','Firestore readback'];

@@ -86,6 +86,8 @@ function assertAllMarkWritesDenied(block,label){
  for(const clause of clauses){
   const permissions=clause[1].split(',').map(x=>x.trim());
   // Only exception: School Admin cascade delete of raw marks owned by a removed subject/setting.
+  // And records of a student whose document is deleted.
+  if(clause[1].trim()==='delete'&&clause[2].trim()==='goneStudentRecord(resource.data)')continue;
   if(label==='Raw marks'&&clause[1].trim()==='delete'&&clause[2].trim()==='smOpen() && smOwned(resource.data)')continue;
   if(permissions.some(x=>['write','create','update','delete'].includes(x)))
    assert.equal(clause[2].trim(),'false',label+' contains an alternate writable permission: '+clause[0]);
@@ -190,7 +192,7 @@ const schoolAdmin= /memberRole\(sid, 'school_admin'\)/;
 assertNoAlternateSchoolWrites(attendanceBlock,'Attendance',{
  create:[/memberRole\(sid, 'school_admin'\).*validAdminAttendance\(\).*teacherAttendanceAllowed\(sid, id\)/],
  update:[/memberRole\(sid, 'school_admin'\)/],
- delete:[/^false$/]
+ delete:[/^goneStudentRecord\(resource\.data\)$/]
 });
 assertNoAlternateSchoolWrites(examBlock,'Exam terms',{
  create:[/^memberRole\(sid, 'school_admin'\) && validExamTerm\(\)$/],
@@ -202,7 +204,7 @@ assertNoAlternateSchoolWrites(teacherAssignmentBlock,'Teacher assignments',{
  delete:[/^false$/,/^smOpen\(\) && resource\.data\.get\('schoolId',''\) == sid && smSubjectGone\(resource\.data\.get\('subjectId',''\)\)$/]
 });
 for(const [label,block,allowed] of [
- ['Attendance',attendanceBlock,{create:[/memberRole\(sid, 'school_admin'\).*validAdminAttendance\(\).*teacherAttendanceAllowed\(sid, id\)/],update:[schoolAdmin],delete:[/^false$/]}],
+ ['Attendance',attendanceBlock,{create:[/memberRole\(sid, 'school_admin'\).*validAdminAttendance\(\).*teacherAttendanceAllowed\(sid, id\)/],update:[schoolAdmin],delete:[/^goneStudentRecord\(resource\.data\)$/]}],
  ['Exam terms',examBlock,{create:[schoolAdmin],update:[/^false$/],delete:[/^false$/]}],
  ['Teacher assignments',teacherAssignmentBlock,{create:[schoolAdmin],update:[schoolAdmin],delete:[/^false$/,/^smOpen\(\) && resource\.data\.get\('schoolId',''\) == sid && smSubjectGone\(resource\.data\.get\('subjectId',''\)\)$/]}]
 ]){
