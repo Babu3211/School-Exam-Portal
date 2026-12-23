@@ -299,6 +299,38 @@ try{
   assert.deepEqual(a.errors,[]);
   console.log('PASS earlier marks: every complete subject saved with one button, incomplete subject named and left, original records unchanged');
  }
+ // Students page: a corrected name stays the same student everywhere; a deleted student leaves nothing behind.
+ {
+  const gone=requireAdmin('firebase-admin/firestore').FieldValue.delete();
+  for(const id of ['c6s01','c6s02','c6s03'])await db.doc(base+'/students/'+id).update({nameEnglish:gone,rollNo:id.slice(-1)});
+  const b=db.batch();for(const id of ['c6s01','c6s02'])for(const date of ['2026-11-18','2026-11-19'])b.set(db.doc(base+'/attendance/'+date+'_'+id),{schoolId:sid,studentId:id,class:'6',date,present:true});await b.commit();
+  await goto('online-result-publish.html');await page.locator('#classId:enabled').waitFor();await open('6');await page.locator('#chooseAll').check();await act('publish','३ विद्यार्थीको नतिजा प्रकाशन भयो');
+  const oldCode=(await db.doc(base+'/result_codes/6').get()).data().codes.c6s01,online=await sheets(),ledger=async()=>JSON.stringify((await db.doc(base+'/spark_reviewed_class_saves/6_c6sub0_1st').get()).data().draft.entries);
+  const marksBefore=await ledger();
+  await goto('students.html');const view=p.locator('#nativeStudents');await view.locator('#studentClassFilter:enabled').selectOption('6');
+  const line=name=>view.locator('#students tr').filter({hasText:name});
+  await line('Anita Raai').getByRole('button',{name:'Edit',exact:true}).click();await view.locator('#editName').fill('Sunita Karki');await view.locator('#saveStudentEdit').click();
+  await line('Sunita Karki').waitFor();assert.match(await view.locator('#message').textContent(),/सुरक्षित भयो/);
+  assert.equal(await ledger(),marksBefore,'marks stay with the same student');assert.equal((await db.collection(base+'/attendance').where('studentId','==','c6s01').get()).size,2);
+  await goto('online-result-publish.html');await page.locator('#classId:enabled').waitFor();await open('6');assert.match(await page.locator('#students').textContent(),/Sunita Karki/);assert.doesNotMatch(await page.locator('#students').textContent(),/Anita/);
+  await only('c6s01');await act('publish','नाम फेरिएकाले');const newCode=(await db.doc(base+'/result_codes/6').get()).data().codes.c6s01;
+  assert.deepEqual([oldCode,newCode,await sheets()],['ANRA-6','SUKA-6',online],'the sheet is replaced, not added');
+  console.log('PASS corrected name: same marks and attendance; the online sheet carries the new name and the old Result Code is closed');
+
+  await goto('students.html');await view.locator('#studentClassFilter:enabled').selectOption('6');await line('Sunita Karki').getByRole('button',{name:'Delete',exact:true}).click();
+  const box=view.locator('#protectedRecordReview'),confirm=box.getByRole('button',{name:'सधैँका लागि मेटाउनुहोस्',exact:true});
+  await box.getByRole('status').filter({hasText:'हाजिरी: २'}).waitFor();assert.match(await box.getByRole('status').textContent(),/अङ्कका अभिलेख: ४/);
+  await box.locator('input').fill('Bimal Karki');assert.equal(await confirm.isDisabled(),true,'another name does not confirm');
+  await p.setViewportSize({width:390,height:800});await box.scrollIntoViewIfNeeded();await p.screenshot({path:shots+'/student-delete-phone.png'});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await p.setViewportSize({width:1280,height:900});
+  await box.locator('input').fill('Sunita Karki');await confirm.click();
+  await view.locator('#message').filter({hasText:'सम्बन्धित सबै अभिलेख मेटिए'}).waitFor({timeout:60000});
+  assert.equal(await line('Sunita Karki').count(),0);assert.equal(await view.locator('#students tr').count(),2);
+  assert.equal((await db.doc(base+'/students/c6s01').get()).exists,false);assert.equal((await db.collection(base+'/attendance').get()).docs.filter(d=>d.data().studentId==='c6s01').length,0);assert.equal((await db.collection(base+'/attendance').where('studentId','==','c6s02').get()).size,2);
+  assert.doesNotMatch(await ledger(),/c6s01/);assert.equal(await sheets(),online-1);assert.equal((await db.collection(base+'/student_delete_pending').get()).size,0);
+  await goto('online-result-publish.html');await page.locator('#classId:enabled').waitFor();await open('6');assert.equal(await page.locator('#students input[value]').count(),2,'the class still opens for publishing');
+  assert.deepEqual(a.errors,[]);
+  console.log('PASS student delete: typed name required; marks, attendance and online sheet gone, classmates and the class stay usable');
+ }
 }finally{
  await browser?.close();server?.close();await rm(temp,{recursive:true,force:true});await deleteWeb(web);await deleteApp(app);
 }

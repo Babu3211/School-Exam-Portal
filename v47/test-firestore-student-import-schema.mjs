@@ -12,7 +12,7 @@ for(const field of fields){
 assert.match(studentRules,/allow create: if loggedIn\(\) && validStudent\(\)/);
 assert.ok(studentRules.includes("rosterMode()=='legacy' && canAdmin(sid)"));
 assert.ok(studentRules.includes("readyRosterAdmin() && readyStudentAppend()"));
-assert.match(studentRules,/allow delete: if false/);
+assert.equal((studentRules.match(/allow delete/g)||[]).length,1);assert.ok(studentRules.includes("allow delete: if smOpen() && resource.data.schoolId == sid"),'Only the School Admin delete with its marker');
 assert.match(studentRules,/immutableSchool\(sid\)/);
 console.log('PASS: V47 student import fields covered by school-scoped create/update rules');
 

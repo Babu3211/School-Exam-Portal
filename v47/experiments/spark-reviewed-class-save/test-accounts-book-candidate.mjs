@@ -9,7 +9,7 @@ import {cleanItem,itemLedger} from '../../accounts-stock.mjs';
 import {trialBalance,balanceSheet} from '../../accounts-core.mjs';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
 const rules=accountsBookCandidateRules();
-assert.equal((await import('../../diagnostics/login-branding-candidate-rules.mjs')).loginBrandingCandidateRules(),readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8'),'canonical Rules must equal the candidate chain head');
+assert.equal((await import('../../diagnostics/student-delete-candidate-rules.mjs')).studentDeleteCandidateRules(),readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8'),'canonical Rules must equal the candidate chain head');
 const schoolId='300160003',fy='2083-84';
 const env=await initializeTestEnvironment({projectId:'demo-v47-accounts',firestore:{rules}});
 const ctx=uid=>env.authenticatedContext(uid).firestore();

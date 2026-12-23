@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verified-rules:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/smss-v47-multischool-work' && inputs.approval == 'ACTIVATE REVIEWED V47 RULES' && inputs.reviewed_blob == '9a64bccbb287e7dcb1f82f18a995f40447cfd5b0'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/smss-v47-multischool-work' && inputs.approval == 'ACTIVATE REVIEWED V47 RULES' && inputs.reviewed_blob == '2f9d3542c1a7e00042ccc2a90095be07d78aadea'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -42,7 +42,7 @@ jobs:
           node v47/test-production-marks-guard.mjs
           node v47/test-super-admin-session-guard.mjs
           node --check v47/diagnostics/activate-reviewed-rules.mjs
-          test "$(git hash-object v47/firestore.rules)" = '9a64bccbb287e7dcb1f82f18a995f40447cfd5b0'
+          test "$(git hash-object v47/firestore.rules)" = '2f9d3542c1a7e00042ccc2a90095be07d78aadea'
           node scripts/test-v47-production-boundary.mjs
           node --check v47/diagnostics/check-live-access.mjs
           npm run test:v47:rules-iemis-syntax
@@ -51,7 +51,7 @@ jobs:
         run: |
           npm run test:v47:emulator
           npx firebase emulators:exec --project v47-isolation-test --config v47/firebase.v47.json --only firestore "node scripts/test-v47-rules-emulator.mjs"
-          npx firebase emulators:exec --project smss-v47-emulator-tests --only firestore --config v47/firebase.emulator.json "node v47/test-firestore-emulator.mjs && node v47/test-class-draft-service-emulator.mjs && node v47/test-subject-manager-rules-emulator.mjs && node v47/test-login-branding-rules-emulator.mjs"
+          npx firebase emulators:exec --project smss-v47-emulator-tests --only firestore --config v47/firebase.emulator.json "node v47/test-firestore-emulator.mjs && node v47/test-class-draft-service-emulator.mjs && node v47/test-subject-manager-rules-emulator.mjs && node v47/test-login-branding-rules-emulator.mjs && node v47/test-student-delete-emulator.mjs"
       - name: Activate only reviewed Firestore rules in V47 and verify
         env:
           V47_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}

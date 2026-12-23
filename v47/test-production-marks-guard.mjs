@@ -9,8 +9,8 @@ for(const collection of ['marks','component_marks']){
  const writes=[...section.matchAll(/allow\s+([^:;]+):\s*if\s+([^;]+);/g)]
   .filter(m=>m[1].split(',').some(p=>['write','create','update','delete'].includes(p.trim())));
  assert(writes.length>0,'Missing explicit write deny for '+collection);
- // Only exception: School Admin cascade delete of marks owned by a removed subject/setting.
- assert(writes.every(m=>m[2].trim()==='false'||(collection==='marks'&&m[1].trim()==='delete'&&m[2].trim()==='smOpen() && smOwned(resource.data)')),'Unsafe '+collection+' writes enabled before class publication audit');
+ // Only exceptions: School Admin cascade delete of marks owned by a removed subject/setting or a deleted student.
+ assert(writes.every(m=>m[2].trim()==='false'||(m[1].trim()==='delete'&&m[2].trim()==='goneStudentRecord(resource.data)')||(collection==='marks'&&m[1].trim()==='delete'&&m[2].trim()==='smOpen() && smOwned(resource.data)')),'Unsafe '+collection+' writes enabled before class publication audit');
 }
 const page=read('marks-entry.html');
 assert(/id="saveClassMarks"\s+disabled/.test(page),'Unverified class Save button enabled');
@@ -27,9 +27,9 @@ assert.doesNotMatch(activation,/^  push:/m);
 assert.match(activation,/workflow_dispatch:/);
 assert.ok(activation.includes("github.event_name == 'workflow_dispatch'"));
 assert.ok(activation.includes("inputs.approval == 'ACTIVATE REVIEWED V47 RULES'"));
-assert.ok(activation.includes('9a64bccbb287e7dcb1f82f18a995f40447cfd5b0'));
-assert.ok(activationScript.includes("expectedPreviousBlob='9ec99b0655cfe9522fca4aa6a59b4b001965c4c3'"));
-assert.ok(activationScript.includes("reviewedTargetBlob='9a64bccbb287e7dcb1f82f18a995f40447cfd5b0'"));
+assert.ok(activation.includes('2f9d3542c1a7e00042ccc2a90095be07d78aadea'));
+assert.ok(activationScript.includes("expectedPreviousBlob='9a64bccbb287e7dcb1f82f18a995f40447cfd5b0'"));
+assert.ok(activationScript.includes("reviewedTargetBlob='2f9d3542c1a7e00042ccc2a90095be07d78aadea'"));
 assert.ok(activationScript.includes("process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'"));
 assert.ok(activationScript.includes("process.env.V47_RULES_APPROVAL!=='ACTIVATE REVIEWED V47 RULES'"));
 assert.ok(activationScript.includes('if(blob!==expectedPreviousBlob)throw Error'));

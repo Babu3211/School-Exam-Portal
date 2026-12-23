@@ -14,6 +14,8 @@ for(const collection of ['component_marks','marks']){
  const denied=new Set();
  for(const clause of writeClauses){
   // Only exception: School Admin cascade delete of marks owned by a removed subject/setting.
+  // And records of a student whose document is deleted.
+  if(clause[1].trim()==='delete'&&clause[2].trim()==='goneStudentRecord(resource.data)')continue;
   if(collection==='marks'&&clause[1].trim()==='delete'&&clause[2].trim()==='smOpen() && smOwned(resource.data)')continue;
   assert.equal(clause[2].trim(),'false','Writable '+collection+' permission: '+clause[0]);
   for(const permission of clause[1].split(',').map(p=>p.trim()))denied.add(permission);

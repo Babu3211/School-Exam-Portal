@@ -22,7 +22,7 @@ assert.equal(resultCodeName({name:'सीता राई',nameNepali:'सीत
 {
  let saved=null;
  const args={db:{},auth:{currentUser:{uid:'a1'}},actor:{uid:'a1',role:'school_admin',active:true,schoolId:'300160003'},schoolId:'300160003',classId:'7',
-  api:{doc:()=>({}),getDocFromServer:async()=>({exists:()=>false}),setDoc:async(_,d)=>{saved=d},serverTimestamp:()=>0}};
+  api:{doc:()=>({}),getDocFromServer:async()=>({exists:()=>false}),writeBatch:()=>{let next;return {set:(_,d)=>{next=d},commit:async()=>{saved=next}}},serverTimestamp:()=>0}};
  const r=await ensureResultCodes({...args,students:[{id:'x',nameEnglish:'Ram'},{id:'y',name:'सीता राई'},{id:'z',name:'गीता',nameEn:'Gita Rai'}]});
  assert.deepEqual(saved.codes,{x:'RA-7',z:'GIRA-7'});assert.deepEqual(r.unnamed.map(s=>s.id),['y']);
  await assert.rejects(ensureResultCodes({...args,students:[{id:'y',name:'सीता राई'}]}),/अङ्ग्रेजी नाम/);
