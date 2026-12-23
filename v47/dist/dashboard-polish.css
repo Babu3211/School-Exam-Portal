@@ -38,3 +38,24 @@
  .verified-school #dashboardAnalytics .analytics-bar-track{height:120px}
 }
 @media(max-width:340px){.verified-school #verifiedOverview .diagnostic-actions{grid-template-columns:minmax(0,180px)}.verified-school #dashboardClassBars{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Compact, phone-friendly login (owner request 2026-12-22). Content and IDs unchanged. */
+body:not(.verified-school) .previous-school-label,body:not(.verified-school) .login-welcome,body:not(.verified-school) .role-strip,body:not(.verified-school) .login-note,body:not(.verified-school) .login-trusted-note,body:not(.verified-school) #dashboardStatus{display:none!important}
+body:not(.verified-school) .login-card .hero-logo{width:54px!important;height:54px!important}
+body:not(.verified-school) .login-card .portal-hero{gap:6px!important;margin-bottom:4px!important}
+body:not(.verified-school) .login-card .login-kicker{font-size:9.5px!important;letter-spacing:1.4px!important}
+body:not(.verified-school) .login-card #loginSchoolName{font-size:clamp(17px,5.2vw,24px)!important;margin:2px 0!important;line-height:1.2!important}
+body:not(.verified-school) .login-card #loginSchoolAddress{margin:0!important;font-size:12.5px!important}
+body:not(.verified-school) .login-card h1{font-size:14px!important;margin:2px 0 0!important}
+body:not(.verified-school) .login-card .login-version-line{margin:0!important;font-size:11px!important}
+body:not(.verified-school) .login-card .login-year{margin:4px 0 6px!important;font-size:13px!important}
+body:not(.verified-school) .login-card label{margin-top:6px!important}
+body:not(.verified-school) .login-card input:not([type=checkbox]){padding:10px 12px!important;min-height:44px!important}
+body:not(.verified-school) .login-card #rememberedSchool{padding:8px 12px!important;margin-bottom:4px!important}
+body:not(.verified-school) .login-card .login-trusted-device{margin:8px 0 4px!important}
+body:not(.verified-school) .login-card #dashboardLogin{margin-top:6px!important}
+body:not(.verified-school) .login-card #loginProgress{margin:6px 0!important;font-size:12.5px!important}
+body:not(.verified-school) .login-card .login-extra-link{margin:0 auto!important;padding:6px 8px!important;min-height:44px!important}
+body:not(.verified-school) .login-card .super-login{display:inline-block;margin:2px auto!important}
+body:not(.verified-school) .login-card .social-credit{margin-top:8px!important;padding-top:8px!important}
+.social-links .website{background:#0f766e}

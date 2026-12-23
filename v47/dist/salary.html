@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="ne"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SMSS V47 — शिक्षक तथा कर्मचारी तलब</title>
+<html lang="ne"><head><meta name="robots" content="noindex"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMSS — शिक्षक तथा कर्मचारी तलब</title>
 <style>[hidden]{display:none!important}
 body{margin:0;background:#f3f6fb;color:#16324f;font:15px system-ui,"Noto Sans Devanagari",sans-serif}
 main{max-width:1200px;margin:auto;padding:14px}
@@ -33,7 +33,7 @@ dialog{border:0;border-radius:12px;max-width:920px;width:96vw;padding:16px}dialo
 <body><main>
 <h1>शिक्षक तथा कर्मचारी तलब व्यवस्थापन</h1>
 <p><a href="./index.html">Dashboard</a></p>
-<section id="loginArea"><h2>School Login</h2><button id="connect">Connect to V47</button>
+<section id="loginArea"><h2>School Login</h2><button id="connect">Connect</button>
 <label>School IEMIS ID<input id="schoolId" inputmode="numeric" pattern="[0-9]{5,20}" minlength="5" maxlength="20" autocomplete="off"></label>
 <label>Email<input id="email" type="email" autocomplete="username"></label>
 <label>Password<input id="password" type="password" autocomplete="current-password"></label>
@@ -49,18 +49,18 @@ dialog{border:0;border-radius:12px;max-width:920px;width:96vw;padding:16px}dialo
 <button data-tab="dashboard">ड्यासबोर्ड</button><button data-tab="staff">कर्मचारी विवरण</button><button data-tab="scale">तलब स्केल</button>
 <button data-tab="monthly">तलब हिसाब</button><button data-tab="salary-sheet">तलवी भरपाइ</button>
 <button data-tab="epf">सञ्चय कोष</button><button data-tab="insurance">शिक्षक बिमा</button><button data-tab="cit">ना.ल.को.</button>
-<button data-tab="tds">सामाजिक सुरक्षा कर</button><button data-tab="bank-letter">बैंक पत्र</button>
+<button data-tab="tds">सामाजिक सुरक्षा कर</button><button data-tab="bank-letter">बैंक पत्र</button><button data-tab="paid">भुक्तानी इतिहास</button>
 <button data-tab="school">विद्यालय/बैंक विवरण</button><button data-tab="import">Excel / Backup</button></nav>
 
-<div data-panel="dashboard"><div class="cards" id="dashCards"></div>
+<div data-panel="dashboard"><div class="cards" id="dashCards"></div><div id="salaryTodo"></div>
 <h3>तलब सारांश</h3><div class="scroll"><table><thead><tr><th>क्र.सं.</th><th>नाम</th><th>दर्जा</th><th>मासिक कुल</th><th>अवधि कट्टी</th><th>सा.सु. कर</th><th>खुद पाउने</th></tr></thead><tbody id="dashRows"></tbody></table></div></div>
 
-<div data-panel="staff"><div class="bar"><p class="hint" id="staffCount"></p><div><button id="addStaff">+ नयाँ कर्मचारी</button></div></div>
+<div data-panel="staff"><div class="bar"><p class="hint" id="staffCount"></p><div><button id="staffFromSchool" class="light">विद्यालयको Staff सूचीबाट ल्याउने</button><button id="addStaff">+ नयाँ कर्मचारी</button></div></div>
 <div class="scroll"><table><thead><tr><th>क्र.सं.</th><th>नाम</th><th>दर्जा / पद</th><th>नियुक्ति</th><th>स्केल</th><th>ग्रेड</th><th>बिमा</th><th>क.सं.%</th><th>ना.ल.को</th><th>खाता नं.</th><th>कार्य</th></tr></thead><tbody id="staffRows"></tbody></table></div></div>
 
 <div data-panel="scale"><p class="hint">दर्जा अनुसार शुरु तलब र ग्रेड दर। कर्मचारी विवरणमा दर्जा छान्दा यी अङ्क आफैं भरिन्छन्।</p>
 <div class="scroll"><table><thead><tr><th>दर्जा</th><th>शुरु तलब स्केल</th><th>ग्रेड दर</th><th></th></tr></thead><tbody id="scaleRows"></tbody></table></div>
-<button id="addScale" class="light">+ नयाँ दर्जा</button><button id="applyScales" class="light">सबै कर्मचारीमा नयाँ स्केल लागू गर्ने</button></div>
+<button id="govScales" class="light">सरकारी स्केल २०८३/०८४ भर्ने</button><button id="addScale" class="light">+ नयाँ दर्जा</button><button id="applyScales" class="light">सबै कर्मचारीमा नयाँ स्केल लागू गर्ने</button><button id="fillIncentive" class="light">१०% प्रोत्साहन भत्ता भर्ने</button></div>
 
 <div data-panel="monthly"><div class="grid">
 <label>देखि महिना<select id="fromMonth"></select></label><label>सम्म महिना<select id="toMonth"></select></label>
@@ -68,7 +68,9 @@ dialog{border:0;border-radius:12px;max-width:920px;width:96vw;padding:16px}dialo
 <label>चाडपर्व/पोशाक<select id="festivalOption"><option value="festival">चाडपर्व भत्ता (१ महिनाको तलब)</option><option value="dress">पोशाक भत्ता</option><option value="no">समावेश नगर्ने</option></select></label>
 <label>पोशाक भत्ता रकम<input id="dressAmount" type="number" min="0" step="1"></label></div>
 <p class="hint">यहीँबाट नै प्रत्येकको काम गरेको दिन (३० मध्ये), पेश्की कट्टी र यो पटकको भरपाइमा समावेश गर्ने/नगर्ने मिलाउन सकिन्छ। हिसाब आफैं हुन्छ।</p>
-<div class="scroll"><table><thead><tr><th>समावेश</th><th>क्र.सं.</th><th>नाम</th><th>खुद पाउने</th><th>दिन</th><th>पेश्की कट्टी</th><th>ग्रेडसहित</th><th>मासिक कुल</th><th>अवधि कट्टी</th><th>चाडपर्व</th><th>कर</th></tr></thead><tbody id="monthlyRows"></tbody><tfoot id="monthlyFoot"></tfoot></table></div></div>
+<div class="scroll"><table><thead><tr><th>समावेश</th><th>क्र.सं.</th><th>नाम</th><th>खुद पाउने</th><th>दिन</th><th>पेश्की कट्टी</th><th>ग्रेडसहित</th><th>मासिक कुल</th><th>अवधि कट्टी</th><th>चाडपर्व</th><th>कर</th></tr></thead><tbody id="monthlyRows"></tbody><tfoot id="monthlyFoot"></tfoot></table></div>
+<h3>भुक्तानी पक्का गर्ने</h3><p class="hint">बैंकमा तलब पठाएपछि मिति लेखेर थिच्नुहोस्। यो अवधिको हिसाब इतिहासमा जस्ताको तस्तै रहन्छ र लेखामा पठाउन मिल्छ।</p>
+<div class="grid"><label>भुक्तानी मिति (वि.सं.)<input id="paidDate" placeholder="२०८३-०६-३०"></label></div><p id="paidWarn" class="err"></p><button id="markPaid">यो अवधिको भुक्तानी भयो</button><button id="nextPeriod" class="light">अर्को अवधि सुरु गर्ने</button></div>
 
 <div data-panel="salary-sheet"><div class="bar"><p class="hint" id="sheetNote"></p><div><button id="sheetExcel" class="light">Excel</button><button id="sheetPrint">प्रिन्ट</button></div></div><div class="scroll" id="sheetHost"></div></div>
 <div data-panel="epf"><div class="bar"><p class="hint">स्थायी कर्मचारीको कर्मचारी सञ्चय कोष (मासिक कट्टी; आधा कर्मचारी, आधा रोजगारदाता)।</p><div><button data-export="epf" class="light">Excel</button><button data-print="epf">प्रिन्ट</button></div></div><div class="scroll" id="epfHost"></div></div>
@@ -77,6 +79,8 @@ dialog{border:0;border-radius:12px;max-width:920px;width:96vw;padding:16px}dialo
 <div data-panel="tds"><div class="bar"><p class="hint">सामाजिक सुरक्षा कर (TDS) विवरण — IRD मा अपलोड गर्ने ढाँचामा।</p><div><button data-export="tds" class="light">Excel</button><button data-print="tds">प्रिन्ट</button></div></div><div class="scroll" id="tdsHost"></div></div>
 <div data-panel="bank-letter"><div class="grid"><label>पत्र मिति<input id="bankLetterDate" placeholder="२०८३/०६/३०"></label></div>
 <div><button id="letterPrint">प्रिन्ट</button><button id="letterWord" class="light">Word (.doc)</button></div><div id="letterHost" class="letter"></div></div>
+
+<div data-panel="paid"><p class="hint">भुक्तानी भइसकेका अवधि। लेखामा पठाउन: Accounting → तलब भुक्तानी।</p><div class="scroll"><table><thead><tr><th>मिति</th><th>अवधि</th><th>जना</th><th>खुद निकासा</th><th>कर</th><th>सञ्चय कोष</th><th>ना.ल.को.</th><th>बिमा</th><th>कार्य</th></tr></thead><tbody id="paidRows"></tbody></table></div></div>
 
 <div data-panel="school"><h3>विद्यालय</h3><div class="grid">
 <label>विद्यालयको नाम (नेपाली)<input data-school="name"></label><label>School name (English)<input data-school="nameEn"></label>
@@ -115,5 +119,5 @@ dialog{border:0;border-radius:12px;max-width:920px;width:96vw;padding:16px}dialo
 <p class="hint" id="staffPreview"></p>
 <button value="save" id="staffSave">ठीक छ</button><button value="cancel" class="light" formnovalidate>रद्द</button></form></dialog>
 
-<p id="message" role="status" aria-live="polite">V47 मा जडान गर्न बाँकी छ।</p>
-</main><script type="module" src="./salary-console.mjs"></script><script type="module" src="./save-control-presentation.mjs"></script></body></html>
+<p id="message" role="status" aria-live="polite">जोडिँदैछ…</p>
+</main><script type="module" src="./salary-console.mjs?v=payroll-1"></script><script type="module" src="./save-control-presentation.mjs"></script></body></html>

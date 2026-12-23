@@ -16,20 +16,20 @@ function clearAdmin(){stopIdle?.();stopIdle=null;$('newAdminPassword').value='';
 const firebaseBase='https://www.gstatic.com/firebasejs/11.10.0/';
 $('connect').onclick=async()=>{if(connecting||db)return;connecting=true;$('connect').disabled=true;$('connect').hidden=true;try{
  const config=V47_FIREBASE_CONFIG;
- if(config.projectId!=='smss-exam-portal-v47')throw new Error('V47 Firebase Project मात्र प्रयोग गर्न मिल्छ।');
+ if(config.projectId!=='smss-exam-portal-v47')throw new Error('यही Portal को Project मात्र प्रयोग गर्न मिल्छ।');
  const appSdk=await import(firebaseBase+'firebase-app.js');
  const authSdk=await import(firebaseBase+'firebase-auth.js');
  api=await import(firebaseBase+'firebase-firestore.js');
  const app=appSdk.getApps().find(x=>x.name==='smss-v47-admin')??appSdk.initializeApp(config,'smss-v47-admin');const candidateAuth=authSdk.getAuth(app);await authSdk.setPersistence(candidateAuth,authSdk.inMemoryPersistence);auth=candidateAuth;db=api.getFirestore(app);
  authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){clearAdmin();status('सत्र परिवर्तन भयो। फेरि साइन इन गर्नुहोस्।')}});
- $('connect').disabled=true;$('login').disabled=false;$('connection').textContent='V47 Project सँग जडान भयो।';
+ $('connect').disabled=true;$('login').disabled=false;$('connection').textContent='जडान भयो।';
  $('createAdminAccount').onclick=async()=>{
   if(mutating||signingIn||signingOut||!actor||auth?.currentUser?.uid!==actor.uid)return;
   const selected=actor,epoch=sessionEpoch,email=$('newAdminEmail').value.trim(),password=$('newAdminPassword').value;
   $('newAdminPassword').value='';
   const current=()=>actor===selected&&sessionEpoch===epoch&&auth?.currentUser?.uid===selected.uid;
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||password.length<12||password.length>128){$('accountStatus').textContent='मान्य इमेल र १२–१२८ अक्षरको अस्थायी पासवर्ड राख्नुहोस्।';return}
-  if(!confirm('यो इमेलका लागि नयाँ V47 खाता बनाउने हो? '+email+'। विद्यालय दर्ता र सक्रिय नभएसम्म विद्यालयको अनुमति प्राप्त हुँदैन।'))return;
+  if(!confirm('यो इमेलका लागि नयाँ खाता बनाउने हो? '+email+'। विद्यालय दर्ता र सक्रिय नभएसम्म विद्यालयको अनुमति प्राप्त हुँदैन।'))return;
   if(!current())return;
   mutating=true;$('createAdminAccount').disabled=true;$('register').disabled=true;$('logout').disabled=true;
   $('accountStatus').textContent='खाता बनाइँदैछ…';
@@ -38,7 +38,7 @@ $('connect').onclick=async()=>{if(connecting||db)return;connecting=true;$('conne
     verifyPrivilege:()=>api.getDocsFromServer(api.query(api.collection(db,'schools'),api.limit(1)))});
    if(!current())return;
    $('adminUid').value=result.uid;
-   $('accountStatus').textContent='V47 खाता बन्यो। UID स्वतः भरियो। विद्यालय निष्क्रिय अवस्थामा दर्ता गरी प्रमाणित भएपछि सक्रिय गर्नुहोस्।';
+   $('accountStatus').textContent='खाता बन्यो। UID स्वतः भरियो। विद्यालय निष्क्रिय अवस्थामा दर्ता गरी प्रमाणित भएपछि सक्रिय गर्नुहोस्।';
   }catch(e){if(current())$('accountStatus').textContent=e?.code==='auth/email-already-in-use'?'यो इमेल पहिल्यै दर्ता छ। Firebase Authentication बाट उक्त खाताको UID प्रयोग गर्नुहोस्। पुरानो खाता परिवर्तन गरिएको छैन।':'खाता बनेको पुष्टि हुन सकेन। पुनः प्रयास गर्नुअघि Firebase Authentication जाँच्नुहोस्। खाता बनिसकेको हुन सक्छ।'}
   finally{mutating=false;$('createAdminAccount').disabled=false;if(current()){$('register').disabled=false;$('logout').disabled=false}}
  };

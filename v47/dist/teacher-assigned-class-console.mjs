@@ -51,7 +51,7 @@ async function verifiedSession(uid,id){
  if(!active()||auth?.currentUser?.uid!==uid)throw new Error('Authentication changed');
  return session;
 }
-$('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=true;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){clear();message('प्रयोगकर्ता सत्र परिवर्तन भयो। पुनः लगइन गर्नुहोस्।')}if(!busy)lock(false)});$('connect').disabled=true;$('login').disabled=false;if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}message('V47 मा जडान भयो।')}catch(e){message('जडान असफल: '+neError(e))}finally{connecting=false}};
+$('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=true;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){clear();message('प्रयोगकर्ता सत्र परिवर्तन भयो। पुनः लगइन गर्नुहोस्।')}if(!busy)lock(false)});$('connect').disabled=true;$('login').disabled=false;if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}message('जडान भयो।')}catch(e){message('जडान असफल: '+neError(e))}finally{connecting=false}};
 $('login').onclick=async()=>{
  if(!active()||busy||!auth)return;
  clear();const request=epoch;lock(true);
@@ -215,7 +215,7 @@ $('loadLegacyMarks').onclick=async()=>{
  if(busy||!actor)return;
  resetLegacyMarks();const req=legacyRequest,member=actor,klass=$('classId').value,sub=$('subjectId').value,term=$('draftTerm').value;
  const check=()=>{if(req!==legacyRequest||actor!==member||auth?.currentUser?.uid!==member.uid||schoolId!==member.schoolId||$('classId').value!==klass||$('subjectId').value!==sub||$('draftTerm').value!==term)throw Error('Marks selection changed')};
- lock(true);$('legacyMarkStatus').textContent='V46 बाट सारिएका मूल अङ्क जाँच हुँदैछन्…';
+ lock(true);$('legacyMarkStatus').textContent='पहिलेका अङ्क जाँच हुँदैछन्…';
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');
   const result=await loadAssignedLegacyMarks({db,api,actor:member,schoolId:member.schoolId,classId:klass,subjectId:sub,term,assertCurrent:check});check();

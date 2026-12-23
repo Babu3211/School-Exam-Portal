@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="ne"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SMSS V47 — विद्यालय लेखा</title>
+<html lang="ne"><head><meta name="robots" content="noindex"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMSS — विद्यालय लेखा</title>
 <style>[hidden]{display:none!important}
 body{margin:0;background:#f3f6fb;color:#16324f;font:15px system-ui,"Noto Sans Devanagari",sans-serif}
 main{max-width:1200px;margin:auto;padding:14px}
@@ -32,12 +32,22 @@ td input{width:120px;padding:4px 6px}
 .ok{color:#15803d}.err{color:#b42318}
 dialog{border:0;border-radius:12px;max-width:760px;width:96vw;padding:16px}dialog::backdrop{background:#0006}
 .lines td{border:0;padding:2px}
-@media(max-width:700px){main{padding:8px}section{padding:10px}.tabs button{flex:1 1 30%;font-size:13px;padding:8px 4px}}
+.go{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.go button,.types button{background:#fff;color:#16324f;border:1px solid #c7d8ea;border-radius:12px;text-align:left;padding:14px;margin:0;font-weight:600;min-height:64px}
+.go button.in{background:#e8f7ee;border-color:#a9dcbd}.go button.out{background:#fff1ec;border-color:#f3c4b3}
+.go small,.types small{display:block;font-weight:400;color:#55697e;font-size:13px;margin-top:3px}.types button[aria-pressed=true] small{color:inherit}
+details.fold{border:1px solid #d9e3ee;border-radius:10px;margin:10px 0;padding:0 12px;background:#fbfdff}details.fold>summary{cursor:pointer;padding:12px 0;font-weight:600;min-height:44px;box-sizing:border-box}details.fold[open]{padding-bottom:12px}
+.next{background:#eef6ff;border:1px solid #bcd7f5;border-radius:12px;padding:12px;margin:10px 0}.next b{display:block;font-size:17px;margin:2px 0 6px}
+#moreTabs{display:contents}.plus{color:#15803d;font-weight:700}.minus{color:#b42318;font-weight:700}#entryForm input,#entryForm select{min-height:44px}
+td button{white-space:nowrap}
+@media(max-width:700px){#homeCards,#homeMore{grid-template-columns:1fr 1fr}.card{padding:10px}.card b{font-size:16px}
+.stack thead{display:none}.stack,.stack tbody{display:block}.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;border:1px solid #d9e3ee;border-radius:10px;padding:10px;margin:8px 0;background:#fff}.stack td:not([hidden]){display:block;border:0;padding:0}.stack td:empty{display:none!important}.stack td.wide{grid-column:1/-1}.stack td::before{content:attr(data-l);display:block;font-size:12px;color:#55697e}.stack td input,.stack td select{width:100%!important;min-height:42px}
+.go{grid-template-columns:1fr 1fr}main{padding:8px}section{padding:10px}.tabs button{flex:1 1 30%;font-size:13px;padding:8px 4px}}
 </style><link rel="stylesheet" href="./mobile-module.css"></head>
 <body><main>
-<h1>विद्यालय लेखा <span class="hint">(विद्यालय लेखाङ्कन दिग्दर्शन, २०७६ अनुसार)</span></h1>
+<h1>विद्यालय लेखा</h1>
 <p><a href="./index.html">Dashboard</a></p>
-<section id="loginArea"><h2>School Login</h2><button id="connect">Connect to V47</button>
+<section id="loginArea"><h2>School Login</h2><button id="connect">Connect</button>
 <label>School IEMIS ID<input id="schoolId" inputmode="numeric" pattern="[0-9]{5,20}" minlength="5" maxlength="20" autocomplete="off"></label>
 <label>Email<input id="email" type="email" autocomplete="username"></label>
 <label>Password<input id="password" type="password" autocomplete="current-password"></label>
@@ -49,47 +59,54 @@ dialog{border:0;border-radius:12px;max-width:760px;width:96vw;padding:16px}dialo
 <div><label style="display:inline-block">आर्थिक वर्ष <select id="yearSelect"></select></label>
 <button id="reload" class="light">Refresh</button><button id="signOutTop" class="light">Sign out</button></div></div>
 <nav class="tabs" id="tabs">
-<button data-tab="home">ड्यासबोर्ड</button><button data-tab="entry">नयाँ प्रविष्टि</button><button data-tab="vouchers">भौचर सूची</button>
-<button data-tab="reports">रिपोर्ट / फाराम</button><button data-tab="stock">जिन्सी</button><button data-tab="registers">अन्य फाराम</button><button data-tab="audit">लेखापरीक्षण प्रिन्ट</button><button data-tab="settings">सेटिङ र बजेट</button><button data-tab="backup">Backup</button></nav>
+<button data-tab="home">गृह</button><button data-tab="entry">लेख्ने</button><button data-tab="vouchers">लेखेको हेर्ने</button><button data-tab="reports">रिपोर्ट</button><button data-tab="settings">बजेट र सेटिङ</button><button type="button" id="moreToggle" aria-expanded="false" aria-controls="moreTabs">थप ▾</button>
+<span id="moreTabs" hidden><button data-tab="payroll">तलब</button><button data-tab="stock">सामान (जिन्सी)</button><button data-tab="registers">अन्य फाराम</button><button data-tab="audit">लेखापरीक्षण</button><button data-tab="backup">Backup</button></span></nav>
 
-<div data-panel="home"><div class="cards" id="homeCards"></div><p id="homeWarn"></p>
-<h3>हालका भौचर</h3><div class="scroll"><table><thead><tr><th>नं.</th><th>मिति</th><th>प्रकार</th><th>विवरण</th><th>रकम</th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
+<div data-panel="home"><div id="homeSteps"></div>
+<div class="go" id="homeGo"><button type="button" class="in" data-start="income">➕ पैसा आयो<small>अनुदान, शुल्क, सहयोग</small></button><button type="button" class="out" data-start="expense">➖ पैसा तिरियो<small>बिल, सामान, सेवा</small></button><button type="button" data-go="payroll">👩‍🏫 तलब लेखामा राख्ने<small>एकै थिचाइमा</small></button><button type="button" data-go="reports">📄 रिपोर्ट हेर्ने<small>कति आयो, कति गयो</small></button></div>
+<div class="cards" id="homeCards"></div><p id="homeWarn"></p><details class="fold"><summary>अरू रकम हेर्ने</summary><div class="cards" id="homeMore"></div></details>
+<h3>भर्खरै लेखेको</h3><div class="scroll"><table><thead><tr><th>मिति</th><th>के भयो</th><th>रकम</th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
 
-<div data-panel="entry"><p class="hint">के गर्ने हो छान्नुहोस्। फाराम भरेर "Save" थिच्दा भौचर नम्बर आफैं आउँछ र सबै खाता आफैं मिलिन्छ।</p>
-<div class="types" id="typeButtons"></div>
+<div data-panel="entry"><div id="entryDone" class="next" hidden></div><div id="typePick"><h3>के भयो?</h3>
+<div class="types" id="typeButtons"></div><details class="fold" id="typeMore"><summary>अरू कारोबार</summary><div class="types" id="typeButtonsMore"></div></details></div>
 <form id="entryForm" hidden><h3 id="entryTitle"></h3><div class="grid">
-<label data-f="date">मिति (वि.सं.)<input name="date" placeholder="२०८३-०४-१५" required></label>
-<label data-f="source">स्रोत<select name="source"></select></label>
-<label data-f="headId">शीर्षक<select name="headId"></select></label>
+<label data-f="date">मिति<input name="date" placeholder="२०८३-०४-१५" required></label>
+<label data-f="amount">रकम (रु.)<input name="amount" inputmode="decimal" placeholder="जस्तै ५०००"></label>
+<label data-f="headId"><span data-label="head">शीर्षक</span><select name="headId"></select></label>
 <label data-f="party"><span data-label="party">व्यक्ति / संस्था</span><input name="party" list="partyList" maxlength="120"></label>
-<label data-f="amount">रकम (रु.)<input name="amount" inputmode="decimal" placeholder="0.00"></label>
-<label data-f="tds">कर कट्टी / TDS (रु.)<input name="tds" inputmode="decimal" placeholder="0"></label>
-<label data-f="mode">भुक्तानी/प्राप्ति माध्यम<select name="mode"><option value="bank">बैंक</option><option value="cash">नगद</option></select></label>
-<label data-f="bankId">बैंक खाता<select name="bankId"></select></label>
-<label data-f="chequeNo">चेक नं. / विद्युतीय कारोबार नं.<input name="chequeNo" maxlength="60"></label>
+<label data-f="source">कुन पैसा?<select name="source"></select></label>
+<label data-f="mode">बैंक कि नगद?<select name="mode"><option value="bank">बैंक</option><option value="cash">नगद</option></select></label>
+<label data-f="bankId">कुन बैंक खाता?<select name="bankId"></select></label></div>
+<div data-f="lines"><h3>बुझाएका बिल</h3><table class="lines"><tbody id="settleLines"></tbody></table><button type="button" class="light" id="addLine">+ अर्को बिल</button>
+<div class="grid"><label>फिर्ता आएको पैसा (रु.)<input name="returned" inputmode="decimal" placeholder="0"></label><label>थप तिरेको पैसा (रु.)<input name="extraPaid" inputmode="decimal" placeholder="0"></label></div>
+<p class="hint" id="advanceInfo"></p></div>
+<details class="fold" id="entryMore"><summary>थप विवरण (चाहिए मात्र)</summary><div class="grid">
+<label data-f="tds">काटेको कर / TDS (रु.)<input name="tds" inputmode="decimal" placeholder="0"></label>
+<label data-f="pan">PAN/VAT नं.<input name="pan" maxlength="30"></label>
+<label data-f="chequeNo">चेक नं.<input name="chequeNo" maxlength="60"></label>
 <label data-f="receiptNo">रसिद नं.<input name="receiptNo" maxlength="60"></label>
 <label data-f="bankVoucherNo">बैंक भौचर नं.<input name="bankVoucherNo" maxlength="60"></label>
-<label data-f="pan">PAN/VAT नं.<input name="pan" maxlength="30"></label>
-<label data-f="attachments">संलग्न बिल संख्या<input name="attachments" type="number" min="0" max="999"></label>
-</div>
-<div data-f="lines"><h3>फर्छ्योटका बिलहरू</h3><table class="lines"><tbody id="settleLines"></tbody></table><button type="button" class="light" id="addLine">+ अर्को बिल</button>
-<div class="grid"><label>फिर्ता आएको नगद (रु.)<input name="returned" inputmode="decimal" placeholder="0"></label><label>पेश्कीभन्दा बढी भुक्तानी (रु.)<input name="extraPaid" inputmode="decimal" placeholder="0"></label></div>
-<p class="hint" id="advanceInfo"></p></div>
-<label>विवरण (कारोबारको व्याख्या)<textarea name="narration" rows="2" maxlength="300"></textarea></label>
-<p id="entryPreview" class="hint"></p>
-<button type="submit" class="big" id="entrySave">Save</button><button type="button" class="light" id="entryCancel">रद्द</button>
+<label data-f="attachments">कति वटा बिल?<input name="attachments" type="number" min="0" max="999"></label></div>
+<label>टिपोट<textarea name="narration" rows="2" maxlength="300"></textarea></label></details>
+<p id="entryPreview" aria-live="polite"></p><details class="fold" id="entryBooks" hidden><summary>लेखापालका लागि: डेबिट / क्रेडिट</summary><p id="entryJournal" class="hint"></p></details>
+<button type="submit" class="big" id="entrySave">Save</button><button type="button" class="light" id="entryCancel">फर्कने</button>
 <label id="editReasonWrap" hidden>सच्याउनुको कारण *<input id="editReason" maxlength="200"></label></form>
 <datalist id="partyList"></datalist></div>
 
-<div data-panel="vouchers"><div class="grid"><label>महिना<select id="vMonth"></select></label><label>&nbsp;<button id="printMonthVouchers" class="light" type="button">छानिएका भौचर एकैपटक प्रिन्ट</button></label><label>प्रकार<select id="vType"></select></label><label>खोज्नुहोस्<input id="vSearch" placeholder="नाम, चेक नं., विवरण"></label></div>
-<div class="scroll"><table><thead><tr><th>नं.</th><th>मिति</th><th>प्रकार</th><th>शीर्षक</th><th>विवरण</th><th>रकम</th><th>बैंकमा देखियो</th><th>कार्य</th></tr></thead><tbody id="voucherRows"></tbody></table></div></div>
+<div data-panel="vouchers"><div class="grid"><label>महिना<select id="vMonth"></select></label><label>खोज्ने<input id="vSearch" placeholder="नाम वा चेक नं."></label></div>
+<details class="fold"><summary>थप छनोट र प्रिन्ट</summary><div class="grid"><label>के भएको<select id="vType"></select></label></div><button id="printMonthVouchers" class="light" type="button">छानिएका भौचर एकैपटक प्रिन्ट</button></details>
+<div class="scroll"><table><thead><tr><th>मिति</th><th>के भयो</th><th>रकम</th><th>कार्य</th></tr></thead><tbody id="voucherRows"></tbody></table></div></div>
 
-<div data-panel="reports"><div class="grid"><label>फाराम / रिपोर्ट<select id="reportSelect"></select></label>
-<label id="periodWrap">अवधि<select id="reportPeriod"></select></label>
+<div data-panel="reports"><div class="go" id="reportGo"></div><div class="grid"><label id="periodWrap">अवधि<select id="reportPeriod"></select></label>
 <label id="bankWrap">बैंक खाता<select id="reportBank"></select></label>
-<label id="stmtWrap">बैंक स्टेटमेन्ट अनुसार मौज्दात (रु.)<input id="statementBalance" inputmode="decimal" placeholder="0.00"></label></div>
+<label>सरकारी फाराम छान्ने<select id="reportSelect"></select></label>
+<label id="stmtWrap">बैंक स्टेटमेन्टमा भएको रकम (रु.)<input id="statementBalance" inputmode="decimal" placeholder="0.00"></label></div>
 <div><button id="reportPrint">प्रिन्ट</button><button id="reportExcel" class="light">Excel</button></div>
 <div id="reportHost" class="scroll"></div></div>
+
+<div data-panel="payroll"><p class="hint">Salary Setup मा "भुक्तानी भयो" गरेको तलब यहाँ आउँछ। बटन थिचेपछि लेखामा आफैं लेखिन्छ।</p>
+<details class="fold"><summary>मिति, बैंक र चेक नं. (बदल्नुपरे मात्र)</summary><div class="grid"><label>मिति<input id="payDate" placeholder="भुक्तानी मिति नै"></label><label>बैंक खाता<select id="payBank"></select></label><label>कुन पैसा?<select id="paySource"></select></label><label>चेक नं.<input id="payCheque" maxlength="60"></label></div></details>
+<div class="scroll"><table><thead><tr><th>कहिलेको तलब</th><th>लेखामा</th><th>खुद रकम</th><th>जना</th><th>तिरेको मिति</th></tr></thead><tbody id="payRows"></tbody></table></div></div>
 
 <div data-panel="stock"><p class="hint">जिन्सी सामानको दाखिला, निकासा, हस्तान्तरण र मिन्हा यहाँ राख्नुहोस्। खप्ने/नखप्ने जिन्सी खाता, दाखिला प्रतिवेदन, वार्षिक मौज्दात र निरीक्षण फाराम "रिपोर्ट / फाराम" मा आउँछन्।</p>
 <h3>नयाँ जिन्सी कारोबार</h3><form id="moveForm"><div class="grid">
@@ -106,7 +123,7 @@ dialog{border:0;border-radius:12px;max-width:760px;width:96vw;padding:16px}dialo
 <p class="hint" id="regNote"></p>
 <div><button id="regAdd" class="light">+ नयाँ पङ्क्ति</button><button id="regSave">Save</button><button id="regPrint" class="light">प्रिन्ट</button><button id="regExcel" class="light">Excel</button> <span id="regState"></span></div>
 <div class="scroll" id="regHost"></div>
-<h3>विद्यालय लेखाङ्कन दिग्दर्शन, २०७६ का सबै ४० फाराम — V47 मा कहाँ छ</h3><div class="scroll"><table><thead><tr><th>फा. नं.</th><th>फाराम</th><th>V47 मा</th></tr></thead><tbody id="formMap"></tbody></table></div></div>
+<h3>विद्यालय लेखाङ्कन दिग्दर्शन, २०७६ का सबै ४० फाराम — कहाँ छ</h3><div class="scroll"><table><thead><tr><th>फा. नं.</th><th>फाराम</th><th>कहाँ छ</th></tr></thead><tbody id="formMap"></tbody></table></div></div>
 
 <div data-panel="audit"><p>लेखापरीक्षक र सामाजिक परीक्षणका लागि वर्षभरका सबै मुख्य फाराम एकैपटक प्रिन्ट वा Excel मा निकाल्नुहोस्। (आय व्यय विवरण, वासलात, सन्तुलन परीक्षण, बजेट खाता, आम्दानी/खर्च खाता, बैंक नगदी किताब, पेश्की, धरौटी, बैंक मिलान, परिवर्तनको अभिलेख र भौचर किताब)</p>
 <label style="max-width:320px">बैंक स्टेटमेन्ट अनुसार असार मसान्तको मौज्दात (रु.)<input id="auditStatement" inputmode="decimal" placeholder="0.00"></label>
@@ -114,22 +131,21 @@ dialog{border:0;border-radius:12px;max-width:760px;width:96vw;padding:16px}dialo
 <p class="hint">प्रिन्टमा प्रत्येक फाराम छुट्टै पानामा आउँछ र तल तयार गर्ने, लेखा हेर्ने, प्रधानाध्यापक र वि.व्य.स. अध्यक्षको दस्तखत ठाउँ हुन्छ।</p></div>
 
 <div data-panel="settings">
-<h3>विद्यालय</h3><div class="grid">
+<p class="hint">आवश्यक भाग थिचेर खोल्नुहोस्, भरेर तलको Save थिच्नुहोस्।</p><details class="fold" id="set-school"><summary>१. विद्यालय र पदाधिकारी</summary><div class="grid">
 <label>विद्यालयको नाम<input data-s="school.name"></label><label>ठेगाना<input data-s="school.address"></label><label>विद्यालय संकेत नं.<input data-s="school.code"></label>
 <label>प्रधानाध्यापक<input data-s="school.headTeacher"></label><label>लेखा हेर्ने<input data-s="school.accountant"></label><label>वि.व्य.स. अध्यक्ष<input data-s="school.smcChair"></label></div>
-<h3>बैंक खाता</h3><div class="scroll"><table><thead><tr><th>बैंकको नाम</th><th>शाखा</th><th>खाता नं.</th><th>शुरु मौज्दात (रु.)</th><th></th></tr></thead><tbody id="bankRows"></tbody></table></div><button id="addBank" class="light">+ बैंक खाता</button>
-<h3>शुरु मौज्दात (गत वर्षबाट)</h3><div class="grid"><label>नगद मौज्दात (रु.)<input data-money="opening.cash"></label><label>कर कट्टी तिर्न बाँकी (रु.)<input data-money="opening.tds"></label></div>
-<p class="hint">गत वर्षको फर्छ्योट नभएको पेश्की र बाँकी धरौटी:</p>
-<div class="scroll"><table><thead><tr><th>प्रकार</th><th>व्यक्ति / संस्था</th><th>रकम (रु.)</th><th>कैफियत</th><th></th></tr></thead><tbody id="openRows"></tbody></table></div>
+</details><details class="fold" id="set-bank"><summary>२. बैंक खाता र बैंकमा भएको पैसा</summary><div class="scroll"><table class="stack"><thead><tr><th>बैंकको नाम</th><th>शाखा</th><th>खाता नं.</th><th>साउन १ को रकम (रु.)</th><th></th></tr></thead><tbody id="bankRows"></tbody></table></div><button id="addBank" class="light">+ बैंक खाता</button>
+</details><details class="fold" id="set-open"><summary>३. गत वर्षबाट आएको (नगद, पेश्की, धरौटी)</summary><div class="grid"><label>हातमा नगद (रु.)<input data-money="opening.cash"></label><label>बुझाउन बाँकी कर (रु.)<input data-money="opening.tds"></label></div>
+<p class="hint">हिसाब बुझाउन बाँकी पेश्की र फिर्ता गर्न बाँकी धरौटी:</p>
+<div class="scroll"><table class="stack"><thead><tr><th>प्रकार</th><th>व्यक्ति / संस्था</th><th>रकम (रु.)</th><th>कैफियत</th><th></th></tr></thead><tbody id="openRows"></tbody></table></div>
 <button id="addOpenAdv" class="light">+ गत वर्षको पेश्की</button><button id="addOpenDep" class="light">+ बाँकी धरौटी</button>
-<h3>आम्दानी शीर्षक र अनुमान</h3><div class="scroll"><table><thead id="incHead"></thead><tbody id="incRows"></tbody></table></div><button id="addInc" class="light">+ आम्दानी शीर्षक</button>
-<h3>खर्च शीर्षक र स्वीकृत बजेट (वि.व्य.स. बाट)</h3><div class="scroll"><table><thead id="expHead"></thead><tbody id="expRows"></tbody></table></div><button id="addExp" class="light">+ खर्च शीर्षक</button>
+</details><details class="fold" id="set-budget"><summary>४. खर्चको बजेट</summary><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="budgetFull" style="width:auto;margin:0"> सबै स्रोत, संकेत नं. र प्रकार देखाउने</label><p class="hint">वि.व्य.स. ले पास गरेको बजेट राख्नुहोस्।</p><div class="scroll"><table class="stack"><thead id="expHead"></thead><tbody id="expRows"></tbody></table></div><button id="addExp" class="light">+ खर्च शीर्षक</button>
 <p class="hint">संकेत नम्बर (आर्थिक संकेत) आफ्नो पालिकाको निर्देशनअनुसार मिलाउनुहोस्।</p>
-<h3>महिना बन्द</h3><p class="hint">महिना बन्द गरेपछि त्यो महिनाको भौचर थप्न, सच्याउन वा रद्द गर्न मिल्दैन (लेखापरीक्षणका लागि सुरक्षित)।</p><div id="closeMonths" class="grid"></div>
-<p><button id="saveSettings" class="big">सेटिङ Save</button> <span id="settingsState"></span></p></div>
+</details><details class="fold" id="set-income"><summary>५. कति आम्दानी हुने अनुमान</summary><div class="scroll"><table class="stack"><thead id="incHead"></thead><tbody id="incRows"></tbody></table></div><button id="addInc" class="light">+ आम्दानी शीर्षक</button>
+</details><details class="fold" id="set-close"><summary>६. महिना बन्द गर्ने</summary><p class="hint">महिना बन्द गरेपछि त्यो महिनाको भौचर थप्न, सच्याउन वा रद्द गर्न मिल्दैन (लेखापरीक्षणका लागि सुरक्षित)।</p><div id="closeMonths" class="grid"></div>
+</details><p><button id="saveSettings" class="big">Save</button> <span id="settingsState"></span></p></div>
 
 <div data-panel="backup"><p>पूरा वर्षको लेखा (सेटिङ र सबै भौचर) JSON फाइलमा डाउनलोड गरेर सुरक्षित राख्नुहोस्।</p><button id="exportBackup" class="light">Backup (.json) डाउनलोड</button></div>
-<div data-panel="later" hidden><p class="warn">तलब र तलबी भरपाइ "Salary Setup" मा छ।</p></div>
 </section>
-<p id="message" role="status" aria-live="polite">V47 मा जडान गर्न बाँकी छ।</p>
-</main><script type="module" src="./accounts-console.mjs"></script><script type="module" src="./save-control-presentation.mjs"></script></body></html>
+<p id="message" role="status" aria-live="polite">जोडिँदैछ…</p>
+</main><script type="module" src="./accounts-console.mjs?v=easy-1"></script><script type="module" src="./save-control-presentation.mjs"></script></body></html>

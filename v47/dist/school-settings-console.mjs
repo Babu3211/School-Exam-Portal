@@ -43,7 +43,7 @@ $('connect').onclick=async()=>{
    if(actor&&user?.uid!==actor.uid){reset();message('प्रयोगकर्ता सत्र परिवर्तन भयो। पुनः लगइन गर्नुहोस्।')}
    if(!busy)lock(false);
   });
-  $('connect').disabled=true;lock(false);message('V47 जडान भयो।');
+  $('connect').disabled=true;lock(false);message('जडान भयो।');
   if(requestedSchool){try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}catch(e){message('विद्यालय छनोट अमान्य: '+neError(e))}}
  }catch(e){message('जडान असफल: '+neError(e))}
 };
