@@ -56,6 +56,26 @@ try{
  const a=await session({viewport:{width:1280,height:900}}),p=a.page;
  await runPayroll({page:p,openSalary:()=>login(p,'pay-admin'),
   openAccounts:async tab=>{await p.goto('about:blank');await p.goto(origin+'/accounts.html?schoolId='+sid+'#'+tab)},
+  staffPage:async()=>{
+   // Names: the English field takes English only, Nepali follows, and a linked login is untouched.
+   const ref=db.doc(base+'/staff/pay1');await ref.update({authUid:'pay-teacher',email:email('pay-teacher'),nameNepali:'',position:'Teacher',name:'Sita Rai'});
+   const before=(await ref.get()).data(),member=(await db.doc(base+'/members/pay-teacher').get()).data();
+   await p.goto('about:blank');await p.goto(origin+'/staff.html?schoolId='+sid);
+   const row=p.locator('#staffRows tr').filter({hasText:'Sita Rai'});await row.getByRole('button',{name:'Edit',exact:true}).click();
+   const en=p.locator('#editStaff-nameEnglish'),ne=p.locator('#editStaff-nameNepali');await p.locator('#staffEditArea').waitFor();
+   assert.deepEqual([await en.inputValue(),await ne.inputValue()],['Sita Rai','सीता राई']);
+   await en.pressSequentially(' राम');assert.equal((await en.inputValue()).trim(),'Sita Rai');
+   assert.match(await p.locator('#staffEditStatus').textContent(),/English अक्षर मात्र/);
+   await en.fill('Sita Kumari Rai');assert.equal(await ne.inputValue(),'सीता कुमारी राई');await en.fill('Sita Rai');
+   await p.screenshot({path:shots+'/payroll-staff-names.png',fullPage:true});
+   await p.locator('#saveStaffEdit').click();await p.locator('#message').filter({hasText:'सुरक्षित भयो'}).waitFor();
+   const after=(await ref.get()).data();assert.equal(after.nameNepali,'सीता राई');assert.equal(after.nameEnglish,'Sita Rai');
+   assert.deepEqual([after.authUid,after.email],[before.authUid,before.email]);
+   assert.deepEqual((await db.doc(base+'/members/pay-teacher').get()).data(),member);
+   await p.locator('#staffAddArea summary').click();await p.locator('#manualStaffName').pressSequentially('Ram Bahadur Thapa');
+   assert.equal(await p.locator('#manualStaffNepali').inputValue(),'राम बहादुर थापा');
+   await p.locator('#manualStaffName').fill('राम');assert.equal(await p.locator('#manualStaffName').inputValue(),'');
+  },
   readVouchers:async()=>(await db.collection(base+'/account_books/2083-84/months').get()).docs.flatMap(d=>d.data().vouchers),
   shot:n=>p.screenshot({path:shots+'/payroll-'+n+'.png',fullPage:true})});
  assert.equal((await db.doc(base+'/salary_books/2083-84').get()).data().book.settings.paid.length,1);

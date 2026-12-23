@@ -1,7 +1,7 @@
 // V47 Salary Book storage: one private Firestore document per school and fiscal year.
 // Open = 1 read. Save = 1 transaction (1 read + 1 write) with a version check, so two
 // Admins can never silently overwrite each other.
-import {DEFAULT_SCALES,MAX_SCALES,APPOINTMENT_TYPES,GENDERS} from './salary-calc.mjs?v=payroll-2';
+import {DEFAULT_SCALES,MAX_SCALES,APPOINTMENT_TYPES,GENDERS} from './salary-calc.mjs?v=payroll-3';
 import {validateSchoolId} from './school-paths.mjs';
 
 export const MAX_SALARY_STAFF=200;
@@ -72,7 +72,7 @@ function cleanPaid(list){
   id:p.id,status:p.status==='cancelled'?'cancelled':'paid',date:text(p.date,20),fromMonth:int(p.fromMonth,1,12,4),toMonth:int(p.toMonth,1,12,4),
   festivalOption:['festival','dress','no'].includes(p.festivalOption)?p.festivalOption:'no',cancelReason:text(p.cancelReason,200),
   totals:Object.fromEntries(['count','taxableGross','taxAmount','advanceDed','netPayable','epfPeriod','citPeriod','insPeriod','festivalAllowance','mahangi'].map(k=>[k,signed(p.totals?.[k])])),
-  rows:(Array.isArray(p.rows)?p.rows:[]).slice(0,MAX_SALARY_STAFF).map(r=>({name:text(r.name),rank:text(r.rank,60),account:text(r.account,40),...Object.fromEntries(['gross','ded','tax','adv','net'].map(k=>[k,signed(r[k])]))}))}));
+  rows:(Array.isArray(p.rows)?p.rows:[]).slice(0,MAX_SALARY_STAFF).map(r=>({name:text(r.name),...(r.nameEn?{nameEn:text(r.nameEn)}:{}),rank:text(r.rank,60),account:text(r.account,40),...Object.fromEntries(['gross','ded','tax','adv','net'].map(k=>[k,signed(r[k])]))}))}));
 }
 export function cleanBook(b){
  const base=emptyBook(b?.settings?.fiscalYear);

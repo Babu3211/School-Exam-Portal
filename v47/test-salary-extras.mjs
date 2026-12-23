@@ -1,5 +1,6 @@
+import {nepaliName} from './nepali-name.mjs';
 import assert from 'node:assert/strict';
-import {rankFromLevel,staffFromRegister,salaryGaps,paidConflicts,paidRecord,nextPeriod,salaryVoucherPlan,postedParts,GOVERNMENT_SCALES_2083} from './salary-extras.mjs';
+import {rankFromLevel,staffFromRegister,withNepaliNames,registerNames,salaryGaps,paidConflicts,paidRecord,nextPeriod,salaryVoucherPlan,postedParts,GOVERNMENT_SCALES_2083} from './salary-extras.mjs';
 import {emptyBook,cleanBook,cleanStaff,backupJson,bookFromBackup} from './salary-book-store.mjs';
 import {calculateBook,periodEndDate} from './salary-calc.mjs';
 import {emptyAccountBook} from './accounts-store.mjs';
@@ -16,10 +17,22 @@ const sid='11111111',reg=[
  {schoolId:sid,name:'गीता राई',position:'',appointmentType:'officeHelper'},{schoolId:sid,name:'Old One',role:'Primary Third',status:'अवकाश'},{schoolId:sid,nameNepali:'राम  थापा'}];
 const book=emptyBook('२०८३/०८४');Object.assign(book.scales,GOVERNMENT_SCALES_2083);
 const rows=staffFromRegister(reg,{schoolId:sid,existing:[],scales:book.scales});
-assert.deepEqual(rows.map(t=>[t.name,t.rank,t.scale,t.appType,t.included]),[['राम थापा','मा. शि. तृ.',48058,'स्थायी',true],['Sita Rai','',0,'राहत',false],['गीता राई','',0,'करार',false],['Old One','प्रा. शि. तृ.',36192,'करार',false]]);
+assert.deepEqual(rows.map(t=>[t.name,t.rank,t.scale,t.appType,t.included]),[['राम थापा','मा. शि. तृ.',48058,'स्थायी',true],['सीता राई','',0,'राहत',false],['गीता राई','',0,'करार',false],[nepaliName('Old One'),'प्रा. शि. तृ.',36192,'करार',false]]);
 assert.deepEqual(rows.map(t=>t.incentive),[4805.8,0,0,0]);// permanent only, 10% of the scale without grade
 assert.equal(staffFromRegister(reg,{schoolId:sid,existing:rows,scales:book.scales}).length,0);
 assert.throws(()=>staffFromRegister([{schoolId:'22222222',name:'X'}],{schoolId:sid}));
+assert.deepEqual([rows[1].nameEn,registerNames(reg[1]).made,registerNames(reg[0]).made],['Sita Rai',true,false]);
+// Rows brought in before a Nepali name existed get it; a Nepali name the school wrote stays.
+{
+ const old=[{name:'Ram Thapa',nameEn:'Ram Thapa'},{name:'Sita Rai',nameEn:''},{name:'सिता राइ',nameEn:'Sita Rai'},{name:'Hari B.K.',nameEn:''},{name:'गीता राई',nameEn:''}].map(cleanStaff);
+ const n=withNepaliNames(old,[{schoolId:sid,nameNepali:'राम थापामगर',nameEnglish:'Ram Thapa'},reg[1]]);
+ assert.deepEqual(n.staff.map(t=>[t.name,t.nameEn]),[['राम थापामगर','Ram Thapa'],['सीता राई','Sita Rai'],['सिता राइ','Sita Rai'],['हरि वि.क.','Hari B.K.'],['गीता राई','']]);
+ assert.deepEqual([n.changed,n.made],[3,['सीता राई','हरि वि.क.']]);
+ assert.deepEqual(n.staff.map(({name,nameEn,...rest})=>rest),old.map(({name,nameEn,...rest})=>rest));// only names change
+ assert.equal(withNepaliNames(n.staff,reg).staff[2].name,'सिता राइ');
+ // A name corrected later in Staff replaces the one that was only made from the English.
+ assert.equal(withNepaliNames([cleanStaff({name:'सीता राई',nameEn:'Sita Rai'})],[{nameNepali:'सिता राई',nameEnglish:'Sita Rai'}]).staff[0].name,'सिता राई');
+}
 console.log('PASS school staff import: no duplicates, unknown pay stays 0 and out of the payment');
 
 book.staff=[rows[0],cleanStaff({name:'सीता राई',rank:'प्रा. शि. तृ.',scale:36192,mahangi:5000,advanceDed:2000,account:'1',pan:'2',citVal:3,citNo:'9'})];
@@ -40,6 +53,8 @@ console.log('PASS paid periods are kept, double payment and double festival allo
 const ab=emptyAccountBook();ab.opening.advances=[{party:'सीता राई',amount:500000,note:''}];
 const adv=advanceRegister(ab,[]).list,{plan,missingAdvances}=salaryVoucherPlan(rec,{date:'2083-06-30',bankId:'main',source:'local',heads:ab.heads,advances:adv});
 assert.deepEqual(missingAdvances,[]);
+// An advance written in English is still found after the salary list turned to Nepali.
+assert.deepEqual(salaryVoucherPlan({...rec,rows:rec.rows.map(r=>r.adv?{...r,nameEn:'Sita Rai'}:r)},{date:'2083-06-30',bankId:'main',source:'local',heads:ab.heads,advances:adv.map(a=>({...a,party:'SITA RAI'}))}).missingAdvances,[]);
 const vs=plan.map((x,i)=>({...normaliseVoucher(x.input,{fyKey:'2083-84',heads:ab.heads,banks:ab.banks}),no:i+1,status:'active'}));
 const bank=vs.flatMap(journalLines).filter(l=>l.acct==='bank:main').reduce((a,l)=>a+l.cr-l.dr,0),P=n=>Math.round(n*100);
 // Bank pays the net salary plus every fund deposit; tax stays payable.

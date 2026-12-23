@@ -16,6 +16,7 @@ import {importNewStaff,MAX_STAFF_IMPORT} from './staff-import-save.mjs';
 import {checkExistingStaffEmployeeIds} from './staff-import-duplicate-preflight.mjs';
 import {APPOINTMENT_TYPES} from './staff-appointment-types.mjs';
 import {manualStaffImportCells} from './manual-staff-registration.mjs';
+import {pairNameFields,isEnglishName} from './nepali-name.mjs';
 export function mountStaff({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
 let disposed=false,unsubscribe=null,connecting=false;
 const active=()=>!disposed&&isCurrent();
@@ -24,6 +25,9 @@ for(const name of Object.values(APPOINTMENT_TYPES)){const o=document.createEleme
 for(const [id,name] of Object.entries(APPOINTMENT_TYPES)){const o=document.createElement('option');o.value=id;o.textContent=name;$('manualStaffAppointment').append(o);}
 let auth,authSdk,db,api,actor=null,store=null,schoolId=null,epoch=0,busy=false,loading=false,exporting=false,previewBusy=false,previewToken=0,cursor=null,seen=new Set(),hasMore=false;
 setRevisionAction($('saveStaffEdit'),1,'staff details');
+pairNameFields($('manualStaffName'),$('manualStaffNepali'),s=>{$('manualStaffStatus').textContent=s});
+const editNames=pairNameFields($('editStaff-nameEnglish'),$('editStaff-nameNepali'),s=>{$('staffEditStatus').textContent=s});
+const ENGLISH_NAME_NEEDED='Name (English) मा English अक्षरमा नाम लेख्नुहोस्।';
 let reviewedCells=null,importing=false,editing=false,editState=null;
 function clearEdit(){editState=null;$('staffEditArea').hidden=true;$('saveStaffEdit').disabled=true;$('editStaffId').value='';for(const k of STAFF_EDIT_FIELDS)$('editStaff-'+k).value='';$('staffEditStatus').textContent='';}
 const clearImport=()=>{reviewedCells=null;$('saveStaffImport').disabled=true;};
@@ -130,6 +134,7 @@ async function openEdit(id){
   $('editStaff-email').readOnly=expected.linked;
   $('staffEditArea').hidden=false;$('saveStaffEdit').disabled=false;
   $('staffEditStatus').textContent=expected.linked?'जोडिएको खाताको इमेल परिवर्तन गर्न मिल्दैन।':'कर्मचारी विवरण सम्पादन गरी सुरक्षित गर्नुहोस्।';
+  const nameNote=editNames.open();if(nameNote)$('staffEditStatus').textContent+=' '+nameNote;
   $('staffEditArea').scrollIntoView({block:'nearest'});
  }catch(e){if(token===epoch)status('Staff विवरण सम्पादन गर्न मिलेन: '+neError(e))}
  finally{editing=false}
@@ -139,6 +144,7 @@ $('saveStaffEdit').onclick=async()=>{
  if(editing||!editState||actor?.role!=='school_admin')return;
  const {id,expected,token,selectedActor,selectedStore,selectedSchool,uid}=editState;
  const check=()=>assertCurrent(token,selectedActor,selectedStore,selectedSchool,uid);
+ if(!isEnglishName($('editStaff-nameEnglish').value)){$('staffEditStatus').textContent=ENGLISH_NAME_NEEDED;$('editStaff-nameEnglish').focus();return}
  if(!confirmSaveReview('Staff ID: '+id+'\nकर्मचारी विवरण पुनः जाँच गर्नुहोस्।','Update'))return;
  const values=Object.fromEntries(STAFF_EDIT_FIELDS.map(k=>[k,$('editStaff-'+k).value]));
  editing=true;$('saveStaffEdit').disabled=true;$('cancelStaffEdit').disabled=true;
@@ -233,6 +239,7 @@ $('manualStaffForm').onsubmit=async e=>{
  if(importing||previewBusy||editing||busy||loading||exporting||actor?.role!=='school_admin'||!actor.active)return;
  const token=epoch,selectedActor=actor,selectedStore=store,selectedSchool=schoolId,uid=actor.uid;
  const check=()=>assertCurrent(token,selectedActor,selectedStore,selectedSchool,uid);
+ if(!isEnglishName($('manualStaffName').value)){$('manualStaffStatus').textContent=ENGLISH_NAME_NEEDED;$('manualStaffName').focus();return}
  let cells;
  try{cells=manualStaffImportCells({schoolId:selectedSchool,fields:{employeeId:$('manualStaffId').value,nameEnglish:$('manualStaffName').value,nameNepali:$('manualStaffNepali').value,appointment:$('manualStaffAppointment').value,level:$('manualStaffLevel').value,date:$('manualStaffDate').value,address:$('manualStaffAddress').value,qualification:$('manualStaffQualification').value,subject:$('manualStaffSubject').value,phone:$('manualStaffPhone').value}});}
  catch(e){$('manualStaffStatus').textContent=neError(e);return;}
