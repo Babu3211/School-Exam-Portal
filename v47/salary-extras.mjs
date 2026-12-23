@@ -1,8 +1,8 @@
 // Salary Book additions: staff from the school register, what is still missing,
 // paid-period history, and the accounting vouchers for one paid period. Pure functions.
 import {resolveStaffAppointment} from './staff-appointment-types.mjs';
-import {cleanStaff} from './salary-book-store.mjs?v=payroll-1';
-import {calculateBook,periodText,periodMonths} from './salary-calc.mjs?v=payroll-1';
+import {cleanStaff} from './salary-book-store.mjs?v=payroll-2';
+import {calculateBook,periodText,periodMonths,fiscalIndex,NEPALI_MONTHS,APPOINTMENT_TYPES,DEFAULT_SCALES,MAX_SCALES,SCALE_SOURCES} from './salary-calc.mjs?v=payroll-2';
 
 // Teacher scale effective Shrawan 1, 2083 (Ministry of Finance letter 2083/04/20, Schedule 7).
 export const GOVERNMENT_SCALES_2083=Object.freeze({
@@ -10,6 +10,40 @@ export const GOVERNMENT_SCALES_2083=Object.freeze({
  'नि. मा. शि. प्र.':{basic:50448,gradeRate:1682},'नि. मा. शि. द्वि.':{basic:48058,gradeRate:1602},'नि. मा. शि. तृ.':{basic:38203,gradeRate:1273},
  'प्रा. शि. प्र.':{basic:48058,gradeRate:1602},'प्रा. शि. द्वि.':{basic:38203,gradeRate:1273},'प्रा. शि. तृ.':{basic:36192,gradeRate:1206}
 });
+// Fill the scale table with every standard type. Rows the school made itself, and amounts the
+// school set where the standard has none, are kept.
+export function withStandardScales(scales){
+ const out={...scales};
+ for(const [k,v] of Object.entries(DEFAULT_SCALES))if(!out[k]||(v.basic>0&&k!=='श्रेणीविहिन'))out[k]={...v};
+ if(Object.keys(out).length>MAX_SCALES)throw Error('तालिकामा बढीमा '+ne(MAX_SCALES)+' प्रकार मात्र अट्छ। नचाहिने प्रकार हटाएर फेरि गर्नुहोस्।');
+ return out;
+}
+// Grouped by who pays, then by appointment (the database does not keep the row order).
+export const scaleSource=(name,v)=>v.source||DEFAULT_SCALES[name]?.source||(v.appType==='निजी स्रोत'?'विद्यालय निजी स्रोत':'अन्य');
+export function scaleGroups(scales,only=''){
+ const groups=new Map(),order=Object.keys(DEFAULT_SCALES),place=(list,x)=>{const i=list.indexOf(x);return i<0?999:i};
+ for(const [name,v] of Object.entries(scales)){
+  const source=scaleSource(name,v),kind=source==='संघ'?v.appType||DEFAULT_SCALES[name]?.appType||'अन्य':'';if(only&&source!==only)continue;
+  const type=kind?source+' · '+kind:source;if(!groups.has(type))groups.set(type,{type,source,kind,rows:[]});groups.get(type).rows.push([name,v]);
+ }
+ return [...groups.values()].sort((a,b)=>place(SCALE_SOURCES,a.source)-place(SCALE_SOURCES,b.source)||place(APPOINTMENT_TYPES,a.kind)-place(APPOINTMENT_TYPES,b.kind)||a.type.localeCompare(b.type))
+  .map(({type,source,rows})=>({type,source,rows:rows.sort((a,b)=>place(order,a[0])-place(order,b[0])||b[1].basic-a[1].basic||a[0].localeCompare(b[0]))}));
+}
+// What a staff row takes from its type. A head teacher stays head teacher; amounts the type does not state stay as they are.
+export function staffFromType(t,name,scale){
+ const o={rank:name,scale:scale.basic,gradeRate:scale.gradeRate};
+ if(!scale.gradeRate)o.gradeCount=0;
+ if(scale.appType)o.appType=scale.appType;
+ if(scale.post&&!(t.post==='प्रधानाध्यापक'&&scale.post==='शिक्षक'))o.post=scale.post;
+ for(const k of ['mahangi','epfPercent'])if(scale[k]!==undefined)o[k]=scale[k];
+ if(scale.incentivePct!==undefined)o.incentive=Math.round(scale.basic*scale.incentivePct)/100;
+ return {...t,...o};
+}
+// The percentage of a permanent rank is only for permanent teachers, also when a relief teacher holds that rank.
+export function incentivePct(scales,rank,appType){
+ const v=scales[rank],permanent=v?.appType?v.appType==='स्थायी':!!GOVERNMENT_SCALES_2083[rank];
+ return permanent&&appType!=='स्थायी'?0:v?.incentivePct??(GOVERNMENT_SCALES_2083[rank]?10:0);
+}
 const squash=v=>String(v??'').normalize('NFC').toLowerCase().replace(/[\s.।,/()\-–]+/g,'');
 // "मा.वि. तृतीय", "निमावि/द्वितीय", "Secondary Third"… → one scale row, or '' when unsure.
 export function rankFromLevel(level){
@@ -36,7 +70,7 @@ export function staffFromRegister(records,{schoolId,existing=[],scales={}}){
   const working=!r.status||/कार्यरत|active/i.test(String(r.status));
   out.push(cleanStaff({name:nepali||english,nameEn:english,qual:r.qualification,rank:scale?rank:'',post:POST[type]??'शिक्षक',
    appType:TYPE[type]??'करार',scale:scale?scale.basic:0,gradeRate:scale?scale.gradeRate:0,gradeCount:0,
-   mahangi:scale?5000:0,epfPercent:type==='permanent'?20:0,included:!!scale&&!!TYPE[type]&&working}));
+   mahangi:scale?5000:0,incentive:scale?Math.round(scale.basic*incentivePct(scales,rank,TYPE[type]))/100:0,epfPercent:type==='permanent'?20:0,included:!!scale&&!!TYPE[type]&&working}));
  }
  return out;
 }
@@ -76,6 +110,11 @@ export function paidRecord(book,{date,id}){
    mahangi:r2(c.included.reduce((a,t)=>a+t.mahangi*t.daysWorked/30*c.months,0))},
   rows:c.included.map(t=>({name:t.name,rank:t.rank,account:t.account,gross:r2(t.taxableGross+t.periodTotalDed),ded:t.periodTotalDed,tax:t.taxAmount,adv:t.advanceDed,net:t.netPayable}))};
 }
+// "प्रा. शि. तृ. ३५ दिन; भदौ ६ गतेदेखि प्रा. शि. द्वि. ५५ दिन"
+const ne=n=>String(n).replace(/[0-9]/g,d=>'०१२३४५६७८९'[d]);
+export const splitText=t=>!t.rateSplit?'':t.rateSplit.segments.map((s,i)=>(i?NEPALI_MONTHS[s.from.month-1]+' '+ne(s.from.day)+' गतेदेखि ':'')+(s.rate.rank||'दर्जा नभएको')+' '+ne(s.days)+' दिन').join('; ');
+// A change dated inside a period that is already paid: the difference is arrears.
+export const changeInPaidPeriod=(book,month)=>activePaid(book).some(p=>monthsOf(p).some(m=>fiscalIndex(m)>=fiscalIndex(month)));
 export function nextPeriod(book){
  const s=book.settings,n=periodMonths(s.fromMonth,s.toMonth),fiscal=m=>(m+8)%12,from=s.toMonth%12+1;
  if(fiscal(s.toMonth)===11)throw Error('असारसम्मको तलब सकियो। माथिबाट नयाँ आर्थिक वर्ष छान्नुहोस्।');

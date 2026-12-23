@@ -16,6 +16,44 @@ export async function runPayroll({page:p,openSalary,openAccounts,readVouchers,sh
  assert.equal(await p.locator('#staffRows tr').count(),3);
  await p.locator('#staffFromSchool').click();await said('पहिल्यै तलब सूचीमा');
  await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
+ // Salary types: every standard type is listed; one can be added, corrected and removed, and used for a new staff member.
+ await p.locator('#tabs [data-tab=scale]').click();assert.equal(await p.locator('[data-scale-edit]').count(),77);await shot('salary-types');
+ const size0=p.viewportSize();await p.setViewportSize({width:390,height:800});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await shot('salary-types-phone');await p.setViewportSize(size0);
+ await p.locator('[data-scale-source="गाउँपालिका"]').click();assert.equal(await p.locator('[data-scale-edit]').count(),8);await shot('salary-types-palika');
+ // A local level decides its own amount: filled in once, it is in the dropdown for everyone.
+ await p.locator('[data-scale-edit="गाउँपालिका शिक्षक (कक्षा ६–८)"]').click();await p.locator('#scaleForm [name=basic]').fill('25000');await p.locator('#scaleSave').click();await said('गाउँपालिका शिक्षक (कक्षा ६–८) सच्याइयो');
+ assert.match(await p.locator('#scaleRows').textContent(),/25,000\.00/);await p.locator('[data-scale-source=""]').click();
+ await p.locator('#addScale').click();const sf=p.locator('#scaleForm');await sf.locator('[name=name]').fill('परीक्षण प्रकार');await sf.locator('[name=basic]').fill('21000');await p.locator('#scaleSave').click();await said('परीक्षण प्रकार थपियो');
+ await p.locator('[data-scale-edit="परीक्षण प्रकार"]').click();await sf.locator('[name=basic]').fill('22000');await p.locator('#scaleSave').click();await said('परीक्षण प्रकार सच्याइयो');
+ assert.match(await p.locator('#scaleRows tr').filter({hasText:'परीक्षण प्रकार'}).textContent(),/22,000\.00/);
+ await p.locator('[data-scale-remove="परीक्षण प्रकार"]').click();assert.equal(await p.locator('[data-scale-edit]').count(),77);
+ await p.locator('[data-scale-staff="राहत नि. मा. शि. तृ."]').click();const st=p.locator('#staffForm'),value=k=>st.locator('[name='+k+']').inputValue();
+ assert.deepEqual([await value('scale'),await value('appType'),await value('mahangi'),await value('incentive'),await value('epfPercent')],['38203','राहत','5000','0','0']);await shot('salary-type-staff');
+ await st.locator('[name=rank]').selectOption('बालविकास सहजकर्ता (ECD)');
+ assert.deepEqual([await value('scale'),await value('appType'),await value('mahangi'),await value('incentive')],['17000','बालविकास','0','0']);
+ // Permanent: 10% of the scale alone, whatever the grade; it goes when the person is not permanent.
+ await st.locator('[name=rank]').selectOption('मा. शि. द्वि.');await st.locator('[name=gradeCount]').fill('5');assert.deepEqual([await value('appType'),await value('incentive'),await value('epfPercent')],['स्थायी','5361.1','20']);await shot('salary-staff-permanent');
+ await st.locator('[name=appType]').selectOption('करार');assert.equal(await value('incentive'),'0');
+ await st.locator('button[value=cancel]').click();await p.locator('#tabs [data-tab=staff]').click();assert.equal(await p.locator('#staffRows tr').count(),3);
+ // One dropdown choice in the staff list is enough; nothing is typed.
+ const gita=p.locator('#staffRows tr').filter({hasText:'गीता मगर'}).locator('select');await gita.selectOption('प्राविधिक धार सहायक प्रशिक्षक');await said('गीता मगर मा प्राविधिक धार सहायक प्रशिक्षक राखियो');
+ assert.match(await p.locator('#staffRows tr').filter({hasText:'गीता मगर'}).textContent(),/38,203\.00/);
+ answer=()=>false;await gita.selectOption('विद्यालय सहयोगी');answer=()=>true;assert.equal(await gita.inputValue(),'प्राविधिक धार सहायक प्रशिक्षक');
+ await gita.selectOption('विद्यालय सहयोगी');assert.match(await p.locator('#staffRows tr').filter({hasText:'गीता मगर'}).textContent(),/15,000\.00/);await shot('salary-staff-dropdown');
+ // Promotion on Bhadra 6: the old scale for 5 days, the new one for 25; it can be corrected and removed.
+ await p.locator('#staffRows tr').filter({hasText:'सीता राई'}).locator('[data-promote]').click();
+ const pf=p.locator('#promoteForm');await pf.locator('[name=month]').selectOption('5');await pf.locator('[name=day]').fill('७');await pf.locator('[name=rank]').selectOption('प्रा. शि. द्वि.');
+ assert.equal(await pf.locator('[name=scale]').inputValue(),'38203');await p.locator('#changeAdd').click();
+ await p.locator('[data-change-edit="0"]').click();await pf.locator('[name=day]').fill('6');await p.locator('#changeAdd').click();
+ await pf.locator('[name=month]').selectOption('7');await pf.locator('[name=day]').fill('1');await pf.locator('[name=rank]').selectOption('प्रा. शि. प्र.');await p.locator('#changeAdd').click();
+ assert.equal(await p.locator('#changeRows li').count(),3);await p.locator('[data-change-remove="1"]').click();assert.equal(await p.locator('#changeRows li').count(),2);
+ assert.match(await p.locator('#promotePreview').textContent(),/३५ दिन; भदौ ६ गतेदेखि प्रा\. शि\. द्वि\. ५५ दिन.*37,867\.83/s);await shot('salary-promotion');
+ const size=p.viewportSize();await p.setViewportSize({width:390,height:800});assert.equal(await p.locator('#promoteDialog').evaluate(d=>d.scrollWidth<=d.clientWidth+2),true);await shot('salary-promotion-phone');await p.setViewportSize(size);
+ await p.locator('#promoteSave').click();await said('दर्जा परिवर्तन मिल्यो');
+ await p.locator('#tabs [data-tab=salary-sheet]').click();assert.match(await p.locator('#sheetHost').textContent(),/भदौ ६ गतेदेखि/);await shot('salary-promotion-sheet');
+ await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
+ // Every row survives a save and a reload under the live Rules.
+ await p.locator('#reloadBook').click();await said('तलब विवरण खुल्यो');assert.equal(await p.locator('[data-scale-edit]').count(),77);assert.match(await p.locator('#scaleRows').textContent(),/25,000\.00/);
  await p.locator('#tabs [data-tab=dashboard]').click();
  assert.match(await p.locator('#salaryTodo').textContent(),/बैंकको नाम.*राम थापा.*PAN/s);await shot('salary-todo');
  await p.locator('#tabs [data-tab=monthly]').click();

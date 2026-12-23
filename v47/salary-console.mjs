@@ -7,10 +7,10 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {readV47StudentXlsx} from './read-v47-student-xlsx.mjs';
-import {NEPALI_MONTHS,APPOINTMENT_TYPES,GENDERS,POSTS,calculateBook,calculateSalary,periodText,periodEndDate,epfSplit,amountInNepaliWords,money} from './salary-calc.mjs?v=payroll-1';
-import {emptyBook,cleanBook,cleanStaff,newStaffId,fiscalYearKey,fiscalYearLabel,toNepaliDigits,bookFromBackup,backupJson,
- SALARY_EXCEL_HEADERS,staffFromExcelRows,staffExcelRow,listSalaryYears,loadSalaryBook,saveSalaryBook} from './salary-book-store.mjs?v=payroll-1';
-import {staffFromRegister,salaryGaps,paidConflicts,paidRecord,nextPeriod,GOVERNMENT_SCALES_2083} from './salary-extras.mjs?v=payroll-1';
+import {NEPALI_MONTHS,APPOINTMENT_TYPES,GENDERS,POSTS,calculateBook,calculateSalary,periodText,periodEndDate,MAX_SCALES,SCALE_SOURCES,epfSplit,amountInNepaliWords,money,rateTimeline,withRateTimeline,fiscalIndex} from './salary-calc.mjs?v=payroll-2';
+import {emptyBook,cleanBook,cleanStaff,newStaffId,fiscalYearKey,fiscalYearLabel,toNepaliDigits,toAsciiDigits,cleanScale,bookFromBackup,backupJson,
+ SALARY_EXCEL_HEADERS,staffFromExcelRows,staffExcelRow,listSalaryYears,loadSalaryBook,saveSalaryBook} from './salary-book-store.mjs?v=payroll-2';
+import {staffFromRegister,salaryGaps,paidConflicts,paidRecord,nextPeriod,splitText,changeInPaidPeriod,withStandardScales,scaleGroups,scaleSource,staffFromType,incentivePct} from './salary-extras.mjs?v=payroll-2';
 
 const TAB_ALIASES={'reference-import':'import','reference-backup':'import','monthly-advance':'monthly','paid-period':'paid','reference-cit':'cit','reference-tds':'tds','reference-epf':'epf','reference-insurance':'insurance','restricted-epfFatwari':'epf','restricted-insuranceFatwari':'insurance'};
 const errText=e=>/[\u0900-\u097F]/.test(String(e?.message??''))?e.message:neError(e);
@@ -87,7 +87,7 @@ async function openYear(key,years){
   const prev=(years??[]).filter(y=>y<key).sort().at(-1);
   const base=prev?(await loadSalaryBook({db,api,schoolId:actor.schoolId,fyKey:prev})).book:null;
   book=emptyBook(fiscalYearLabel(key));
-  if(base){book.scales=base.scales;book.bank=base.bank;book.school=base.school;book.staff=base.staff.map(t=>({...t,advanceDed:0,partialDays:30,included:true}))}
+  if(base){book.scales=base.scales;book.bank=base.bank;book.school=base.school;book.staff=base.staff.map(({rateHistory,...t})=>({...t,advanceDed:0,partialDays:30,included:true}))}
   book.settings.fiscalYear=fiscalYearLabel(key);
  }
  for(const k of ['name','nameEn','address'])if(!book.school[k])book.school[k]=schoolInfo[k]||'';
@@ -136,6 +136,7 @@ $('tabs').onclick=e=>{const t=e.target.closest('button')?.dataset.tab;if(t){hist
 addEventListener('hashchange',()=>showTab(currentHashTab()));
 
 // ---------------- rendering ----------------
+let scaleFilter='';
 const calc=()=>calculateBook(book);
 const n=v=>'<td class="n">'+money(v)+'</td>';
 function renderAll(){
@@ -147,18 +148,23 @@ function renderAll(){
  $('dashRows').innerHTML=c.included.map((t,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(t.name)+'</td><td>'+esc(t.rank||'-')+'</td>'+n(t.monthlyGross)+n(t.periodTotalDed)+n(t.taxAmount)+n(t.netPayable)+'</tr>').join('')||'<tr><td colspan="7" class="hint">अहिलेसम्म कर्मचारी छैनन्। "कर्मचारी विवरण" वा "Excel / Backup" मा जानुहोस्।</td></tr>';
  // staff
  $('staffCount').textContent='जम्मा '+book.staff.length+' जना';
- $('staffRows').innerHTML=book.staff.map((t,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(t.name)+'</b><br><span class="hint">'+esc(t.nameEn)+'</span></td><td>'+esc(t.rank||'-')+'<br><span class="hint">'+esc(t.post)+'</span></td><td>'+esc(t.appType)+'</td>'+n(t.scale)+'<td>'+t.gradeCount+'</td><td>'+(t.bima==='Yes'?'छ':'-')+'</td><td>'+t.epfPercent+'</td><td>'+esc(t.citVal?(t.citType==='percent'?t.citVal+'%':'रू. '+t.citVal):'-')+'</td><td>'+esc(t.account||'-')+'</td><td><button class="light" data-edit="'+esc(t.id)+'">सच्याउने</button><button class="danger" data-remove="'+esc(t.id)+'">हटाउने</button></td></tr>').join('')||'<tr><td colspan="11" class="hint">कर्मचारी छैनन्।</td></tr>';
+ const typeOptions=typeOptionsHtml();
+ $('staffRows').innerHTML=book.staff.map((t,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(t.name)+'</b><br><span class="hint">'+esc(t.nameEn)+'</span></td><td><select class="type'+(t.rank?'':' missing')+'" data-staff-type="'+esc(t.id)+'" aria-label="'+esc(t.name)+' को प्रकार / दर्जा">'+typeOptions+'</select><br><span class="hint">'+esc(t.post)+'</span>'+rateTimeline(t).changes.map(c=>'<br><span class="hint">'+esc(NEPALI_MONTHS[c.month-1]+' '+toNepaliDigits(c.day)+' गतेदेखि '+(c.rank||'-'))+'</span>').join('')+'</td><td>'+esc(t.appType)+'</td>'+n(t.scale)+'<td>'+t.gradeCount+'</td><td>'+(t.bima==='Yes'?'छ':'-')+'</td><td>'+t.epfPercent+'</td><td>'+esc(t.citVal?(t.citType==='percent'?t.citVal+'%':'रू. '+t.citVal):'-')+'</td><td>'+esc(t.account||'-')+'</td><td><button class="light" data-edit="'+esc(t.id)+'">सच्याउने</button><button class="light" data-promote="'+esc(t.id)+'">बढुवा</button><button class="danger" data-remove="'+esc(t.id)+'">हटाउने</button></td></tr>').join('')||'<tr><td colspan="11" class="hint">कर्मचारी छैनन्।</td></tr>';
+ for(const el of root.querySelectorAll('[data-staff-type]')){const rank=staffById(el.dataset.staffType)?.rank??'';if(rank&&!book.scales[rank])el.add(new Option(rank,rank));el.value=rank}
  // scales
- $('scaleRows').innerHTML=Object.entries(book.scales).map(([k,v])=>'<tr><td><input data-scale-name="'+esc(k)+'" value="'+esc(k)+'" style="width:160px"></td><td><input type="number" min="0" data-scale-basic="'+esc(k)+'" value="'+v.basic+'"></td><td><input type="number" min="0" data-scale-grade="'+esc(k)+'" value="'+v.gradeRate+'"></td><td><button class="danger" data-scale-remove="'+esc(k)+'">हटाउने</button></td></tr>').join('');
+ $('scaleFilter').innerHTML=['',...SCALE_SOURCES].map(k=>'<button class="light" data-scale-source="'+esc(k)+'" aria-pressed="'+(k===scaleFilter)+'">'+esc(k||'सबै')+'</button>').join('');
+ $('scaleRows').innerHTML=scaleGroups(book.scales,scaleFilter).map(g=>'<tr class="group"><th colspan="4">'+esc(g.type)+'</th></tr>'+g.rows.map(([k,v])=>{
+  const used=book.staff.filter(t=>t.rank===k).length,about=[v.post,v.mahangi?'महँगी '+money(v.mahangi):'',v.incentivePct?'प्रोत्साहन '+toNepaliDigits(v.incentivePct)+'%':'',v.epfPercent?'क.सं.को. '+toNepaliDigits(v.epfPercent)+'%':'',used?toNepaliDigits(used)+' जना':''].filter(Boolean).join(' · ');
+  return '<tr><td><b>'+esc(k)+'</b><br><span class="hint">'+esc(about)+'</span></td><td class="n">'+(v.basic?money(v.basic):'<span class="dirty">भर्नुहोस्</span>')+'</td>'+n(v.gradeRate)+'<td><button data-scale-staff="'+esc(k)+'">कर्मचारी थप्ने</button><button class="light" data-scale-edit="'+esc(k)+'">सच्याउने</button><button class="danger" data-scale-remove="'+esc(k)+'">हटाउने</button></td></tr>'}).join('')).join('')||'<tr><td colspan="4" class="hint">कुनै प्रकार छैन।</td></tr>';
  // monthly
  for(const [id,val] of [['fromMonth',s.fromMonth],['toMonth',s.toMonth]]){const sel=$(id);if(!sel.options.length)NEPALI_MONTHS.forEach((m,i)=>sel.add(new Option(m,i+1)));sel.value=String(val)}
  $('periodShow').value=periodText(s.fromMonth,s.toMonth)+' — '+c.months+' महिना';$('festivalOption').value=s.festivalOption;$('dressAmount').value=s.dressAmount;$('dressAmount').disabled=s.festivalOption!=='dress';
- $('monthlyRows').innerHTML=c.rows.map((t,i)=>'<tr class="'+(t.included===false?'off':'')+'"><td><input type="checkbox" data-include="'+esc(t.id)+'"'+(t.included===false?'':' checked')+' aria-label="समावेश"></td><td>'+(i+1)+'</td><td>'+esc(t.name)+'</td><td class="n"><b>'+money(t.netPayable)+'</b></td><td><input class="days" type="number" min="1" max="30" data-days="'+esc(t.id)+'" value="'+t.daysWorked+'"></td><td><input type="number" min="0" step="0.01" data-advance="'+esc(t.id)+'" value="'+(t.advanceDed||0)+'"></td>'+n(t.gradeInclusiveBasic)+n(t.monthlyGross)+n(t.periodTotalDed)+n(t.festivalAllowance)+n(t.taxAmount)+'</tr>').join('');
+ $('monthlyRows').innerHTML=c.rows.map((t,i)=>'<tr class="'+(t.included===false?'off':'')+'"><td><input type="checkbox" data-include="'+esc(t.id)+'"'+(t.included===false?'':' checked')+' aria-label="समावेश"></td><td>'+(i+1)+'</td><td>'+esc(t.name)+(t.rateSplit?'<br><span class="hint">'+esc(splitText(t))+'</span>':'')+'</td><td class="n"><b>'+money(t.netPayable)+'</b></td><td><input class="days" type="number" min="1" max="30" data-days="'+esc(t.id)+'" value="'+t.daysWorked+'"></td><td><input type="number" min="0" step="0.01" data-advance="'+esc(t.id)+'" value="'+(t.advanceDed||0)+'"></td>'+n(t.gradeInclusiveBasic)+n(t.monthlyGross)+n(t.periodTotalDed)+n(t.festivalAllowance)+n(t.taxAmount)+'</tr>').join('');
  $('monthlyFoot').innerHTML='<tr><th colspan="3">जम्मा ('+c.totals.count+' जना)</th><td class="n"><b>'+money(c.totals.netPayable)+'</b></td><td colspan="3"></td>'+n(c.totals.monthlyGross)+n(c.totals.periodTotalDed)+n(c.totals.festivalAllowance)+n(c.totals.taxAmount)+'</tr>';
  // reports
  $('sheetNote').textContent='भरपाइमा '+c.totals.count+' जना (तलब हिसाबमा "समावेश" छानिएका)।';
  $('sheetHost').innerHTML=salarySheetHtml(c);
- for(const k of ['epf','insurance','cit','tds'])$(k+'Host').innerHTML=reportTable(k,c);
+ for(const k of ['epf','insurance','cit','tds'])$(k+'Host').innerHTML=reportTable(k,c)+splitNoteHtml(c,k);
  $('bankLetterDate').value=s.bankLetterDate||toNepaliDigits(periodEndDate(fiscalYearKeyLabel(),s.toMonth).replace(/\./g,'/'));
  $('letterHost').innerHTML=bankLetterHtml(c);
  // still to fill in
@@ -173,14 +179,22 @@ function renderAll(){
 const fiscalYearKeyLabel=()=>fyKey.split('-')[0];
 const fyText=()=>book.settings.fiscalYear||fiscalYearLabel(fyKey);
 
+// Promoted staff: each rate on its own line, and month-by-month figures under the table.
+const splitCell=(t,k)=>'<td class="n">'+(t.rateSplit?t.rateSplit.segments.map(s=>k==='gradeCount'?s.calc[k]:money(s.calc[k])).join('<br>'):k==='gradeCount'?t[k]:money(t[k]))+'</td>';
+function splitNoteHtml(c,kind){
+ const field={epf:'epfDedMonthly',cit:'citDedMonthly',insurance:'insDedMonthly',sheet:'monthlyGross'}[kind];if(!field)return '';
+ const list=c.included.filter(t=>t.rateSplit&&(kind==='sheet'||t[field]>0));if(!list.length)return '';
+ const label={sheet:'मासिक कुल',epf:'सञ्चय कोष',cit:'ना.ल.को.',insurance:'बिमा'}[kind];
+ return '<div class="split-note" style="margin-top:8px"><b>दर्जा परिवर्तन (प्रत्येक महिना ३० दिन मानी):</b>'+list.map(t=>'<div>'+esc(t.name)+': '+esc(splitText(t))+'। '+label+': '+t.rateSplit.perMonth.map(m=>esc(NEPALI_MONTHS[m.month-1])+' '+money(m[field])).join(', ')+'</div>').join('')+(c.months>1&&(kind==='sheet'||kind==='epf')?'<div>तालिकाको मासिक अङ्क यी महिनाको औसत हो; अवधिको जम्मा ठीक महिनैपिच्छेको जोड हो।</div>':'')+'</div>';
+}
 function salarySheetHtml(c){
  const s=book.settings,head='<div style="text-align:center"><div>तलवी भरपाइ, आ.व. '+esc(fyText())+'</div><h3 style="margin:2px">'+esc(book.school.name)+'</h3><div>'+esc(periodText(s.fromMonth,s.toMonth))+' ('+c.months+' महिना)</div></div>';
  const th='<thead><tr><th rowspan="2">क्र.सं.</th><th rowspan="2">नाम थर</th><th rowspan="2">दर्जा</th><th rowspan="2">तलब स्केल</th><th rowspan="2">ग्रेड</th><th rowspan="2">ग्रेड रकम</th><th rowspan="2">जम्मा</th><th colspan="3">थप रकम</th><th rowspan="2">महँगी</th><th rowspan="2">प्र.अ.</th><th rowspan="2">स्थानीय</th><th rowspan="2">प्रोत्साहन</th><th rowspan="2">मासिक कुल</th><th colspan="3">१ महिना कट्टी</th><th colspan="4">अवधि कट्टी</th><th rowspan="2">'+(s.festivalOption==='dress'?'पोशाक':'चाडपर्व')+'</th><th rowspan="2">कर सहित</th><th rowspan="2">सा.सु. कर</th><th rowspan="2">पेश्की</th><th rowspan="2">खुद पाउने</th><th rowspan="2">हस्ताक्षर</th></tr><tr><th>क.सं.को.</th><th>बिमा</th><th>प्रोत्साहन</th><th>क.सं.को.</th><th>ना.ल.को</th><th>बिमा</th><th>क.सं.को.</th><th>ना.ल.को</th><th>बिमा</th><th>जम्मा</th></tr></thead>';
- const rows=c.included.map((t,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(t.name)+'</td><td>'+esc(t.rank||'-')+'</td>'+[t.scale].map(n).join('')+'<td>'+t.gradeCount+'</td>'+[t.gradeAmount,t.gradeInclusiveBasic,t.epfAdd,t.insAdd,t.incAdd,t.mahangi,t.ht,t.local,t.incentive,t.monthlyGross,t.epfDedMonthly,t.citDedMonthly,t.insDedMonthly,t.epfPeriod,t.citPeriod,t.insPeriod,t.periodTotalDed,t.festivalAllowance,t.taxableGross,t.taxAmount,t.advanceDed].map(n).join('')+'<td class="n"><b>'+money(t.netPayable)+'</b></td><td style="min-width:60px"></td></tr>').join('');
+ const rows=c.included.map((t,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(t.name)+'</td><td>'+esc(t.rank||'-')+'</td>'+['scale','gradeCount','gradeAmount','gradeInclusiveBasic','epfAdd','insAdd','incAdd'].map(k=>splitCell(t,k)).join('')+[t.mahangi,t.ht,t.local].map(n).join('')+splitCell(t,'incentive')+[t.monthlyGross,t.epfDedMonthly,t.citDedMonthly,t.insDedMonthly,t.epfPeriod,t.citPeriod,t.insPeriod,t.periodTotalDed,t.festivalAllowance,t.taxableGross,t.taxAmount,t.advanceDed].map(n).join('')+'<td class="n"><b>'+money(t.netPayable)+'</b></td><td style="min-width:60px"></td></tr>').join('');
  const T=c.totals,sum=k=>money(c.included.reduce((a,t)=>a+t[k],0));
  const foot='<tr><th colspan="14">जम्मा</th><td class="n">'+sum('monthlyGross')+'</td><td class="n">'+sum('epfDedMonthly')+'</td><td class="n">'+sum('citDedMonthly')+'</td><td class="n">'+sum('insDedMonthly')+'</td><td class="n">'+money(T.epfPeriod)+'</td><td class="n">'+money(T.citPeriod)+'</td><td class="n">'+money(T.insPeriod)+'</td><td class="n">'+money(T.periodTotalDed)+'</td><td class="n">'+money(T.festivalAllowance)+'</td><td class="n">'+money(T.taxableGross)+'</td><td class="n">'+money(T.taxAmount)+'</td><td class="n">'+money(T.advanceDed)+'</td><td class="n"><b>'+money(T.netPayable)+'</b></td><td></td></tr>';
  const sign='<table style="border:0;margin-top:40px;width:100%"><tr>'+['तयार गर्ने','लेखापाल','प्रधानाध्यापक'].map(x=>'<td style="border:0;text-align:center">.....................<br>'+x+'</td>').join('')+'</tr></table>';
- return head+'<table class="sheet">'+th+'<tbody>'+(rows||'<tr><td colspan="29">कुनै कर्मचारी समावेश छैन।</td></tr>')+'</tbody><tfoot>'+foot+'</tfoot></table>'+sign;
+ return head+'<table class="sheet">'+th+'<tbody>'+(rows||'<tr><td colspan="29">कुनै कर्मचारी समावेश छैन।</td></tr>')+'</tbody><tfoot>'+foot+'</tfoot></table>'+splitNoteHtml(c,'sheet')+sign;
 }
 function reportData(kind,c){
  const L=c.included,s=book.settings;
@@ -218,13 +232,14 @@ const fileBase=()=>(book.school.nameEn||'School').replace(/[^A-Za-z0-9]+/g,'_').
 $('sheetPrint').onclick=()=>printHtml('तलवी भरपाइ',salarySheetHtml(calc()),true);
 $('sheetExcel').onclick=()=>{
  const c=calc(),h=['SN','नाम','दर्जा','तलब स्केल','ग्रेड','ग्रेड रकम','जम्मा','क.सं.को थप','बिमा थप','प्रोत्साहन थप','महँगी','प्र.अ.','स्थानीय','प्रोत्साहन भत्ता','मासिक कुल','क.सं.को (१ महिना)','ना.ल.को (१ महिना)','बिमा (१ महिना)','क.सं.को अवधि','ना.ल.को अवधि','बिमा अवधि','जम्मा कट्टी','चाडपर्व/पोशाक','कर सहित','सा.सु. कर','पेश्की','खुद'];
- const rows=c.included.map((t,i)=>[i+1,t.name,t.rank,t.scale,t.gradeCount,t.gradeAmount,t.gradeInclusiveBasic,t.epfAdd,t.insAdd,t.incAdd,t.mahangi,t.ht,t.local,t.incentive,t.monthlyGross,t.epfDedMonthly,t.citDedMonthly,t.insDedMonthly,t.epfPeriod,t.citPeriod,t.insPeriod,t.periodTotalDed,t.festivalAllowance,t.taxableGross,t.taxAmount,t.advanceDed,t.netPayable]);
+ const rows=c.included.map((t,i)=>[i+1,t.name,t.rank,t.scale,t.gradeCount,t.gradeAmount,t.gradeInclusiveBasic,t.epfAdd,t.insAdd,t.incAdd,t.mahangi,t.ht,t.local,t.incentive,t.monthlyGross,t.epfDedMonthly,t.citDedMonthly,t.insDedMonthly,t.epfPeriod,t.citPeriod,t.insPeriod,t.periodTotalDed,t.festivalAllowance,t.taxableGross,t.taxAmount,t.advanceDed,t.netPayable].map(v=>typeof v==='number'?Math.round(v*100)/100:v));
+ if(c.included.some(t=>t.rateSplit)){h.push('कैफियत');rows.forEach((r,i)=>r.push(splitText(c.included[i])))}
  download(excelWorkbook(h,rows,{sheetName:'Salary_Report'}),fileBase()+'_Salary.xlsx');
 };
 root.addEventListener('click',e=>{
  const ex=e.target.closest('[data-export]')?.dataset.export,pr=e.target.closest('[data-print]')?.dataset.print;
  if(ex){const d=reportData(ex,calc());download(excelWorkbook(d.headers,d.rows.map(r=>r.map(v=>v??'')),{sheetName:ex.toUpperCase()}),fileBase()+'_'+ex.toUpperCase()+'.xlsx')}
- if(pr){const d=reportData(pr,calc());printHtml(d.title,'<h3 style="text-align:center">'+esc(book.school.name)+'</h3><p style="text-align:center">'+esc(d.title)+' — आ.व. '+esc(fyText())+', '+esc(periodText(book.settings.fromMonth,book.settings.toMonth))+'</p>'+reportTable(pr,calc()))}
+ if(pr){const d=reportData(pr,calc());printHtml(d.title,'<h3 style="text-align:center">'+esc(book.school.name)+'</h3><p style="text-align:center">'+esc(d.title)+' — आ.व. '+esc(fyText())+', '+esc(periodText(book.settings.fromMonth,book.settings.toMonth))+'</p>'+reportTable(pr,calc())+splitNoteHtml(calc(),pr))}
 });
 $('letterPrint').onclick=()=>printHtml('बैंक पत्र',bankLetterHtml(calc()));
 $('letterWord').onclick=()=>download(new Blob(['<html><head><meta charset="utf-8"><style>table{border-collapse:collapse;width:100%}td,th{border:1px solid #333;padding:2px 4px}</style></head><body>'+bankLetterHtml(calc())+'</body></html>'],{type:'application/msword'}),fileBase()+'_Bank_Letter.doc');
@@ -235,13 +250,16 @@ const staffById=id=>book.staff.find(t=>t.id===id);
 root.addEventListener('change',e=>{
  const el=e.target;if(!book)return;
  if(el.dataset.include){staffById(el.dataset.include).included=el.checked;changed()}
+ else if(el.dataset.staffType){
+  // One choice in the list fills the type's details; a person who already has a type is asked about first.
+  const i=book.staff.findIndex(t=>t.id===el.dataset.staffType),t=book.staff[i],scale=book.scales[el.value];
+  if(!t||!scale||(t.rank&&!confirm(t.name+': '+t.rank+' हटाएर '+el.value+' राख्ने?\n\nस्केल, नियुक्ति र भत्ता नयाँ प्रकार अनुसार बदलिन्छन्। महिनाको बीचमा बढुवा भएको हो भने "बढुवा" थिच्नुहोस्।'))){if(t)el.value=t.rank;return}
+  book.staff[i]=cleanStaff(staffFromType(t,el.value,scale));changed();message(t.name+' मा '+el.value+' राखियो।'+(scale.basic?'':' यो प्रकारको रकम खाली छ; "तलब स्केल" मा एकपटक भर्नुहोस्।')+(t.included?'':' "तलब हिसाब" मा समावेश गर्न नबिर्सनुहोस्।')+' Save गर्नुहोस्।');
+ }
  else if(el.dataset.days){const v=Math.min(30,Math.max(1,Math.round(Number(el.value)||30)));staffById(el.dataset.days).partialDays=v;changed()}
  else if(el.dataset.advance){staffById(el.dataset.advance).advanceDed=Math.max(0,Number(el.value)||0);changed()}
  else if(el.dataset.school){book.school[el.dataset.school]=el.value.trim();changed()}
  else if(el.dataset.bank){book.bank[el.dataset.bank]=el.value.trim();changed()}
- else if(el.dataset.scaleBasic){book.scales[el.dataset.scaleBasic].basic=Math.max(0,Number(el.value)||0);changed()}
- else if(el.dataset.scaleGrade){book.scales[el.dataset.scaleGrade].gradeRate=Math.max(0,Number(el.value)||0);changed()}
- else if(el.dataset.scaleName){const old=el.dataset.scaleName,nw=el.value.trim();if(nw&&nw!==old&&!book.scales[nw]){book.scales=Object.fromEntries(Object.entries(book.scales).map(([k,v])=>[k===old?nw:k,v]));for(const t of book.staff)if(t.rank===old)t.rank=nw;changed()}else renderAll()}
  else if(['fromMonth','toMonth'].includes(el.id)){book.settings[el.id]=Number(el.value);book.settings.bankLetterDate='';changed()}
  else if(el.id==='festivalOption'){book.settings.festivalOption=el.value;changed()}
  else if(el.id==='dressAmount'){book.settings.dressAmount=Math.max(0,Number(el.value)||0);changed()}
@@ -249,8 +267,12 @@ root.addEventListener('change',e=>{
 root.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!book)return;
  if(b.dataset.edit)openStaff(b.dataset.edit);
+ if(b.dataset.promote)openPromote(b.dataset.promote);
  if(b.dataset.remove){const t=staffById(b.dataset.remove);if(t&&confirm(t.name+' लाई तलब सूचीबाट हटाउने?')){book.staff=book.staff.filter(x=>x!==t);changed()}}
- if(b.dataset.scaleRemove){if(confirm(b.dataset.scaleRemove+' दर्जा हटाउने?')){delete book.scales[b.dataset.scaleRemove];changed()}}
+ if(b.dataset.scaleSource!==undefined){scaleFilter=b.dataset.scaleSource;renderAll();return}
+ if(b.dataset.scaleEdit)openScale(b.dataset.scaleEdit);
+ if(b.dataset.scaleStaff)openStaff(null,b.dataset.scaleStaff);
+ if(b.dataset.scaleRemove){const used=book.staff.filter(t=>t.rank===b.dataset.scaleRemove).length;if(confirm(b.dataset.scaleRemove+' तालिकाबाट हटाउने?'+(used?'\n'+toNepaliDigits(used)+' जना कर्मचारीमा यही प्रकार छ; उनीहरूको अहिलेको रकम भने बदलिँदैन।':''))){delete book.scales[b.dataset.scaleRemove];changed()}}
 });
 $('staffFromSchool').onclick=async()=>{
  if(busy||!actor||!book)return;lock(true);
@@ -265,12 +287,12 @@ $('staffFromSchool').onclick=async()=>{
   message(add.length+' जना कर्मचारी थपिए।'+(open?' '+open+' जनाको दर्जा, स्केल वा नियुक्ति प्रकार मिलेन; भरेपछि मात्र "तलब हिसाब" मा समावेश गर्नुहोस्।':'')+' महिला कर्मचारीको लिङ्ग र सबैको ग्रेड संख्या मिलाएर Save गर्नुहोस्।');
  }catch(e){message('कर्मचारी ल्याउन सकिएन: '+errText(e),'err')}finally{lock(false)}
 };
-$('govScales').onclick=()=>{if(!confirm('आ.व. २०८३/०८४ को सामुदायिक विद्यालय शिक्षक स्केल (अर्थ मन्त्रालय, २०८३/०४/२०) तालिकामा भर्ने? अरू दर्जा बदलिँदैनन्।'))return;for(const [k,v] of Object.entries(GOVERNMENT_SCALES_2083))book.scales[k]={...v};changed();message('स्केल भरियो। कर्मचारीमा लागू गर्न "सबै कर्मचारीमा नयाँ स्केल लागू गर्ने" थिच्नुहोस्।')};
+$('govScales').onclick=()=>{if(!confirm('आ.व. २०८३/०८४ का सबै प्रकार र दर तालिकामा भर्ने? यी प्रकारको दर सरकारी दरमा फर्किन्छ। तपाईंले आफैं थपेका प्रकार बदलिँदैनन्।'))return;try{book.scales=withStandardScales(book.scales)}catch(e){message(errText(e),'err');return}changed();message('सबै प्रकार भरियो। भइरहेका कर्मचारीमा लागू गर्न "सबै कर्मचारीमा नयाँ स्केल लागू गर्ने" थिच्नुहोस्।')};
 $('fillIncentive').onclick=()=>{
- const hit=book.staff.filter(t=>GOVERNMENT_SCALES_2083[t.rank]&&t.scale>0);
- if(!hit.length){message('दर्जा र स्केल भरिएका शिक्षक छैनन्।');return}
- if(!confirm(hit.length+' जना शिक्षकको प्रोत्साहन भत्ता शुरु तलब स्केलको १०% राख्ने?\n\nग्रेडमा समेत लाग्ने हो कि होइन, पालिका/कोलेनिकाको पत्रबाट पक्का गर्नुहोस्।'))return;
- for(const t of hit)t.incentive=Math.round(t.scale*10)/100;changed();message('प्रोत्साहन भत्ता भरियो। जाँचेर Save गर्नुहोस्।');
+ const pct=(t,r)=>incentivePct(book.scales,r.rank,t.appType),hit=book.staff.filter(t=>pct(t,t)>0&&t.scale>0);
+ if(!hit.length){message('प्रोत्साहन पाउने प्रकारका कर्मचारी छैनन्।');return}
+ if(!confirm(hit.length+' जनाको प्रोत्साहन भत्ता तालिकाको प्रतिशत अनुसार (शुरु तलब स्केलको) राख्ने?\n\nस्थायीलाई मात्र आफैं भरिन्छ। अरूलाई दिनुपरे तलब स्केलमा त्यो प्रकारको प्रोत्साहन % वा कर्मचारीको "सच्याउने" मा रकम भर्नुहोस्।'))return;
+ for(const t of hit)for(const r of [t,...(t.rateHistory??[])])if(pct(t,r)>0)r.incentive=Math.round(r.scale*pct(t,r))/100;changed();message('प्रोत्साहन भत्ता भरियो। जाँचेर Save गर्नुहोस्।');
 };
 $('markPaid').onclick=async()=>{
  if(busy||!book)return;
@@ -293,33 +315,53 @@ root.addEventListener('click',async e=>{
  if(d.paidprint)printHtml('तलब भुक्तानी','<h3 style="text-align:center">'+esc(book.school.name)+'</h3><p style="text-align:center">तलब भुक्तानी — आ.व. '+esc(fyText())+', '+esc(periodText(p.fromMonth,p.toMonth))+' · मिति '+esc(p.date)+(p.status==='cancelled'?' · रद्द':'')+'</p><table><thead><tr><th>क्र.सं.</th><th>नाम</th><th>दर्जा</th><th>खाता नं.</th><th>कुल</th><th>कट्टी</th><th>कर</th><th>पेश्की</th><th>खुद</th></tr></thead><tbody>'+p.rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.rank)+'</td><td>'+esc(r.account)+'</td>'+[r.gross,r.ded,r.tax,r.adv,r.net].map(n).join('')+'</tr>').join('')+'<tr><th colspan="8">जम्मा खुद</th><td class="n"><b>'+money(p.totals.netPayable)+'</b></td></tr></tbody></table>');
  if(d.paidcancel){const reason=prompt('रद्द गर्नुको कारण लेख्नुहोस् (लेखामा भौचर बनेको भए त्यो पनि छुट्टै रद्द गर्नुहोस्):');if(!reason?.trim())return;p.status='cancelled';p.cancelReason=reason.trim();changed();await save(false)}
 });
-$('addScale').onclick=()=>{let k='नयाँ दर्जा',i=1;while(book.scales[k])k='नयाँ दर्जा '+(++i);book.scales[k]={basic:0,gradeRate:0};changed()};
+$('addScale').onclick=()=>openScale(null);
 $('applyScales').onclick=()=>{
- const hit=book.staff.filter(t=>book.scales[t.rank]&&(t.scale!==book.scales[t.rank].basic||t.gradeRate!==book.scales[t.rank].gradeRate));
+ const stale=r=>book.scales[r.rank]&&(r.scale!==book.scales[r.rank].basic||r.gradeRate!==book.scales[r.rank].gradeRate);
+ const hit=book.staff.filter(t=>[t,...(t.rateHistory??[])].some(stale));
  if(!hit.length){message('सबै कर्मचारीको स्केल पहिल्यै मिलेको छ।');return}
  if(!confirm(hit.length+' जनाको तलब स्केल र ग्रेड दर तलब स्केल तालिका अनुसार बदल्ने?'))return;
- for(const t of hit){t.scale=book.scales[t.rank].basic;t.gradeRate=book.scales[t.rank].gradeRate}changed();
+ for(const t of hit)for(const r of [t,...(t.rateHistory??[])])if(stale(r)){r.scale=book.scales[r.rank].basic;r.gradeRate=book.scales[r.rank].gradeRate}changed();
 };
 
 // staff dialog
 const form=$('staffForm'),F=name=>form.elements[name];
+const typeOptionsHtml=()=>'<option value="">— प्रकार छान्नुहोस् —</option>'+scaleGroups(book.scales).map(g=>'<optgroup label="'+esc(g.type)+'">'+g.rows.map(([k,v])=>'<option value="'+esc(k)+'">'+esc(k+(v.basic?' — '+money(v.basic):''))+'</option>').join('')+'</optgroup>').join('');
+const fillTypes=select=>{select.innerHTML=typeOptionsHtml()};
+const fillPosts=(select,current)=>{select.innerHTML='';for(const k of new Set([...POSTS,...Object.values(book.scales).map(v=>v.post),current].filter(Boolean)))select.add(new Option(k,k))};
 function fillOptions(){
- const rank=F('rank');rank.innerHTML='';rank.add(new Option('— छान्नुहोस् —',''));for(const k of Object.keys(book.scales))rank.add(new Option(k,k));
+ fillTypes(F('rank'));
  if(!F('gender').options.length)GENDERS.forEach(g=>F('gender').add(new Option(g,g)));
  if(!F('appType').options.length)APPOINTMENT_TYPES.forEach(g=>F('appType').add(new Option(g,g)));
- $('postList').innerHTML=POSTS.map(p=>'<option value="'+esc(p)+'">').join('');
 }
-function openStaff(id){
+function openStaff(id,type=''){
  fillOptions();editingId=id??null;
- const t=id?staffById(id):cleanStaff({name:'',scale:48058,gradeRate:1602,epfPercent:10,appType:'स्थायी'});
+ const t=id?staffById(id):cleanStaff({name:'',mahangi:0,appType:'स्थायी'});
+ fillPosts(F('post'),t.post);
  $('staffDialogTitle').textContent=id?t.name+' को विवरण':'नयाँ कर्मचारी';
  for(const el of form.elements)if(el.name){if(el.name==='rank'&&t.rank&&!book.scales[t.rank])el.add(new Option(t.rank,t.rank));if(el.name==='appType'&&t.appType&&![...el.options].some(o=>o.value===t.appType))el.add(new Option(t.appType,t.appType));el.value=t[el.name]??''}
+ if(type)chooseType(type);
  previewStaff();$('staffDialog').showModal();
 }
 function formStaff(){const o={};for(const el of form.elements)if(el.name)o[el.name]=el.value;return o}
 function previewStaff(){const t=calculateSalary(cleanStaff(formStaff()),{months:1,festivalOption:'no'});$('staffPreview').textContent='मासिक कुल: रू. '+money(t.monthlyGross)+' · मासिक कट्टी: रू. '+money(t.epfDedMonthly+t.citDedMonthly+t.insDedMonthly)+(t.hasBima?' · बिमा लागू':'')}
 form.addEventListener('input',previewStaff);
-F('rank').onchange=()=>{const s=book.scales[F('rank').value];if(s){F('scale').value=s.basic;F('gradeRate').value=s.gradeRate}previewStaff()};
+// Choosing a type fills everything the table knows about it; each value can still be changed.
+function chooseType(name){
+ const s=book.scales[name];if(!s)return;
+ const t=staffFromType(formStaff(),name,s);
+ if(![...F('appType').options].some(o=>o.value===t.appType))F('appType').add(new Option(t.appType,t.appType));
+ fillPosts(F('post'),t.post);
+ for(const k of ['rank','scale','gradeCount','gradeRate','appType','post','mahangi','incentive','epfPercent'])F(k).value=t[k]??'';
+}
+F('rank').onchange=()=>{chooseType(F('rank').value);previewStaff()};
+// Incentive follows the basic scale without grade; a permanent rank gives it to permanent staff only.
+function followIncentive(clear){
+ const pct=incentivePct(book.scales,F('rank').value,F('appType').value);
+ if(pct>0)F('incentive').value=Math.round(Number(F('scale').value||0)*pct)/100;else if(clear)F('incentive').value=0;
+ previewStaff();
+}
+F('scale').addEventListener('input',()=>followIncentive(false));F('appType').addEventListener('change',()=>followIncentive(true));
 $('addStaff').onclick=()=>openStaff(null);
 $('staffDialog').addEventListener('close',()=>{
  if($('staffDialog').returnValue!=='save')return;
@@ -327,6 +369,91 @@ $('staffDialog').addEventListener('close',()=>{
  if(editingId){const i=book.staff.findIndex(t=>t.id===editingId);const old=book.staff[i];book.staff[i]=cleanStaff({...old,...data,id:old.id,advanceDed:old.advanceDed,partialDays:old.partialDays,included:old.included})}
  else{if(book.staff.length>=200){message('बढीमा २०० जना मात्र।','err');return}book.staff.push(cleanStaff({...data,id:newStaffId()}))}
  changed();message(data.name+(editingId?' सच्याइयो':' थपियो')+'। Save गर्न नबिर्सनुहोस्।');
+});
+
+// ---------------- salary type dialog ----------------
+const sForm=$('scaleForm'),S=name=>sForm.elements[name];
+let scaleName=null;
+function openScale(name){
+ if(!name&&Object.keys(book.scales).length>=MAX_SCALES){message('तालिकामा बढीमा '+toNepaliDigits(MAX_SCALES)+' प्रकार मात्र अट्छ। नचाहिने प्रकार हटाउनुहोस्।','err');return}
+ scaleName=name;const v=name?book.scales[name]:{source:scaleFilter||'संघ',appType:'करार',post:'शिक्षक',mahangi:0,incentivePct:0,epfPercent:0,basic:'',gradeRate:0};
+ $('scaleTitle').textContent=name?name+' सच्याउने':'नयाँ प्रकार थप्ने';$('scaleError').textContent='';fillPosts(S('post'),v.post);
+ const type=S('appType');type.innerHTML='';type.add(new Option('— नछुने —',''));for(const k of new Set([...APPOINTMENT_TYPES,...(v.appType?[v.appType]:[])]))type.add(new Option(k,k));
+ const source=S('source');source.innerHTML='';for(const k of SCALE_SOURCES)source.add(new Option(k,k));
+ S('name').value=name??'';for(const k of ['source','appType','post','basic','gradeRate','mahangi','incentivePct','epfPercent'])S(k).value=v[k]??'';
+ S('source').value=name?scaleSource(name,v):v.source;
+ $('scaleDialog').showModal();
+}
+$('scaleSave').onclick=e=>{
+ const name=S('name').value.trim(),fail=t=>{e.preventDefault();$('scaleError').textContent=t};
+ if(!name||name==='अन्य')return fail('प्रकारको नाम लेख्नुहोस्।');
+ if(name!==scaleName&&book.scales[name])return fail('यो नामको प्रकार पहिल्यै छ।');
+};
+$('scaleDialog').addEventListener('close',()=>{
+ if($('scaleDialog').returnValue!=='save')return;
+ const name=S('name').value.trim().slice(0,60),old=scaleName,v=cleanScale(Object.fromEntries(['source','appType','post','basic','gradeRate','mahangi','incentivePct','epfPercent'].map(k=>[k,S(k).value])));
+ const rows=book.staff.flatMap(t=>[t,...(t.rateHistory??[])]).filter(r=>old&&r.rank===old),before=old?book.scales[old]:null;
+ if(old&&old!==name){delete book.scales[old];for(const r of rows)r.rank=name}
+ book.scales[name]=v;
+ const people=book.staff.filter(t=>[t,...(t.rateHistory??[])].some(r=>r.rank===name&&(r.scale!==v.basic||r.gradeRate!==v.gradeRate)));
+ const rate=before&&(before.basic!==v.basic||before.gradeRate!==v.gradeRate);
+ if(rate&&people.length&&confirm(toNepaliDigits(people.length)+' जना कर्मचारीमा पनि नयाँ स्केल र ग्रेड दर लागू गर्ने?'))for(const r of rows){r.scale=v.basic;r.gradeRate=v.gradeRate}
+ changed();message(name+(old?' सच्याइयो':' थपियो')+'। Save गर्न नबिर्सनुहोस्।');
+});
+
+// ---------------- promotion dialog ----------------
+// Works on a copy of the person's timeline; nothing changes in the book until "ठीक छ".
+const pForm=$('promoteForm'),P=name=>pForm.elements[name];
+let promoteId=null,timeline=null,changeIndex=-1;
+const dateText=c=>NEPALI_MONTHS[c.month-1]+' '+toNepaliDigits(c.day)+' गतेदेखि';
+const rateText=r=>(r.rank||'दर्जा नभएको')+' · स्केल '+money(r.scale)+' · ग्रेड '+toNepaliDigits(r.gradeCount)+' × '+money(r.gradeRate)+(r.incentive?' · प्रोत्साहन '+money(r.incentive):'');
+function openPromote(id){
+ const t=staffById(id);if(!t)return;
+ promoteId=id;timeline=rateTimeline(t);
+ $('promoteTitle').textContent=t.name+' को बढुवा / दर्जा परिवर्तन';
+ const month=P('month');if(!month.options.length)[4,5,6,7,8,9,10,11,12,1,2,3].forEach(m=>month.add(new Option(NEPALI_MONTHS[m-1],m)));
+ editChange(-1);$('promoteDialog').showModal();
+}
+function editChange(i){
+ changeIndex=i;const c=i<0?{month:book.settings.fromMonth,day:'',rank:'',scale:'',gradeCount:0,gradeRate:'',incentive:0}:timeline.changes[i];
+ const rank=P('rank');fillTypes(rank);if(c.rank&&!book.scales[c.rank])rank.add(new Option(c.rank,c.rank));
+ for(const k of ['month','day','rank','scale','gradeCount','gradeRate','incentive'])P(k).value=c[k];
+ $('changeAdd').textContent=i<0?'यो परिवर्तन थप्ने':'यो परिवर्तन सच्याउने';$('changeNew').hidden=i<0;$('promoteError').textContent='';
+ renderChanges();
+}
+function renderChanges(){
+ $('changeRows').innerHTML='<li>सुरुमा: '+esc(rateText(timeline.start))+'</li>'+timeline.changes.map((c,i)=>'<li'+(i===changeIndex?' class="dirty"':'')+'><b>'+esc(dateText(c))+'</b>: '+esc(rateText(c))+' <button type="button" class="light" data-change-edit="'+i+'">सच्याउने</button><button type="button" class="danger" data-change-remove="'+i+'">हटाउने</button></li>').join('');
+ const row=calculateBook({...book,staff:[{...withRateTimeline(staffById(promoteId),timeline),included:true}]}).rows[0];
+ $('promotePreview').innerHTML=row.rateSplit?'<b>'+esc(periodText(book.settings.fromMonth,book.settings.toMonth))+':</b> '+esc(splitText(row))+'<br>'+row.rateSplit.perMonth.map(m=>esc(NEPALI_MONTHS[m.month-1])+' ग्रेडसहित तलब: '+(m.parts.length>1?m.parts.map(p=>money(p.calc.gradeInclusiveBasic)+' × '+toNepaliDigits(p.days)+'/३०').join(' + ')+' = ':'')+'<b>'+money(m.gradeInclusiveBasic)+'</b>').join('<br>'):'<span class="hint">छानिएको अवधिमा ('+esc(periodText(book.settings.fromMonth,book.settings.toMonth))+') एउटै दर को तलब लाग्छ।</span>';
+ $('promotePaid').textContent=timeline.changes.some(c=>changeInPaidPeriod(book,c.month))?'यो मितिपछिको कुनै महिनाको तलब भुक्तानी भइसकेको छ। त्यो महिनाको फरक रकम (बक्यौता) आफैं थपिँदैन; छुट्टै मिलाउनुहोस्।':'';
+}
+P('rank').onchange=()=>{const s=book.scales[P('rank').value];if(s){P('scale').value=s.basic;P('gradeRate').value=s.gradeRate;
+ // Permanent: the table's percentage of the new scale. Others keep what they had (10% stays 10%).
+ const before=changeIndex<0?(timeline.changes.at(-1)??timeline.start):changeIndex?timeline.changes[changeIndex-1]:timeline.start;
+ const pct=incentivePct(book.scales,P('rank').value,staffById(promoteId).appType);
+ P('incentive').value=pct>0?Math.round(s.basic*pct)/100:before.incentive===Math.round(before.scale*10)/100?Math.round(s.basic*10)/100:before.incentive}};
+$('changeNew').onclick=()=>editChange(-1);
+function takeChange(){
+ const day=Number(toAsciiDigits(P('day').value)),scale=Number(P('scale').value);
+ if(!Number.isInteger(day)||day<1||day>32)throw new Error('गते १ देखि ३२ सम्म लेख्नुहोस्।');
+ if(!P('rank').value||!(scale>0))throw new Error('नयाँ दर्जा र तलब स्केल भर्नुहोस्।');
+ const c={month:Number(P('month').value),day,...Object.fromEntries(['rank','scale','gradeCount','gradeRate','incentive'].map(k=>[k,k==='rank'?P(k).value:Math.max(0,Number(P(k).value)||0)]))};
+ const next={start:timeline.start,changes:timeline.changes.filter((_,i)=>i!==changeIndex).concat(c).sort((a,b)=>fiscalIndex(a.month)-fiscalIndex(b.month)||a.day-b.day)};
+ if(next.changes.length>10)throw new Error('एक वर्षमा बढीमा १० परिवर्तन मात्र।');
+ withRateTimeline(staffById(promoteId),next);timeline=next;editChange(-1);
+}
+$('changeAdd').onclick=()=>{try{takeChange()}catch(e){$('promoteError').textContent=errText(e)}};
+$('changeRows').onclick=e=>{
+ const d=e.target.closest('button')?.dataset;if(!d)return;
+ if(d.changeEdit)editChange(Number(d.changeEdit));
+ else if(d.changeRemove){const c=timeline.changes[d.changeRemove];if(!confirm(dateText(c)+' को परिवर्तन हटाउने?'))return;timeline={start:timeline.start,changes:timeline.changes.filter((_,i)=>i!==Number(d.changeRemove))};editChange(-1)}
+};
+// A filled form that was not added yet still counts, so nothing typed is lost silently.
+$('promoteSave').onclick=e=>{try{if(changeIndex>=0||P('day').value||P('rank').value)takeChange()}catch(err){e.preventDefault();$('promoteError').textContent=errText(err)}};
+$('promoteDialog').addEventListener('close',()=>{
+ if($('promoteDialog').returnValue!=='save')return;
+ const i=book.staff.findIndex(t=>t.id===promoteId);if(i<0)return;
+ book.staff[i]=cleanStaff(withRateTimeline(book.staff[i],timeline));changed();message(book.staff[i].name+' को दर्जा परिवर्तन मिल्यो। Save गर्न नबिर्सनुहोस्।');
 });
 
 // ---------------- import / backup ----------------

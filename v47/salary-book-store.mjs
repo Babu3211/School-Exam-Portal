@@ -1,7 +1,7 @@
 // V47 Salary Book storage: one private Firestore document per school and fiscal year.
 // Open = 1 read. Save = 1 transaction (1 read + 1 write) with a version check, so two
 // Admins can never silently overwrite each other.
-import {DEFAULT_SCALES,APPOINTMENT_TYPES,GENDERS} from './salary-calc.mjs?v=payroll-1';
+import {DEFAULT_SCALES,MAX_SCALES,APPOINTMENT_TYPES,GENDERS} from './salary-calc.mjs?v=payroll-2';
 import {validateSchoolId} from './school-paths.mjs';
 
 export const MAX_SALARY_STAFF=200;
@@ -25,7 +25,13 @@ const int=(v,min,max,fallback)=>{const n=Number(toAsciiDigits(v));return Number.
 
 export function newStaffId(){return 'st_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 
+// Earlier ranks of a promoted person; day = first day of the next rank.
+function cleanRateHistory(list){
+ return (Array.isArray(list)?list:[]).filter(h=>int(h?.month,1,12,0)&&int(h?.day,1,32,0)).slice(-10).map(h=>({
+  month:int(h.month,1,12,4),day:int(h.day,1,32,1),rank:text(h.rank,60),scale:amount(h.scale,1_000_000),gradeCount:int(h.gradeCount,0,60,0),gradeRate:amount(h.gradeRate,100_000),incentive:amount(h.incentive,1_000_000)}));
+}
 export function cleanStaff(t){
+ const rateHistory=cleanRateHistory(t.rateHistory);
  const citVal=amount(t.citVal,1_000_000);
  return {
   id:/^[A-Za-z0-9_-]{1,40}$/.test(String(t.id??''))?String(t.id):newStaffId(),
@@ -38,10 +44,17 @@ export function cleanStaff(t){
   epfNo:text(t.epfNo,60),epfPercent:Math.min(amount(t.epfPercent,100),100),citNo:text(t.citNo,60),
   citType:t.citType==='amount'||t.citType==='percent'?t.citType:(citVal>50?'amount':'percent'),citVal,
   pan:text(t.pan,30),account:text(t.account,40),
-  advanceDed:amount(t.advanceDed),partialDays:int(t.partialDays,1,30,30),included:t.included!==false
+  advanceDed:amount(t.advanceDed),partialDays:int(t.partialDays,1,30,30),included:t.included!==false,...(rateHistory.length?{rateHistory}:{})
  };
 }
 
+// Older books have only basic and gradeRate; the other details stay absent until they are filled in.
+export function cleanScale(v){
+ const o={basic:amount(v?.basic,1_000_000),gradeRate:amount(v?.gradeRate,100_000)};
+ for(const k of ['source','appType','post'])if(v?.[k])o[k]=text(v[k],k==='post'?60:40);
+ for(const [k,max] of [['mahangi',1_000_000],['incentivePct',100],['epfPercent',100]])if(v?.[k]!==undefined&&v[k]!==null&&v[k]!=='')o[k]=amount(v[k],max);
+ return o;
+}
 export function emptyBook(fiscalYear='२०८३/०८४'){
  return {
   settings:{fiscalYear,fromMonth:4,toMonth:6,festivalOption:'festival',dressAmount:5000,bankLetterDate:''},
@@ -68,7 +81,7 @@ export function cleanBook(b){
   festivalOption:['festival','dress','no'].includes(s.festivalOption)?s.festivalOption:'festival',dressAmount:amount(s.dressAmount??5000,1_000_000),
   bankLetterDate:text(s.bankLetterDate,20),paid:cleanPaid(s.paid)};
  const scales={};
- for(const [k,v] of Object.entries(b?.scales??base.scales).slice(0,40)){const key=text(k,60);if(key&&key!=='अन्य')scales[key]={basic:amount(v?.basic,1_000_000),gradeRate:amount(v?.gradeRate,100_000)}}
+ for(const [k,v] of Object.entries({...(b?.scales??base.scales),...s.moreScales}).slice(0,MAX_SCALES)){const key=text(k,60);if(key&&key!=='अन्य')scales[key]=cleanScale(v)}
  const staff=(Array.isArray(b?.staff)?b.staff:[]).slice(0,MAX_SALARY_STAFF+1).map(cleanStaff);
  if(staff.length>MAX_SALARY_STAFF)throw new RangeError('एउटा तलब किताबमा बढीमा '+toNepaliDigits(MAX_SALARY_STAFF)+' जना मात्र');
  const seen=new Set();for(const t of staff){while(seen.has(t.id))t.id=newStaffId();seen.add(t.id)}
@@ -78,6 +91,13 @@ export function cleanBook(b){
   school:pick(b?.school,['name','nameEn','address','principal','accountOfficer'],160)};
 }
 
+// The live Rules allow 40 rows in book.scales; the rest are stored beside the settings and
+// joined again by cleanBook, so the page always sees one table.
+export const RULES_SCALE_ROWS=40;
+export function bookForStorage(book){
+ const rows=Object.entries(book.scales);if(rows.length<=RULES_SCALE_ROWS)return book;
+ return {...book,scales:Object.fromEntries(rows.slice(0,RULES_SCALE_ROWS)),settings:{...book.settings,moreScales:Object.fromEntries(rows.slice(RULES_SCALE_ROWS))}};
+}
 // Backup file from the earlier system ("शिक्षक तलब व्यवस्थापन", appData JSON) or a V47 export.
 export function bookFromBackup(json){
  const d=typeof json==='string'?JSON.parse(json):json;
@@ -145,7 +165,7 @@ export async function saveSalaryBook({db,api,auth,schoolId,fyKey,book,expectedVe
   const current=snap.exists()?snap.data().version:0;
   if(current!==expectedVersion){const e=new Error('अर्को Admin ले यही तलब किताब भर्खर Save गर्नुभयो। तपाईंको परिवर्तन सुरक्षित गरिएको छैन; Refresh गरेर फेरि गर्नुहोस्।');e.code='smss/salary-book-conflict';throw e}
   const version=current+1;
-  tx.set(ref,{schoolId,fiscalYear:fyKey,version,book:clean,updatedBy:uid,updatedAt:api.serverTimestamp()});
+  tx.set(ref,{schoolId,fiscalYear:fyKey,version,book:bookForStorage(clean),updatedBy:uid,updatedAt:api.serverTimestamp()});
   return {version,book:clean};
  });
 }
