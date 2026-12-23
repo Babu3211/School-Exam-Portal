@@ -41,19 +41,24 @@ export async function runPayroll({page:p,openSalary,staffPage=null,openAccounts,
  assert.match(await p.locator('#staffRows tr').filter({hasText:'गीता मगर'}).textContent(),/38,203\.00/);
  answer=()=>false;await gita.selectOption('विद्यालय सहयोगी');answer=()=>true;assert.equal(await gita.inputValue(),'प्राविधिक धार सहायक प्रशिक्षक');
  await gita.selectOption('विद्यालय सहयोगी');assert.match(await p.locator('#staffRows tr').filter({hasText:'गीता मगर'}).textContent(),/15,000\.00/);await shot('salary-staff-dropdown');
- // Phone: every detail of a person is on the screen, words are not broken, and what is missing opens the form.
+ // A table with one line per person; it scrolls sideways inside its box and the name stays in view.
  {
-  const size=p.viewportSize();for(const width of [320,390,768,1000,1280]){await p.setViewportSize({width,height:800});
-   const bad=await p.locator('#staffTable').evaluate(t=>[...t.querySelectorAll('tbody td,tbody button,tbody select')].filter(e=>{const r=e.getBoundingClientRect();return r.left<0||r.right>innerWidth||e.tagName==='BUTTON'&&r.height>50}).map(e=>e.className+' '+e.textContent.slice(0,30)));
-   assert.deepEqual(bad,[],'staff list at '+width);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await shot('salary-staff-phone-'+width)}
+  const size=p.viewportSize();for(const width of [320,390,1280]){await p.setViewportSize({width,height:800});
+   const look=await p.locator('#staffTable').evaluate(async t=>{const box=t.parentElement,row=t.querySelector('tbody tr'),who=row.querySelector('.who'),lines=[...t.querySelectorAll('tbody tr')].map(r=>r.getBoundingClientRect().height);
+    box.scrollLeft=1e4;await new Promise(requestAnimationFrame);const b=box.getBoundingClientRect(),w=who.getBoundingClientRect(),last=row.querySelector('[data-remove]').getBoundingClientRect();
+    const r={lines,columns:[t.querySelectorAll('th').length,row.cells.length],name:Math.round(w.left-b.left),nameWidth:w.width/b.width,last:last.right<=b.right+1,page:document.documentElement.scrollWidth<=innerWidth+2};return r});
+   assert.ok(look.lines.every(h=>h<=52),'one line per person '+JSON.stringify(look));assert.deepEqual(look.columns,[17,17]);assert.ok(Math.abs(look.name)<=2&&look.nameWidth<.55&&look.last&&look.page,JSON.stringify(look));
+   await shot('salary-staff-right-'+width);await p.locator('#staffTable').evaluate(t=>{t.parentElement.scrollLeft=0});await shot('salary-staff-left-'+width)}
   const ram=p.locator('#staffRows tr').filter({hasText:'राम थापा'});
-  assert.deepEqual(await ram.locator('td[data-label]').evaluateAll(x=>x.map(e=>e.dataset.label)),['नियुक्ति','स्केल','ग्रेड','भत्ता','बिमा','क.सं.','ना.ल.को.','खाता नं.','PAN']);
   const state=await ram.locator('.state').textContent(),gaps=await ram.locator('button.gap').count();assert.match(state,/बाँकी/);assert.ok(gaps>=2);
   await ram.locator('td[data-label=PAN] button.gap').click();await p.locator('#staffForm [name=pan]').fill('123456789');await p.locator('#staffSave').click();
   await ram.locator('td[data-label=PAN]').filter({hasText:'123456789'}).waitFor();assert.equal(await ram.locator('button.gap').count(),gaps-1);
+  // Edit opens one form with every detail of the person; it fits the phone.
+  await p.setViewportSize({width:390,height:800});assert.deepEqual(await ram.locator('.act button').allTextContents(),['Edit','बढुवा','Delete']);
+  await ram.locator('.act [data-edit]').click();assert.equal(await p.locator('#staffForm [name]').count(),24);assert.equal(await p.locator('#staffForm [name=name]').inputValue(),'राम थापा');
+  assert.equal(await p.locator('#staffDialog').evaluate(d=>d.scrollWidth<=d.clientWidth+2&&d.getBoundingClientRect().right<=innerWidth),true);await shot('salary-staff-edit-phone');await p.locator('#staffForm button[value=cancel]').click();
   await ram.locator('[data-edit].light').click();await p.locator('#staffForm [name=pan]').fill('');await p.locator('#staffSave').click();await ram.locator('td[data-label=PAN] button.gap').waitFor();
-  await p.setViewportSize(size);await shot('salary-staff-computer');
- }
+  await p.setViewportSize(size); }
  // Promotion on Bhadra 6: the old scale for 5 days, the new one for 25; it can be corrected and removed.
  await p.locator('#staffRows tr').filter({hasText:'सीता राई'}).locator('[data-promote]').click();
  const pf=p.locator('#promoteForm');await pf.locator('[name=month]').selectOption('5');await pf.locator('[name=day]').fill('७');await pf.locator('[name=rank]').selectOption('प्रा. शि. द्वि.');

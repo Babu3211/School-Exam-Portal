@@ -151,7 +151,7 @@ function renderAll(){
  const gaps=salaryGaps(book),missing=new Map(gaps.rows.map(g=>[g.id,g.missing])),staffTotal=book.staff.length;
  $('staffCount').innerHTML='जम्मा '+staffTotal+' जना'+(staffTotal?' · <span class="saved">✓ '+(staffTotal-missing.size)+' जनाको मिलेको</span>'+(missing.size?' · <span class="dirty">⚠ '+missing.size+' जनाको भर्न बाँकी</span>':''):'');
  const typeOptions=typeOptionsHtml();
- $('staffRows').innerHTML=book.staff.map((t,i)=>staffRowHtml(t,i,missing.get(t.id)??[],typeOptions)).join('')||'<tr><td colspan="14" class="hint">कर्मचारी छैनन्।</td></tr>';
+ $('staffRows').innerHTML=book.staff.map((t,i)=>staffRowHtml(t,i,missing.get(t.id)??[],typeOptions)).join('')||'<tr><td colspan="17" class="hint">कर्मचारी छैनन्।</td></tr>';
  for(const el of root.querySelectorAll('[data-staff-type]')){const rank=staffById(el.dataset.staffType)?.rank??'';if(rank&&!book.scales[rank])el.add(new Option(rank,rank));el.value=rank}
  // scales
  $('scaleFilter').innerHTML=['',...SCALE_SOURCES].map(k=>'<button class="light" data-scale-source="'+esc(k)+'" aria-pressed="'+(k===scaleFilter)+'">'+esc(k||'सबै')+'</button>').join('');
@@ -332,16 +332,16 @@ $('applyScales').onclick=()=>{
 const STAFF_GAP_CELLS=['दर्जा','तलब स्केल','खाता नं.','PAN','क.सं.को. नं.','बिमा परिचयपत्र नं.','ना.ल.को. नं.'];
 function staffRowHtml(t,i,missing,typeOptions){
  const id=esc(t.id),fill=what=>missing.includes(what)?'<button class="gap" data-edit="'+id+'" aria-label="'+esc(t.name+' को '+what)+' भर्ने">भर्नुहोस्</button>':'';
- const cell=(label,text,what)=>'<td data-label="'+label+'"><span>'+[text&&esc(text),what&&fill(what)].filter(Boolean).join(' ')+'</span></td>';
- const checks=missing.filter(m=>!STAFF_GAP_CELLS.includes(m)),allowance=t.mahangi+t.ht+t.local+t.incentive;
- return '<tr><td class="no">'+(i+1)+'</td><td class="who"><b>'+esc(t.name)+'</b> <span class="hint">'+esc(t.nameEn)+'</span></td>'+
-  '<td class="state">'+(missing.length?'<span class="dirty">⚠ '+missing.length+' बाँकी</span>':'<span class="saved">✓ मिलेको</span>')+'</td>'+
-  '<td class="kind"><select class="type'+(t.rank?'':' missing')+'" data-staff-type="'+id+'" aria-label="'+esc(t.name)+' को प्रकार / दर्जा">'+typeOptions+'</select><span class="hint">'+esc([t.post,t.qual,t.code].filter(Boolean).join(' · '))+'</span>'+
-  rateTimeline(t).changes.map(c=>'<span class="hint">'+esc(NEPALI_MONTHS[c.month-1]+' '+toNepaliDigits(c.day)+' गतेदेखि '+(c.rank||'-'))+'</span>').join('')+checks.map(m=>'<span class="dirty">⚠ '+esc(m)+'</span>').join('')+'</td>'+
+ const cell=(label,text,what)=>'<td data-label="'+label+'">'+[text&&esc(text),what&&fill(what)].filter(Boolean).join(' ')+'</td>';
+ const notes=[...rateTimeline(t).changes.map(c=>NEPALI_MONTHS[c.month-1]+' '+toNepaliDigits(c.day)+' गतेदेखि '+(c.rank||'-')),...missing.filter(m=>!STAFF_GAP_CELLS.includes(m)).map(m=>'⚠ '+m)].join(' · ');
+ const allowance=t.mahangi+t.ht+t.local+t.incentive;
+ return '<tr><td>'+(i+1)+'</td><td class="who"><b>'+esc(t.name)+'</b></td>'+
+  '<td class="state">'+(missing.length?'<b class="dirty">⚠ '+missing.length+' बाँकी</b>':'<b class="saved">✓ मिलेको</b>')+'</td>'+cell('Name (English)',t.nameEn)+
+  '<td><select class="type'+(t.rank?'':' missing')+'" data-staff-type="'+id+'" aria-label="'+esc(t.name)+' को प्रकार / दर्जा">'+typeOptions+'</select></td>'+cell('पद',[t.post,t.qual,t.code].filter(Boolean).join(' · '))+
   cell('नियुक्ति',t.appType)+cell('स्केल',t.scale?money(t.scale):'','तलब स्केल')+cell('ग्रेड',t.gradeCount+(t.gradeCount&&t.gradeRate?' × '+money(t.gradeRate):''))+cell('भत्ता',allowance?money(allowance):'-')+
   cell('बिमा',t.bima==='Yes'?['छ',t.bimaCard].filter(Boolean).join(' · '):'छैन','बिमा परिचयपत्र नं.')+cell('क.सं.',[t.epfPercent+'%',t.epfNo].filter(Boolean).join(' · '),'क.सं.को. नं.')+
-  cell('ना.ल.को.',t.citVal?[t.citType==='percent'?t.citVal+'%':'रू. '+t.citVal,t.citNo].filter(Boolean).join(' · '):'-','ना.ल.को. नं.')+cell('खाता नं.',t.account,'खाता नं.')+cell('PAN',t.pan,'PAN')+
-  '<td class="act"><button class="light" data-edit="'+id+'">सच्याउने</button><button class="light" data-promote="'+id+'">बढुवा</button><button class="danger" data-remove="'+id+'">हटाउने</button></td></tr>';
+  cell('ना.ल.को.',t.citVal?[t.citType==='percent'?t.citVal+'%':'रू. '+t.citVal,t.citNo].filter(Boolean).join(' · '):'-','ना.ल.को. नं.')+cell('खाता नं.',t.account,'खाता नं.')+cell('PAN',t.pan,'PAN')+cell('टिप्पणी',notes)+
+  '<td class="act"><button class="light" data-edit="'+id+'">Edit</button><button class="light" data-promote="'+id+'">बढुवा</button><button class="danger" data-remove="'+id+'">Delete</button></td></tr>';
 }
 // staff dialog
 const form=$('staffForm'),F=name=>form.elements[name];
