@@ -99,7 +99,23 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
   // Name, address and logo come from School Profile, also on the printed sheet and the bank letter.
   for(const [k,v] of Object.entries(schoolProfile)){const el=p.locator('[data-school='+k+']');assert.equal(await el.inputValue(),v);assert.equal(await el.getAttribute('readonly'),'')}
   assert.equal(await p.locator('[data-school=principal]').getAttribute('readonly'),null);assert.equal(await p.locator('#logoShow').isVisible(),true);assert.equal(await p.locator('#schoolLogo').isVisible(),true);
-  for(const id of ['#sheetHost','#letterHost']){assert.equal(await p.locator(id+' img').count(),1);assert.ok((await p.locator(id).textContent()).includes(schoolProfile.name))}
+  for(const id of ['#sheetHost','#letterHost']){assert.equal(await p.locator(id+' img').count(),1);const text=await p.locator(id).textContent();for(const v of Object.values(schoolProfile))assert.ok(text.includes(v),id+' '+v)}
+  await p.locator('[data-school=estd]').fill('2046');await p.locator('[data-school=estd]').press('Tab');
+  // The bank letter as a real Word file with the logo in it, and as a PDF to look at, print and save.
+  await p.locator('#tabs [data-tab=bank-letter]').click();
+  // The date is today's (Bikram Sambat) until another one is written; one tap brings today back.
+  const day=p.locator('#bankLetterDate'),today=await day.inputValue();assert.match(today,/^२०८[३-९]\/[०१][०-९]\/[०-३][०-९]$/);assert.equal(await p.locator('#letterToday').isVisible(),false);
+  await day.fill('2083-07-30');await day.press('Tab');await p.locator('#letterHost').filter({hasText:'२०८३/०७/३०'}).waitFor();await p.locator('#letterToday').click();assert.equal(await day.inputValue(),today);
+  await p.locator('#letterCheque').fill('77001');await p.locator('#letterCheque').press('Tab');await p.locator('#letterHost').filter({hasText:'चेक नं. 77001'}).waitFor();
+  assert.match(await p.locator('#letterHost').textContent(),/Estd\. 2046 B\.S\..*तलब भत्ता जम्मा गरिदिने बारे.*श्री प्रबन्धक ज्यू.*अक्षरेपी रु\..*रुपैयाँ.*मात्र.*तयार गर्ने.*प्रधानाध्यापक/s);
+  const saved=async click=>{const wait=p.waitForEvent('download');await click();const d=await wait,chunks=[];for await(const c of await d.createReadStream())chunks.push(c);return {name:d.suggestedFilename(),bytes:Buffer.concat(chunks)}};
+  const word=await saved(()=>p.locator('#letterWord').click()),inside=word.bytes.toString('utf8');
+  assert.match(word.name,/_Bank_Letter\.docx$/);assert.ok(inside.includes('word/media/logo.png')&&inside.includes('r:embed="rId1"'));for(const v of Object.values(schoolProfile))assert.ok(inside.includes(v),'docx '+v);
+  const size=p.viewportSize();await p.setViewportSize({width:390,height:800});await p.locator('#letterPdf').click();await p.locator('#pdfPages img').first().waitFor();
+  assert.equal(await p.locator('#pdfDialog').evaluate(d=>d.scrollWidth<=d.clientWidth+2&&d.getBoundingClientRect().right<=innerWidth),true);await shot('bank-letter-pdf-phone');
+  const pdf=await saved(()=>p.locator('#pdfSave').click());assert.match(pdf.name,/_Bank_Letter\.pdf$/);assert.ok(pdf.bytes.toString('latin1').startsWith('%PDF-')&&pdf.bytes.toString('latin1').includes('/Count 1>>'));
+  const [printed]=await Promise.all([p.context().waitForEvent('page'),p.locator('#pdfPrint').click()]);await printed.locator('img').first().waitFor();assert.equal(await printed.locator('img').evaluateAll(l=>l.every(i=>i.complete&&i.naturalWidth>1000)),true);await printed.close();
+  await p.locator('#pdfClose').click();await p.setViewportSize(size);await shot('bank-letter');await p.locator('#tabs [data-tab=school]').click();
  }
  assert.match(await bank.textContent(),/बाँकी/);
  await p.locator('[data-bank=bankName]').fill('परीक्षण बैंक');await p.locator('[data-bank=bankName]').press('Tab');await bank.filter({hasText:'मिलेको'}).waitFor();await shot('salary-school');

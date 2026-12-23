@@ -84,7 +84,7 @@ assert(hub.includes('href="./salary.html#staff"'));
 assert(!accountingNames.includes('salary-setup-preview.html'),'Sample-only salary preview replaced by the V47 Salary Book');
 const salaryBookPage=await readFile('v47/dist/salary.html','utf8');
 assert(salaryBookPage.includes('id="salaryWork" hidden'));
-assert(salaryBookPage.includes('Word (.doc)'));
+assert(salaryBookPage.includes('Word (.docx)'));
 assert(names.includes('salary.html')&&names.includes('salary-console.mjs')&&names.includes('salary-calc.mjs')&&names.includes('salary-book-store.mjs'));
 assert(!accountingNames.includes('finance-persistent-emulator.html'));
 // Original-format public DOC generator no longer depends on the private DOCX renderer.

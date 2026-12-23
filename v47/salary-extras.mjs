@@ -1,9 +1,9 @@
 // Salary Book additions: staff from the school register, what is still missing,
 // paid-period history, and the accounting vouchers for one paid period. Pure functions.
 import {resolveStaffAppointment} from './staff-appointment-types.mjs';
-import {nepaliName,isNepali} from './nepali-name.mjs?v=payroll-5';
-import {cleanStaff} from './salary-book-store.mjs?v=payroll-5';
-import {calculateBook,periodText,periodMonths,fiscalIndex,NEPALI_MONTHS,APPOINTMENT_TYPES,DEFAULT_SCALES,MAX_SCALES,SCALE_SOURCES} from './salary-calc.mjs?v=payroll-5';
+import {nepaliName,isNepali} from './nepali-name.mjs?v=payroll-6';
+import {cleanStaff} from './salary-book-store.mjs?v=payroll-6';
+import {calculateBook,periodText,periodMonths,fiscalIndex,NEPALI_MONTHS,APPOINTMENT_TYPES,DEFAULT_SCALES,MAX_SCALES,SCALE_SOURCES} from './salary-calc.mjs?v=payroll-6';
 
 // Teacher scale effective Shrawan 1, 2083 (Ministry of Finance letter 2083/04/20, Schedule 7).
 export const GOVERNMENT_SCALES_2083=Object.freeze({
@@ -172,7 +172,7 @@ export function nextPeriod(book){
  const s=book.settings,n=periodMonths(s.fromMonth,s.toMonth),fiscal=m=>(m+8)%12,from=s.toMonth%12+1;
  if(fiscal(s.toMonth)===11)throw Error('असारसम्मको तलब सकियो। माथिबाट नयाँ आर्थिक वर्ष छान्नुहोस्।');
  let to=from;for(let i=1;i<n&&fiscal(to)<11;i++)to=to%12+1;
- return {...book,settings:{...s,fromMonth:from,toMonth:to,festivalOption:'no',bankLetterDate:''},staff:book.staff.map(t=>({...t,advanceDed:0,partialDays:30}))};
+ return {...book,settings:{...s,fromMonth:from,toMonth:to,festivalOption:'no',bankLetterDate:'',letterCheque:''},staff:book.staff.map(t=>({...t,advanceDed:0,partialDays:30}))};
 }
 // ---------- one paid period → school accounts ----------
 export const salaryTag=(id,part)=>'[तलब:'+id+':'+part+']';

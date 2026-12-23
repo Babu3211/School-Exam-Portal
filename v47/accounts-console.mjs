@@ -5,15 +5,15 @@ import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} fro
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
-import {amountInNepaliWords} from './salary-calc.mjs?v=payroll-5';
+import {amountInNepaliWords} from './salary-calc.mjs?v=payroll-6';
 import {SOURCES,FISCAL_MONTHS,MONTH_NAMES,QUARTERS,VOUCHER_TYPES,toPaisa,rupees,nepaliDigits,ascii,partyKey,journalLines,normaliseVoucher,sortVouchers,
  accountName,balances,advanceRegister,depositRegister,budgetLedger,headMatrix,rememberParties,balanceSheet} from './accounts-core.mjs';
 import {REPORTS,AUDIT_PACKET,buildReport,cellValue,periodLabel} from './accounts-reports.mjs';
 import {emptyAccountBook,cleanAccountBook,listAccountYears,loadAccountYear,saveAccountSettings,addVoucher,editVoucher,cancelVoucher,setCleared,loadStock,updateStock,addStockMove,cancelStockMove,emptyStock} from './accounts-store.mjs';
 import {REGISTER_FORMS,registerTable,computedRows,budgetForm,salaryDemandForm,MANUAL_FORMS,RECEIPT_HEADERS,receiptTypes} from './accounts-registers.mjs';
-import {loadSalaryBook} from './salary-book-store.mjs?v=payroll-5';
-import {calculateBook} from './salary-calc.mjs?v=payroll-5';
-import {activePaid,salaryVoucherPlan,postedParts} from './salary-extras.mjs?v=payroll-5';
+import {loadSalaryBook} from './salary-book-store.mjs?v=payroll-6';
+import {calculateBook} from './salary-calc.mjs?v=payroll-6';
+import {activePaid,salaryVoucherPlan,postedParts} from './salary-extras.mjs?v=payroll-6';
 import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
 import {loadRegisters,saveRegister} from './accounts-store.mjs';
 import {STOCK_KINDS,MOVE_TYPES,cleanItem,itemLedger,qtyText,toQty} from './accounts-stock.mjs';

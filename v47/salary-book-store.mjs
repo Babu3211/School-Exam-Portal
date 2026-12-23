@@ -1,7 +1,7 @@
 // V47 Salary Book storage: one private Firestore document per school and fiscal year.
 // Open = 1 read. Save = 1 transaction (1 read + 1 write) with a version check, so two
 // Admins can never silently overwrite each other.
-import {DEFAULT_SCALES,MAX_SCALES,APPOINTMENT_TYPES,GENDERS} from './salary-calc.mjs?v=payroll-5';
+import {DEFAULT_SCALES,MAX_SCALES,APPOINTMENT_TYPES,GENDERS} from './salary-calc.mjs?v=payroll-6';
 import {validateSchoolId} from './school-paths.mjs';
 
 export const MAX_SALARY_STAFF=200;
@@ -81,7 +81,7 @@ export function cleanBook(b){
  const s=b?.settings??{};
  const settings={fiscalYear:text(s.fiscalYear||base.settings.fiscalYear,20),fromMonth:int(s.fromMonth,1,12,4),toMonth:int(s.toMonth,1,12,6),
   festivalOption:['festival','dress','no'].includes(s.festivalOption)?s.festivalOption:'festival',dressAmount:amount(s.dressAmount??5000,1_000_000),
-  bankLetterDate:text(s.bankLetterDate,20),paid:cleanPaid(s.paid),
+  bankLetterDate:text(s.bankLetterDate,20),letterCheque:text(s.letterCheque,40),paid:cleanPaid(s.paid),
   ...(s.staffSynced===true?{staffSynced:true}:{}),...(Array.isArray(s.removedStaff)&&s.removedStaff.length?{removedStaff:[...new Set(s.removedStaff.map(v=>text(v,128)).filter(Boolean))].slice(-500)}:{})};
  const scales={};
  for(const [k,v] of Object.entries({...(b?.scales??base.scales),...s.moreScales}).slice(0,MAX_SCALES)){const key=text(k,60);if(key&&key!=='अन्य')scales[key]=cleanScale(v)}
@@ -91,7 +91,7 @@ export function cleanBook(b){
  const pick=(o,keys,max)=>Object.fromEntries(keys.map(k=>[k,text(o?.[k],max)]));
  return {settings,scales,staff,
   bank:pick(b?.bank,['bankName','bankBranch','bankAddress','patraSankhya','chalanNumber'],120),
-  school:pick(b?.school,['name','nameEn','address','principal','accountOfficer'],160)};
+  school:pick(b?.school,['name','nameEn','address','addressEn','estd','principal','accountOfficer'],160)};
 }
 
 // The live Rules allow 40 rows in book.scales; the rest are stored beside the settings and
