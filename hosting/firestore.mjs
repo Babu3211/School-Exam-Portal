@@ -3,7 +3,7 @@ import {Timestamp, Bytes, FirebaseError, fail, isMap, has, put, encode, decode, 
 export {Timestamp, Bytes, FirebaseError as FirestoreError};
 const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 function autoId() { let s = ''; while (s.length < 20) for (const b of crypto.getRandomValues(new Uint8Array(40))) if (b < 248 && s.length < 20) s += CHARS[b % 62]; return s; }
-export class Firestore { constructor(send, app = null) { this.send = send; this.app = app; this.type = 'firestore'; } }
+export class Firestore { constructor(send, app = null) { this.send = send; this.app = app; this.type = 'firestore'; this._databaseId = Object.freeze({projectId: app?.options?.projectId, database: '(default)'}); } }
 export class DocumentReference {
   constructor(db, path) { this.firestore = db; this.path = path; this.type = 'document'; }
   get id() { return this.path.slice(this.path.lastIndexOf('/') + 1); }

@@ -15,5 +15,6 @@ for (const [n, m] of [['app', 'app-client'], ['auth', 'auth-client'], ['firestor
 if (stray.length) throw Error('These files still reach Firebase: ' + stray.join(', '));
 const hosting = JSON.parse(readFileSync('v47/firebase.json', 'utf8')).hosting, redirects = Object.fromEntries(hosting.redirects.map(r => [r.source, r.destination]));
 if (JSON.stringify(hosting.rewrites) !== JSON.stringify([{source: '/result', destination: '/result.html'}, {source: '/result/*', destination: '/result.html'}])) throw Error('Hosting rewrites changed: update server.mjs');
-const site = gzipSync(JSON.stringify({build: execFileSync('git', ['rev-parse', '--short', 'HEAD']).toString().trim(), rules: readFileSync('v47/firestore.rules', 'utf8'), redirects, files})); writeFileSync(out + '/site.json.gz', site);
+const build = execFileSync('git', ['rev-parse', '--short', 'HEAD']).toString().trim(); writeFileSync(out + '/build.txt', build);
+const site = gzipSync(JSON.stringify({build, rules: readFileSync('v47/firestore.rules', 'utf8'), redirects, files})); writeFileSync(out + '/site.json.gz', site);
 console.log(`Packed ${Object.keys(files).length} files, ${(site.length / 1e6).toFixed(1)} MB; Firebase address replaced in ${used.size}: ${[...used].join(' ')}`);
