@@ -1,0 +1,26 @@
+name: Test hosting check (read only)
+# Runs only for this one branch. It reads limits from the test hosting account;
+# it deploys nothing and does not touch Firebase or the live portal.
+on:
+  push:
+    branches: [ops/hosting-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node ops/hosting/test-check.mjs
+      - name: Read hosting limits
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+          CPANEL_USER: ${{ secrets.CPANEL_USER }}
+          CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+        run: node ops/hosting/check.mjs
