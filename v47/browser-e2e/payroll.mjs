@@ -61,6 +61,12 @@ try{
    const ref=db.doc(base+'/staff/pay1');await ref.update({authUid:'pay-teacher',email:email('pay-teacher'),nameNepali:'',position:'Teacher',name:'Sita Rai'});
    const before=(await ref.get()).data(),member=(await db.doc(base+'/members/pay-teacher').get()).data();
    await p.goto('about:blank');await p.goto(origin+'/staff.html?schoolId='+sid);
+   // Every detail of a person on one line for the Admin, with what is missing.
+   await p.locator('#staffRows tr').first().waitFor();
+   for(const width of [390,1280]){await p.setViewportSize({width,height:900});
+    const look=await p.locator('#staffRows').evaluate(b=>{const t=b.closest('table');return {columns:[t.querySelectorAll('th').length,b.rows[0].cells.length],tall:Math.max(...[...b.rows].map(r=>r.getBoundingClientRect().height)),page:document.documentElement.scrollWidth<=innerWidth+2}});
+    assert.deepEqual(look.columns,[14,14]);assert.ok(look.tall<=60&&look.page,JSON.stringify(look));await p.screenshot({path:shots+'/payroll-staff-list-'+width+'.png',fullPage:true})}
+   assert.match(await p.locator('#staffRows tr').filter({hasText:'Sita Rai'}).textContent(),/बाँकी.*राहत/s);
    const row=p.locator('#staffRows tr').filter({hasText:'Sita Rai'});await row.getByRole('button',{name:'Edit',exact:true}).click();
    const en=p.locator('#editStaff-nameEnglish'),ne=p.locator('#editStaff-nameNepali');await p.locator('#staffEditArea').waitFor();
    assert.deepEqual([await en.inputValue(),await ne.inputValue()],['Sita Rai','सीता राई']);
