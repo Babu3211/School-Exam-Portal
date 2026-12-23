@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {inventoryReleaseCI} from './audit-release-ci-evidence.mjs';
 const commit='a'.repeat(40),repository='Babu3211/School-Exam-Portal',branch='smss-v47-multischool-work';
 const base={head_sha:commit,head_branch:branch,event:'push',repository:{full_name:repository},status:'completed',conclusion:'success'};
@@ -23,4 +24,6 @@ report=await inventoryReleaseCI({commit,get});assert.equal(report.results[3].sta
 runs[3].status='completed';jobs[100][0].conclusion='failure';
 report=await inventoryReleaseCI({commit,get});assert.equal(report.results[0].status,'NOT_VERIFIED');
 await assert.rejects(inventoryReleaseCI({commit:'main',get}),/Exact source SHA/);
+// A release accepts only a first attempt of the browser E2E, so a slow install must not use up its time.
+assert.ok(Number(/timeout-minutes: (\d+)/.exec(readFileSync(new URL('../.github/workflows/v47-browser-emulator-e2e.yml',import.meta.url),'utf8'))[1])>=25);
 console.log('PASS exact commit CI evidence, wrong commit rejection, pending status and no production authorization');
