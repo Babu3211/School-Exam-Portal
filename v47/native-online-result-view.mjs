@@ -10,11 +10,22 @@ const CLASSES=['1','2','3','4','5','6','7','8','9','10'],TERMS=[['1st','First Te
 const nameOf=st=>st.nameEnglish||st.name||st.nameNepali||st.id;
 const nepali=n=>String(n).replace(/\d/g,d=>'०१२३४५६७८९'[d]);
 const errorText=e=>/^smss\/(?:online-result|result-code|elective)-/.test(e?.code??'')||/^(?:पूरा|छानिएका)/.test(e?.message??'')?e.message:neError(e);
+const CLASS_REASONS=[
+ [/no longer matches the full class roster|do not exactly match verified roster|Canonical complete roster order/,'अङ्क Save गरेपछि यो कक्षामा विद्यार्थी थपिएको वा हटेको छ। त्यसैले सुरक्षित अङ्क अहिलेको विद्यार्थी सूचीसँग मिलेन।'],
+ [/^Inactive student in reviewed roster$/,'यो कक्षाको सूचीमा निष्क्रिय (Inactive) विद्यार्थी छ। Student Record मा त्यो विद्यार्थीको अवस्था जाँच्नुहोस्।'],
+ [/^Class has no students$/,'यो कक्षामा विद्यार्थी दर्ता छैनन्।'],
+ [/^Complete class subject catalog required$/,'यो कक्षामा विषय राखिएको छैन। Subjects मा विषय थप्नुहोस्।'],
+ [/^Saved class is missing or stale$/,'अङ्क Save गरेपछि विषयको पूर्णाङ्क सेटिङ फेरिएको छ। Assessment Settings जाँच्नुहोस्।']
+];
 // Why a class cannot be opened yet, with the next step.
 export function classProblem(e){
  if(e?.code==='smss/report-reviewed-save-missing')return 'यो कक्षाको अङ्क Mark Ledger मा Save भएको छैन। Marks Entry मा कक्षा खोलेर "तयार विषय एकैपटक Save गर्नुहोस्" थिच्नुहोस्।';
  if(e?.code==='smss/report-settings-missing')return 'यो कक्षाको पूर्णाङ्क सेटिङ बाँकी छ। Assessment Settings मा मिलाउनुहोस्।';
- return errorText(e);
+ const text=errorText(e),reason=String(e?.message??'');
+ const known=CLASS_REASONS.find(([pattern])=>pattern.test(reason));
+ if(known)return known[1];
+ // Never leave only "request failed": name the technical reason so it can be found.
+ return text===neError('')&&reason?text+'\nकारण: '+reason.slice(0,200):text;
 }
 // A student is ready when every mark is saved and an English name exists for the Result Code.
 export function studentStates(report){

@@ -110,6 +110,13 @@ try{
  await page.locator('#otherClass').click();await page.locator('#classPick').waitFor();assert.equal(await page.locator('#work').isVisible(),false);
  await p.waitForFunction(()=>!document.elementFromPoint(innerWidth/2,innerHeight/2)?.closest('[id*=splash i],[class*=splash i]'));
  await p.setViewportSize({width:390,height:800});await page.screenshot({path:shots+'/publish-classes-phone.png'});await p.setViewportSize({width:1280,height:900});
+ // A class stays usable after a student's name is corrected; other list changes are named, not just "failed".
+ {
+  const list=db.doc(base+'/class_roster_manifests/6'),student=db.doc(base+'/students/c6s01'),pick=async()=>{await page.locator('#classId').selectOption('');await page.locator('#classId').selectOption('6')};
+  await student.update({name:'Anita Raai',nameEnglish:'Anita Raai'});await list.update({version:2,'names.c6s01':'Anita Raai',lastRenamed:'c6s01'});
+  await open('6');assert.match(await page.locator('#students').textContent(),/Anita Raai/);
+  await student.update({active:false});await list.update({version:3});await pick();await status.filter({hasText:'निष्क्रिय'}).waitFor();await student.update({active:true});
+ }
  await open('6');assert.equal(await page.locator('#students input:checked').count(),0,'nobody is chosen beforehand');assert.equal(await page.locator('#publish').isDisabled(),true);
  await page.locator('#chooseAll').check();assert.match(await page.locator('#publish').textContent(),/३ विद्यार्थीको/);
  await act('publish','Super Admin');

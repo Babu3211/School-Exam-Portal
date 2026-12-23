@@ -28,4 +28,6 @@ assert.doesNotMatch(await mark('b'),/b$^|Bimal/);assert.match(await mark('b'),/^
 assert.match(freshVersion(),/^v[1-9]\d{0,8}$/);assert.equal(nextResultVersion(freshVersion(1_800_000_000_000)),'v40000001');
 assert.deepEqual(studentStates(report).map(s=>[s.name,s.ready,s.reason]),[['Anita Rai',true,''],['Bimal Karki',true,''],['सीता राई',false,'अङ्ग्रेजी नाम छैन']]);
 assert.match(classProblem({code:'smss/report-reviewed-save-missing'}),/Marks Entry/);
+assert.match(classProblem(Error('Verified roster required: saved Draft no longer matches the full class roster')),/विद्यार्थी थपिएको वा हटेको/);
+assert.match(classProblem(Error('Something unexpected')),/कारण: Something unexpected/);
 console.log('PASS final Grade Sheet only after publication, for one and two students; online result student states');
