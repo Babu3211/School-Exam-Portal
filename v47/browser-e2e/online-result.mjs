@@ -356,6 +356,7 @@ try{
   assert.ok((await users.locator('#assignmentUid').textContent()).includes('Sita Synthetic Rai'));assert.equal(await users.locator('#memberUid option').count(),1,'no account is offered for adding because of its old record');
   await p.setViewportSize({width:390,height:800});await p.screenshot({path:shots+'/users-roles-names-phone.png',fullPage:true});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await p.setViewportSize({width:1280,height:900});
   await goto('primary-assessment.html');const primary=p.locator('#nativePrimaryAssessment');
+  await primary.locator('#cdcMore:not([hidden])').waitFor({state:'attached'});await primary.locator('#cdcMore').evaluate(d=>{d.open=true});
   await primary.locator('#status').filter({hasText:'अनुमति पुष्टि भयो'}).waitFor({state:'attached'});
   await primary.locator('#portfolioGrade').evaluate(e=>{e.value='4';e.dispatchEvent(new Event('change'))});
   await primary.locator('#portfolioRoster:enabled').waitFor({state:'attached'});await primary.locator('#portfolioRoster').evaluate(e=>e.click());

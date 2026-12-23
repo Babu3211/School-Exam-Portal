@@ -5,7 +5,7 @@ export const PAYROLL_STAFF=[
  {name:'राम थापा',nameNepali:'राम थापा',nameEnglish:'Ram Thapa',levelCategory:'मा.वि. तृतीय',appointmentType:'permanent',status:'कार्यरत'},
  {name:'सीता राई',nameNepali:'सीता राई',nameEnglish:'Sita Rai',levelCategory:'प्राथमिक तृतीय',appointmentType:'relief',status:'कार्यरत'},
  {name:'गीता मगर',nameNepali:'गीता मगर',nameEnglish:'Gita Magar',position:'Office',appointmentType:'officeHelper',status:'कार्यरत'}];
-export async function runPayroll({page:p,openSalary,staffPage=null,registerPerson=null,schoolProfile=null,openAccounts,readVouchers,shot=async()=>{}}){
+export async function runPayroll({page:p,openSalary,staffPage=null,registerPerson=null,schoolProfile=null,openAccounts,readVouchers,keep=null,keepFile=null,shot=async()=>{}}){
  const dialogs=[];let answer=()=>true;
  p.on('dialog',d=>{dialogs.push(d.message());return answer(d.message())?d.accept(d.type()==='prompt'?'परीक्षण':undefined):d.dismiss()});
  // Every list is a table with one line per record; it scrolls sideways inside its box and the name stays in view.
@@ -175,6 +175,23 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  const row=(await p.locator('#payRows tr td:nth-child(3)').textContent()),net=Math.round(Number(digits(row).replace(/[^0-9.]/g,''))*100);
  const epf=vouchers.find(v=>/:epf\]/.test(v.narration)).amount;
  assert.equal(vouchers.reduce((a,v)=>a+v.amount-v.tds,0),net+epf);
+ // गोश्वारा भौचर: the school's Excel layout, alone or several entries on one form, printed and as Excel.
+ const sheetOf=async click=>{const [w]=await Promise.all([p.waitForEvent('popup'),click()]);await w.locator('.voucher table').first().waitFor();const got=await w.locator('.form-page').evaluateAll(x=>x.map(e=>({text:e.innerText,cols:e.querySelectorAll('col').length})));await keep?.(w,got.length);await w.close();return got};
+ await p.locator('#tabs [data-tab=vouchers]').click();await p.locator('#vMonth').selectOption('');
+ const total=await p.locator('#voucherRows tr').count();
+ const one=await sheetOf(()=>p.locator('#voucherRows [data-print]').first().click());
+ assert.equal(one.length,1);assert.equal(one[0].cols,11);for(const word of ['गोश्वारा भौचर','क्रियाकलाप / कार्यक्रम संकेत नं.','स्रोत व्यहोर्ने संस्था','भुक्तानी पाउनेको नाम','स्वीकृत गर्ने'])assert.ok(one[0].text.includes(word),word);
+ for(const id of vouchers.slice(0,2).map(v=>v.id))await p.locator('[data-pick="'+id+'"]').check();
+ const joined=await sheetOf(()=>p.locator('[data-pickdo=one]').click());assert.equal(joined.length,1);
+ const waiting=p.waitForEvent('download');await p.locator('[data-pickdo=oneXlsx]').click();const book=await (await waiting).path();
+ const bytes=(await import('node:fs')).readFileSync(book).toString('utf8');assert.ok(bytes.includes('गोश्वारा भौचर')&&bytes.includes('mergeCells'));
+ assert.ok(bytes.includes('<v>'+((vouchers[0].amount+vouchers[1].amount)/100)+'</v>'),'combined total is a number in Excel');
+ await keepFile?.(book);
+ await p.locator('[data-pickdo=clear]').click();assert.equal(await p.locator('#pickBar').isVisible(),false);
+ await p.locator('#voucherRows').locator('xpath=ancestor::div[@data-panel]').locator('summary').first().click();
+ const every=await sheetOf(()=>p.locator('#printMonthVouchers').click());assert.equal(every.length,total);
+ await p.locator('#tabs [data-tab=reports]').click();
+ for(const id of ['daily','cash_summary','head_month','ie_range','advance_pending','balance_sheet']){await p.locator('#reportSelect').selectOption(id);await p.locator('#reportHost table').waitFor();assert.equal(await p.locator('#toWrap').isVisible(),id==='ie_range');assert.equal(await p.locator('#headWrap').isVisible(),id==='head_month');await shot('accounts-report-'+id)}
  // The dashboard menu link opens the salary payment tab, and nothing can be posted twice.
  await openAccounts('payroll');await p.locator('#payRows .ok').waitFor();assert.equal(await p.locator('#payRows [data-post]').count(),0);
  for(const [width,height] of [[390,800],[1280,900]]){await p.setViewportSize({width,height});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'overflow '+width)}

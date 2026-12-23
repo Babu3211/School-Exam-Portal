@@ -51,12 +51,12 @@ const unc=vs.find(v=>v.chequeNo==='111');const rec=bankReconciliation(book,all.m
 assert.equal(rec.outSum,29700000);assert.equal(rec.difference,0);
 // every report renders for every period, money cells are numbers, Excel cells flat
 const withHistory=all.map(v=>({...v,history:[{at:Date.now(),by:'admin',action:'create'}]}));withHistory[1].history.push({at:Date.now(),by:'admin',action:'edit',note:'बिल',before:{date:'2083-04-10',amount:1,party:'x'}});
-for(const r of REPORTS)for(const [period,value] of [['month',4],['month',3],['quarter',2],['year',null]]){
+for(const r of REPORTS)for(const [period,value] of [['month',4],['month',3],['quarter',2],['range','5-7'],['year',null]]){
  const t=buildReport(r.id,{book,vouchers:withHistory,period,value,statementBalance:100});
  assert.ok(t.headers.length>0,r.id);for(const row of [...t.rows,...(t.foot?[t.foot]:[])]){assert.equal(row.length,t.headers.length,r.id+' columns');row.map(cellValue)}
 }
 const tr=buildReport('trial',{book,vouchers:all,period:'month',value:3});assert.equal(cellValue(tr.foot[1]),cellValue(tr.foot[2]));
-const bsr=buildReport('balance_sheet',{book,vouchers:all});assert.equal(cellValue(bsr.foot[1]),cellValue(bsr.foot[3]));
+const bsr=buildReport('balance_sheet',{book,vouchers:all});assert.equal(cellValue(bsr.foot[1]),cellValue(bsr.foot[5]));assert.equal(cellValue(bsr.foot[2]),cellValue(bsr.foot[6]));
 const cbr=buildReport('cashbook',{book,vouchers:all,period:'month',value:5});assert.equal(cellValue(cbr.rows[0][5]),cellValue(buildReport('cashbook',{book,vouchers:all,period:'month',value:4}).foot[5]));
 assert.ok(AUDIT_PACKET.every(id=>REPORTS.some(r=>r.id===id)));
 // stock registers: average cost, no negative stock, annual statement and inspection
@@ -82,3 +82,27 @@ const {calculateBook}=await import('./salary-calc.mjs');const sc=calculateBook({
 const f2=salaryDemandForm(sc,sc.months);assert.equal(f2.rows[0].length,f2.headers.length);assert.equal(f2.rows[0][5].money,48058*3*100);
 console.log('PASS all 40 forms of the 2076 manual are mapped; registers, budget (फा. १) and salary demand (फा. २)');
 console.log('PASS V47 accounts core: balanced journal, cash book, trial balance, balance sheet, budget, advances, deposits, bank reconciliation');
+// गोश्वारा भौचर in the school's Excel layout: eleven columns, balanced, one or several entries on one form
+const {voucherForm,voucherRows}=await import('./accounts-voucher.mjs');
+const {openAdvances,missingOfficialHeads}=await import('./accounts-core.mjs');
+const formBook={...book,school:{name:'परीक्षण विद्यालय',address:'धादिङ',code:'1',province:'',budgetSub:'',accountant:'',headTeacher:'',smcChair:''}};
+const spans=html=>[...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)].map(m=>[...m[1].matchAll(/<t[dh]([^>]*)>/g)].reduce((n,c)=>n+Number(/colspan="(\d+)"/.exec(c[1])?.[1]??1),0));
+for(const v of all){const html=voucherForm(formBook,[v],'२०८३/०८४');assert.ok(spans(html).every(n=>n===11),v.type);assert.match(html,/गोश्वारा भौचर/);assert.equal(/रद्द भौचर/.test(html),v.status==='cancelled')}
+const incomes=['100','250.50'].map((amount,i)=>V({type:'income',date:'2083-04-0'+(i+1),headId:'i_edu',amount,mode:'bank',narration:'कक्षा '+i}));
+const joined=voucherRows(formBook,incomes);assert.equal(joined.length,3);assert.equal(joined[0].dr,35050);assert.deepEqual(joined.slice(1).map(r=>r.cr),[10000,25050]);
+assert.ok(spans(voucherForm(formBook,incomes,'')).every(n=>n===11));
+// Unsafe text never becomes markup
+assert.doesNotMatch(voucherForm(formBook,[V({type:'expense',date:'2083-04-01',headId:'e_misc',amount:'1',party:'<img src=x>'})],''),/<img/);
+// Advances: oldest cleared first, due date splits overdue from not yet due
+const late=[V({type:'advance_issue',date:'2083-04-01',party:'गीता',amount:'1000',dueDate:'2083-05-01'}),V({type:'advance_issue',date:'2083-06-01',party:'गीता',amount:'500',dueDate:'2083-09-01'}),V({type:'advance_settle',date:'2083-06-02',party:'गीता',lines:[{headId:'e_misc',amount:'400'}]})];
+assert.deepEqual(openAdvances({...book,opening:{}},late,'2083-08-01').map(x=>[x.amount,x.overdue]),[[60000,true],[50000,false]]);
+assert.throws(()=>V({type:'advance_issue',date:'2083-04-05',party:'क',amount:'1',dueDate:'2083-04-01'}),/अन्तिम मिति/);
+// Official heads: only missing codes are added
+const add=missingOfficialHeads(book.heads);assert.ok(add.expense.length>30&&!add.expense.some(h=>h.code==='21111'));
+const full={income:[...book.heads.income,...add.income],expense:[...book.heads.expense,...add.expense]};assert.deepEqual(missingOfficialHeads(full),{income:[],expense:[]});
+for(const k of ['income','expense'])assert.equal(new Set(full[k].map(h=>h.id)).size,full[k].length);
+// Monthly summary and daily list agree with the cash book; a month range agrees with the year
+const cs=buildReport('cash_summary',{book,vouchers:all});assert.equal(cs.rows.at(-1)[4].money,cb.cash);assert.equal(cs.rows.at(-1)[7].money,cb.bank);
+assert.deepEqual(buildReport('ie_range',{book,vouchers:all,period:'range',value:'4-3'}).foot[4],buildReport('ie_year',{book,vouchers:all}).foot[4]);
+assert.equal(buildReport('head_month',{book,vouchers:all,headId:'e_stationery'}).foot[2].money,1750050);
+console.log('PASS गोश्वारा भौचर in the school Excel layout, combined entries, due dates, official heads, daily and monthly summaries');
