@@ -92,9 +92,17 @@ try{
  await assert.rejects(save(2));
  await schoolPatch({academicWriteFrozen:false});
  await env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore(),'class_roster_manifests',classId),{version:2}));
- await assert.rejects(readReviewedClass(admin));
+ // Same students, later roster version: Admin still reads the saved marks; Rules keep Viewer out until the next Save.
+ assert.equal((await readReviewedClass(admin)).entries.length,70);
+ assert.equal((await loadSparkReviewedSaveReport({...reportArgs,...admin})).rosterCount,70);
  await assert.rejects(readReviewedClass(viewer));
  await assert.rejects(loadSparkReviewedSaveReport(reportArgs));
+ // Any other student list, or a save newer than the roster, is still refused.
+ for(const roster of [{version:3,ids:[...ids,'extra_student']},{version:3,ids:ids.slice(1)},{version:3,ids:[...ids.slice(1),'extra_student']},{version:0,ids}]){
+  await env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore(),'class_roster_manifests',classId),roster));
+  await assert.rejects(readReviewedClass(admin));
+ }
+ await env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore(),'class_roster_manifests',classId),{version:2,ids}));
  // Admin can obtain stale prior revision and atomically refresh it against
  // the new roster/current private review. No per-student writes.
  let clientReads=0,clientWrites=0,attempts=0;
