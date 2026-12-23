@@ -27,6 +27,7 @@ tr.off td{color:#8a97a5;background:#fafafa}
 .status{font-weight:600}.dirty{color:#b45309}.saved{color:#15803d}.err{color:#b42318}
 .hint{color:#55697e;font-size:13px}
 dialog{border:0;border-radius:12px;max-width:920px;width:96vw;padding:16px}dialog::backdrop{background:#0006}
+.picks{background:#f2f7fd;border:1px solid #cfe0f2;border-radius:10px;padding:10px;margin:8px 0}.picks summary{cursor:pointer;font-weight:600}#sheetPeople,#sheetColumns{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:4px 10px;margin:8px 0}.picks label{display:flex;align-items:center;gap:6px;margin:0;min-height:34px}.picks label input{width:auto;margin:0;flex:none}
 #pdfPages{max-height:78vh;overflow:auto;background:#dde5ee;padding:8px}#pdfPages img{display:block;width:100%;background:#fff;margin:0 auto 10px}
 .letter{font-size:14px;line-height:1.6;max-width:820px}
 td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;background:#fff8ec}#scaleFilter button[aria-pressed=true]{background:#1764b2;color:#fff}tr.group th{text-align:left;background:#e3ecf7}
@@ -78,7 +79,10 @@ td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;b
 <h3>भुक्तानी पक्का गर्ने</h3><p class="hint">बैंकमा तलब पठाएपछि मिति लेखेर थिच्नुहोस्। यो अवधिको हिसाब इतिहासमा जस्ताको तस्तै रहन्छ र लेखामा पठाउन मिल्छ।</p>
 <div class="grid"><label>भुक्तानी मिति (वि.सं.)<input id="paidDate" placeholder="२०८३-०६-३०"></label></div><p id="paidWarn" class="err"></p><button id="markPaid">यो अवधिको भुक्तानी भयो</button><button id="nextPeriod" class="light">अर्को अवधि सुरु गर्ने</button></div>
 
-<div data-panel="salary-sheet"><div class="bar"><p class="hint" id="sheetNote"></p><div><button id="sheetExcel" class="light">Excel</button><button id="sheetPrint">प्रिन्ट</button></div></div><div class="scroll" id="sheetHost"></div></div>
+<div data-panel="salary-sheet"><div class="bar"><p class="hint" id="sheetNote"></p><div><button id="sheetExcel" class="light">Excel</button><button id="sheetPrint">प्रिन्ट</button></div></div>
+<div class="picks"><b>शिक्षक छान्नुहोस्</b> <button id="sheetAll" class="light">सबै छान्ने</button><button id="sheetNone" class="light">सबै हटाउने</button><div id="sheetPeople"></div><p class="hint">यहाँ छानिएकाको मात्र भरपाइ, बैंक पत्र र भुक्तानी बन्छ।</p></div>
+<details class="picks"><summary>भरपाइको ढाँचा मिलाउने (महल र हस्ताक्षर)</summary><p class="hint">चाहिने महल मात्र छान्नुहोस्। महल लुकाउँदा तलबको हिसाब बदलिँदैन।</p><button id="sheetHideEmpty" class="light">खाली महल लुकाउने</button><button id="sheetReset" class="light">सुरुकै ढाँचा</button><div id="sheetColumns"></div><b>हस्ताक्षर गर्ने</b><div class="grid"><input data-sheet-sign="0" maxlength="40" aria-label="पहिलो हस्ताक्षर"><input data-sheet-sign="1" maxlength="40" aria-label="दोस्रो हस्ताक्षर"><input data-sheet-sign="2" maxlength="40" aria-label="तेस्रो हस्ताक्षर"><input data-sheet-sign="3" maxlength="40" aria-label="चौथो हस्ताक्षर"></div></details>
+<p id="sheetWarn" class="err"></p><div class="scroll" id="sheetHost"></div></div>
 <div data-panel="epf"><div class="bar"><p class="hint">स्थायी कर्मचारीको कर्मचारी सञ्चय कोष (मासिक कट्टी; आधा कर्मचारी, आधा रोजगारदाता)।</p><div><button data-export="epf" class="light">Excel</button><button data-print="epf">प्रिन्ट</button></div></div><div class="scroll" id="epfHost"></div></div>
 <div data-panel="insurance"><div class="bar"><p class="hint">शिक्षक बिमा (अवधिभरको कट्टी)।</p><div><button data-export="insurance" class="light">Excel</button><button data-print="insurance">प्रिन्ट</button></div></div><div class="scroll" id="insuranceHost"></div></div>
 <div data-panel="cit"><div class="bar"><p class="hint">नागरिक लगानी कोष (अवधिभरको कट्टी)।</p><div><button data-export="cit" class="light">Excel</button><button data-print="cit">प्रिन्ट</button></div></div><div class="scroll" id="citHost"></div></div>
@@ -143,4 +147,4 @@ td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;b
 
 <p id="message" role="status" aria-live="polite">जोडिँदैछ…</p>
 <dialog id="pdfDialog" aria-label="बैंक पत्रको PDF"><div class="bar"><h3>बैंक पत्र (PDF)</h3><div><button type="button" id="pdfPrint">प्रिन्ट</button><button type="button" id="pdfSave" class="light">PDF Save</button><button type="button" id="pdfClose" class="light">बन्द गर्नुहोस्</button></div></div><div id="pdfPages"></div></dialog>
-</main><script type="module" src="./salary-console.mjs?v=payroll-6"></script></body></html>
+</main><script type="module" src="./salary-console.mjs?v=payroll-7"></script></body></html>
