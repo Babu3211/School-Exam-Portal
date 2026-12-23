@@ -30,7 +30,7 @@ jobs:
       - run: node v47/build-hosting.mjs
       - name: Rules, accounts and storage
         if: matrix.part == 'rules'
-        env: {EXTRA_RULES_TESTS: v47/accounting/finance-rules-emulator.mjs v47/accounting/finance-full-draft-release-emulator.mjs}
+        env: {WITH_ACCOUNTING: '1'}
         run: |
           node hosting/test/test-accounts.mjs
           node hosting/test/test-storage.mjs
