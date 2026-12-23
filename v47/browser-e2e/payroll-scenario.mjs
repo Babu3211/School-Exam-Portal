@@ -88,9 +88,23 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  const size=p.viewportSize();await p.setViewportSize({width:390,height:800});assert.equal(await p.locator('#promoteDialog').evaluate(d=>d.scrollWidth<=d.clientWidth+2),true);await shot('salary-promotion-phone');await p.setViewportSize(size);
  await p.locator('#promoteSave').click();await said('दर्जा परिवर्तन मिल्यो');
  await p.locator('#tabs [data-tab=salary-sheet]').click();assert.match(await p.locator('#sheetHost').textContent(),/भदौ ६ गतेदेखि/);await shot('salary-promotion-sheet');
+ // The sheet itself: who is on it, which columns it shows and who signs; the pay stays the same.
+ {
+  const net=()=>p.locator('#sheetHost tfoot b').textContent(),before=await net(),people=await p.locator('#sheetPeople input:checked').count();
+  await p.locator('#sheetNone').click();assert.equal(await p.locator('#sheetHost tbody .who').count(),0);
+  await p.locator('#sheetAll').click();await said('थपिए');assert.ok(await p.locator('#sheetHost tbody .who').count()>=people);
+  await p.locator('#sheetPeople label').filter({hasText:'गीता मगर'}).locator('input').uncheck();assert.ok(!(await p.locator('#sheetHost').textContent()).includes('गीता मगर'));
+  if(people===3)await p.locator('#sheetPeople label').filter({hasText:'गीता मगर'}).locator('input').check();
+  assert.equal(await net(),before);
+  await p.locator('details.picks summary').click();await p.locator('[data-sheet-column=mahangi]').uncheck();assert.match(await p.locator('#sheetWarn').textContent(),/महँगी/);assert.equal(await net(),before);
+  await p.locator('[data-sheet-column=mahangi]').check();assert.equal(await p.locator('#sheetWarn').textContent(),'');await p.locator('[data-sheet-column=account]').check();await p.locator('#sheetHideEmpty').click();await said('लुकाइयो');
+  await p.locator('[data-sheet-sign="3"]').fill('अध्यक्ष');await p.locator('[data-sheet-sign="3"]').press('Tab');assert.match(await p.locator('#sheetHost').textContent(),/खाता नं\..*अध्यक्ष/s);assert.equal(await net(),before);
+  const size=p.viewportSize();await p.setViewportSize({width:390,height:800});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await shot('salary-sheet-setup-phone');await p.setViewportSize(size);await shot('salary-sheet-setup');
+ }
  await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
  // Every row survives a save and a reload under the live Rules.
  await p.locator('#reloadBook').click();await said('तलब विवरण खुल्यो');assert.equal(await p.locator('[data-scale-edit]').count(),77);assert.match(await p.locator('#scaleRows').textContent(),/25,000\.00/);
+ assert.match(await p.locator('#sheetHost').textContent(),/खाता नं\..*अध्यक्ष/s);
  await p.locator('#tabs [data-tab=dashboard]').click();
  assert.match(await p.locator('#salaryTodo').textContent(),/बैंकको नाम.*राम थापा.*PAN/s);await shot('salary-todo');
  // School and bank details: corrected in the table itself, with what is missing marked.

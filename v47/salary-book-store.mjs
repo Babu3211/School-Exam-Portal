@@ -1,7 +1,8 @@
 // V47 Salary Book storage: one private Firestore document per school and fiscal year.
 // Open = 1 read. Save = 1 transaction (1 read + 1 write) with a version check, so two
 // Admins can never silently overwrite each other.
-import {DEFAULT_SCALES,MAX_SCALES,APPOINTMENT_TYPES,GENDERS} from './salary-calc.mjs?v=payroll-6';
+import {cleanSheet} from './salary-sheet.mjs?v=payroll-7';
+import {DEFAULT_SCALES,MAX_SCALES,APPOINTMENT_TYPES,GENDERS} from './salary-calc.mjs?v=payroll-7';
 import {validateSchoolId} from './school-paths.mjs';
 
 export const MAX_SALARY_STAFF=200;
@@ -83,6 +84,7 @@ export function cleanBook(b){
   festivalOption:['festival','dress','no'].includes(s.festivalOption)?s.festivalOption:'festival',dressAmount:amount(s.dressAmount??5000,1_000_000),
   bankLetterDate:text(s.bankLetterDate,20),letterCheque:text(s.letterCheque,40),paid:cleanPaid(s.paid),
   ...(s.staffSynced===true?{staffSynced:true}:{}),...(Array.isArray(s.removedStaff)&&s.removedStaff.length?{removedStaff:[...new Set(s.removedStaff.map(v=>text(v,128)).filter(Boolean))].slice(-500)}:{})};
+ const sheet=cleanSheet(s.sheet);if(sheet)settings.sheet=sheet;
  const scales={};
  for(const [k,v] of Object.entries({...(b?.scales??base.scales),...s.moreScales}).slice(0,MAX_SCALES)){const key=text(k,60);if(key&&key!=='अन्य')scales[key]=cleanScale(v)}
  const staff=(Array.isArray(b?.staff)?b.staff:[]).slice(0,MAX_SALARY_STAFF+1).map(cleanStaff);
