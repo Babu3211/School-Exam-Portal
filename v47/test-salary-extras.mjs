@@ -17,6 +17,7 @@ const sid='11111111',reg=[
 const book=emptyBook('२०८३/०८४');Object.assign(book.scales,GOVERNMENT_SCALES_2083);
 const rows=staffFromRegister(reg,{schoolId:sid,existing:[],scales:book.scales});
 assert.deepEqual(rows.map(t=>[t.name,t.rank,t.scale,t.appType,t.included]),[['राम थापा','मा. शि. तृ.',48058,'स्थायी',true],['Sita Rai','',0,'राहत',false],['गीता राई','',0,'करार',false],['Old One','प्रा. शि. तृ.',36192,'करार',false]]);
+assert.deepEqual(rows.map(t=>t.incentive),[4805.8,0,0,0]);// permanent only, 10% of the scale without grade
 assert.equal(staffFromRegister(reg,{schoolId:sid,existing:rows,scales:book.scales}).length,0);
 assert.throws(()=>staffFromRegister([{schoolId:'22222222',name:'X'}],{schoolId:sid}));
 console.log('PASS school staff import: no duplicates, unknown pay stays 0 and out of the payment');
@@ -52,18 +53,28 @@ console.log('PASS salary vouchers balance to the bank payment and are never post
 // Salary types: the table fills the staff row; standard rows can be refreshed without losing the school's own.
 {
  const {withStandardScales,scaleGroups,staffFromType}=await import('./salary-extras.mjs');
- const {DEFAULT_SCALES,APPOINTMENT_TYPES,MAX_SCALES}=await import('./salary-calc.mjs');
+ const {DEFAULT_SCALES,APPOINTMENT_TYPES,MAX_SCALES,SCALE_SOURCES}=await import('./salary-calc.mjs');
  for(const [k,v] of Object.entries(GOVERNMENT_SCALES_2083))assert.deepEqual([DEFAULT_SCALES[k].basic,DEFAULT_SCALES[k].gradeRate],[v.basic,v.gradeRate],k);
  for(const v of Object.values(DEFAULT_SCALES))assert(!v.appType||APPOINTMENT_TYPES.includes(v.appType),v.appType);
  assert.deepEqual(cleanBook(emptyBook()).scales,emptyBook().scales);
  assert.deepEqual(cleanBook({scales:{'मा. शि. प्र.':{basic:1,gradeRate:2}}}).scales,{'मा. शि. प्र.':{basic:1,gradeRate:2}});// older books unchanged
- const mine=withStandardScales({'मा. शि. प्र.':{basic:1,gradeRate:2},'मेरो':{basic:9,gradeRate:0},'पालिका शिक्षक':{basic:25000,gradeRate:0},'श्रेणीविहिन':{basic:27000,gradeRate:0}});
- assert.deepEqual([mine['मा. शि. प्र.'].basic,mine['मेरो'].basic,mine['पालिका शिक्षक'].basic,mine['श्रेणीविहिन'].basic],[62466,9,25000,27000]);
- assert.throws(()=>withStandardScales(Object.fromEntries(Array.from({length:MAX_SCALES},(_,i)=>['x'+i,{basic:1,gradeRate:0}]))),/४०/);
+ const mine=withStandardScales({'मा. शि. प्र.':{basic:1,gradeRate:2},'मेरो':{basic:9,gradeRate:0},'नगरपालिका शिक्षक (कक्षा ६–८)':{basic:25000,gradeRate:0},'श्रेणीविहिन':{basic:27000,gradeRate:0}});
+ assert.deepEqual([mine['मा. शि. प्र.'].basic,mine['मेरो'].basic,mine['नगरपालिका शिक्षक (कक्षा ६–८)'].basic,mine['श्रेणीविहिन'].basic],[62466,9,25000,27000]);
+ assert.throws(()=>withStandardScales(Object.fromEntries(Array.from({length:MAX_SCALES},(_,i)=>['x'+i,{basic:1,gradeRate:0}]))),/१५०/);
  const sorted=Object.fromEntries(Object.entries(mine).sort((a,b)=>a[0]<b[0]?-1:1));assert.deepEqual(scaleGroups(sorted),scaleGroups(mine));
  assert.equal(scaleGroups(mine).flatMap(g=>g.rows).length,Object.keys(mine).length);assert.equal(scaleGroups(mine)[0].rows[0][0],'मा. शि. प्र.');
+ const all=emptyBook().scales;assert.deepEqual([...new Set(scaleGroups(all).map(g=>g.source))],[...SCALE_SOURCES]);
+ for(const k of SCALE_SOURCES)assert(scaleGroups(all,k).every(g=>g.source===k)&&scaleGroups(all,k).length);
+ for(const k of Object.keys(all))assert(k.length<=60&&k===k.trim(),k);
+ // Stored within the 40 rows the live Rules allow, and read back as one table.
+ const {bookForStorage}=await import('./salary-book-store.mjs'),clean=cleanBook({...emptyBook(),scales:{...all,'मेरो प्रकार':{basic:9,gradeRate:0}}}),stored=bookForStorage(clean);
+ assert.equal(Object.keys(stored.scales).length,40);assert.deepEqual(cleanBook(stored),clean);assert.equal('moreScales' in clean.settings,false);
  const head=staffFromType({post:'प्रधानाध्यापक',gradeCount:3,account:'1'},'मा. शि. द्वि.',DEFAULT_SCALES['मा. शि. द्वि.']);
  assert.deepEqual([head.post,head.gradeCount,head.scale,head.epfPercent,head.incentive,head.account],['प्रधानाध्यापक',3,53611,20,5361.1,'1']);
+ const relief=staffFromType({incentive:3820.3},'राहत नि. मा. शि. तृ.',DEFAULT_SCALES['राहत नि. मा. शि. तृ.']);assert.deepEqual([relief.incentive,relief.mahangi],[0,5000]);
+ for(const [k,v] of Object.entries(DEFAULT_SCALES))assert.equal((v.incentivePct??0)>0,v.appType==='स्थायी',k);
+ const {incentivePct}=await import('./salary-extras.mjs');
+ assert.deepEqual([incentivePct(all,'प्रा. शि. तृ.','स्थायी'),incentivePct(all,'प्रा. शि. तृ.','राहत'),incentivePct({'प्रा. शि. तृ.':{basic:1,gradeRate:1}},'प्रा. शि. तृ.','राहत'),incentivePct({x:{appType:'राहत',incentivePct:5}},'x','राहत')],[10,0,0,5]);
  const helper=staffFromType({gradeCount:3,mahangi:5000},'विद्यालय सहयोगी',DEFAULT_SCALES['विद्यालय सहयोगी']);
  assert.deepEqual([helper.post,helper.gradeCount,helper.scale,helper.mahangi,helper.epfPercent],['कार्यालय सहयोगी',0,15000,0,0]);
  console.log('PASS salary types fill the staff row; standard rates refresh without losing school rows');

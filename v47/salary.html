@@ -28,7 +28,7 @@ tr.off td{color:#8a97a5;background:#fafafa}
 .hint{color:#55697e;font-size:13px}
 dialog{border:0;border-radius:12px;max-width:920px;width:96vw;padding:16px}dialog::backdrop{background:#0006}
 .letter{font-size:14px;line-height:1.6;max-width:820px}
-td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;background:#fff8ec}tr.group th{text-align:left;background:#e3ecf7}
+td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;background:#fff8ec}#scaleFilter button[aria-pressed=true]{background:#1764b2;color:#fff}tr.group th{text-align:left;background:#e3ecf7}
 @media(max-width:700px){#scaleTable thead{display:none}#scaleTable tr{display:flex;flex-wrap:wrap;border:1px solid #cfd9e4;margin-top:-1px}#scaleTable td,#scaleTable tr.group th{border:0}#scaleTable td:first-child{flex:1 1 60%}#scaleTable td:nth-child(3){display:none}#scaleTable td:last-child,#scaleTable tr.group th{flex:1 1 100%}#scaleTable td button{padding:6px 10px;width:auto;min-height:0}main{padding:8px}section{padding:10px}.tabs button{flex:1 1 30%;font-size:13px;padding:8px 4px}}
 </style><link rel="stylesheet" href="./mobile-module.css"></head>
 <body><main>
@@ -59,9 +59,10 @@ td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;b
 <div data-panel="staff"><div class="bar"><p class="hint" id="staffCount"></p><div><button id="staffFromSchool" class="light">विद्यालयको Staff सूचीबाट ल्याउने</button><button id="addStaff">+ नयाँ कर्मचारी</button></div></div>
 <div class="scroll"><table><thead><tr><th>क्र.सं.</th><th>नाम</th><th>दर्जा / पद</th><th>नियुक्ति</th><th>स्केल</th><th>ग्रेड</th><th>बिमा</th><th>क.सं.%</th><th>ना.ल.को</th><th>खाता नं.</th><th>कार्य</th></tr></thead><tbody id="staffRows"></tbody></table></div></div>
 
-<div data-panel="scale"><p class="hint">स्थायी, राहत, करार, अनुदान, बालविकास र विद्यालय कर्मचारी सबैको दर यहीँ राखिन्छ। कर्मचारीमा प्रकार छान्दा नियुक्ति, पद, स्केल, ग्रेड दर, महँगी, प्रोत्साहन र क.सं.को. आफैं भरिन्छ।</p>
-<div class="scroll"><table id="scaleTable"><thead><tr><th>प्रकार / दर्जा</th><th>शुरु तलब स्केल</th><th>ग्रेड दर</th><th>कार्य</th></tr></thead><tbody id="scaleRows"></tbody></table></div>
-<button id="govScales" class="light">सबै प्रकार र सरकारी दर २०८३/०८४ भर्ने</button><button id="addScale">+ नयाँ प्रकार</button><button id="applyScales" class="light">सबै कर्मचारीमा नयाँ स्केल लागू गर्ने</button><button id="fillIncentive" class="light">प्रोत्साहन भत्ता भर्ने</button></div>
+<div data-panel="scale"><p class="hint">संघ, प्रदेश, नगरपालिका (उप/महानगर समेत), गाउँपालिका, निजी स्रोत र अन्य सबैको दर यहीँ राखिन्छ। "भर्नुहोस्" लेखिएको रकम आफ्नो पालिका/प्रदेशको पत्र हेरेर एकपटक भर्नुहोस्। कर्मचारीमा प्रकार छान्दा नियुक्ति, पद, स्केल, ग्रेड दर, महँगी, प्रोत्साहन र क.सं.को. आफैं भरिन्छ। प्रोत्साहन भत्ता स्थायीलाई मात्र, ग्रेड बाहेक शुद्ध स्केलको १०% राखिएको छ; अरूलाई चाहिए "सच्याउने" मा प्रतिशत भर्नुहोस्।</p>
+<div><button id="govScales" class="light">सबै प्रकार र सरकारी दर २०८३/०८४ भर्ने</button><button id="addScale">+ नयाँ प्रकार</button><button id="applyScales" class="light">सबै कर्मचारीमा नयाँ स्केल लागू गर्ने</button><button id="fillIncentive" class="light">प्रोत्साहन भत्ता भर्ने</button></div>
+<div id="scaleFilter" class="tabs" role="group" aria-label="स्रोत"></div>
+<div class="scroll"><table id="scaleTable"><thead><tr><th>प्रकार / दर्जा</th><th>शुरु तलब स्केल</th><th>ग्रेड दर</th><th>कार्य</th></tr></thead><tbody id="scaleRows"></tbody></table></div></div>
 
 <div data-panel="monthly"><div class="grid">
 <label>देखि महिना<select id="fromMonth"></select></label><label>सम्म महिना<select id="toMonth"></select></label>
@@ -111,7 +112,7 @@ td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;b
 <label>ग्रेड दर<input name="gradeRate" type="number" min="0" step="0.01"></label><label>बिमा<select name="bima"><option value="No">छैन</option><option value="Yes">छ</option></select></label>
 <label>बिमा परिचयपत्र नं.<input name="bimaCard"></label><label>महँगी भत्ता<input name="mahangi" type="number" min="0" step="0.01"></label>
 <label>प्र.अ. भत्ता<input name="ht" type="number" min="0" step="0.01"></label><label>स्थानीय भत्ता<input name="local" type="number" min="0" step="0.01"></label>
-<label>प्रोत्साहन भत्ता<input name="incentive" type="number" min="0" step="0.01"></label><label>क.सं.कोष नं.<input name="epfNo"></label>
+<label>प्रोत्साहन भत्ता (स्थायी: ग्रेड बाहेक शुद्ध स्केलको १०%)<input name="incentive" type="number" min="0" step="0.01"></label><label>क.सं.कोष नं.<input name="epfNo"></label>
 <label>क.सं.कोष कट्टी %<input name="epfPercent" type="number" min="0" max="100" step="0.01"></label><label>ना.ल.कोष नं.<input name="citNo"></label>
 <label>ना.ल.को. कट्टी प्रकार<select name="citType"><option value="percent">प्रतिशत (%)</option><option value="amount">रकम (रू.)</option></select></label>
 <label>ना.ल.को. कट्टी<input name="citVal" type="number" min="0" step="0.01"></label>
@@ -120,10 +121,10 @@ td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;b
 <button value="save" id="staffSave">ठीक छ</button><button value="cancel" class="light" formnovalidate>रद्द</button></form></dialog>
 
 <dialog id="scaleDialog"><form method="dialog" id="scaleForm"><h2 id="scaleTitle">तलबको प्रकार</h2><div class="grid">
-<label>प्रकार / दर्जाको नाम *<input name="name" maxlength="60" required></label><label>नियुक्ति<select name="appType"></select></label>
+<label>प्रकार / दर्जाको नाम *<input name="name" maxlength="60" required></label><label>तलब कसले दिने (स्रोत)<select name="source"></select></label><label>नियुक्ति<select name="appType"></select></label>
 <label>पद<select name="post"></select></label><label>शुरु तलब स्केल<input name="basic" type="number" min="0" step="0.01"></label>
 <label>ग्रेड दर<input name="gradeRate" type="number" min="0" step="0.01"></label><label>महँगी भत्ता<input name="mahangi" type="number" min="0" step="0.01"></label>
-<label>प्रोत्साहन भत्ता (स्केलको %)<input name="incentivePct" type="number" min="0" max="100" step="0.01"></label><label>क.सं.कोष कट्टी %<input name="epfPercent" type="number" min="0" max="100" step="0.01"></label></div>
+<label>प्रोत्साहन भत्ता (ग्रेड बाहेक शुद्ध स्केलको %)<input name="incentivePct" type="number" min="0" max="100" step="0.01"></label><label>क.सं.कोष कट्टी %<input name="epfPercent" type="number" min="0" max="100" step="0.01"></label></div>
 <p id="scaleError" class="err" role="alert"></p>
 <button value="save" id="scaleSave">ठीक छ</button><button value="cancel" class="light" formnovalidate>रद्द</button></form></dialog>
 
