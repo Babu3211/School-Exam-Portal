@@ -1,0 +1,38 @@
+name: Hosting test app (fake data)
+# Only this branch. Puts an invented-data test app on the test hosting; no Firebase, no live portal.
+on:
+  push:
+    branches: [ops/hosting-test-app]
+permissions:
+  contents: read
+concurrency:
+  group: hosting-test-app
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Bundle into one file
+        run: |
+          mkdir -p /tmp/b dist && cp ops/hosting/app/app.js /tmp/b/ && cd /tmp/b
+          npm init -y >/dev/null && npm install --ignore-scripts --no-audit --no-fund pg@8 && npm install --no-audit --no-fund esbuild@0.25
+          npx esbuild app.js --bundle --platform=node --target=node16 --external:pg-native --outfile="$GITHUB_WORKSPACE/dist/app.js"
+          cp "$GITHUB_WORKSPACE/ops/hosting/app/page.html" "$GITHUB_WORKSPACE/dist/"
+      - name: Test before upload
+        run: node ops/hosting/test-check.mjs && node ops/hosting/app/test-app.mjs dist
+      - name: Put on test hosting
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+          CPANEL_USER: ${{ secrets.CPANEL_USER }}
+          CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+        run: node ops/hosting/deploy.mjs
