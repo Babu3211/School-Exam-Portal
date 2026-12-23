@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {runPayroll,PAYROLL_STAFF} from './payroll-scenario.mjs';
 import {createRequire} from 'node:module';
 import {once} from 'node:events';
-import {mkdtemp,writeFile,readFile,rm,mkdir} from 'node:fs/promises';
+import {mkdtemp,writeFile,readFile,rm,mkdir,copyFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {build} from 'esbuild';
 import {chromium} from 'playwright';
@@ -88,6 +88,7 @@ try{
    await p.locator('#manualStaffName').fill('राम');assert.equal(await p.locator('#manualStaffName').inputValue(),'');
   },
   readVouchers:async()=>(await db.collection(base+'/account_books/2083-84/months').get()).docs.flatMap(d=>d.data().vouchers),
+  keep:(w,n)=>w.screenshot({path:shots+'/accounts-voucher-'+n+'.png',fullPage:true}),keepFile:f=>copyFile(f,shots+'/accounts-voucher.xlsx'),
   shot:n=>p.screenshot({path:shots+'/payroll-'+n+'.png',fullPage:true})});
  assert.equal((await db.doc(base+'/salary_books/2083-84').get()).data().book.settings.paid.length,1);
  assert.deepEqual(a.errors,[]);await a.context.close();

@@ -15,7 +15,7 @@ export function fiscalKey(fy){const m=/^(20\d{2})-(\d{2})$/.exec(String(fy));if(
 export const monthKey=m=>String(m).padStart(2,'0');
 
 export function emptyAccountBook(){
- return {school:{name:'',address:'',code:'',headTeacher:'',accountant:'',smcChair:''},
+ return {school:{name:'',address:'',code:'',headTeacher:'',accountant:'',smcChair:'',province:'',budgetSub:''},
   banks:[{id:'main',name:'',branch:'',accountNo:''}],
   heads:{income:DEFAULT_INCOME_HEADS.map(h=>({...h})),expense:DEFAULT_EXPENSE_HEADS.map(h=>({...h}))},
   budget:{},incomeEstimate:{},opening:{cash:0,banks:{main:0},advances:[],deposits:[],tds:0},
