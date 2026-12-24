@@ -43,8 +43,11 @@ export const V46_CSS=`.v46{--blue:#1769d2;--navy:#12345b;--line:#e4ebf4;--muted:
 .v46 #cdcAssessmentDialog [data-cdc="annexTable"] tbody td{max-width:134px}
 .v46 #cdcAssessmentDialog [data-cdc="annexTable"] tbody td[rowspan]{vertical-align:top}
 .v46 #cdcAssessmentDialog [data-cdc="annexTable"] tbody td[rowspan]:first-child:has(+td[rowspan]){width:62px;max-width:62px}
-.v46 #cdcAssessmentDialog [data-cdc="annexTable"] [data-lead]{position:sticky;left:0;z-index:1;width:116px;min-width:116px;max-width:116px;box-shadow:inset 0 1px 0 #94a3b8,1px 0 0 #94a3b8}.v46 #cdcAssessmentDialog [data-cdc="annexTable"] td[data-lead]{background:#fff}
-.v46 #cdcAssessmentDialog [data-cdc-grid-date]{width:106px!important;min-width:0!important}.v46 #cdcAssessmentDialog [data-cdc-grid-rating]{min-width:0!important;width:76px}.v46 #cdcAssessmentDialog [data-cdc-grid-edit]{max-width:76px;margin:4px 0 0!important}.v46 #cdcAssessmentDialog [data-cdc="annexTable"] .btn:not(.alt){min-width:64px}
+.v46 #cdcAssessmentDialog [data-cdc="annexTable"] [data-lead]{position:sticky;left:0;z-index:1;width:var(--lead,140px);min-width:var(--lead,140px);max-width:var(--lead,140px);box-shadow:inset 0 1px 0 #94a3b8,1px 0 0 #94a3b8}.v46 #cdcAssessmentDialog [data-cdc="annexTable"] td[data-lead]{background:#fff}
+.v46 .panel #cdcAssessmentDialog [data-cdc="annexTable"] td[data-lead],.v46 .panel #cdcAssessmentDialog [data-cdc="annexTable"] td[data-lead] *{font-size:11px;line-height:1.4}
+.v46 [data-lead-long] [data-lead-text]{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.v46 [data-lead-long]::after{content:'पूरा पढ्ने ▾';color:#1769d2;font-size:11px;font-weight:600}
+.v46 [data-lead-long=open] [data-lead-text]{-webkit-line-clamp:none}.v46 [data-lead-long=open]::after{content:'छोटो पार्ने ▴'}
+.v46 #cdcAssessmentDialog [data-cdc-grid-date]{width:100px!important;min-width:0!important}.v46 #cdcAssessmentDialog [data-cdc-grid-rating]{min-width:0!important;width:76px}.v46 #cdcAssessmentDialog [data-cdc-grid-edit]{max-width:76px;margin:4px 0 0!important}.v46 #cdcAssessmentDialog [data-cdc="annexTable"] .btn:not(.alt){min-width:64px}
 .v46 #cdcAssessmentDialog [data-cdc-grid-date]::placeholder{font-size:11px}
 }`;
 
@@ -60,6 +63,29 @@ export function markLeadColumn(table){
    for(let j=y;j<y+cell.rowSpan;j++)for(let i=x;i<x+cell.colSpan;i++)(taken[j]??=[])[i]=true;
    if(x===lead)cell.dataset.lead='';x+=cell.colSpan;
   }});
+}
+
+// On a phone that column gets the narrowest width that keeps every text within four lines. A text too long even for
+// the widest one shows three lines and "पूरा पढ्ने"; a tap shows all of it.
+const LEAD_WIDTHS=[140,160,180,200,220],LEAD_LINES=4,opened=new Set();
+export function fitLeadColumn(table){
+ const cells=[...table.querySelectorAll('tbody td[data-lead]')];
+ if(!cells.length||!table.offsetParent||!matchMedia('(max-width:700px)').matches)return false;
+ const lines=cell=>{const range=document.createRange();range.selectNodeContents(cell);let n=0,last=-Infinity;for(const top of [...range.getClientRects()].map(b=>b.top).sort((a,b)=>a-b))if(top-last>6){n++;last=top}return n};
+ for(const cell of cells)delete cell.dataset.leadLong;
+ let counts=[];
+ for(const width of LEAD_WIDTHS){table.style.setProperty('--lead',width+'px');counts=cells.map(lines);if(Math.max(...counts)<=LEAD_LINES)return true}
+ // Mostly long outcomes (Classes 4 and 5): stay narrow, so the date and rating keep their place.
+ if(counts.filter(n=>n>LEAD_LINES).length*4>cells.length){table.style.setProperty('--lead',LEAD_WIDTHS[0]+'px');counts=cells.map(lines)}
+ cells.forEach((cell,i)=>{if(counts[i]<=LEAD_LINES)return;
+  // Classes 4 and 5 keep the outcome in a button of its own.
+  const box=cell.querySelector('button')??cell;
+  if(!box.querySelector('[data-lead-text]')){const text=document.createElement('span');text.dataset.leadText='';text.append(...box.childNodes);box.append(text)}
+  // Capture: the button of Classes 4 and 5 draws the rows again, and the text stays as the tap left it.
+  const key=cell.textContent;cell.dataset.leadLong=opened.has(key)?'open':'';
+  if('leadTap' in cell.dataset)return;cell.dataset.leadTap='';
+  cell.addEventListener('click',()=>{if(!opened.delete(key))opened.add(key);cell.dataset.leadLong=opened.has(key)?'open':''},{capture:true})});
+ return true;
 }
 
 const REPORT_HEAD=['Assessment Reports (Class 1–5)','कक्षा १–५ का सुरक्षित मूल्याङ्कन अभिलेख, Portfolio र प्रगति प्रतिवेदन'],ENTRY_HEAD=['Assessment (Class 1–5)','CDC विद्यार्थी मूल्याङ्कन — कक्षा १–५'];
@@ -95,7 +121,10 @@ export function mountV46Assessment({root,host,connection=null,schoolId,expectedR
   await ensureClass(grades[0]);
   openCdcAssessment({host:page,students,classes:grades,subjectsFor:g=>[...new Set((classes.get(g)?.subjects??[]).map(s=>s.name))]});
   const form=page.querySelector('[data-cdc="annexTable"]');
-  new MutationObserver(()=>markLeadColumn(form)).observe(form.tBodies[0],{childList:true});
+  let fitted='';
+  const fit=()=>{const size=String(form.parentElement.clientWidth);if(fitted!==size&&fitLeadColumn(form))fitted=size};
+  new MutationObserver(()=>{markLeadColumn(form);fitted='';fit()}).observe(form.tBodies[0],{childList:true});
+  new ResizeObserver(fit).observe(form.parentElement);
   const select=page.querySelector('[data-cdc="class"]'),changed=select.onchange;
   // V46 had every class in memory; here the chosen one is read first.
   select.onchange=async()=>{
