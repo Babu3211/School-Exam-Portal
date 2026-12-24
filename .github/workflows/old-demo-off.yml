@@ -1,0 +1,16 @@
+name: Close the old free demo link on Firebase (owner approved 2026-12-24)
+on:
+  push:
+    branches: [ops/old-demo-off]
+permissions:
+  contents: read
+jobs:
+  close:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - env: {KEY: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}'}
+        run: |
+          set -euo pipefail; umask 077; f="$(mktemp "$RUNNER_TEMP/k.XXXXXX")"; trap 'rm -f "$f"' EXIT; printf '%s' "$KEY" > "$f"; export GOOGLE_APPLICATION_CREDENTIALS="$f"; echo '{"hosting":{"public":"."}}' > firebase.json
+          npx --yes firebase-tools@14.21.0 hosting:channel:delete smss-demo-20261206 --project smss-exam-portal-v47 --force > log 2>&1 && echo "OK   old demo link removed" || { grep -E '^Error' log | cut -c1-200; exit 1; }
+          sleep 10; echo "OK   old link answers $(curl -s -o /dev/null -w '%{http_code}' https://smss-exam-portal-v47--smss-demo-20261206-awabnh1k.web.app/), moved page answers $(curl -s -o /dev/null -w '%{http_code}' https://smss-exam-portal-v47.web.app/)"
