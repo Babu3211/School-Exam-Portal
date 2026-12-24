@@ -9,7 +9,7 @@ import {resultCodesRef,withdrawStudentsOnlineResult} from './online-result-publi
 import {nepalGregorianDate} from './nepal-date.mjs';
 const idOk=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 // Records that hold one student each and name the student in `studentId`.
-export const STUDENT_RECORDS=Object.freeze(['marks','component_marks','attendance','subject_assignments','cdc_observations','cdc_serofero_indicators','certificates']);
+export const STUDENT_RECORDS=Object.freeze(['marks','component_marks','attendance','attendance_notes','subject_assignments','cdc_observations','cdc_serofero_indicators','certificates']);
 const TERMS=['weekly','monthly','1st','2nd','3rd','final'];
 const FIRST_DAY='2026-04-14'; // 2083-01-01 BS; V47 subject attendance starts in this year.
 const SHARED_BATCH=20,RECORD_BATCH=400,PARALLEL=20;

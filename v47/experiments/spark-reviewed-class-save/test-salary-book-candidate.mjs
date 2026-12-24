@@ -8,7 +8,7 @@ import {emptyBook,cleanStaff,loadSalaryBook,saveSalaryBook,listSalaryYears,fisca
 import {calculateBook} from '../../salary-calc.mjs';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
 const rules=accountsBookCandidateRules();
-assert.equal((await import('../../diagnostics/classes-11-12-candidate-rules.mjs')).classes1112CandidateRules(),readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8'),'canonical Rules must equal the candidate chain head');
+assert.equal((await import('../../diagnostics/attendance-notes-candidate-rules.mjs')).attendanceNotesCandidateRules(),readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8'),'canonical Rules must equal the candidate chain head');
 const schoolId='300160003',other='300160004',fyKey=fiscalYearKey('२०८३/०८४');
 assert.equal(fyKey,'2083-84');
 const env=await initializeTestEnvironment({projectId:'demo-v47-salary-book',firestore:{rules}});
