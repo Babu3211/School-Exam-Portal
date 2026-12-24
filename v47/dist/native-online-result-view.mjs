@@ -6,7 +6,7 @@ import {enforceSchoolIdle} from './school-firebase-client.mjs';
 import {onlineResultLink} from './online-result-link.mjs';
 import {loadSparkReviewedSaveReport} from './spark-reviewed-save-report.mjs';
 import {resultMarksIncomplete,resultCodeName,publishedStudents,publishClassOnlineResult,unpublishClassOnlineResult,ensureResultCodes,resultCodeSlipsHtml,withdrawStudentsOnlineResult} from './online-result-publish.mjs?v=3';
-const CLASSES=['1','2','3','4','5','6','7','8','9','10'],TERMS=[['1st','First Term'],['2nd','Second Term'],['final','Final Term']];
+const CLASSES=['1','2','3','4','5','6','7','8','9','10','11','12'],TERMS=[['1st','First Term'],['2nd','Second Term'],['3rd','Third Term'],['final','Final Term']];
 const nameOf=st=>st.nameEnglish||st.name||st.nameNepali||st.id;
 const nepali=n=>String(n).replace(/\d/g,d=>'०१२३४५६७८९'[d]);
 const errorText=e=>/^smss\/(?:online-result|result-code|elective)-/.test(e?.code??'')||/^(?:पूरा|छानिएका)/.test(e?.message??'')?e.message:neError(e);

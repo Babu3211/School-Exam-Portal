@@ -1,4 +1,4 @@
-import {installResult} from './online-result.mjs?build=93ccbb50bcac165dc36deaae17874e147d20e567';
+import {installResult} from './online-result.mjs?build=b40b7096fb1c5d27e1d84d801f28a94f0eac4357';
 import {mountNativeSchoolProfile} from './native-school-profile.mjs';
 let publicResult;
 import {readAcademicWorkspaceHint} from './academic-workspace-route.mjs';
@@ -46,17 +46,17 @@ function deferredNativeMount(load){
   return close;
  };
 }
-const mountNativeReportView=lazyNativeMount(()=>import('./native-report-view.mjs?build=93ccbb50bcac165dc36deaae17874e147d20e567').then(m=>m.mountNativeReportView));
+const mountNativeReportView=lazyNativeMount(()=>import('./native-report-view.mjs?build=b40b7096fb1c5d27e1d84d801f28a94f0eac4357').then(m=>m.mountNativeReportView));
 const mountNativeStudents=lazyNativeMount(()=>import('./native-students-view.mjs').then(m=>m.mountNativeStudents));
-const mountNativeMarksEntry=lazyNativeMount(()=>import('./native-marks-entry-view.mjs?build=93ccbb50bcac165dc36deaae17874e147d20e567').then(m=>m.mountNativeMarksEntry));
+const mountNativeMarksEntry=lazyNativeMount(()=>import('./native-marks-entry-view.mjs?build=b40b7096fb1c5d27e1d84d801f28a94f0eac4357').then(m=>m.mountNativeMarksEntry));
 const mountNativeTeacherAssignedClass=lazyNativeMount(()=>import('./native-teacher-assigned-class-view.mjs').then(m=>m.mountNativeTeacherAssignedClass));
 const mountNativeExams=lazyNativeMount(()=>import('./native-exams-view.mjs').then(m=>m.mountNativeExams));
 const mountNativeAttendance=lazyNativeMount(()=>import('./native-attendance-view.mjs').then(m=>m.mountNativeAttendance));
-const mountNativeGradeReport=lazyNativeMount(()=>import('./native-grade-report-view.mjs?build=93ccbb50bcac165dc36deaae17874e147d20e567').then(m=>m.mountNativeGradeReport));
+const mountNativeGradeReport=lazyNativeMount(()=>import('./native-grade-report-view.mjs?build=b40b7096fb1c5d27e1d84d801f28a94f0eac4357').then(m=>m.mountNativeGradeReport));
 const mountNativeSubjectWorkspace=lazyNativeMount(()=>import('./native-subject-workspace.mjs').then(m=>m.mountNativeSubjectWorkspace));
 const mountNativeStaff=lazyNativeMount(()=>import('./native-staff-view.mjs').then(m=>m.mountNativeStaff));
 const mountNativeReviewWorkspace=lazyNativeMount(()=>import('./native-review-workspace.mjs').then(m=>m.mountNativeReviewWorkspace));
-const mountNativePrimaryAssessment=lazyNativeMount(()=>import('./native-primary-assessment-view.mjs?build=93ccbb50bcac165dc36deaae17874e147d20e567').then(m=>m.mountNativePrimaryAssessment));
+const mountNativePrimaryAssessment=lazyNativeMount(()=>import('./native-primary-assessment-view.mjs?build=b40b7096fb1c5d27e1d84d801f28a94f0eac4357').then(m=>m.mountNativePrimaryAssessment));
 const mountNativePage=lazyNativeMount(()=>import('./native-page-view.mjs').then(m=>m.mountNativePage));
 const mountNativeSchoolAdmin=lazyNativeMount(()=>import('./native-school-admin-view.mjs').then(m=>m.mountNativeSchoolAdmin));
 // Login and Home download little; each workspace module loads in the background

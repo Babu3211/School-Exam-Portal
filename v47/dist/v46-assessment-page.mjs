@@ -8,9 +8,9 @@ import {readTeacherDashboardDuties} from './teacher-dashboard-duties.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {schoolProfileView} from './school-settings-profile.mjs';
 import {neError} from './nepali-feedback.mjs';
-import {useAssessmentSchool,refreshAssessmentRole,mayLeaveAssessment} from './v46-assessment-bridge.mjs?build=93ccbb50bcac165dc36deaae17874e147d20e567';
+import {useAssessmentSchool,refreshAssessmentRole,mayLeaveAssessment} from './v46-assessment-bridge.mjs?build=b40b7096fb1c5d27e1d84d801f28a94f0eac4357';
 import {narrowNamesOnScroll} from './narrow-names.mjs';
-import {openCdcAssessment,loadCdcReportHub} from './v46-assessment.mjs?build=93ccbb50bcac165dc36deaae17874e147d20e567';
+import {openCdcAssessment,loadCdcReportHub} from './v46-assessment.mjs?build=b40b7096fb1c5d27e1d84d801f28a94f0eac4357';
 
 // V46's own page styles for the parts this page uses.
 export const V46_CSS=`.v46{--blue:#1769d2;--navy:#12345b;--line:#e4ebf4;--muted:#718096;display:block;min-width:0;color:#26364a;font-family:Arial,"Noto Sans Devanagari",sans-serif;font-size:16px;line-height:normal}
