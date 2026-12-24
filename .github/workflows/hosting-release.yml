@@ -1,0 +1,24 @@
+name: V47 on own hosting - release (program only, data untouched)
+on:
+  push:
+    branches: [ops/hosting-release]
+permissions:
+  contents: read
+concurrency: {group: hosting-release}
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm install --no-package-lock --no-audit --no-fund --no-save --ignore-scripts pg@8 esbuild@0.25.5 && node node_modules/esbuild/install.js && node v47/build-hosting.mjs
+      - run: node hosting/build-release.mjs rel && npx esbuild hosting/server.mjs --bundle --platform=node --format=cjs --target=node20 --external:pg-native --outfile=rel/app.js
+      - name: Release
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+          CPANEL_USER: ${{ secrets.CPANEL_USER }}
+          CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+        run: node hosting/release.mjs
