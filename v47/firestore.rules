@@ -1470,6 +1470,10 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       function cdcCanCreate(d) {
         return cdcValidBase(d) && (memberRole(sid, 'school_admin') || cdcAssigned(d));
       }
+      // The School Admin may remove a saved assessment that is not needed (asked by the owner 2026-12-24).
+      function cdcAdminDelete(d) {
+        return smOpen() && d.get('schoolId','') == sid;
+      }
       match /cdc_observations/{id} {
         function validObservation() {
           let d = request.resource.data;
@@ -1489,7 +1493,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && (!memberRole(sid,'teacher') || cdcAssigned(resource.data));
         allow create: if validObservation();
         allow update: if false;
-        allow delete: if goneStudentRecord(resource.data);
+        allow delete: if cdcAdminDelete(resource.data) || goneStudentRecord(resource.data);
       }
       match /cdc_serofero_indicators/{id} {
         function validIndicator() {
@@ -1511,7 +1515,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && (!memberRole(sid,'teacher') || cdcAssigned(resource.data));
         allow create: if validIndicator();
         allow update: if false;
-        allow delete: if goneStudentRecord(resource.data);
+        allow delete: if cdcAdminDelete(resource.data) || goneStudentRecord(resource.data);
       }
       match /certificates/{id} {
         allow get, list: if canRead(sid);
