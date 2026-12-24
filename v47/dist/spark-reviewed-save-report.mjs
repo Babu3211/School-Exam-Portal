@@ -7,7 +7,7 @@ import {prepareConfiguredGradeReview} from './configured-grade-review.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
-import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs?build=4e948a655553262407d2454d660784c1c9dad576';
+import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs?build=5ca47cfca780f202d770ee6799e54f6083cfeb16';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
 import {isLedgerClass,isUpperClass,LEDGER_TERMS} from './class-scope.mjs';
 import {readUpperSubjectRoster,upperRosterIds} from './upper-subject-roster.mjs';

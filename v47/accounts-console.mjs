@@ -383,7 +383,7 @@ $('printMonthVouchers').onclick=()=>monthForms(printVouchers);
 $('excelMonthVouchers').onclick=()=>monthForms(voucherExcel);
 
 // ---------- reports ----------
-let reportPicked=false;
+let reportPicked=false,periodPicked=false;
 function fillReportControls(){
  if(!$('reportSelect').options.length)fillSelect($('reportSelect'),REPORTS.map(r=>[r.id,(r.form?r.form+' — ':'')+r.title]));
  fillSelect($('reportBank'),book.banks.map(b=>[b.id,[b.name||'बैंक',b.accountNo].filter(Boolean).join(' — ')]),$('reportBank').value||book.banks[0]?.id);
@@ -397,7 +397,7 @@ function setPeriodOptions(){
  const months=FISCAL_MONTHS.map(m=>['month:'+m,MONTH_NAMES[m-1]+' महिना']),quarters=QUARTERS.map(q=>['quarter:'+q.id,q.name]),year=[['year:','पूरा आर्थिक वर्ष']];
  const opts=meta.period==='range'?FISCAL_MONTHS.map(m=>['from:'+m,MONTH_NAMES[m-1]+' देखि']):meta.period==='quarter'?quarters:meta.period==='year'?year:[...months,...quarters,...year];
  const latest=sortVouchers(vouchers).at(-1)?.month??4;
- fillSelect(sel,opts,opts.some(o=>o[0]===prev)?prev:(meta.period==='month'?'month:'+latest:opts[0][0]));
+ fillSelect(sel,opts,periodPicked&&opts.some(o=>o[0]===prev)?prev:(meta.period==='month'?'month:'+latest:opts[0][0]));
  $('periodWrap').hidden=meta.period==='year';$('bankWrap').hidden=!['cashbook','bankrec'].includes(meta.id);$('stmtWrap').hidden=meta.id!=='bankrec';
  $('toWrap').hidden=meta.period!=='range';if(!$('reportTo').options.length)fillSelect($('reportTo'),FISCAL_MONTHS.map(m=>[m,MONTH_NAMES[m-1]+' सम्म']),latest);
  $('headWrap').hidden=meta.id!=='head_month';if(meta.id==='head_month')fillSelect($('reportHead'),[...book.heads.income.map(h=>[h.id,'प्राप्ति: '+[h.code,h.name].filter(Boolean).join(' ')]),...book.heads.expense.map(h=>[h.id,'भुक्तानी: '+[h.code,h.name].filter(Boolean).join(' ')])],[...book.heads.income,...book.heads.expense].some(h=>h.id===$('reportHead').value)?$('reportHead').value:null);
@@ -413,7 +413,7 @@ function tableHtml(t){
  return '<table><thead><tr>'+t.headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+(t.rows.map(r=>'<tr>'+r.map(cell).join('')+'</tr>').join('')||'<tr><td colspan="'+t.headers.length+'">कुनै विवरण छैन।</td></tr>')+'</tbody>'+(t.foot?'<tfoot><tr>'+t.foot.map(cell).join('')+'</tr></tfoot>':'')+'</table>'+(t.note?'<p>'+esc(t.note)+'</p>':'');
 }
 function renderReport(){if(!book)return;try{const t=currentReport();$('reportHost').innerHTML='<h3>'+esc((t.form?t.form+' — ':'')+t.title)+' · '+esc(t.period)+'</h3><p class="hint" id="reportHelp">'+esc(REPORT_HELP[t.id]??'')+'</p>'+tableHtml(t)}catch(e){$('reportHost').textContent=errText(e)}}
-$('reportSelect').onchange=()=>{setPeriodOptions();renderReport()};for(const id of ['reportPeriod','reportBank','reportTo','reportHead'])$(id).onchange=renderReport;$('statementBalance').onchange=renderReport;
+$('reportSelect').onchange=()=>{setPeriodOptions();renderReport()};$('reportPeriod').onchange=()=>{periodPicked=true;renderReport()};for(const id of ['reportBank','reportTo','reportHead'])$(id).onchange=renderReport;$('statementBalance').onchange=renderReport;
 const wide=t=>t.headers.length>8;
 $('reportPrint').onclick=()=>{const t=currentReport();printDoc(t.title,schoolHead((t.form?t.form+' — ':'')+t.title)+'<p class="c">'+esc(t.period)+'</p>'+tableHtml(t)+signs(),wide(t))};
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}

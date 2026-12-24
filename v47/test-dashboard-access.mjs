@@ -205,7 +205,7 @@ console.log('PASS matching native finance icons and scoped medium-blue submenu t
 
 assert.equal((sidebar.match(/class="finance-menu-icon"/g)??[]).length,21);
 assert.equal([...sidebar.matchAll(/href="\.\/salary\.html#[^"]+"/g)].length,13);
-assert.equal([...sidebar.matchAll(/href="\.\/accounts\.html#[^"]+"/g)].length,8);
+assert.equal([...sidebar.matchAll(/href="\.\/accounts\.html#[^"]+"/g)].length,9);
 assert.doesNotMatch(sidebar,/href="\.\/accounting\/salary-setup-preview\.html#(?:dashboard|school-information)"/);
 for(const link of sidebar.matchAll(/<a\b[^>]*href="\.\/accounting\/[^"]+"[^>]*>[\s\S]*?<\/a>/g))assert.equal((link[0].match(/class="finance-menu-icon"/g)??[]).length,1);
 assert.match(v46css,/#schoolModuleNavigation #salaryMenu \.portal-submenu>a::before,/);

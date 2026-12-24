@@ -73,7 +73,7 @@ for(const filename of accountingNames){
 }
 // A fragment-only entry route still requires the underlying HTML asset.
 // Accounting menu now opens the V47 school accounts page (2076 manual); sample preview no longer linked.
-assert.equal([...hub.matchAll(/href="\.\/accounts\.html#[^"]+"/g)].length,8,'All Accounting deep links');
+assert.equal([...hub.matchAll(/href="\.\/accounts\.html#[^"]+"/g)].length,9,'All Accounting deep links');
 // The preview deploy counts the same links: keep both numbers equal so a menu change cannot fail only at deploy time.
 assert.match(await readFile('.github/workflows/v47-preview-hosting.yml','utf8'),new RegExp('accounts\\.html#\'\\) == '+[...hub.matchAll(/href="\.\/accounts\.html#/g)].length+','),'Preview workflow must expect the same Accounts menu count');
 assert(!hub.includes('href="./accounting/dashboard-preview.html'));
