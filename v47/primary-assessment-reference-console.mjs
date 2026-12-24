@@ -744,8 +744,8 @@ if(location.pathname.endsWith('/primary-assessment.html')){
  const main=document.querySelector('main'),work=document.createElement('div');work.id='cdcWork';
  main.querySelector('header').after(work);
  mountPrimaryAssessment({entry:false});
- void import('./primary-assessment-workspace.mjs').then(({mountPrimaryAssessmentWorkspace,WORKSPACE_CSS})=>{
-  const style=document.createElement('style');style.textContent=WORKSPACE_CSS;document.head.append(style);
-  mountPrimaryAssessmentWorkspace({host:work,schoolId:schoolRouteHint(location.search),startWithReport:location.hash==='#portfolioArea'});
+ void import('./v46-assessment-page.mjs').then(({mountV46Assessment,V46_CSS})=>{
+  const style=document.createElement('style');style.textContent=V46_CSS;document.head.append(style);
+  mountV46Assessment({root:document,host:work,schoolId:schoolRouteHint(location.search),reports:location.hash==='#portfolioArea'});
  });
 }
