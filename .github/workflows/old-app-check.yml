@@ -1,0 +1,26 @@
+name: Old Android app shows the new app button (virtual phone, read only)
+on:
+  push:
+    branches: [ops/old-app-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - run: |
+          set -euo pipefail; curl -fLsS "https://github.com/$GITHUB_REPOSITORY/releases/download/v47-android-470010/SMSS-Exam-Portal-V47.apk" -o old.apk
+          sudo chmod a+rw /dev/kvm; SM="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)"; yes | "$SM" --licenses >/dev/null || true; "$SM" emulator platform-tools "system-images;android-35;google_apis;x86_64" >/dev/null
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"; echo no | "$(dirname "$SM")/avdmanager" create avd --force --name t --package "system-images;android-35;google_apis;x86_64" >/dev/null
+          AVD_DIR="$("$(dirname "$SM")/avdmanager" list avd | sed -n 's/^ *Path: //p' | head -1)"; export ANDROID_AVD_HOME="$(dirname "$AVD_DIR")"
+          (emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emu.log 2>&1 &)
+          timeout 120 adb wait-for-device; for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 4; done; sleep 15
+          adb install old.apk | tail -1
+          seen=no; for t in 1 2 3; do adb shell am force-stop com.smss.examportal; adb shell am start -W -n com.smss.examportal/.MainActivity >/dev/null; for i in $(seq 20); do sleep 4; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/u.xml > u.xml 2>/dev/null || true; if grep -q 'App Download' u.xml; then seen=yes; break 2; fi; done; done
+          echo "OK   button visible in old app: $seen"; [ "$seen" = yes ] || { python3 -c "import re;print('Error screen text:',re.findall(r'text=\"([^\"]+)\"',open('u.xml').read())[:12])"; exit 1; }
+          sleep 12; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > u.xml; grep -q 'App Download' u.xml && echo "OK   page stays, no forwarding away"
+          XY="$(python3 -c "import re;n=[m for m in re.findall(r'<node[^>]*>',open('u.xml').read()) if 'App Download' in m][-1];a=list(map(int,re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n).groups()));print((a[0]+a[2])//2,(a[1]+a[3])//2)")"
+          adb logcat -c; adb shell input tap $XY; sleep 12
+          echo "OK   after tap, on screen: $(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity' | grep -oE '[a-z0-9_.]+/[A-Za-z0-9_.]+' | head -1)"
+          adb logcat -d | grep -q 'v47-android-470011/SMSS-Exam-Portal-V47.apk' && echo "OK   phone was asked to open the new app link" || echo "Error no link opening recorded"
