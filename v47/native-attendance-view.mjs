@@ -62,6 +62,7 @@ export function mountNativeAttendance({host,connection,member,isCurrent,navigate
  more.append(moreTitle,...main.childNodes);main.append(more);
  const page=document.createElement('div');main.prepend(page);
  let disposed=false,dispose=null,closePage=null;
+ closePage=mountV46Attendance({host:page,connection,schoolId:member.schoolId,expectedRole:member.role,authorization,isCurrent});
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
   const link=event.target.closest?.('a[href]');
@@ -71,7 +72,6 @@ export function mountNativeAttendance({host,connection,member,isCurrent,navigate
  const controller=import('./attendance-console.mjs');
  void Promise.all([authorization,controller]).then(([allowed,{mountAttendance}])=>{
   if(disposed||!isCurrent()||allowed!==true)return;
-  closePage=mountV46Attendance({host:page,connection,schoolId:member.schoolId,expectedRole:member.role,isCurrent});
   dispose=mountAttendance({root,connection,requestedSchool:member.schoolId,expectedRole:member.role,isCurrent});syncBs();
  }).catch(()=>{if(!disposed&&isCurrent())root.getElementById('message').textContent='हाजिरी कार्यक्षेत्र खोल्न सकिएन। मेनुबाट फेरि खोल्नुहोस्।';});
  const close=()=>{disposed=true;dateObserver.disconnect();closePage?.();dispose?.();element.remove();};

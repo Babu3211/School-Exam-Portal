@@ -74,7 +74,7 @@ const MARKUP=`<div class="panel"><div class="fields">
 <div class="field"><label for="v46Type">हाजिरी प्रकार</label><select id="v46Type"><option value="daily">दैनिक</option><option value="subject">विषयगत</option></select></div>
 <div class="field full" id="v46SubjectWrap" hidden><label for="v46Subject">विषय</label><select id="v46Subject"></select></div></div>
 <div class="att-bar"><button class="btn" id="v46Show" type="button">Show Students</button><button class="btn alt" id="v46AllPresent" type="button">सबै उपस्थित</button></div>
-<p id="v46Message" class="hint" role="status" aria-live="polite">हाजिरी खुल्दैछ…</p>
+<p id="v46Message" class="hint" role="status" aria-live="polite"></p>
 <div class="stats" id="v46Counts"><div class="card"><div class="statlabel">कुल</div><div class="num" data-count="total">0</div></div><div class="card"><div class="statlabel">उपस्थित</div><div class="num" data-count="present">0</div></div><div class="card"><div class="statlabel">अनुपस्थित</div><div class="num" data-count="absent">0</div></div><div class="card" id="v46LeaveCard"><div class="statlabel">बिदा</div><div class="num" data-count="leave">0</div></div></div>
 <div class="tablewrap"><table class="main"><thead><tr id="v46Head"></tr></thead><tbody id="v46Rows"></tbody></table></div>
 <div class="att-bar"><button class="btn wide" id="v46Save" type="button">हाजिरी Save गर्नुहोस्</button><button class="btn alt" id="v46Print" type="button">Print / PDF</button><button class="btn alt" id="v46Export" type="button">Export Excel / CSV</button></div></div>
@@ -82,7 +82,7 @@ const MARKUP=`<div class="panel"><div class="fields">
 <div class="tablewrap"><table><thead><tr><th>मिति</th><th>कक्षा</th><th>प्रकार</th><th>विषय</th><th>कुल</th><th>उपस्थित</th><th>अनुपस्थित</th><th>बिदा</th></tr></thead><tbody id="v46HistoryRows"></tbody></table></div></div>`;
 const HISTORY_HEADERS=['मिति','कक्षा','प्रकार','विषय','कुल','उपस्थित','अनुपस्थित','बिदा'];
 
-export function mountV46Attendance({host,connection=null,schoolId,expectedRole=null,isCurrent=()=>true}){
+export function mountV46Attendance({host,connection=null,schoolId,expectedRole=null,authorization=Promise.resolve(true),isCurrent=()=>true}){
  const box=document.createElement('div');box.id='v46Attendance';box.innerHTML=MARKUP;host.append(box);
  const $=id=>box.querySelector('#v46'+id),make=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
  const option=(select,value,label)=>{const o=make('option',label);o.value=value;select.append(o)};
@@ -294,6 +294,7 @@ export function mountV46Attendance({host,connection=null,schoolId,expectedRole=n
  async function start(){
   try{
    validateSchoolId(schoolId??'');
+   if(await authorization!==true||!active())return;
    const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,db,api}=connected);const {authSdk}=connected;
    if(!await enforceSchoolIdle(auth,authSdk)||!active())throw Error('Login required');
    const uid=auth.currentUser?.uid;if(!uid)throw Error('Login required');
@@ -309,11 +310,14 @@ export function mountV46Attendance({host,connection=null,schoolId,expectedRole=n
    }
    const profile=await read('schools/'+schoolId+'/school_settings/profile').catch(()=>null),registry=await read('schools/'+schoolId);check();
    school=schoolProfileView(profile??{},registry?.name);
-   for(const c of classes)option($('Class'),c,classLabel(c));
-   $('Date').value=assessmentAdToBs2083(nepalGregorianDate());typeOptions();
+   if(!$('Class').options.length)for(const c of classes)option($('Class'),c,classLabel(c));
+   typeOptions();
    if(await fillSubjects())await load();
   }catch(e){if(active()){actor=null;controls();say('हाजिरी खोल्न सकिएन: '+neError(e),true)}}
  }
+ // The page is shown at once; only a teacher's classes have to wait for the duties to be read.
+ $('Date').value=assessmentAdToBs2083(nepalGregorianDate());
+ if(expectedRole&&expectedRole!=='teacher')for(const c of SCHOOL_CLASSES)option($('Class'),c,classLabel(c));
  paint();paintHistory();void start();
  const dispose=()=>{if(disposed)return;disposed=true;request++;unsubscribe?.();actor=null;box.remove()};
  dispose.mayLeave=()=>{if(!active())return true;if(saving){say('हाजिरी Save भइसकेपछि मात्र अर्को Menu खोल्नुहोस्।',true);return false}return leave()};
