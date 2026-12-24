@@ -4402,7 +4402,7 @@ try{
    assert.equal(await page.locator('#connect').isVisible(),false);
    await page.locator('#email').fill(email('platform-admin'));await page.locator('#password').fill(password);
    await page.locator('#login').click();await wait(page,()=>!document.getElementById('adminArea').hidden);
-   assert.equal(await page.locator('#schools').isVisible(),true,'The school list is the first thing shown');await page.locator('.admin-nav [data-pane=add]').click();assert.equal(await page.locator('#schools').isVisible(),false);await page.locator('#newAdminEmail').fill(newEmail);await page.locator('#newAdminPassword').fill(password);
+   assert.equal(await page.locator('#schoolDirectory').isVisible(),true,'The school list is the first thing shown');await page.locator('.admin-nav [data-pane=add]').click();assert.equal(await page.locator('#schoolDirectory').isVisible(),false);await page.locator('#newAdminEmail').fill(newEmail);await page.locator('#newAdminPassword').fill(password);
    page.once('dialog',dialog=>dialog.accept());await page.locator('#createAdminAccount').click();
    try{await wait(page,()=>document.getElementById('adminUid').value.length>=6&&!document.getElementById('register').disabled)}catch(error){throw Error('Synthetic account creation failed: '+await page.locator('#accountStatus').textContent(),{cause:error})}
    assert.equal(await page.locator('#superLoginFields').isVisible(),false);
