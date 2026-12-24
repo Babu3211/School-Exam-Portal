@@ -31,6 +31,8 @@ public class MainActivity extends BridgeActivity {
   @Override
   public void onResume() {
     super.onResume();
+    // The portal sets its own text sizes, as on iPhone. Android would enlarge text but not the boxes around it.
+    if (getBridge() != null && getBridge().getWebView() != null) getBridge().getWebView().getSettings().setTextZoom(100);
     if (!returnedFromBackground) return;
     returnedFromBackground = false;
     recoveryHandler.postDelayed(() -> {

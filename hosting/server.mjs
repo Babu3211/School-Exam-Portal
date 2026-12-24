@@ -1,7 +1,7 @@
 // The program that runs on the hosting: V47's own pages, plus the database and login service.
 import http from 'node:http'; import {readFileSync} from 'node:fs'; import {join, dirname, basename} from 'node:path'; import {gunzipSync} from 'node:zlib'; import pg from 'pg';
 import {createBackend} from './backend.mjs'; import {createAccounts} from './accounts.mjs'; import {createService} from './service.mjs'; import {pgStorage, pgAccounts, prepareDatabase} from './pg-storage.mjs'; import {PREFIX} from './transport.mjs'; import {startBackups, listBackups} from './backup.mjs'; import {BACKUP_PAGE} from './backup-page.mjs'; import {mailer, welcomeMailer, RESET_PAGE} from './mail.mjs'; import {seedInventedSchools} from './seed-test.mjs';
-import {existsSync} from 'node:fs'; import {gmailState} from './gmail.mjs'; import {createSchools} from './schools.mjs'; import {REGISTER_PAGE} from './register-page.mjs'; import {createDemo, demoStorage, demoAccounts, pgDemoStore, demoSchema, demoScript, demoStyle, START_PAGE, DEMO} from './demo.mjs';
+import {existsSync} from 'node:fs'; import {gmailState} from './gmail.mjs'; import {createSchools} from './schools.mjs'; import {REGISTER_PAGE} from './register-page.mjs'; import {APP_PAGE, APP_LINKS} from './app-page.mjs'; import {createDemo, demoStorage, demoAccounts, pgDemoStore, demoSchema, demoScript, demoStyle, START_PAGE, DEMO} from './demo.mjs';
 // Each release sits in releases/<build>/ next to the shared settings and backups (the packed file is CommonJS).
 const here = process.env.SMSS_HOME || __dirname, home = basename(dirname(here)) === 'releases' ? dirname(dirname(here)) : here, config = JSON.parse(readFileSync(join(home, 'config.json')));
 const site = JSON.parse(gunzipSync(readFileSync(join(here, 'site.json.gz')))); // {rules, redirects, rewrites, files: {name: {type, tag, gzip}}}
@@ -30,6 +30,8 @@ function page(req, res) {
   let name = path === '/' ? 'index.html' : path.slice(1); if (path === '/result' || path.startsWith('/result/')) name = 'result.html';
   if (path === '/backup-download') { res.writeHead(200, {...SAFE, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex'}); return res.end(BACKUP_PAGE); }
   if (path === '/school-registration') { res.writeHead(200, {...SAFE, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}); return res.end(REGISTER_PAGE); }
+  if (path === '/app' || path === '/app/') { res.writeHead(200, {...SAFE, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache'}); return res.end(APP_PAGE); }
+  if (Object.hasOwn(APP_LINKS, path)) { res.writeHead(302, {...SAFE, Location: APP_LINKS[path], 'Cache-Control': 'no-store'}); return res.end(); }
   if (path === '/demo') { res.writeHead(302, {...SAFE, Location: DEMO}); return res.end(); }
   if (path === '/demo/start') { res.writeHead(200, {...SAFE, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}); return res.end(START_PAGE); }
   if (path === '/reset-password') { res.writeHead(200, {...SAFE, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}); return res.end(RESET_PAGE); }

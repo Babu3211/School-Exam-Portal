@@ -1,0 +1,14 @@
+// /app on the portal's own address: every app in one place. The files themselves are kept in the project's public releases.
+const R = 'https://github.com/Babu3211/School-Exam-Portal/releases/download/';
+export const APP_LINKS = {
+  '/app/android': R + 'v47-android-470012/SMSS-Exam-Portal-V47.apk',
+  '/app/windows': R + 'v47-iemis-desktop-1.0.7/SMSS-Exam-Portal-Desktop-1.0.7-x64.exe',
+  '/app/extension': R + 'v47-iemis-desktop-1.0.7/SMSS-IEMIS-Importer-Extension-1.7.1.zip',
+};
+const card = (title, text, link, label, steps) => `<section><h2>${title}</h2><p>${text}</p>${link ? `<a class="b" href="${link}">${label}</a>` : ''}<ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol></section>`;
+export const APP_PAGE = `<!doctype html><html lang="ne"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SMSS Exam Portal — App डाउनलोड</title><link rel="icon" href="/icon-192.png"><style>*{box-sizing:border-box}body{margin:0;background:#eef1fb;color:#1c3350;font:16px/1.6 system-ui,"Noto Sans Devanagari",sans-serif}main{max-width:680px;margin:auto;padding:20px 14px 40px}header{display:flex;gap:12px;align-items:center;margin-bottom:14px}header img{width:52px;height:52px;border-radius:12px}h1{font-size:21px;line-height:1.35;margin:0}section{background:#fff;border:1px solid #d7deee;border-radius:14px;padding:16px;margin:12px 0}h2{font-size:18px;margin:0 0 4px;color:#1f4f92}p{margin:0 0 12px}ol{margin:12px 0 0;padding-left:22px;font-size:15px}li{margin:3px 0}.b{display:block;background:#1769d2;color:#fff;text-align:center;text-decoration:none;font-weight:700;padding:13px;border-radius:10px}.b:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}.back{color:#1f4f92}</style></head><body><main><header><img src="/icon-192.png" alt=""><h1>SMSS Exam Portal — App डाउनलोड</h1></header>`
+  + card('Android मोबाइल', 'Portal र IEMIS मा सिधै अङ्क भर्ने सुविधा एउटै App मा।', '/app/android', 'Android App (APK) डाउनलोड', ['फाइल खोलेर Install थिच्नुहोस्।', 'पुरानो App छ भने त्यसकै माथि install गर्नुहोस्, uninstall नगर्नुहोस्।', 'IEMIS का लागि: Menu → IEMIS Importer → Marks Importer Mobile।'])
+  + card('Windows कम्प्युटर / ल्यापटप', 'IEMIS मा अङ्क र हाजिरी भर्ने App।', '/app/windows', 'Windows App डाउनलोड', ['फाइल खोलेर install गर्नुहोस्।', 'Windows ले रोके More info → Run anyway थिच्नुहोस्।', 'App भित्र SMSS र IEMIS दुवैमा Login गर्नुहोस्।'])
+  + card('Chrome / Edge Extension', 'Browser बाटै IEMIS मा अङ्क भर्न।', '/app/extension', 'Extension (ZIP) डाउनलोड', ['ZIP फाइल Extract गर्नुहोस्।', 'chrome://extensions खोलेर Developer mode खोल्नुहोस्।', 'Load unpacked थिचेर SMSS-IEMIS-Importer folder छान्नुहोस्।'])
+  + card('iPhone / iPad', 'डाउनलोड चाहिँदैन।', '', '', ['Safari मा यो portal खोल्नुहोस्।', 'Share → Add to Home Screen थिच्नुहोस्।'])
+  + `<p>IEMIS मा Save सधैँ आफैँ जाँचेर थिच्नुहोस्।</p><p><a class="back" href="/">Portal खोल्नुहोस्</a></p></main></body></html>`;
