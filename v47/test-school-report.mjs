@@ -25,6 +25,7 @@ const section=(r,id)=>r.sections.find(s=>s.id===id);
  assert.deepEqual(section(r,'students').rows,[['कक्षा 6',2,2,0,0],['जम्मा',2,2,0,0]]);
  assert.deepEqual(section(r,'marks').rows,[['कक्षा 6','1/1','0/1','—','—']]);assert.deepEqual(r.started,['1st']);
  assert.deepEqual(section(r,'attendance').rows,[['कक्षा 6',1,'50%',1,0,'2026-12-20']]);
+ assert.deepEqual(r.areas.map(a=>a.id),['students','staff','subjects','marks','attendance','users','salary','accounts','other']);assert.equal(r.areas.reduce((n,a)=>n+a.ok.length,0),r.checks.length,'Every check is in one part');
  console.log('PASS a matching school: every check right, counts exact, nothing changed');
 }
 {
@@ -71,7 +72,7 @@ const section=(r,id)=>r.sections.find(s=>s.id===id);
 {
  // What could not be read is said so, never called right, and does not hide the rest.
  const d=good();delete d.students;d.errors.students='पढ्न सकिएन';const r=buildSchoolReport(d);
- assert.ok(r.totals.unread>=1);assert.ok(section(r,'staff'));assert.equal(section(r,'students'),undefined);assert.equal(r.cards[0][1],'—');
+ assert.ok(r.totals.unread>=1);assert.ok(section(r,'staff'));assert.equal(section(r,'students'),undefined);assert.equal(r.cards[0][1],'—');assert.equal(r.areas.reduce((n,a)=>n+a.unread.length+a.bad.length+a.todo.length+a.ok.length,0),r.checks.length);
  const e=good();e.students=[];e.staff=[];e.subjects=[];e.settings=[];e.saves=null;e.manifests=null;e.attendance=[];e.members=[];e.assignments=[];const z=buildSchoolReport(e);
  assert.equal(z.totals.bad,0);assert.ok(!z.checks.some(c=>c.area==='विद्यार्थी'||c.area==='परीक्षाको अङ्क'),'Nothing recorded is not reported as right');
  console.log('PASS unread parts and an empty school are not called right');

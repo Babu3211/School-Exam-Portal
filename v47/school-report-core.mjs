@@ -267,6 +267,16 @@ function otherPart({school,profile,logo,released,counts},c){
  return {id:'other',title:'विद्यालय र अन्य अभिलेख',headers:['विवरण','अवस्था'],rows,note:''};
 }
 
+// One line for each part of the school, so the page and the print open with a short list.
+// [id, title, names used by its checks, its tables]
+const AREAS=[['students','विद्यार्थी',['विद्यार्थी'],['students']],['staff','शिक्षक तथा कर्मचारी',['शिक्षक/कर्मचारी'],['staff']],['subjects','विषय र पूर्णाङ्क',['विषय'],['subjects']],['marks','परीक्षाको अङ्क र नतिजा',['परीक्षाको अङ्क'],['marks']],['attendance','हाजिरी',['हाजिरी'],['attendance']],['assessment','CDC मूल्याङ्कन (कक्षा १–५)',['CDC मूल्याङ्कन'],['assessment']],['users','प्रयोगकर्ता र जिम्मेवारी',['प्रयोगकर्ता र जिम्मेवारी','प्रयोगकर्ता'],['users']],['salary','तलब',['तलब'],['salary']],['accounts','लेखा र बजेट',['लेखा'],['accounts','budget']],['stock','जिन्सी',['जिन्सी'],['stock']],['other','विद्यालय र अन्य',['विद्यालय'],['other']]];
+function areaList(checks,sections){
+ return AREAS.map(([id,title,names,ids])=>{
+  const own=checks.filter(c=>names.includes(c.area)),of=state=>own.filter(c=>c.state===state);
+  return {id,title,bad:of('bad'),todo:of('todo'),unread:of('unread'),ok:of('ok'),sections:ids.map(x=>sections.find(s=>s.id===x)).filter(Boolean)};
+ }).filter(a=>a.bad.length+a.todo.length+a.unread.length+a.ok.length+a.sections.length);
+}
+
 // data[key] is the loaded value; data.errors[key] is why it could not be read.
 export function buildSchoolReport(data){
  const c=collector(),sections=[],err=data.errors??{},down=(area,...keys)=>{const k=keys.find(x=>err[x]);if(!k)return false;c.unread(area,err[k]);return true};
@@ -282,7 +292,7 @@ export function buildSchoolReport(data){
  if(!down('लेखा','accounts'))sections.push(...accountPart({...data,salary:err.salary?null:data.salary},c));
  if(!down('विद्यालय','profile'))sections.push(otherPart(data,c));
  const count=s=>c.checks.filter(x=>x.state===s).length;
- return {sections,checks:c.checks,started,totals:{ok:count('ok'),bad:count('bad'),todo:count('todo'),unread:count('unread')},
+ return {sections,checks:c.checks,areas:areaList(c.checks,sections),started,totals:{ok:count('ok'),bad:count('bad'),todo:count('todo'),unread:count('unread')},
   cards:[['विद्यार्थी',err.students?'—':active.length],['शिक्षक/कर्मचारी',teachers],['विषय',subject?subject.live.length:'—'],['प्रयोगकर्ता',err.members?'—':data.members.filter(m=>m.active===true).length]]};
 }
 
