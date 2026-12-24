@@ -1,3 +1,5 @@
+import {isUpperClass} from './class-scope.mjs';
+import {readUpperSubjectRoster,takesSubject} from './upper-subject-roster.mjs';
 import {boundedReadBatch} from './bounded-read-batch.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
 import {orderV46SubjectRows} from './v46-subject-order.mjs';
@@ -107,7 +109,10 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
   const input=selection(),{api,db,schoolId,check}=c;
   validateSubjectAttendance({...input,status:'present',remark:'',expectedRevision:0});
   const ref=(...p)=>api.doc(db,'schools',schoolId,...p);
-  if(['9','10','11','12'].includes(input.classId)){
+  if(isUpperClass(input.classId)){
+   const ids=await readUpperSubjectRoster({db,api,schoolId,classId:input.classId,subjectId:input.subjectId});check();
+   if(!takesSubject(ids,input.studentId))throw Error('यो विद्यार्थीले यो विषय पढ्दैन।');
+  }else if(['9','10'].includes(input.classId)){
    const enrollment=await api.getDocFromServer(ref('subject_assignments',input.studentId+':'+input.subjectId));check();
    const e=enrollment.data();if(!enrollment.exists()||e.schoolId!==schoolId||e.class!==input.classId||e.subjectId!==input.subjectId||e.studentId!==input.studentId||!isActiveEnrolledStudent(e))throw Error('Explicit subject enrollment required');
   }
@@ -142,9 +147,11 @@ export function mountSubjectAttendancePanel({host,getSession,isCurrent}){
   const result=await loadClassRoster({db:c.db,api:{...c.api,getDocs:c.api.getDocsFromServer},actor:c.actor,schoolId:c.schoolId,schoolClass:classId,pageSize:25,cursor:reset?null:pageCursor});
   c.check();const {api,db,schoolId}=c;
   const ref=(...p)=>api.doc(db,'schools',schoolId,...p);
+  const upperIds=isUpperClass(classId)?await readUpperSubjectRoster({db,api,schoolId,classId,subjectId}):null;c.check();
   const loadedRows=await boundedReadBatch(result.students.filter(isActiveEnrolledStudent),4,async student=>{
    c.check();
-   if(['9','10','11','12'].includes(classId)){
+   if(!takesSubject(upperIds,student.id))return null;
+   if(['9','10'].includes(classId)){
     const enrollment=await api.getDocFromServer(ref('subject_assignments',student.id+':'+subjectId));c.check();
     if(!enrollment.exists())return null;
     const e=enrollment.data();if(e.schoolId!==schoolId||e.class!==classId||e.subjectId!==subjectId||e.studentId!==student.id)throw Error('Enrollment scope mismatch');

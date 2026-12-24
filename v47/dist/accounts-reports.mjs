@@ -1,13 +1,14 @@
 // V47 school accounts: printable/exportable tables for the 2076 manual forms.
 // Every report returns {id,title,form,headers:[...],rows:[[...]],foot:[...]|null,money:[colIndex...],note}.
 import {annualStatement,itemLedger,inspection,qtyText,STOCK_KINDS,MOVE_TYPES} from './accounts-stock.mjs';
-import {SOURCES,MONTH_NAMES,FISCAL_MONTHS,QUARTERS,VOUCHER_TYPES,fiscalIndex,rupees,nepaliDigits,journalLines,sortVouchers,
+import {bankSummary,SOURCES,MONTH_NAMES,FISCAL_MONTHS,QUARTERS,VOUCHER_TYPES,fiscalIndex,rupees,nepaliDigits,journalLines,sortVouchers,
  cashBook,headMatrix,periodStatement,budgetLedger,advanceRegister,depositRegister,bankReconciliation,trialBalance,balanceSheet,openAdvances,accountName,rememberParties} from './accounts-core.mjs';
 
 export const REPORTS=Object.freeze([
  {id:'vouchers',form:'फा. ५/९',title:'भौचर किताब (सबै गोश्वारा भौचर)',period:'month'},
  {id:'daily',form:'',title:'दैनिक लेखा (प्राप्ति र भुक्तानी)',period:'month'},
  {id:'cashbook',form:'फा. १२',title:'बैंक नगदी किताब',period:'month'},
+ {id:'bank_summary',form:'',title:'बैंक खाताअनुसार मौज्दात',period:'month'},
  {id:'cash_summary',form:'',title:'मासिक बैंक नगदी किताब (सारांश)',period:'year'},
  {id:'head_month',form:'',title:'एउटा शीर्षकको मासिक विवरण',period:'year'},
  {id:'ie_range',form:'',title:'आय व्यय — कुन महिनादेखि कुनसम्म',period:'range'},
@@ -36,7 +37,7 @@ export const REPORTS=Object.freeze([
  {id:'stock_inspection',form:'फा. ३७',title:'जिन्सी निरीक्षण फाराम',period:'year'}
 ]);
 // Printed together for the auditor (year-end packet).
-export const AUDIT_PACKET=Object.freeze(['ie_year','balance_sheet','trial','budget','income_year','expense_year','cashbook','advance_pending','advance_ledger','deposit_goshwara','deposit_statement','bankrec','stock_annual','stock_inspection','audit_trail','vouchers']);
+export const AUDIT_PACKET=Object.freeze(['ie_year','balance_sheet','trial','budget','income_year','expense_year','bank_summary','cashbook','advance_pending','advance_ledger','deposit_goshwara','deposit_statement','bankrec','stock_annual','stock_inspection','audit_trail','vouchers']);
 
 const R=n=>({money:n});            // marker for money cells (paisa)
 const headName=h=>(h.code?h.code+' — ':'')+h.name;
@@ -59,7 +60,7 @@ export function periodLabel(period,value){
  return 'पूरा आर्थिक वर्ष';
 }
 
-export function buildReport(id,{book,vouchers,stock=null,period='year',value=null,bankId=null,headId=null,asOf='',statementBalance=0,uidName=u=>u}){
+export function buildReport(id,{book,vouchers,stock=null,period='year',value=null,bankId=null,headId=null,asOf='',statementBalance=0,statements=null,uidName=u=>u}){
  stock=stock??{items:[],moves:[],inspection:{}};
  const meta=REPORTS.find(r=>r.id===id);if(!meta)throw new RangeError('रिपोर्ट भेटिएन');
  const months=periodMonths(period,value),lastMonth=months.at(-1);
@@ -107,7 +108,14 @@ export function buildReport(id,{book,vouchers,stock=null,period='year',value=nul
   out.headers=['सि.नं.','महिना','मासिक जम्मा रकम','हालसम्मको','कैफियत'];
   FISCAL_MONTHS.forEach((m,i)=>{run+=row.months[m];out.rows.push([nepaliDigits(i+1),monthName(m),R(row.months[m]),R(run),''])});
   out.foot=['','जम्मा रकम',R(row.total),R(row.total),''];break}
+ case 'bank_summary':{
+  const list=bankSummary(book,vouchers,months),sum=k=>list.reduce((a,b)=>a+b[k],0),keys=['opening','received','movedIn','paid','movedOut','closing'];
+  out.headers=['बैंक खाता','अघिल्लो मौज्दात','प्राप्त','अर्को खाताबाट आएको','भुक्तानी','अर्को खातामा गएको','बाँकी मौज्दात'];
+  for(const b of list)out.rows.push([[b.bank.name||'बैंक',b.bank.branch,b.bank.accountNo].filter(Boolean).join(' — '),...keys.map(k=>R(b[k]))]);
+  out.foot=['जम्मा',...keys.map(k=>R(sum(k)))];
+  if(sum('movedIn')!==sum('movedOut'))out.note='⚠ खाताबीच सारेको रकम मिलेन।';break}
  case 'cashbook':{
+  if(bankId&&book.banks.length>1){const b=book.banks.find(x=>x.id===bankId);if(b)out.title+=' — '+[b.name||'बैंक',b.accountNo].filter(Boolean).join(' ')}
   const cb=cashBook(book,vouchers,{bankId});
   out.headers=['मिति','भौचर नं.','विवरण','नगद डेबिट','नगद क्रेडिट','नगद बाँकी','बैंक डेबिट','बैंक क्रेडिट','चेक नं.','बैंक बाँकी','बजेट खर्च संकेत','बजेट खर्च रकम','पेश्की दिइएको','पेश्की फर्छ्योट','गत वर्षको पेश्की फर्छ्योट','विविध डेबिट','विविध क्रेडिट'];
   const t=Array(17).fill(0);let open=null;
@@ -186,12 +194,13 @@ export function buildReport(id,{book,vouchers,stock=null,period='year',value=nul
   const banks=bankId?[book.banks.find(b=>b.id===bankId)].filter(Boolean):book.banks;
   out.headers=['विवरण','रकम'];
   for(const b of banks){
-   const r=bankReconciliation(book,vouchers,{bankId:b.id,statementBalance:Number(statementBalance)||0,uptoMonth:lastMonth});
+   const r=bankReconciliation(book,vouchers,{bankId:b.id,statementBalance:Number(statements?statements[b.id]:statementBalance)||0,uptoMonth:lastMonth});
    out.rows.push(['बैंक: '+[b.name,b.accountNo].filter(Boolean).join(' — '),''],['बैंक स्टेटमेन्ट अनुसार मौज्दात',R(r.statementBalance)],
     ['जोड्ने: बैंकमा नदेखिएको जम्मा ('+r.unclearedIn.length+')',R(r.inSum)],...r.unclearedIn.map(x=>['   भौचर '+x.v.no+' — '+x.v.date+' '+(x.v.party||''),R(x.amount)]),
     ['घटाउने: भुक्तानी नभएका चेक ('+r.unclearedOut.length+')',R(r.outSum)],...r.unclearedOut.map(x=>['   भौचर '+x.v.no+' — चेक '+(x.v.chequeNo||'-')+' '+(x.v.party||''),R(x.amount)]),
     ['मिलान पछिको मौज्दात',R(r.adjusted)],['बैंक नगदी किताब अनुसार मौज्दात',R(r.bookBalance)],['फरक',R(r.difference)]);
-   if(r.difference)out.note='⚠ फरक देखियो: बैंक स्टेटमेन्ट मौज्दात र "बैंकमा देखियो" चिन्ह जाँच्नुहोस्।';
+   if(r.difference&&statements&&statements[b.id]==null)out.note='बैंक स्टेटमेन्टको रकम नभरिएका खाताको फरक मिलाउन बाँकी छ।';
+   else if(r.difference)out.note='⚠ फरक देखियो: बैंक स्टेटमेन्ट मौज्दात र "बैंकमा देखियो" चिन्ह जाँच्नुहोस्।';
   }break}
  case 'trial':{
   const tb=trialBalance(book,vouchers.filter(v=>upTo(v,lastMonth)));

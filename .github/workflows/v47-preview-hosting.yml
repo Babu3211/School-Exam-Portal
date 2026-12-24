@@ -319,7 +319,7 @@ jobs:
           for menu in ('id="salaryMenu"','id="accountingMenu"','id="sidebarMarksEntry"','href="./school-archive.html"'):
               assert menu in html, 'Deployed unified preview missing menu: '+menu
           assert html.count('href="./accounting/') == 0, 'Retired per-form finance routes must not return'
-          assert html.count('href="./accounts.html#') == 8, 'Expected 8 School Accounts menu routes'
+          assert html.count('href="./accounts.html#') == 9, 'Expected 9 School Accounts menu routes'
           assert html.count('href="./salary.html#') == 13, 'Expected 13 direct Salary routes'
           assert 'href="./accounting/salary-setup-preview.html#reference-dashboard"' not in html
           assert 'href="./accounting/salary-setup-preview.html#reference-school"' not in html

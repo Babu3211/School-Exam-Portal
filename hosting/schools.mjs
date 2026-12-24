@@ -8,9 +8,10 @@ export function newSchool({sid, name, profile = {}}) {
     set(base + '/school_settings/profile', {schoolId: sid, ...profile}), ...CLASSES.map(classId => set(`${base}/class_roster_manifests/${classId}`, {schoolId: sid, classId, version: 1, ids: [], names: {}}))];
 }
 export function readApplication(input) {
-  const d = {}; for (const [key, , max, need] of REGISTER_FIELDS) { const v = typeof input?.[key] === 'string' ? input[key].normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : ''; if (v.length > max || (need && !v)) throw fail('invalid-argument', 'field:' + key); d[key] = v; }
+  const d = {}, text = (key, max) => { const v = typeof input?.[key] === 'string' ? input[key].normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : ''; if (v.length > max) throw fail('invalid-argument', 'field:' + key); return v; };
+  for (const [key, , max, need, , both] of REGISTER_FIELDS) { d[key] = text(key, max); if (both) d[key + 'En'] = text(key + 'En', max); if (need && !d[key] && !d[key + 'En']) throw fail('invalid-argument', 'field:' + key); } // one language is enough, but for the school's name see below
   d.iemisCode = d.iemisCode.replace(/[०-९]/g, c => c.charCodeAt(0) - 0x966); d.email = d.email.toLowerCase();
-  if (!/^\d{5,20}$/.test(d.iemisCode)) throw fail('invalid-argument', 'field:iemisCode'); if (d.schoolName.length < 3) throw fail('invalid-argument', 'field:schoolName');
+  if (!/^\d{5,20}$/.test(d.iemisCode)) throw fail('invalid-argument', 'field:iemisCode'); for (const key of ['schoolName', 'schoolNameEn']) if (d[key].length < 3) throw fail('invalid-argument', 'field:' + key);
   if (!/^[^\s@<>,;:"\\]+@[^\s@<>,;:"\\]+\.[^\s@<>,;:"\\]+$/.test(d.email)) throw fail('invalid-argument', 'field:email'); if (d.mobile.replace(/[^\d०-९]/g, '').length < 7) throw fail('invalid-argument', 'field:mobile'); return d;
 }
 export function createSchools({backend, accounts, sendWelcome = null, publicUrl = '', now = Date.now}) {
@@ -38,8 +39,10 @@ export function createSchools({backend, accounts, sendWelcome = null, publicUrl 
       if (d.status !== 'pending') throw fail('failed-precondition', 'Already decided'); const stamp = {decidedBy: me.uid, decidedAt: new Date(now()).toISOString()}, mark = status => ({op: 'set', path, data: encode({...d, status, ...stamp}), expect: rec.version});
       if (body.decision === 'reject') { await backend.commit(boss, [mark('rejected')]); return {status: 'rejected'}; } if (body.decision !== 'approve') throw fail('invalid-argument', 'Unknown decision');
       const plan = plans.firstYear(sid, readPayment(body), me.uid); // only after the money has come
-      let a = await accounts.byEmail(d.email); if (a?.disabled) throw fail('failed-precondition', 'Account disabled'); a ??= await accounts.create({email: d.email, displayName: d.headTeacher || null, passwordHash: {kind: 'none'}}).catch(async e => { const other = await accounts.byEmail(d.email); if (!other) throw e; return other; });
-      const address = `${d.localLevel}-${d.ward}, ${d.district}`, profile = {[nepali(d.schoolName) ? 'nameNepali' : 'nameEnglish']: d.schoolName, [nepali(address) ? 'addressNepali' : 'addressEnglish']: address};
+      let a = await accounts.byEmail(d.email); if (a?.disabled) throw fail('failed-precondition', 'Account disabled'); a ??= await accounts.create({email: d.email, displayName: d.headTeacherEn || d.headTeacher || null, passwordHash: {kind: 'none'}}).catch(async e => { const other = await accounts.byEmail(d.email); if (!other) throw e; return other; });
+      // Each language goes to its own place, also when somebody used the other box. Older requests have one box only.
+      const pick = (key, ne) => [d[key], d[key + 'En']].find(v => v && nepali(v) === ne) ?? '', profile = {}, digits = ne => String(d.ward).replace(/[0-9०-९]/g, c => { const n = c.charCodeAt(0) >= 0x966 ? c.charCodeAt(0) - 0x966 : Number(c); return ne ? String.fromCharCode(0x966 + n) : n; });
+      for (const [lang, ne] of [['Nepali', true], ['English', false]]) { const n = pick('schoolName', ne), local = pick('localLevel', ne), district = pick('district', ne); if (n) profile['name' + lang] = n; if (local && district) profile['address' + lang] = `${local}-${digits(ne)}, ${district}`; }
       await backend.commit(boss, [mark('approved'), plan.write, ...newSchool({sid, name: d.schoolName, profile}), {op: 'set', path: `schools/${sid}/members/${a.uid}`, data: encode({uid: a.uid, schoolId: sid, role: 'school_admin', active: true}), expect: '0'}]);
       return welcome(d, a, plan.paidUntil);
     },

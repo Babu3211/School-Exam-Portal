@@ -105,7 +105,7 @@ try{
 
  await page.locator('#overview').filter({hasText:'अहिले कुनै कक्षाको नतिजा Online मा छैन'}).waitFor();
  // Every class is on the page as a button; a tap opens its student list, and another class can be chosen again.
- await mkdir(shots,{recursive:true});assert.equal(await page.locator('#classes button:enabled').count(),10);
+ await mkdir(shots,{recursive:true});assert.equal(await page.locator('#classes button:enabled').count(),12);
  await page.locator('#classes button').filter({hasText:'कक्षा ६'}).click();await page.locator('#publish').waitFor();assert.equal(await page.locator('#students input[value]').count(),3);assert.equal(await page.locator('#classPick').isVisible(),false);
  await page.locator('#otherClass').click();await page.locator('#classPick').waitFor();assert.equal(await page.locator('#work').isVisible(),false);
  await p.waitForFunction(()=>!document.elementFromPoint(innerWidth/2,innerHeight/2)?.closest('[id*=splash i],[class*=splash i]'));
