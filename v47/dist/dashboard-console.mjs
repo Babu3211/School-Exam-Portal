@@ -1,4 +1,4 @@
-import {installResult} from './online-result.mjs?build=e9260b74df20c9c84fde919623ecfd14f94d8290';
+import {installResult} from './online-result.mjs?build=4e948a655553262407d2454d660784c1c9dad576';
 import {mountNativeSchoolProfile} from './native-school-profile.mjs';
 let publicResult;
 import {readAcademicWorkspaceHint} from './academic-workspace-route.mjs';
@@ -9,7 +9,10 @@ import {neError} from './nepali-feedback.mjs';
 import {retrySchoolRead,isRecoverableSchoolSessionReadError} from './school-read-retry.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touchSchoolActivity,verifiedSchoolActivity,trustedSchoolHint,useTrustedSchoolDevice,clearTrustedSchoolSession} from './school-firebase-client.mjs';
 import {validateSchoolId} from './school-paths.mjs';
+import {verifiedMemberDisplayNames} from './teacher-staff-link.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
+import {planStopReason,showPlanNotice} from './school-plan-notice.mjs';
+import {createVerifiedReads} from './verified-click-reads.mjs';
 import {schoolDashboardAccess,assignedSalaryRoute as salaryAssignmentAllows} from './dashboard-access.mjs';
 import {readTeacherDashboardDuties,teacherRouteAllowed} from './teacher-dashboard-duties.mjs';
 import {schoolProfileView,schoolBannerPhoto} from './school-settings-profile.mjs';
@@ -18,6 +21,9 @@ import {createActivityGate,recordDashboardActivity,readRecentDashboardActivity} 
 import {loadVerifiedSchoolStats,loadDashboardClassCounts,loadViewerDashboardClassCounts,dashboardStatsText,createForegroundStatsGate} from './dashboard-stats.mjs';
 
 import {installNativeAcademicPresentation} from './native-academic-presentation.mjs';
+import {desktopLayoutStyle} from './desktop-layout-style.mjs';
+import {installSchoolBranding} from './school-branding.mjs';
+import {renderLevelPie} from './dashboard-pie.mjs';
 // Read-only archive and diagnostic views are not needed to sign in or open Home.
 function deferredNativeMount(load){
  return options=>{
@@ -36,20 +42,22 @@ function deferredNativeMount(load){
   });
   const close=()=>{disposed=true;closePresentation?.();closeView?.();pending.remove();};
   close.mayLeave=()=>closeView?.mayLeave?.()!==false;
+  close.openHash=hash=>closeView?.openHash?.(hash)===true;
   return close;
  };
 }
-const mountNativeReportView=lazyNativeMount(()=>import('./native-report-view.mjs?build=e9260b74df20c9c84fde919623ecfd14f94d8290').then(m=>m.mountNativeReportView));
+const mountNativeReportView=lazyNativeMount(()=>import('./native-report-view.mjs?build=4e948a655553262407d2454d660784c1c9dad576').then(m=>m.mountNativeReportView));
 const mountNativeStudents=lazyNativeMount(()=>import('./native-students-view.mjs').then(m=>m.mountNativeStudents));
-const mountNativeMarksEntry=lazyNativeMount(()=>import('./native-marks-entry-view.mjs?build=e9260b74df20c9c84fde919623ecfd14f94d8290').then(m=>m.mountNativeMarksEntry));
+const mountNativeMarksEntry=lazyNativeMount(()=>import('./native-marks-entry-view.mjs?build=4e948a655553262407d2454d660784c1c9dad576').then(m=>m.mountNativeMarksEntry));
 const mountNativeTeacherAssignedClass=lazyNativeMount(()=>import('./native-teacher-assigned-class-view.mjs').then(m=>m.mountNativeTeacherAssignedClass));
 const mountNativeExams=lazyNativeMount(()=>import('./native-exams-view.mjs').then(m=>m.mountNativeExams));
 const mountNativeAttendance=lazyNativeMount(()=>import('./native-attendance-view.mjs').then(m=>m.mountNativeAttendance));
-const mountNativeGradeReport=lazyNativeMount(()=>import('./native-grade-report-view.mjs?build=e9260b74df20c9c84fde919623ecfd14f94d8290').then(m=>m.mountNativeGradeReport));
+const mountNativeGradeReport=lazyNativeMount(()=>import('./native-grade-report-view.mjs?build=4e948a655553262407d2454d660784c1c9dad576').then(m=>m.mountNativeGradeReport));
 const mountNativeSubjectWorkspace=lazyNativeMount(()=>import('./native-subject-workspace.mjs').then(m=>m.mountNativeSubjectWorkspace));
 const mountNativeStaff=lazyNativeMount(()=>import('./native-staff-view.mjs').then(m=>m.mountNativeStaff));
 const mountNativeReviewWorkspace=lazyNativeMount(()=>import('./native-review-workspace.mjs').then(m=>m.mountNativeReviewWorkspace));
-const mountNativePrimaryAssessment=lazyNativeMount(()=>import('./native-primary-assessment-view.mjs?build=e9260b74df20c9c84fde919623ecfd14f94d8290').then(m=>m.mountNativePrimaryAssessment));
+const mountNativePrimaryAssessment=lazyNativeMount(()=>import('./native-primary-assessment-view.mjs?build=4e948a655553262407d2454d660784c1c9dad576').then(m=>m.mountNativePrimaryAssessment));
+const mountNativePage=lazyNativeMount(()=>import('./native-page-view.mjs').then(m=>m.mountNativePage));
 const mountNativeSchoolAdmin=lazyNativeMount(()=>import('./native-school-admin-view.mjs').then(m=>m.mountNativeSchoolAdmin));
 // Login and Home download little; each workspace module loads in the background
 // right after sign-in. Once loaded it mounts synchronously exactly as before;
@@ -66,12 +74,30 @@ let nativeViewsWarmed=false;
 setTimeout(()=>warmNativeViews(),0);
 function warmNativeViews(){
  if(nativeViewsWarmed)return;nativeViewsWarmed=true;
- for(const mount of [mountNativeReportView,mountNativeStudents,mountNativeMarksEntry,mountNativeTeacherAssignedClass,mountNativeExams,mountNativeAttendance,mountNativeGradeReport,mountNativeSubjectWorkspace,mountNativeStaff,mountNativeReviewWorkspace,mountNativePrimaryAssessment,mountNativeSchoolAdmin])mount.warm().catch(()=>{});
+ // Daily work first (Mark Entry, Teacher entry, reports); readiness is observable for acceptance tests.
+ globalThis.__v47NativeViewsReady=Promise.allSettled([mountNativeMarksEntry,mountNativeTeacherAssignedClass,mountNativeGradeReport,mountNativeAttendance,mountNativePrimaryAssessment,mountNativeStudents,mountNativeReportView,mountNativeExams,mountNativeSubjectWorkspace,mountNativeStaff,mountNativeReviewWorkspace,mountNativeSchoolAdmin].map(mount=>mount.warm()));
+}
+// After sign-in: the files behind those views too, so that a first click does not wait for them.
+let dailyModulesAsked=false;
+function warmDailyWork(){
+ warmNativeViews();
+ if(verified?.role==='school_admin')void import('./native-page-view.mjs').then(m=>Promise.allSettled(['subject-manager.html','salary.html','accounts.html','certificate-make.html'].map(name=>m.preparePage(name)))).catch(()=>{});
+ if(dailyModulesAsked)return;dailyModulesAsked=true;
+ void globalThis.__v47NativeViewsReady.then(()=>{
+  let urls=[];try{urls=JSON.parse($('dailyModules')?.textContent??'[]')}catch{}
+  for(const href of urls){const link=document.createElement('link');link.rel='modulepreload';link.href=href;document.head.append(link)}
+ });
 }
 const mountNativeRawDiagnostics=deferredNativeMount(()=>import('./native-raw-diagnostics-view.mjs').then(m=>m.mountNativeRawDiagnostics));
 const mountNativeSchoolArchive=deferredNativeMount(()=>import('./native-school-archive-view.mjs').then(m=>m.mountNativeSchoolArchive));
-const NATIVE_ROUTES=new Map([['./school-admin.html',mountNativeSchoolAdmin],['./school-archive.html',mountNativeSchoolArchive],['./marks-preview.html',mountNativeRawDiagnostics],['./ledger-exceptions.html',mountNativeRawDiagnostics],['./computer-marks.html',mountNativeRawDiagnostics],['./primary-assessment.html',mountNativePrimaryAssessment],['./records.html',mountNativeReviewWorkspace],['./question-paper.html',mountNativeReviewWorkspace],['./teacher-draft-review.html',mountNativeReviewWorkspace],['./staff.html',mountNativeStaff],['./subjects.html',mountNativeSubjectWorkspace],['./assignments.html',mountNativeSubjectWorkspace],['./mark-ledger.html',mountNativeGradeReport],['./mark-entry-ledger.html',mountNativeGradeReport],['./grade-ledger.html',mountNativeGradeReport],['./grade-sheet.html',mountNativeGradeReport],['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
+const mountNativeOnlineResult=deferredNativeMount(()=>import('./native-online-result-view.mjs?v=6').then(m=>m.mountNativeOnlineResult));
+const mountNativeIdCards=deferredNativeMount(()=>import('./native-id-cards-view.mjs').then(m=>m.mountNativeIdCards));
+const NATIVE_ROUTES=new Map([['./id-cards.html',mountNativeIdCards],['./online-result-publish.html',mountNativeOnlineResult],['./school-admin.html',mountNativeSchoolAdmin],['./school-archive.html',mountNativeSchoolArchive],['./marks-preview.html',mountNativeRawDiagnostics],['./ledger-exceptions.html',mountNativeRawDiagnostics],['./computer-marks.html',mountNativeRawDiagnostics],['./primary-assessment.html',mountNativePrimaryAssessment],['./records.html',mountNativeReviewWorkspace],['./question-paper.html',mountNativeReviewWorkspace],['./teacher-draft-review.html',mountNativeReviewWorkspace],['./staff.html',mountNativeStaff],['./subjects.html',mountNativeSubjectWorkspace],['./assignments.html',mountNativeSubjectWorkspace],['./mark-ledger.html',mountNativeGradeReport],['./mark-entry-ledger.html',mountNativeGradeReport],['./grade-ledger.html',mountNativeGradeReport],['./grade-sheet.html',mountNativeGradeReport],['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
+// Salary, Accounts and Subject Settings: their own page files, on this page's login.
+const PAGE_FILES=new Set(['./salary.html','./accounts.html','./subject-manager.html','./certificate-make.html'].map(page=>new URL(page,location.href).pathname));
+for(const path of PAGE_FILES)NATIVE_ROUTES.set(path,mountNativePage);
 const $=id=>document.getElementById(id);
+if(location.hash==='#diagnostics')document.body.classList.add('show-diagnostics');
 function setMobileMenu(open){
  const sidebar=$('verifiedSidebar'),toggle=$('mobileMenuToggle'),workspaceToggle=$('moduleWorkspaceMenu'),expanded=String(open),label=open?'× Close':'☰ Menu';
  if(sidebar.classList.contains('mobile-menu-open')!==open)sidebar.classList.toggle('mobile-menu-open',open);
@@ -215,6 +241,7 @@ function refineEmbeddedModule(child,url,frame,member){
  const chrome=child.createElement('style');
  chrome.textContent='@media screen{body{padding:0!important;max-width:none!important;width:auto!important}main{padding:4px 0 12px!important;margin:0!important}main>h1,main>header>h1{display:none!important}main>header{margin:0 0 8px!important;padding:6px 8px!important;background:transparent!important;color:inherit!important;border:0!important;box-shadow:none!important}main>header:has(>h1):not(:has(>p,>div,>button,>section)){display:none!important}main>p[data-shell-home-only],main>header>a[data-shell-home-only]{display:none!important}}';
  child.head.append(chrome);
+ const desktop=child.createElement('style');desktop.textContent=desktopLayoutStyle;child.head.append(desktop);
  for(const link of child.querySelectorAll('main>header>a[href],main>p>a[href]')){
   const destination=new URL(link.href);
   if(destination.origin!==location.origin||!(destination.pathname===new URL('./index.html',location.href).pathname||destination.pathname===new URL('./',location.href).pathname))continue;
@@ -272,7 +299,11 @@ function showWorkspace(destination,link,member,{authorization}={}){
  const previous=workspaceDestination;workspaceDestination=destination;workspaceMember=member;
  // V46-style native render: this reviewed route swaps the main work area
  // synchronously and reuses the established Firebase connection. No iframe.
- workspaceNativeDispose?.();workspaceNativeDispose=null;
+ // Another menu entry of the page already open keeps that page, its data and anything typed.
+ if(previous?.pathname===destination.pathname&&previous.search===destination.search&&workspaceNativeDispose?.openHash?.(destination.hash)===true){
+  workspaceDestination=previous;$('moduleWorkspaceStatus').textContent='';window.scrollTo(0,0);return;
+ }
+ workspaceNativeDispose?.();workspaceNativeDispose=null;pageReads??=createVerifiedReads({api});pageReads.clear();
  const nativeMount=NATIVE_ROUTES.get(destination.pathname);
  if(nativeMount){
   clearTimeout(workspaceTimer);workspaceTimer=null;
@@ -280,7 +311,7 @@ function showWorkspace(destination,link,member,{authorization}={}){
   workspaceFrame?.remove();workspaceFrame=null;
   const host=$('moduleWorkspaceFrameHost');
   const isCurrent=()=>verified===member&&auth?.currentUser?.uid===member.uid&&workspaceDestination===destination&&!workspace.hidden;
-  workspaceNativeDispose=nativeMount({host,connection:{auth,authSdk,db,api},member,isCurrent,authorization,destination,navigate:next=>{
+  workspaceNativeDispose=nativeMount({host,connection:{auth,authSdk,db,api:pageReads.api},member,isCurrent,authorization,destination,navigate:next=>{
    if(!isCurrent())return;
    const selected=workspaceLinkForURL(next,member);
    if(!selected){$('moduleWorkspaceStatus').textContent='यो कार्यक्षेत्र खोल्ने अनुमति छैन।';return;}
@@ -297,7 +328,7 @@ function showWorkspace(destination,link,member,{authorization}={}){
   }});
   const disposeNative=workspaceNativeDispose,disposePresentation=installNativeAcademicPresentation({host,pathname:destination.pathname});
   const close=()=>{disposePresentation();disposeNative?.()};
-  close.mayLeave=()=>disposeNative?.mayLeave?.()!==false;workspaceNativeDispose=close;
+  close.mayLeave=()=>disposeNative?.mayLeave?.()!==false;close.openHash=disposeNative?.openHash;workspaceNativeDispose=close;
   $('moduleWorkspaceStatus').textContent='';
   window.scrollTo(0,0);return;
  }
@@ -374,11 +405,12 @@ document.querySelector('.portal-home').addEventListener('click',event=>{event.pr
 $('verifiedSidebar').querySelector('a[href="#dashboardHelp"]').addEventListener('click',event=>{if(workspace.hidden)return;event.preventDefault();if(!mayLeaveWorkspace())return;closeWorkspace();const help=$('dashboardHelp');help.open=true;help.scrollIntoView({block:'start'});});
 
 const activityGate=createActivityGate();
+let autoWork=false,homeRosters=null;
 let activityRequest=0,workRequest=0,workSession=null,sessionStartedAt=null,workObserver=null;
 function stopWorkObserver(){workObserver?.disconnect();workObserver=null;}
 function loadWorkWhenNear(selected){
  if(selected.role!=='school_admin'||workSession===selected||workObserver)return;
- const start=()=>{if(verified!==selected||auth?.currentUser?.uid!==selected.uid||workSession===selected)return;stopWorkObserver();$('progressLoad').click();};
+ const start=()=>{if(verified!==selected||auth?.currentUser?.uid!==selected.uid||workSession===selected)return;stopWorkObserver();autoWork=true;try{$('progressLoad').click()}finally{autoWork=false}};
  if(typeof IntersectionObserver!=='function'){start();return;}
  // Prefetch as the detailed work section approaches the viewport; skip expensive reads if the user opens a module first.
  workObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))start();},{rootMargin:'250px'});
@@ -413,8 +445,10 @@ function displayRememberedSchoolLabel(sid){
  for(const [id,key] of Object.entries(loginProfileFields))$(id).textContent=typeof data?.[key]==='string'?data[key].slice(0,200):'';
  $('loginSchoolIdentity').hidden=!data||!Object.values(loginProfileFields).some(key=>typeof data[key]==='string'&&data[key].trim());
 }
+const schoolBranding=installSchoolBranding(document,{isSignedIn:()=>!!verified});
 function showRememberedSchool(sid){
  publicResult?.reset();
+ schoolBranding.select(sid);
  displayRememberedSchoolLabel(sid);
  $('dashboardSchool').value=sid??'';
  $('dashboardSchoolField').hidden=!!sid;
@@ -445,15 +479,26 @@ $('changeSchool').onclick=()=>{
 const earlySchool=$('dashboardSchool').value.trim();
 if(earlySchool){showRememberedSchool(null);$('dashboardSchool').value=earlySchool;}else showRememberedSchool(readRememberedSchool());
 const moduleAccess=link=>link.dataset.requiredRole==='school_admin'?'school-admin':link.dataset.requiredRole==='teacher'?'teacher':link.dataset.requiredRole===undefined?'module':'unsupported';
+// The newest server answer for the school and member records; a menu click hands them on to the page it opens.
+const lastReads=new Map();
+let pageReads=null;
 const readDocument=async path=>{
  const uid=auth?.currentUser?.uid;
  const isCurrent=()=>!!uid&&auth?.currentUser?.uid===uid;
  const snap=await retrySchoolRead(()=>api.getDocFromServer(api.doc(db,...path.split('/'))),{isCurrent});
  if(!isCurrent())throw Error('School session changed');
+ if(/^schools\/[^/]+(?:\/members\/[^/]+)?$/.test(path))lastReads.set(path,snap);
  return snap.exists()?snap.data():null;
 };
-async function verifiedSchoolLabel(schoolId,registryName){
- const settings=await readDocument('schools/'+schoolId+'/school_settings/profile');
+// After sign-in: school, membership and School Profile are asked for together, each once.
+async function openVerifiedSchool(schoolId,uid){
+ const settings=readDocument('schools/'+schoolId+'/school_settings/profile');settings.catch(()=>{});
+ let school=null;const home='schools/'+schoolId;
+ const session=await verifySchoolSession({schoolId,uid,readDocument:async path=>{const data=await readDocument(path);if(path===home)school=data;return data}});
+ if(auth.currentUser?.uid!==uid||school?.active!==true)throw Error('School session changed');
+ return {session,label:verifiedSchoolLabel(schoolId,String(school.name??schoolId),await settings)};
+}
+function verifiedSchoolLabel(schoolId,registryName,settings){
  if(settings&&settings.schoolId!==schoolId)throw new Error('Cross-school profile rejected');
  const profile=schoolProfileView(settings,registryName);
  return {profile,label:[profile.nameEnglish,profile.nameNepali,profile.addressEnglish,profile.addressNepali].filter(Boolean).join(' · '),map:schoolSatelliteMapLinks({schoolId,profile})};
@@ -469,10 +514,12 @@ async function loadSchoolBanner(selected){
  const current=()=>verified===selected&&auth?.currentUser?.uid===selected.uid;
  try{
   const base='schools/'+selected.schoolId;
-  const branding=await readDocument(base+'/school_public_branding/main');if(!current())return;
-  let src=schoolBannerPhoto(selected.schoolId,[branding]);
-  if(!src){const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',selected.schoolId,'school_gallery'),api.limit(21)));if(!current())return;if(snap.size<=20)src=schoolBannerPhoto(selected.schoolId,snap.docs.map(d=>d.data()));}
-  if(!src){const settings=await readDocument(base+'/school_settings/main');if(!current())return;src=schoolBannerPhoto(selected.schoolId,[settings]);}
+  // Home shows only the first of the Admin's five photos; earlier pictures only until one is saved.
+  const own=await schoolBranding.banner(selected.schoolId).catch(()=>null);if(!current())return;
+  const branding=own===null?await readDocument(base+'/school_public_branding/main'):null;if(!current())return;
+  let src=own===null?schoolBannerPhoto(selected.schoolId,[branding]):own;
+  if(own===null&&!src){const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',selected.schoolId,'school_gallery'),api.limit(21)));if(!current())return;if(snap.size<=20)src=schoolBannerPhoto(selected.schoolId,snap.docs.map(d=>d.data()));}
+  if(own===null&&!src){const settings=await readDocument(base+'/school_settings/main');if(!current())return;src=schoolBannerPhoto(selected.schoolId,[settings]);}
   const live=await verifySchoolSession({schoolId:selected.schoolId,uid:selected.uid,readDocument});
   if(!current()||live.role!==selected.role||!src)return;
   const img=$('dashboardWelcomePhoto');img.onerror=()=>{if(current()){img.hidden=true;img.removeAttribute('src')}};img.src=src;img.hidden=false;
@@ -496,13 +543,30 @@ async function currentSalaryDraftAssignment({uid,schoolId,role}){
  if(role!=='teacher')return false;
  try{const {readSalaryDraftAssignment}=await import('./accounting/finance-hosted-salary-draft-access.mjs');await readSalaryDraftAssignment({schoolId,uid,currentUid:()=>auth?.currentUser?.uid,readDocument});return auth?.currentUser?.uid===uid;}catch{return false;}
 }
+// V46-style greeting: the signed-in person's own name from the linked Staff record (one small read).
+const greetedNames=new WeakMap();
+async function greetByStaffName(member,roleLabel){
+ if(!member||!db||!api)return;
+ if(greetedNames.has(member)){const n=greetedNames.get(member);if(n)$('dashboardGreeting').textContent='नमस्ते '+n+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।';return}
+ greetedNames.set(member,'');
+ try{
+  for(const field of ['authUid','uid','firebaseUid','userUid']){
+   const snap=await api.getDocs(api.query(api.collection(db,'schools',member.schoolId,'staff'),api.where(field,'==',member.uid),api.limit(1)));
+   if(verified!==member)return;
+   if(snap.empty)continue;
+   const name=verifiedMemberDisplayNames([{id:snap.docs[0].id,...snap.docs[0].data()}],member.schoolId).get(member.uid);
+   if(name){greetedNames.set(member,name);$('dashboardGreeting').textContent='नमस्ते '+name+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।'}
+   return;
+  }
+ }catch{}
+}
 function teacherLinkAllowed(member,link){
  return member.role!=='teacher'||teacherRouteAllowed(link.getAttribute('href'),member.duties);
 }
 function lock(){
  const signedIn=!!verified;
  if(!signedIn){setMobileMenu(false);resetBanner()}else void loadSchoolBanner(verified);
- if(signedIn)warmNativeViews();
+ if(signedIn)warmDailyWork();
  for(const id of ['verifiedSidebar','verifiedOverview','verifiedDashboard','dashboardLogout'])$(id).hidden=!signedIn;
  $('dashboardLoginFields').hidden=signedIn;
  if(signedIn){publicResult?.reset();$('onlineResultPanel').hidden=true;$('onlineResultToggle').setAttribute('aria-expanded','false');}
@@ -515,11 +579,12 @@ function lock(){
  $('dashboardSchoolAddress').textContent=[verified?.profile?.addressNepali,verified?.profile?.addressEnglish].filter(Boolean).join(' · ');
  $('dashboardRole').textContent=signedIn?roleLabel:'';
  $('dashboardBuild').textContent=signedIn?$('portalBuild').textContent.replace(/^Build\s*/i,'· '):'';
- for(const tile of document.querySelectorAll('.quick-action[href="./marks-entry.html"]')){const state=tile.querySelector('.tile-state');if(state)state.textContent=verified?.role==='teacher'?'Assigned Class / Draft':verified?.role==='viewer'?'Read-only':'Class Draft / Review';tile.setAttribute('aria-label',verified?.role==='teacher'?'Marks Entry (Assigned Class Draft)':verified?.role==='viewer'?'Marks Entry (Read-only)':'Marks Entry (Class Draft / Review)');}
+ for(const tile of document.querySelectorAll('.quick-action[href="./marks-entry.html"]')){const state=tile.querySelector('.tile-state');if(state)state.textContent=verified?.role==='teacher'?'तोकिएको विषय':verified?.role==='viewer'?'हेर्ने मात्र':'अङ्क राख्ने';tile.setAttribute('aria-label',verified?.role==='teacher'?'Marks Entry (Assigned Class)':verified?.role==='viewer'?'Marks Entry (Read-only)':'Marks Entry');}
  $('sidebarMarksEntry').textContent='Marks Entry';
  $('sidebarMarksEntry').title=verified?.role==='teacher'?'Assigned classes and subjects':verified?.role==='viewer'?'Read-only':'School marks';
  const displayName=auth?.currentUser?.uid===verified?.uid&&typeof auth?.currentUser?.displayName==='string'?auth.currentUser.displayName.trim().slice(0,100):'';
  $('dashboardGreeting').textContent=signedIn?'नमस्ते '+(displayName||roleLabel)+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।':'';
+ if(signedIn&&!displayName)void greetByStaffName(verified,roleLabel);
  $('dashboardWelcome').textContent='Welcome to Exam Management Portal';
  const bs=todayAssessmentDate2083();$('dashboardToday').textContent=signedIn?(bs?bs+' B.S.':nepalGregorianDate()+' A.D.'):'';
  if(!signedIn){sessionStartedAt=null;workSession=null;stopWorkObserver()}
@@ -556,7 +621,7 @@ function lock(){
   const links=[...group.querySelectorAll('[data-school-module]')];
   if(links.length){const hidden=(restricted||!!verified&&group.matches('#verifiedSidebar details')&&!group.closest('#salaryMenu,#accountingMenu'))&&!links.some(link=>!link.hidden)&&!group.querySelector('a:not([data-school-module]):not([hidden])');if(group.hidden!==hidden)group.hidden=hidden;}
  }
- $('schoolIdentity').textContent=verified?verified.name+' · '+verified.schoolId+' · '+verified.role:'विद्यालय प्रमाणित भएको छैन।';$('schoolAccessMode').textContent=!verified?'विद्यालयका सुविधा हेर्न पहिले लगइन गर्नुहोस्।':verified.role==='viewer'?'Viewer — पढ्न र रिपोर्ट हेर्न मात्र मिल्छ। Add, Edit, Delete वा Save अनुमति छैन।':verified.role==='teacher'?'Teacher — तोकिएको कक्षा र विषयमा मात्र अनुमति अनुसार काम गर्न मिल्छ।':'School Admin — विद्यालयको व्यवस्थापन गर्न मिल्छ; प्रत्येक Module ले अनुमति पुनः जाँच्छ।';$('dashboardLogout').disabled=!verified;$('dashboardRefreshStats').disabled=!verified;$('schoolMapSection').hidden=!verified;$('schoolMapLoad').disabled=!verified?.map;$('schoolMapMessage').textContent=!verified?'विद्यालय प्रमाणित गरेपछि नक्सा हेर्नुहोस्।':verified.map?'नक्सा खोल्न बटन थिच्नुहोस्। देखाइएको स्थान खोज परिणाम हो, प्रमाणित GPS होइन।':'School Settings मा विद्यालयको ठेगाना राखेपछि Satellite Map उपलब्ध हुन्छ।'}
+ $('schoolIdentity').textContent=verified?verified.name+' · '+verified.schoolId+' · '+verified.role:'विद्यालय प्रमाणित भएको छैन।';$('schoolAccessMode').textContent=!verified?'विद्यालयका सुविधा हेर्न पहिले लगइन गर्नुहोस्।':verified.role==='viewer'?'Viewer — पढ्न र रिपोर्ट हेर्न मात्र मिल्छ। Add, Edit, Delete वा Save अनुमति छैन।':verified.role==='teacher'?'Teacher — तोकिएको कक्षा र विषयमा मात्र अनुमति अनुसार काम गर्न मिल्छ।':'School Admin — विद्यालयको व्यवस्थापन गर्न मिल्छ; प्रत्येक Module ले अनुमति पुनः जाँच्छ।';$('dashboardLogout').disabled=!verified;$('dashboardRefreshStats').disabled=!verified;$('schoolMapSection').hidden=!verified;showSchoolMap();$('schoolMapMessage').textContent=!verified?'विद्यालय प्रमाणित गरेपछि नक्सा देखिन्छ।':verified.map?'नाम र ठेगानाबाट Google Maps मा खोजिएको स्थान।':'School Settings मा विद्यालयको ठेगाना राखेपछि नक्सा आफैं देखिन्छ।'}
 const DASHBOARD_METRICS=Object.freeze(['students','staff','subjects','exams','members','activeMembers']);
 let assessmentClassRequest=0;
 function clearAssessmentChart(){$('assessmentClassChart').hidden=true;$('assessmentChartRows').replaceChildren();$('assessmentIndicatorChartRows').replaceChildren();}
@@ -567,7 +632,7 @@ function resetMetricCards(){
  resetAssessmentCounts();
  $('dashboardMetricCards').hidden=true;$('dashboardActiveClassCount').textContent='—';
  $('dashboardAnalytics').hidden=true;
- $('dashboardClassAnalytics').hidden=true;$('dashboardClassBars').replaceChildren();$('dashboardClassStatus').textContent='';
+ $('dashboardClassAnalytics').hidden=true;$('dashboardLevelAnalytics').hidden=true;$('dashboardLevelPie').replaceChildren();$('dashboardClassBars').replaceChildren();$('dashboardClassStatus').textContent='';
  for(const node of document.querySelectorAll('[data-chart-value]'))node.textContent='—';
  for(const node of document.querySelectorAll('[data-chart-bar]'))node.style.height='0%';
  for(const name of DASHBOARD_METRICS){
@@ -597,9 +662,15 @@ function showMetricCards(stats){
 }
 
 let statsRequest=0;
-let mapRequest=0;
-function resetSchoolMap(){mapRequest++;$('schoolMapFrame').removeAttribute('src');$('schoolMapFrame').hidden=true;$('schoolMapOpen').removeAttribute('href');$('schoolMapOpen').hidden=true;}
-function clear(){closeWorkspace();resetSystemTest();pendingSessionRecovery=null;$('dashboardRetrySession').hidden=true;activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
+function resetSchoolMap(){$('schoolMapFrame').removeAttribute('src');$('schoolMapFrame').hidden=true;$('schoolMapOpen').removeAttribute('href');$('schoolMapOpen').hidden=true;}
+// Shown by itself for the school just verified at login: no button and no further database read.
+// The iframe is lazy, so Google Maps is contacted only when this section comes near the screen.
+function showSchoolMap(){
+ const map=verified?.map;if(!map){resetSchoolMap();return;}
+ if($('schoolMapFrame').getAttribute('src')!==map.embedUrl)$('schoolMapFrame').src=map.embedUrl;
+ $('schoolMapOpen').href=map.openUrl;$('schoolMapFrame').hidden=false;$('schoolMapOpen').hidden=false;
+}
+function clear(){closeWorkspace();$('schoolPlanNotice')?.remove();lastReads.clear();pageReads?.clear();resetSystemTest();pendingSessionRecovery=null;$('dashboardRetrySession').hidden=true;activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
 async function refreshStats(){
  if(!verified||!api||!db||!auth)return;
  const selected=verified,request=++statsRequest;
@@ -633,13 +704,16 @@ async function refreshStats(){
    $('dashboardClassAnalytics').hidden=false;
    $('dashboardClassStatus').textContent='कक्षागत विद्यार्थी सूची जाँच हुँदैछ…';
    try{
-    const context={schoolId:selected.schoolId,uid:selected.uid,role:selected.role,readDocument,assertSession};
+    // Keep the class rosters just read, so the work section below need not read them again.
+    const rosters=new Map(),rosterPath='schools/'+selected.schoolId+'/class_roster_manifests/';
+    const context={schoolId:selected.schoolId,uid:selected.uid,role:selected.role,assertSession,readDocument:async path=>{const d=await readDocument(path);if(path.startsWith(rosterPath))rosters.set(path,d);return d}};
     const data=selected.role==='viewer'?await loadViewerDashboardClassCounts({...context,readClassCount:async({schoolId,classId,active})=>{
      assertSession();
      const query=api.query(api.collection(db,'schools',schoolId,'students'),api.where('schoolId','==',schoolId),api.where('class','==',classId),api.where('active','==',active));
      const count=(await countFromServer(query)).data().count;assertSession();return count;
     }}):await loadDashboardClassCounts(context);
     assertSession();
+    homeRosters={selected,at:Date.now(),rosters};
     if(!data){$('dashboardClassStatus').textContent='प्रमाणित कक्षागत सूची उपलब्ध छैन।';}
     else{
      const rows=data.rows.filter(r=>r.students>0),max=Math.max(1,...rows.map(r=>r.students));
@@ -654,6 +728,7 @@ async function refreshStats(){
       item.append(count,track,label);classBars.append(item);
      }
      assertSession();$('dashboardClassBars').replaceChildren(classBars);
+     const pie=renderLevelPie(document,rows);$('dashboardLevelPie').replaceChildren(...(pie?[pie]:[]));$('dashboardLevelAnalytics').hidden=!pie;
      $('dashboardClassStatus').textContent=(data.explicitActiveRecords?'सक्रिय भनी चिनाइएका विद्यार्थी अभिलेख: ':'प्रमाणित सक्रिय विद्यार्थी सूची: ')+data.total+'। विद्यार्थी विवरणको कुल अभिलेख सङ्ख्याभन्दा फरक हुन सक्छ।';
     }
    }catch(e){if(request===statsRequest&&verified===selected){$('dashboardClassBars').replaceChildren();$('dashboardClassStatus').textContent='कक्षागत सूची पुष्टि भएन: '+neError(e)}}
@@ -768,33 +843,10 @@ $('assessmentClassLoad').onclick=async()=>{
   check();for(const [target,fragment] of Object.entries(assessmentFragments))$(target).replaceChildren(fragment);
   $('assessmentClassRows').replaceChildren(assessmentRows);
   $('assessmentClassChart').hidden=false;
-  $('assessmentClassStatus').textContent='पहिचान भएका कक्षाका पुराना अभिलेखको सङ्ख्या मात्र हो। नयाँ Draft, विद्यार्थी सङ्ख्या वा अन्तिम ग्रेड होइन। नमिलेका कक्षा नाम समावेश छैनन्।';
+  $('assessmentClassStatus').textContent='कक्षाअनुसार सुरक्षित मूल्याङ्कन अभिलेखको संख्या।';
  }catch(e){try{check();$('assessmentClassStatus').textContent='कक्षागत अभिलेख उपलब्ध भएन: '+neError(e)}catch{}}
  finally{try{check();$('assessmentClassLoad').disabled=false}catch{}}
 };
-
-$('schoolMapLoad').onclick=async()=>{
- if(!verified?.map||!auth||!db||!api)return;
- const selected=verified,request=++mapRequest;
- $('schoolMapLoad').disabled=true;
- try{
-  if(!await enforceSchoolIdle(auth,authSdk))throw new Error('Login expired');
-  if(request!==mapRequest||verified!==selected||auth.currentUser?.uid!==selected.uid)throw new Error('Login changed');
-  const membership=await verifySchoolSession({schoolId:selected.schoolId,uid:selected.uid,readDocument});
-  if(request!==mapRequest||verified!==selected||auth.currentUser?.uid!==selected.uid||membership.role!==selected.role)
-   throw new Error('School membership changed while opening map');
-  const school=await readDocument('schools/'+selected.schoolId);
-  if(request!==mapRequest||verified!==selected||auth.currentUser?.uid!==selected.uid||school?.active!==true)
-   throw new Error('School is no longer active');
-  $('schoolMapFrame').src=selected.map.embedUrl;
-  $('schoolMapFrame').hidden=false;
-  $('schoolMapOpen').href=selected.map.openUrl;
-  $('schoolMapOpen').hidden=false;
-  $('schoolMapMessage').textContent='Satellite खोज परिणाम खोलियो। वास्तविक विद्यालयको स्थान पुष्टि गर्नुहोस्।';
- }catch(e){if(request===mapRequest&&verified===selected)$('schoolMapMessage').textContent='नक्सा खोल्न मिलेन: '+neError(e);}
- finally{if(request===mapRequest)$('schoolMapLoad').disabled=!verified?.map}
-};
-
 
 // Keep no verified module or role visible during temporary read failure.
  // The retry button is a fresh verification of the SAME Firebase identity,
@@ -810,6 +862,7 @@ function offerSessionRecovery(error,schoolId,uid){
  message('विद्यालयको Session पुनः प्रमाणित हुन सकेन। कुनै Module खुलेको छैन। Password नहाली Recheck Session थिच्नुहोस्। कारण: '+neError(error));
  return true;
 }
+const planNotice=()=>{const v=verified;if(v)void showPlanNotice({auth,schoolId:v.schoolId,role:v.role,isCurrent:()=>verified===v})};
 async function restoreVerifiedSchool(){
  const saved=sessionStorage.getItem(SCHOOL_SELECTION_KEY)||trustedSchoolHint();
  const uid=auth?.currentUser?.uid;
@@ -817,10 +870,7 @@ async function restoreVerifiedSchool(){
  try{
   const schoolId=validateSchoolId(saved);
   if(!await enforceSchoolIdle(auth,authSdk)){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('एक घण्टा निष्क्रिय भएपछि Login समाप्त भयो। फेरि Login गर्नुहोस्।');return;}
-  const session=await verifySchoolSession({schoolId,uid,readDocument});
-  const school=await readDocument('schools/'+schoolId);
-  if(auth.currentUser?.uid!==uid||school?.active!==true)throw Error('School unavailable');
-  const label=await verifiedSchoolLabel(schoolId,String(school.name??schoolId));
+  const {session,label}=await openVerifiedSchool(schoolId,uid);
   if(auth.currentUser?.uid!==uid)throw Error('Login changed during profile load');
   const duties=await currentTeacherDuties({uid,schoolId,role:session.role});
  if(auth?.currentUser?.uid!==uid)throw Error('Login changed during assignment load');
@@ -830,12 +880,13 @@ async function restoreVerifiedSchool(){
  verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties,salaryDraftAssigned};
   foregroundStatsGate.seed({schoolId,uid,now:Date.now()});
   sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);lastActivity=verifiedSchoolActivity();lock();
-  message('पहिले प्रमाणित विद्यालयको Session पुनः जाँचियो।');openRequestedAcademicWorkspace();void refreshStats();
+  message('पहिले प्रमाणित विद्यालयको Session पुनः जाँचियो।');openRequestedAcademicWorkspace();void refreshStats();planNotice();
  }catch(e){
   if(offerSessionRecovery(e,saved,uid))return;
   sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();
+  const ended=await planStopReason({auth,schoolId:saved});
   if(auth?.currentUser?.uid===uid)try{await authSdk.signOut(auth)}catch{}
-  message('विद्यालय फेरि Login गर्नुहोस्: '+neError(e));
+  message(ended||'विद्यालय फेरि Login गर्नुहोस्: '+neError(e));
  }
 }
 $('dashboardRetrySession').onclick=async()=>{
@@ -892,7 +943,8 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
  if(link.hasAttribute('data-post-release'))return;
  if(!verified){message('पहिले विद्यालयको Login प्रमाणित गर्नुहोस्।');return}
  if(!modulePermitted(verified,link)){message(link.dataset.requiredRole==='teacher'?'यो सुविधा तोकिएको शिक्षकको खाताबाट मात्र खोल्न मिल्छ।':'यो Module खोल्न School Admin अनुमति आवश्यक छ।');return}
- if(!mayLeaveWorkspace())return;
+ const staying=!!workspaceNativeDispose&&PAGE_FILES.has(workspaceDestination?.pathname)&&new URL(link.getAttribute('href'),location.href).pathname===workspaceDestination.pathname;
+ if(!staying&&!mayLeaveWorkspace())return;
  const request=++navigationRequest;
  const current=verified;
  const superseded=()=>request!==navigationRequest||current!==verified;
@@ -943,7 +995,11 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
   if(session.role==='teacher'&&destination.origin===location.origin&&destination.pathname.endsWith('/marks-entry.html')&&!destination.hash)destination.pathname=destination.pathname.replace(/marks-entry\.html$/,'teacher-assigned-class.html');
   if(destination.origin!==location.origin)throw Error('External navigation blocked');
   destination.searchParams.set('schoolId',current.schoolId);
-  if(finishNative)finishNative(true);
+  if(finishNative){
+   const home='schools/'+current.schoolId;
+   pageReads?.grant([[lastReads.get(home),2],[lastReads.get(home+'/members/'+current.uid),1]]);
+   finishNative(true);
+  }
   else showWorkspace(destination,link,current);
  }catch(e){if(superseded())return;if(offerSessionRecovery(e,current.schoolId,current.uid))return;sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('विद्यालय अनुमति फेरि जाँच्न आवश्यक छ: '+neError(e))}
  finally{finishNative?.(false)}
@@ -958,6 +1014,8 @@ $('dashboardConnect').onclick=async()=>{if(busy||auth)return;busy=true;$('dashbo
  ({auth,authSdk,db,api}=await connectSchoolFirebase());
  authSdk.onAuthStateChanged(auth,user=>{if(verified&&user?.uid!==verified.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र परिवर्तन भयो। फेरि प्रमाणित गर्नुहोस्।')}else if(pendingSessionRecovery&&user?.uid!==pendingSessionRecovery.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र उपलब्ध छैन। फेरि Login गर्नुहोस्।')}});
  message($('rememberedSchool').hidden?'विद्यालयको IEMIS ID, इमेल र पासवर्ड राख्नुहोस्।':'इमेल र पासवर्ड राख्नुहोस्। विद्यालय परिवर्तन गर्न Change School थिच्नुहोस्।');await restoreVerifiedSchool();
+ // Pictures only after the session check, so they never delay or disturb sign-in.
+ schoolBranding.connect({db,api});
  }catch(e){message('जडान असफल: '+neError(e));$('dashboardConnect').disabled=false;$('dashboardConnect').hidden=false}finally{$('dashboardLoginForm').hidden=false;busy=false;finishLoginProgress()}};
 $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||!auth)return;busy=true;$('dashboardLogin').disabled=true;$('changeSchool').disabled=true;
  const fields=['dashboardSchool','dashboardEmail','dashboardPassword','dashboardTrustedDevice','dashboardPasswordToggle'];
@@ -969,10 +1027,7 @@ $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||
  $('dashboardPassword').value='';
  const uid=credential.user.uid;
  loginProgress('Please wait…','खाता प्रमाणित भयो। विद्यालयको अनुमति जाँच हुँदैछ…');
- const session=await verifySchoolSession({schoolId,uid,readDocument});
- const school=await readDocument('schools/'+schoolId);
- if(auth.currentUser?.uid!==uid||school?.active!==true)throw Error('School session changed');
- const label=await verifiedSchoolLabel(schoolId,String(school.name??schoolId));
+ const {session,label}=await openVerifiedSchool(schoolId,uid);
  if(auth.currentUser?.uid!==uid)throw Error('Login changed during profile load');
  const duties=await currentTeacherDuties({uid,schoolId,role:session.role});
  if(auth?.currentUser?.uid!==uid)throw Error('Login changed during assignment load');
@@ -981,9 +1036,11 @@ $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||
  await useTrustedSchoolDevice(auth,authSdk,schoolId,entered.trusted);
  if(auth.currentUser?.uid!==uid)throw Error('Login changed during persistence setup');
  verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties,salaryDraftAssigned};foregroundStatsGate.seed({schoolId,uid,now:Date.now()});sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);startVerifiedSchoolActivity();lastActivity=Date.now();lock();
- message('विद्यालय प्रमाणित भयो। साझा Session समर्थित Module मा पुनः Password आवश्यक पर्दैन।');openRequestedAcademicWorkspace();void refreshStats();
- }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();try{await authSdk.signOut(auth)}catch{}message('Login असफल: '+neError(e))}finally{busy=false;for(const id of fields)$(id).disabled=false;$('changeSchool').disabled=false;finishLoginProgress()}};
-$('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();$('dashboardTrustedDevice').checked=false;try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।')}catch(e){message('Logout असफल: '+neError(e))}};
+ message('विद्यालय प्रमाणित भयो। साझा Session समर्थित Module मा पुनः Password आवश्यक पर्दैन।');openRequestedAcademicWorkspace();void refreshStats();planNotice();
+ }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();const ended=await planStopReason({auth,schoolId:entered.school});try{await authSdk.signOut(auth)}catch{}message(ended||'Login असफल: '+neError(e))}finally{busy=false;for(const id of fields)$(id).disabled=false;$('changeSchool').disabled=false;finishLoginProgress()}};
+$('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();$('dashboardTrustedDevice').checked=false;try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।');schoolBranding.select($('dashboardSchool').value.trim())}catch(e){message('Logout असफल: '+neError(e))}};
+$('dashboardSchool').addEventListener('change',()=>{if(!verified)schoolBranding.select($('dashboardSchool').value.trim())});
+window.addEventListener('smss-branding-changed',event=>{const id=event.detail?.schoolId;if(!verified||verified.schoolId!==id)return;schoolBranding.changed(id);resetBanner();void loadSchoolBanner(verified);});
 $('dashboardPasswordToggle').onclick=()=>{
  const field=$('dashboardPassword'),show=field.type==='password';
  field.type=show?'text':'password';$('dashboardPasswordToggle').textContent=show?'Hide':'Show';$('dashboardPasswordToggle').setAttribute('aria-pressed',String(show));$('dashboardPasswordToggle').setAttribute('aria-label',show?'Hide password':'Show password');
@@ -1012,17 +1069,18 @@ let resetBusy=false,resetLast=0;
 $('forgotPasswordForm').onsubmit=async event=>{
  event.preventDefault();
  const feedback=$('forgotPasswordStatus');
- if(resetBusy||verified||auth?.currentUser)return;
+ if(resetBusy)return;
+ if(verified){feedback.textContent='तपाईं login भइसक्नुभएको छ। Password बदल्न Logout गरेर यहाँ Reset Link माग्नुहोस्।';return}
  if(!auth||!authSdk){feedback.textContent='जडान भएपछि पुनः प्रयास गर्नुहोस्।';return}
  if(Date.now()-resetLast<60000){feedback.textContent='कृपया केही समयपछि पुनः प्रयास गर्नुहोस्।';return}
  const email=$('forgotPasswordEmail').value.trim();
- if(!email||email.length>254||!$('forgotPasswordEmail').validity.valid)return;
+ if(!email||email.length>254||!$('forgotPasswordEmail').validity.valid){feedback.textContent='दर्ता भएको सही Email लेख्नुहोस् (जस्तै name@gmail.com)।';return}
  resetBusy=true;resetLast=Date.now();$('sendPasswordResetLink').disabled=true;
  try{
   await authSdk.sendPasswordResetEmail(auth,email);
-  feedback.textContent='यदि यो Email V47 मा दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
+  feedback.textContent='यदि यो Email दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
  }catch(e){
-  feedback.textContent=['auth/network-request-failed','auth/too-many-requests'].includes(e?.code)?'अहिले अनुरोध पूरा हुन सकेन। केही समयपछि पुनः प्रयास गर्नुहोस्।':'यदि यो Email V47 मा दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
+  feedback.textContent=['auth/network-request-failed','auth/too-many-requests'].includes(e?.code)?'अहिले अनुरोध पूरा हुन सकेन। केही समयपछि पुनः प्रयास गर्नुहोस्।':'यदि यो Email दर्ता छ भने Password Reset Link पठाइनेछ। Inbox वा Spam/Junk जाँच गर्नुहोस्।';
  }finally{resetBusy=false;$('sendPasswordResetLink').disabled=false;$('forgotPasswordEmail').value=''}
 };
 // Automatically connect, without authenticating or opening any school data.
@@ -1034,7 +1092,7 @@ function resetWorkProgress(){workRequest++;clearAttendanceSummary();$('markProgr
 $('sidebarLogout').onclick=()=>$('dashboardLogout').click();
 for(const id of ['progressClass','progressTerm','progressDate'])$(id).onchange=resetWorkProgress;
 $('progressLoad').onclick=async()=>{
- const selected=verified,request=++workRequest,classId=$('progressClass').value,term=$('progressTerm').value,date=$('progressDate').value;
+ const automatic=autoWork,selected=verified,request=++workRequest,classId=$('progressClass').value,term=$('progressTerm').value,date=$('progressDate').value;
  if(selected?.role!=='school_admin')return;
  workSession=selected;stopWorkObserver();
  const check=()=>{if(workRequest!==request||verified!==selected||auth?.currentUser?.uid!==selected.uid||classId!==$('progressClass').value||term!==$('progressTerm').value||date!==$('progressDate').value)throw Error('Selection changed')};
@@ -1042,7 +1100,10 @@ $('progressLoad').onclick=async()=>{
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');check();
   const {loadDashboardWork}=await import('./dashboard-work-progress.mjs');check();
-  const result=await loadDashboardWork({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,classId,term,date,assertSession:check,readDocument,
+  // The automatic load reuses rosters read by this Home page within the last minute; the button always reads afresh.
+  const recent=automatic&&homeRosters?.selected===selected&&Date.now()-homeRosters.at<60_000?homeRosters.rosters:null;
+  const result=await loadDashboardWork({schoolId:selected.schoolId,uid:selected.uid,role:selected.role,classId,term,date,assertSession:check,withResults:!automatic,
+   readDocument:async path=>recent?.has(path)?recent.get(path):readDocument(path),
    list:async(name,filters,cap)=>{check();const q=api.query(api.collection(db,'schools',selected.schoolId,name),...filters.map(([k,v])=>api.where(k,'==',v)),api.limit(cap+1));const snap=await api.getDocsFromServer(q);check();if(snap.size>cap)throw Error('Inventory cap');return snap.docs.map(d=>({...d.data(),id:d.id}));}});
   check();
   for(const [target,rows] of [['markProgressRows',result.markRows],['attendanceProgressRows',result.attendanceRows]]){
@@ -1058,8 +1119,8 @@ $('progressLoad').onclick=async()=>{
    for(const r of s.subjects){const item=document.createElement('div');item.className='analytics-bar-item';const value=document.createElement('b');value.textContent=r.percent.toFixed(1)+'%';const track=document.createElement('div');track.className='analytics-bar-track';const bar=document.createElement('div');bar.className='analytics-bar-fill';bar.style.height=(r.percent?Math.max(3,r.percent/max*100):0)+'%';if(!r.percent)bar.style.minHeight='0';track.append(bar);const label=document.createElement('small');label.textContent=r.label;item.append(value,track,label);resultBars.append(item)}
    check();$('dashboardResultBars').replaceChildren(resultBars);
    $('dashboardResultSummary').hidden=false;
-   $('dashboardResultStatus').textContent=s.included===0?'छानिएको कक्षा र Term का '+s.records+' पुराना अभिलेख भेटिए। साधारण अङ्कको गणनाका लागि कुनै प्रमाणित अभिलेख समावेश भएन; यो शून्य प्राप्ताङ्क होइन। सिकाइ उपलब्धिका लागि Assessment (1–5) हेर्नुहोस्।': 'छानिएको कक्षा र Term का पुराना अङ्क अभिलेख: '+s.included+' समावेश, '+s.excluded+' समावेश नभएका। आधिकारिक ग्रेड वा GPA होइन।';
-  }else $('dashboardResultStatus').textContent='छानिएको कक्षा र Term का पुराना अङ्क अभिलेखबाट पुष्टि भएको सारांश उपलब्ध छैन।';
+   $('dashboardResultStatus').textContent=s.included===0?'जोड्न मिल्ने अङ्क भेटिएन। कक्षा १–५ का लागि Assessment (1–5) हेर्नुहोस्।':s.included+' अङ्क जोडियो'+(s.excluded?', '+s.excluded+' जोडिएन':'')+'।';
+  }else $('dashboardResultStatus').textContent=automatic?'नतिजा सारांश हेर्न तल "View Progress" थिच्नुहोस्।':'यो कक्षा र परीक्षाको नतिजा सारांश अझै बनेको छैन।';
   $('dashboardAttendanceDate').textContent=date;
   if(result.attendanceSummary){
    for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent=String(result.attendanceSummary[node.dataset.attendanceTotal]);

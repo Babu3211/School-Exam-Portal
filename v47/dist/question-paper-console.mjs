@@ -95,7 +95,7 @@ async function verifyAgain(request,member,scope){
 const paperScope=value=>[value?.grade,practiceKey(value?.grade,value?.subject)];
 const fetchJson=async name=>{
  const response=await fetch('./'+name,{cache:'no-store',credentials:'same-origin'});
- if(!response.ok)throw Error('Local V46 resource unavailable: '+name);
+ if(!response.ok)throw Error('Resource unavailable: '+name);
  return response.json();
 };
 function renderSources(){
@@ -111,7 +111,7 @@ function renderSources(){
   detail.textContent='Class '+entry.grades.join(', ')+' · '+entry.version+' · '+entry.kind+' · '+entry.status;
   div.append(link,detail);root.append(div);
  }
- $('sourceStatus').textContent=catalog.sources.length+' V46 CDC source references. Last checked: '+String(catalog.checkedOn??'unknown')+'. Not a complete official blueprint.';
+ $('sourceStatus').textContent=catalog.sources.length+' CDC स्रोत। पछिल्लो जाँच: '+String(catalog.checkedOn??'unknown')+'. Not a complete official blueprint.';
 }
 function displayPaper(){
  if(!paper||!actor)return;
@@ -136,8 +136,8 @@ $('connect').onclick=async()=>{
   unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){reset();status('विद्यालय Login परिवर्तन भयो। पुनः प्रमाणित गर्नुहोस्।')}});
   $('connect').disabled=true;$('login').disabled=false;
   if(requestedSchool)try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}catch(e){status('विद्यालय ID अमान्य: '+neError(e))}
-  status('V47 जडान भयो। School Login प्रमाणित गर्नुहोस्।');
- }catch(e){status('V47 जडान असफल: '+neError(e))}finally{connecting=false}
+  status('जडान भयो। School Login प्रमाणित गर्नुहोस्।');
+ }catch(e){status('जडान असफल: '+neError(e))}finally{connecting=false}
 };
 $('login').onclick=async()=>{
  if(!active()||!auth||busy)return;

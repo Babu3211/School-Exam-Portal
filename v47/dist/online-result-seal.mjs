@@ -12,7 +12,7 @@ const subtle=()=>{const s=globalThis.crypto?.subtle;if(!s)throw Error('Secure br
 // last name, then the class: "Babukrishna Khanal", Class 10 → BAKH-10. Two students of
 // one class with the same letters get -2, -3 … (BAKH-10-2).
 export function resultCodeBase(name,classId){
- if(typeof classId!=='string'||!/^(?:[1-9]|10)$/.test(classId))throw Error('Class 1–10 required');
+ if(typeof classId!=='string'||!/^(?:[1-9]|1[0-2])$/.test(classId))throw Error('Class 1–12 required');
  // Initials such as "B.K", "B. K." or "K.C." form one surname (BK, KC).
  let words=String(name??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z\s]/g,' ').trim().split(/\s+/).filter(Boolean);
  let k=words.length;while(k>1&&words[k-1].length===1)k--;
@@ -28,7 +28,7 @@ export function normalizeResultCode(code){
  if(typeof code!=='string')throw Error('Invalid code');
  const raw=code.trim().toUpperCase().replace(/\s+/g,'');
  if(/^[0-9A-F]{32}$/.test(raw))return raw;
- const m=/^([A-Z]{1,4})-?(10|[1-9])(?:-?([2-9]|[1-9][0-9]))?$/.exec(raw);
+ const m=/^([A-Z]{1,4})-?(1[0-2]|[1-9])(?:-?([2-9]|[1-9][0-9]))?$/.exec(raw);
  if(!m)throw Error('Invalid code');
  return m[1]+'-'+m[2]+(m[3]?'-'+m[3]:'');
 }

@@ -137,7 +137,7 @@ assert.match(ui,/function reportSelectionHelp\(\)/);
 assert.match(ui,/source==='legacy'\?'V46 Historical Reference':'V47 अभिलेख'/);
 console.log('PASS Settings-based report source default; historical reference explicit and role gates retained');
 
-assert.match(ui,/configuredClass=\/\^\(\?:\[1-9\]\|10\)\$\//);
+assert.match(ui,/configuredClass=isLedgerClass\(/);
 
 // Explicit historical selection never creates drafts or auto-loads another source.
 for(const page of ['mark-entry-ledger.html','mark-ledger.html','grade-ledger.html','grade-sheet.html'])assert.match(readFileSync(new URL('./'+page,import.meta.url),'utf8'),/id="historicalReference" type="button"/);

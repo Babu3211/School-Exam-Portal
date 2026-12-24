@@ -1043,7 +1043,7 @@ html,body{max-width:100%;margin:0}
 /* V46-style working view: the existing menu stays reachable above the
    selected content, without rendering the complete Home menu twice. The
    full-width phone menu on Home remains unchanged. */
-.verified-school.module-workspace-open .module-workspace-heading{padding:8px 12px;background:transparent;border:0;border-bottom:1px solid #d8dbea;box-shadow:none}
+.verified-school.module-workspace-open .module-workspace-heading{padding:8px 12px;background:#ebecf9;border:0;border-bottom:1px solid #d8dbea;box-shadow:none}
 .verified-school.module-workspace-open .module-workspace-heading small{display:none}
 .verified-school.module-workspace-open .module-workspace-heading h2{font-size:20px;font-weight:800}
 .verified-school.module-workspace-open #moduleWorkspaceFrameHost{padding-top:6px}

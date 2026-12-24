@@ -22,7 +22,8 @@ import {readAssessmentDraftProgress} from './primary-assessment-draft-progress.m
 import {readSavedAssessmentDraftReport,exportSavedAssessmentDraft,readClassAssessmentDraftReports,exportClassAssessmentDraftReports,summarizeClassDraftCoverage,readClassSubjectCoverage,classSubjectCoverageWorkbook} from './primary-assessment-draft-export.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {readTeacherDashboardDuties} from './teacher-dashboard-duties.mjs';
-export function mountPrimaryAssessment({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true,requestedHash=location.hash,printDocument=null}={}){
+import {readMemberDisplayNames,memberAccountLabel} from './teacher-staff-link.mjs';
+export function mountPrimaryAssessment({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true,requestedHash=location.hash,printDocument=null,entry=true}={}){
 let disposed=false,unsubscribe=null;
 const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id);
@@ -473,7 +474,8 @@ $('adminDraftLoad').onclick=async()=>{
  const check=()=>{if(request!==adminReviewEpoch||actor!==member||member?.role!=='school_admin'||auth.currentUser?.uid!==member.uid||$('portfolioGrade').value!==grade||$('portfolioStudent').value!==studentId)throw Error('Review selection changed')};
  try{await verify();check();const [subjects,teachers]=await Promise.all([readSchoolSubjectCatalog({db,api,actor:member,schoolId:member.schoolId,schoolClass:grade,assertCurrent:check}),api.getDocsFromServer(api.query(api.collection(db,'schools',member.schoolId,'members'),api.where('role','==','teacher'),api.where('active','==',true),api.limit(101)))]);check();
  if(teachers.docs.length>100||teachers.docs.some(d=>d.data().schoolId!==member.schoolId||d.data().uid!==d.id||d.data().role!=='teacher'||d.data().active!==true))throw Error('Teacher list invalid');
- $('adminDraftTeacher').replaceChildren(...teachers.docs.map(d=>new Option(d.id,d.id)));
+ const names=await readMemberDisplayNames({db,api,actor:member,schoolId:member.schoolId,assertCurrent:check}).then(x=>x.names).catch(()=>new Map());check();
+ $('adminDraftTeacher').replaceChildren(...teachers.docs.map(d=>[memberAccountLabel(names,d.id),d.id]).sort((a,b)=>a[0].localeCompare(b[0])).map(x=>new Option(...x)));
  $('adminDraftSubject').replaceChildren(...subjects.filter(s=>s.active===true).map(s=>new Option(s.name,s.id)));
  $('adminDraftStatus').textContent='शिक्षक र विषय छानेर Open Review थिच्नुहोस्।';
  }catch(e){if(request===adminReviewEpoch)$('adminDraftStatus').textContent=neError(e)}
@@ -696,7 +698,7 @@ async function initialize(){try{
  await fill();
  if(actor!==member||auth.currentUser?.uid!==member.uid)throw Error('School session changed');
  bindVerifiedModuleActivity(member,()=>active()&&actor===member);
- $('identity').textContent='Academic Year 2083 · V47 · '+sid;$('referenceArea').hidden=false;$('adminDraftArea').hidden=actor.role!=='school_admin';$('localSourceArea').hidden=actor.role!=='school_admin';$('portfolioArea').hidden=!['school_admin','viewer'].includes(actor.role);$('teacherWorksheet').hidden=!['teacher','school_admin'].includes(actor.role);if(!$('teacherWorksheet').hidden)autoLoad();if(actor.role==='school_admin'){$('teacherWorksheet').querySelector('h2').textContent='CDC मूल्याङ्कन — Admin Direct Entry (Private Draft)';$('teacherLoadSubjects').textContent='Load Subjects';const note=$('teacherWorksheet').querySelector('.cdc-access');if(note)note.textContent='Admin को आफ्नै निजी Draft मात्र। शिक्षक र पुराना अभिलेख परिवर्तन हुँदैनन्। Annual Review मा शिक्षकका Draft अलग छन्।';}$('status').textContent='विद्यालयको अनुमति पुष्टि भयो।';
+ $('identity').textContent='Academic Year 2083 · '+sid;$('referenceArea').hidden=false;$('adminDraftArea').hidden=actor.role!=='school_admin';$('localSourceArea').hidden=actor.role!=='school_admin';$('portfolioArea').hidden=!['school_admin','viewer'].includes(actor.role);$('teacherWorksheet').hidden=!['teacher','school_admin'].includes(actor.role);if(!entry)$('teacherWorksheet').hidden=true;if(!$('teacherWorksheet').hidden)autoLoad();if(actor.role==='school_admin'){$('teacherWorksheet').querySelector('h2').textContent='CDC मूल्याङ्कन — Admin Direct Entry (Private Draft)';$('teacherLoadSubjects').textContent='Load Subjects';const note=$('teacherWorksheet').querySelector('.cdc-access');if(note)note.textContent='Admin को आफ्नै निजी Draft मात्र। शिक्षक र पुराना अभिलेख परिवर्तन हुँदैनन्। Annual Review मा शिक्षकका Draft अलग छन्।';}$('status').textContent='विद्यालयको अनुमति पुष्टि भयो।';
  if(requestedHash==='#portfolioArea'&&actor.role==='school_admin')$('portfolioArea').scrollIntoView({block:'start'});
 }catch(e){if(active()){clear();$('status').textContent='Dashboard बाट प्रमाणित विद्यालयमा लगइन गरी पुनः खोल्नुहोस्: '+neError(e)}}}
 
@@ -737,4 +739,13 @@ const dispose=()=>{if(disposed)return;disposed=true;clear();unsubscribe?.();wind
 dispose.mayLeave=()=>!active()||classEntry.mayLeave(message=>window.confirm(message));
 return dispose;
 }
-if(location.pathname.endsWith('/primary-assessment.html'))mountPrimaryAssessment();
+// Opened on its own (not inside the Dashboard): the same work area on top, the older sections below.
+if(location.pathname.endsWith('/primary-assessment.html')){
+ const main=document.querySelector('main'),work=document.createElement('div');work.id='cdcWork';
+ main.querySelector('header').after(work);
+ mountPrimaryAssessment({entry:false});
+ void import('./v46-assessment-page.mjs').then(({mountV46Assessment,V46_CSS})=>{
+  const style=document.createElement('style');style.textContent=V46_CSS;document.head.append(style);
+  mountV46Assessment({root:document,host:work,schoolId:schoolRouteHint(location.search),reports:location.hash==='#portfolioArea'});
+ });
+}

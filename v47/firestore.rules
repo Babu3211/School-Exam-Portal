@@ -391,11 +391,11 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           let sub=get(/databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId)).data;
           return d.keys().hasOnly(['schoolId','classId','subjectId','classVersion','version','ids','updatedBy','updatedAt'])
             && d.keys().hasAll(['schoolId','classId','subjectId','classVersion','version','ids','updatedBy','updatedAt'])
-            && d.schoolId==sid && d.classId in ['9','10']
+            && d.schoolId==sid && d.classId in ['9','10','11','12']
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
             && eid==d.classId+'_'+d.subjectId
             && sub.schoolId==sid && sub.class==d.classId && sub.active==true && sub.name is string
-            && sub.name.lower().matches('.*(ऐच्छिक\\s*(द्वितीय|दोस्रो|२|2|प्रथम|पहिलो|१|1)|optional\\s*(ii|2|second|i|1|first)\\b|\\bopt\\.?\\s*(ii|i)\\b).*')
+            && (d.classId in ['11','12'] || sub.name.lower().matches('.*(ऐच्छिक\\s*(द्वितीय|दोस्रो|२|2|प्रथम|पहिलो|१|1)|optional\\s*(ii|2|second|i|1|first)\\b|\\bopt\\.?\\s*(ii|i)\\b).*'))
             && r.schoolId==sid && r.classId==d.classId && r.version==d.classVersion
             && r.ids is list && d.ids is list && d.ids.size()>=1 && d.ids.size()<=100
             && d.ids.toSet().size()==d.ids.size() && r.ids.hasAll(d.ids)
@@ -408,6 +408,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && resource.data.schoolId==sid
           && request.resource.data.version==resource.data.version+1;
         allow list,delete: if false;
+        // Classes 11/12: back to "the whole class takes this subject".
+        allow delete: if smOpen() && resource.data.get('schoolId','') == sid && resource.data.classId in ['11','12'];
         allow delete: if smOpen() && resource.data.get('schoolId','') == sid && smSubjectGone(resource.data.get('subjectId',''));
         allow delete: if smOpen() && resource.data.get('schoolId','') == sid && resource.data.ids.size() == 1 && studentGone(resource.data.ids[0]);
       }
@@ -448,7 +450,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
         allow get: if key.matches('^[a-f0-9]{64}$') && activeSchool(sid) && sheetShape(resource.data) && catalogVersion(resource.data);
         // Update = re-publishing one student's sheet in the same version.
         allow create,update: if key.matches('^[a-f0-9]{64}$') && onlineResultAdmin() && sheetShape(request.resource.data)
-          && request.resource.data.examId.matches('^[0-9]{4}_([1-9]|10)_(1st|2nd|3rd|final)$')
+          && request.resource.data.examId.matches('^[0-9]{4}_([1-9]|1[0-2])_(1st|2nd|3rd|final)$')
           && request.resource.data.version.matches('^v[1-9][0-9]{0,8}$')
           && getAfter(/databases/$(database)/documents/schools/$(sid)/released_exam_catalog/current).data.versions[request.resource.data.examId]==request.resource.data.version;
         allow delete: if onlineResultAdmin();
@@ -460,7 +462,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       match /result_codes/{classId} {
         function validCodes(d) {
           return d.keys().size()==5 && d.keys().hasOnly(['schoolId','classId','codes','updatedBy','updatedAt'])
-            && d.schoolId==sid && d.classId==classId && classId.matches('^([1-9]|10)$')
+            && d.schoolId==sid && d.classId==classId && classId.matches('^([1-9]|1[0-2])$')
             && d.codes is map && d.codes.size()<=100
             && d.updatedBy==request.auth.uid && d.updatedAt==request.time;
         }
@@ -1004,32 +1006,36 @@ match /accounting_salary_full_profile_review_notes/{pid} {
     function isElective(d,sub){return d.classId in ['9','10'] && sub.name.lower().matches('.*(ऐच्छिक\\s*(द्वितीय|दोस्रो|२|2|प्रथम|पहिलो|१|1)|optional\\s*(ii|2|second|i|1|first)\\b|\\bopt\\.?\\s*(ii|i)\\b).*');}
     function electiveDoc(d){return get(/databases/$(database)/documents/schools/$(sid)/elective_roster_manifests/$(d.classId+'_'+d.subjectId)).data;}
     function electiveIds(e,r){return e.classVersion==r.version ? e.ids : null;}
-    function rosterFor(d,r,sub){return isElective(d,sub) ? electiveIds(electiveDoc(d),r) : r.ids;}
+    // Classes 11/12: a saved list says who takes the subject; without one the whole class does.
+    function upperIds(d,r){return exists(/databases/$(database)/documents/schools/$(sid)/elective_roster_manifests/$(d.classId+'_'+d.subjectId)) ? electiveDoc(d).ids : r.ids;}
+    function rosterFor(d,r,sub){return d.classId in ['11','12'] ? upperIds(d,r) : isElective(d,sub) ? electiveIds(electiveDoc(d),r) : r.ids;}
     function adminRosterOk(d,ids){return d.draft.rosterCount==ids.size() && d.draft.entries.size()==ids.size();}
     function teacherRosterOk(d,ids){return d.draft.rosterCount==ids.size() && d.draft.entries is map && d.draft.entries.size()==ids.size() && d.draft.entries.keys().hasOnly(ids);}
     function enabled(){
      let school=get(schoolPath(sid)).data;
      return school.id==sid && school.get('rosterManifestMode','legacy')=='ready' && school.get('sparkReviewedClassSavesEnabled',false)==true;
     }
-    // A corrected name raises the class version without touching marks: the saved class stays readable.
+    // A corrected name or a student who joined later raises the class version without touching
+    // marks: the saved class stays readable. A new Save must hold exactly today's students.
     function viewable(d){return current(d,get(classRosterPath(d.classId)).data.version>=d.rosterVersion);}
     function current(d,versionOk){
      let r=get(/databases/$(database)/documents/schools/$(sid)/class_roster_manifests/$(d.classId)).data;
      let c=get(/databases/$(database)/documents/schools/$(sid)/mark_settings/$(id)).data;
      let sub=get(/databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId)).data;
      return enabled() && sub.schoolId==sid && sub.class==d.classId && sub.active==true && sub.name is string
-       && d.schoolId==sid && d.classId in ['1','2','3','4','5','6','7','8','9','10']
+       && d.schoolId==sid && d.classId in ['1','2','3','4','5','6','7','8','9','10','11','12']
        && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
-       && d.examId in ['1st','2nd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
+       && d.examId in ['1st','2nd','3rd','final'] && id==d.classId+'_'+d.subjectId+'_'+d.examId
        && r.schoolId==sid && r.classId==d.classId && versionOk
        && r.ids is list && r.ids.size()>0 && r.ids.size()<=100
-       && adminRosterOk(d,rosterFor(d,r,sub))
        && c.schoolId==sid && c.id==id && c.classId==d.classId && c.subjectId==d.subjectId && c.examId==d.examId
        && c.active==true && d.components==c.components;
     }
     function valid(d){
      let source=get(/databases/$(database)/documents/schools/$(sid)/class_mark_drafts/$(id)).data;
      let rev='r'+string(d.draft.revision);
+     let r=get(classRosterPath(d.classId)).data;
+     let sub=get(/databases/$(database)/documents/schools/$(sid)/subjects/$(d.subjectId)).data;
      let review=get(/databases/$(database)/documents/schools/$(sid)/class_mark_draft_reviews/$(id)/revisions/$(rev)).data;
      return d.keys().hasAll(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
       && d.keys().hasOnly(['format','schoolId','classId','subjectId','examId','rosterVersion','saveRevision','savedBy','savedAt','draft','components'])
@@ -1039,7 +1045,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId && d.draft.examId==d.examId && d.draft.settingsId==id
       && d.draft==source && review.format=='smss-v47-private-class-review-v1' && review.schoolId==sid && review.draftId==id
       && review.reviewedBy==request.auth.uid && review.draft==source && review.components==d.components
-      && current(d,get(classRosterPath(d.classId)).data.version==d.rosterVersion);
+      && current(d,r.version==d.rosterVersion) && adminRosterOk(d,rosterFor(d,r,sub));
     }
     // Admin may get the prior revision even if roster/settings changed. Supported reader still validates.
     // Assignment-scoped, bounded teacher access to the shared internal ledger.
@@ -1052,8 +1058,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
      let sub=get(/databases/$(database)/documents/schools/$(sid)/subjects/$(c.subjectId)).data;
      return teacherInternalEnabled() && memberRole(sid,'teacher')
       && c.schoolId==sid && c.id==id && c.active==true
-      && c.classId in ['1','2','3','4','5','6','7','8','9','10']
-      && c.examId in ['1st','2nd','final'] && id==c.classId+'_'+c.subjectId+'_'+c.examId
+      && c.classId in ['1','2','3','4','5','6','7','8','9','10','11','12']
+      && c.examId in ['1st','2nd','3rd','final'] && id==c.classId+'_'+c.subjectId+'_'+c.examId
       && a.uid==request.auth.uid && a.schoolId==sid && a.classId==c.classId
       && a.subjectId==c.subjectId && a.active==true;
     }

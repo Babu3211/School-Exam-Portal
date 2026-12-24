@@ -1,6 +1,8 @@
 // V46 IEMIS ledger layout (columns and heading) for V47 saved marks, matching V46 index.html
 // renderMarksLedgerPage + iemisLedger (v46-iemis-ledger.js). Presentation only: values are the
 // ones V47 has already verified and computed.
+import {isUpperClass} from './class-scope.mjs';
+import {isTheoryPart} from './upper-grading.mjs';
 import {iemisComponentKey,iemisSubjects,iemisSubjectKey} from './iemis-ledger.js';
 
 const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
@@ -19,6 +21,7 @@ const firstText=(st,keys)=>{for(const k of keys){const v=String(st?.[k]??'').tri
 export const rollOrSymbol=st=>firstText(st,['symbolNo','symbolNumber','examSymbolNo','rollNo','roll','rollNumber']);
 // Sub-columns per subject, as V46: '' = one column under the subject name.
 export function v46SubjectColumns(mode,classNo,term){
+ if(isUpperClass(classNo))return ['TH','IN','Total'];
  if(v46SingleColumn(classNo,term))return [''];
  const annual=term==='final';
  return mode==='grade'?(annual?['IN','TH','Total']:['IN','Total']):(annual?['IN','TH']:['IN']);
@@ -42,7 +45,7 @@ export function v46InTheory(parts,values){
  let th=null,inn=0,hasTheory=false;
  for(const c of parts){
   const v=Number(values?.[c.key]);if(!Number.isFinite(v))continue;
-  if(iemisComponentKey(c.name)==='theory'){hasTheory=true;th=(th??0)+v}else inn+=v;
+  if(isTheoryPart(c.name)||iemisComponentKey(c.name)==='theory'){hasTheory=true;th=(th??0)+v}else inn+=v;
  }
  return {in:inn,th:hasTheory?th:null};
 }

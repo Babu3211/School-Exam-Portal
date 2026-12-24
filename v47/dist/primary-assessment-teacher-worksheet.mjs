@@ -139,7 +139,7 @@ export async function loadPrimaryEntryWorksheet(args){
  check();await verify();
  return Object.freeze({...buildAssessmentWorksheet({schoolId,grade,subjectId,subjectName:subject.name,key,roster,ref}),entryOwnerRole:'school_admin'});
 }
-function buildAssessmentWorksheet({schoolId,grade,subjectId,subjectName,key,roster,ref}){
+export function buildAssessmentWorksheet({schoolId,grade,subjectId,subjectName,key,roster,ref}){
  return Object.freeze({schoolId,grade,subjectId,subjectName,key,students:Object.freeze(roster.students.map(s=>Object.freeze({id:s.id,name:String(s.nameEnglish??s.name??s.id),section:String(s.section??'')}))),themes:Object.freeze(ref.rows.map(r=>Object.freeze({theme:r.theme,en:r.en,count:r.count,fullMarks:r.fullMarks,scoreBlocks:r.scoreBlocks,sourceUrl:r.sourceUrl,alternateSourceUrl:r.alternateSourceUrl,alternateSourcePage:r.alternateSourcePage,alternateSourceEndPage:r.alternateSourceEndPage,sourceCountNote:r.sourceCountNote,status:r.status,sourceRows:key==='mathematics'&&['4','5'].includes(grade)?v46MathThemeRows(grade,r.theme,r.count):key==='science'&&['4','5'].includes(grade)?v46ScienceThemeRows(grade,r.theme,r.count):key==='socialstudies'&&['4','5'].includes(grade)?v46SocialThemeRows(grade,r.theme,r.count):['nepali','english','healthphysicalcreativeart'].includes(key)&&['4','5'].includes(grade)?v46LanguageHealthThemeRows(grade,key,r.theme,r.count):key==='serophero'?v46SeroferoThemeRows(grade,r.theme,r.scoreBlocks):r.sourceRows??null}))),writeAuthorized:false,officialAssessmentApproved:false});
 }
 export async function loadAdminAssessmentWorksheet({actor,schoolId,grade,subjectId,studentId,teacherUid,db,api,catalogue,assertCurrent}){

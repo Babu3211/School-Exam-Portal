@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SMSS V47 — School Settings</title>
+<html lang="en"><head><meta name="robots" content="noindex"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMSS — School Settings</title>
 <style>
 body{font:16px system-ui,sans-serif;background:#f2f7fd;color:#193550;margin:0}main{max-width:780px;margin:auto;padding:20px}
 section{background:#fff;padding:20px;border:1px solid #d8e5f1;border-radius:12px;margin:16px 0}
@@ -16,7 +16,7 @@ button#saveProfile:enabled{background:#e9f2fc;color:#195d96;border-color:#b8cde1
 <h1>SMSS Exam Portal V47 — School Settings</h1>
 <p><a href="./index.html">Dashboard</a></p>
 <p class="warning">प्रमाणित विद्यालयका सेटिङ मात्र। विद्यालयको IEMIS ID र सक्रिय अवस्था Super Admin ले व्यवस्थापन गर्छन्। यहाँ परिवर्तन गर्न मिल्दैन।</p>
-<section><button id="connect">Connect to V47</button>
+<section><button id="connect">Connect</button>
 <label>School IEMIS ID <input id="schoolId" inputmode="numeric" pattern="[0-9]{5,20}" minlength="5" maxlength="20"></label>
 <label>Email <input id="email" type="email" autocomplete="username"></label>
 <label>Password <input id="password" type="password" autocomplete="current-password"></label>
@@ -30,6 +30,8 @@ button#saveProfile:enabled{background:#e9f2fc;color:#195d96;border-color:#b8cde1
 <label>विद्यालयको नाम (नेपाली)<input id="nameNepali" maxlength="160" autocomplete="off" lang="ne"></label>
 <label>Address (English)<input id="addressEnglish" maxlength="300" autocomplete="off"></label>
 <label>ठेगाना (नेपाली)<input id="addressNepali" maxlength="300" autocomplete="off" lang="ne"></label>
+<label>स्थापना (नेपाली)<input id="establishedNepali" maxlength="60" autocomplete="off" lang="ne" placeholder="जस्तै: २०४६"></label>
+<label>Established (English)<input id="establishedEnglish" maxlength="60" autocomplete="off" placeholder="e.g. 2046 B.S."></label>
 <button id="saveProfile" disabled hidden>Save School Settings</button></section>
-<p id="message" role="status" aria-live="polite">छुट्टै V47 Firebase परियोजनामा जडान गर्नुहोस्।</p>
+<p id="message" role="status" aria-live="polite">जडान हुँदैछ…</p>
 </main><script type="module" src="./school-settings-console.mjs"></script><script type="module" src="./save-control-presentation.mjs"></script></body></html>

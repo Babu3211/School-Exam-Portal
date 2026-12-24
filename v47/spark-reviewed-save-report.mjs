@@ -9,6 +9,8 @@ import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
+import {isLedgerClass,isUpperClass,LEDGER_TERMS} from './class-scope.mjs';
+import {readUpperSubjectRoster,upperRosterIds} from './upper-subject-roster.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
 import {convertVerifiedSubjectPreview} from './iemis-verified-subject-preview.mjs';
@@ -25,7 +27,7 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
  const uid=auth?.currentUser?.uid;
  if(!uid||actor?.uid!==uid||actor?.schoolId!==schoolId||actor?.active!==true||!['school_admin','teacher','viewer'].includes(actor?.role)||typeof assertCurrent!=='function')
   throw Error('Verified active school membership required');
- if(!/^(?:[1-9]|10)$/.test(classNo)||!['1st','2nd','final'].includes(term))throw Error('IEMIS Classes 1–10 and exam terms only');
+ if(!isLedgerClass(classNo)||!LEDGER_TERMS.includes(term))throw Error('Classes 1–12 and exam terms only');
  const role=actor.role;
  const check=()=>{assertCurrent();if(auth.currentUser?.uid!==uid||actor.role!==role||actor.active!==true||actor.schoolId!==schoolId)throw Error('School session changed')};
  const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null};
@@ -52,7 +54,9 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
  const subjectScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:registeredSubjects});const subjects=subjectScope.subjects;
  const configured=configuredMarks===true||configuredGrade===true;
  if(!configured)assertFullClassReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects:registeredSubjects,configuredSubjects:subjects});
- const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects,registeredSubjects});
+ // Classes 11/12: who takes which subject; read again inside the transaction below.
+ const upperRosters=isUpperClass(classNo)?new Map(await boundedReadBatch(subjects,8,async s=>[s.id,await readUpperSubjectRoster({db,api,schoolId,classId:classNo,subjectId:s.id})],check)):null;
+ const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects,registeredSubjects,upperRosters});
  // Marks-only reviews intentionally use the configured subset. A full GPA
  // or Grade Sheet must never silently omit an active subject with no Settings.
  if(!configured&&subjectScope.unconfiguredCount>0)throw Object.assign(Error('Incomplete active subject settings for grade report'),{code:'smss/report-settings-missing',missingSubjectCount:subjectScope.unconfiguredCount,missingSubjectNames:subjectScope.unconfiguredSubjects.map(s=>s.name)});
@@ -71,7 +75,7 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
   for(const subject of subjects){
    const expectedIds=enrollment.get(subject.id);
    const electiveSubject=['9','10'].includes(classNo)&&!!electiveSlotForSubject(subject.name);
-   if(!electiveSubject&&expectedIds.length!==roster.count)throw Error('Subject roster must be the full class');
+   if(!electiveSubject&&!upperRosters&&expectedIds.length!==roster.count)throw Error('Subject roster must be the full class');
    const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term});
    const [current,settings,stored]=await Promise.all([tx.get(path('subjects',subject.id)),tx.get(path('mark_settings',id)),tx.get(path('spark_reviewed_class_saves',id))]);check();
    if(!current.exists()||!same({...current.data(),id:subject.id},subject))throw Error('Subject changed during report');
@@ -85,6 +89,12 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
    // Classes 9/10 optional subject: the saved roster is the elective roster, which
    // must equal the students whose current choice names this subject (V46 parity).
    let elective;
+   if(upperRosters){
+    const e=await tx.get(electiveManifestRef(api,db,schoolId,classNo,subject.id));check();
+    if(!same(upperRosterIds(e.exists()?e.data():null,{schoolId,classId:classNo,subjectId:subject.id}),upperRosters.get(subject.id)))throw Error('Subject student list changed during report; reload');
+    if(e.exists()&&expectedIds.length)elective=e.data();
+    if(!expectedIds.length){bySubject.set(subject.id,{components:config.components,entries:[]});continue;}
+   }
    if(electiveSubject){
     const e=await tx.get(electiveManifestRef(api,db,schoolId,classNo,subject.id));check();
     elective=e.exists()?e.data():null;
@@ -108,7 +118,7 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
  const afterScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:afterRegistered});const afterSubjects=afterScope.subjects;
  if(!same(afterSubjects,subjects)||subjectScope.unconfiguredCount!==afterScope.unconfiguredCount||!same(subjectScope.settings,afterScope.settings))throw Error('Subjects changed during reviewed Save report; reload');
  await verify();
- const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,registeredSubjects,bySubject:snapshot.bySubject};
+ const input={schoolId,school:snapshot.school,classNo,term,students:roster.students,subjects,registeredSubjects,bySubject:snapshot.bySubject,upperRosters};
  const result=configuredMarks===true?prepareConfiguredMarksReview({...input,allowMissingSubjects:true}):configuredGrade===true?prepareConfiguredGradeReview(input):convertVerifiedSubjectPreview(input);check();
  return Object.freeze({...result,unconfiguredSubjectCount:subjectScope.unconfiguredCount,unconfiguredSubjectNames:subjectScope.unconfiguredSubjects.map(s=>s.name),settingsSubjectScope:true,reviewedSavePreview:true,schoolInternal:true,official:false,publicationAllowed:false});
 }

@@ -3,10 +3,10 @@
 .verified-school[data-school-role="teacher"] #verifiedDashboard .extra-modules:not(:has(a[data-school-module]:not([hidden]):not([href="./teacher-assigned-class.html"]))){display:none}
 .verified-school #verifiedOverview .diagnostic-actions{display:grid;grid-template-columns:repeat(2,minmax(0,180px));gap:8px;align-items:stretch;justify-content:start;margin:12px 0}
 .verified-school #verifiedOverview .diagnostic-actions button{margin:0;min-width:0;width:100%;max-width:100%;min-height:44px;padding:9px 12px;border-radius:9px;font:600 14px/1.35 system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
-.verified-school #verifiedOverview :is(#roleAcceptanceRun,#systemTestRun,#progressLoad,#schoolMapLoad,#assessmentClassLoad):not(:disabled){background:#1769d2;color:#fff;border:1px solid #1769d2}
+.verified-school #verifiedOverview :is(#roleAcceptanceRun,#systemTestRun,#progressLoad,#assessmentClassLoad):not(:disabled){background:#1769d2;color:#fff;border:1px solid #1769d2}
 .verified-school #verifiedOverview :is(#roleAcceptanceDownload,#systemTestDownload){background:#fff;color:#1755a0;border:1px solid #9cbce3}
 .verified-school #verifiedOverview .diagnostic-actions button:disabled{background:#edf2f8;color:#65768a;border:1px solid #d5deea;opacity:1;cursor:not-allowed}
-.verified-school #verifiedOverview :is(#progressLoad,#schoolMapLoad,#assessmentClassLoad,#dashboardRefreshStats){min-height:44px;border-radius:9px;padding:9px 12px;line-height:1.35;font-weight:600}
+.verified-school #verifiedOverview :is(#progressLoad,#assessmentClassLoad,#dashboardRefreshStats){min-height:44px;border-radius:9px;padding:9px 12px;line-height:1.35;font-weight:600}
 .verified-school #verifiedOverview :is(#roleAcceptanceResult,#systemTestResult){list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
 .verified-school #verifiedOverview :is(#roleAcceptanceResult,#systemTestResult):empty{display:none}
 .verified-school #verifiedOverview .diagnostic-row{min-width:0;margin:0;padding:9px 10px;border:1px solid #dce5ef;border-radius:8px;background:#f8fbff;overflow-wrap:anywhere}
@@ -38,3 +38,24 @@
  .verified-school #dashboardAnalytics .analytics-bar-track{height:120px}
 }
 @media(max-width:340px){.verified-school #verifiedOverview .diagnostic-actions{grid-template-columns:minmax(0,180px)}.verified-school #dashboardClassBars{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Compact, phone-friendly login (owner request 2026-12-22). Content and IDs unchanged. */
+body:not(.verified-school) .previous-school-label,body:not(.verified-school) .login-welcome,body:not(.verified-school) .role-strip,body:not(.verified-school) .login-note,body:not(.verified-school) .login-trusted-note,body:not(.verified-school) #dashboardStatus{display:none!important}
+body:not(.verified-school) .login-card .hero-logo{width:54px!important;height:54px!important}
+body:not(.verified-school) .login-card .portal-hero{gap:6px!important;margin-bottom:4px!important}
+body:not(.verified-school) .login-card .login-kicker{font-size:9.5px!important;letter-spacing:1.4px!important}
+body:not(.verified-school) .login-card #loginSchoolName{font-size:clamp(17px,5.2vw,24px)!important;margin:2px 0!important;line-height:1.2!important}
+body:not(.verified-school) .login-card #loginSchoolAddress{margin:0!important;font-size:12.5px!important}
+body:not(.verified-school) .login-card h1{font-size:14px!important;margin:2px 0 0!important}
+body:not(.verified-school) .login-card .login-version-line{margin:0!important;font-size:11px!important}
+body:not(.verified-school) .login-card .login-year{margin:4px 0 6px!important;font-size:13px!important}
+body:not(.verified-school) .login-card label{margin-top:6px!important}
+body:not(.verified-school) .login-card input:not([type=checkbox]){padding:10px 12px!important;min-height:44px!important}
+body:not(.verified-school) .login-card #rememberedSchool{padding:8px 12px!important;margin-bottom:4px!important}
+body:not(.verified-school) .login-card .login-trusted-device{margin:8px 0 4px!important}
+body:not(.verified-school) .login-card #dashboardLogin{margin-top:6px!important}
+body:not(.verified-school) .login-card #loginProgress{margin:6px 0!important;font-size:12.5px!important}
+body:not(.verified-school) .login-card .login-extra-link{margin:0 auto!important;padding:6px 8px!important;min-height:44px!important}
+body:not(.verified-school) .login-card .super-login{display:inline-block;margin:2px auto!important}
+body:not(.verified-school) .login-card .social-credit{margin-top:8px!important;padding-top:8px!important}
+.social-links .website{background:#0f766e}

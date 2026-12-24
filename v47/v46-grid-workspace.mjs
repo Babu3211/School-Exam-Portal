@@ -9,7 +9,8 @@ import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {readElectiveSubjectRoster,selectSubjectDraftRoster,subjectDraftLoadedContext} from './elective-roster-display.mjs';
-import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
+import {isUpperClass} from './class-scope.mjs';
+import {verifyStoredCompleteClassDraft,verifyStoredCompleteClassDraftFor} from './restore-complete-class-draft.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
@@ -129,7 +130,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;reviewedSchool=null;missing.hidden=true;missing.textContent='';body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;delete savedActions.dataset.scopeKey;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
  let previous=filters.map(f=>f.value);
- const supportsIemisGrid=()=>/^(?:[1-9]|10)$/.test($('schoolClass').value)&&Object.hasOwn(gridTerms,$('term').value);
+ const supportsIemisGrid=()=>/^(?:[1-9]|1[0-2])$/.test($('schoolClass').value)&&Object.hasOwn(gridTerms,$('term').value);
  const syncWorkspaceMode=()=>{
   const supported=supportsIemisGrid();
   if(!supported&&grid)clear();
@@ -153,7 +154,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const scopeCheck=(n,classId,examId)=>()=>{if(disposed||!isCurrent()||seq!==n||auth.currentUser?.uid!==actor.uid||$('work').hidden||$('schoolClass').value!==classId||$('term').value!==examId)throw Error('School or selected class changed')};
  function setBusy(value){busy=value;load.disabled=value;save.disabled=value||!grid;body.inert=value;syncExcel()}
  async function prepareGrid(classId,examId,check){
-   if(!/^(?:[1-9]|10)$/.test(classId)||!Object.hasOwn(gridTerms,examId))throw Error('IEMIS grid supports Classes 1–10 and four terms; use subject entry otherwise');
+   if(!/^(?:[1-9]|1[0-2])$/.test(classId)||!Object.hasOwn(gridTerms,examId))throw Error('IEMIS grid supports Classes 1–12 and four terms; use subject entry otherwise');
    await verify(check);
    const schoolSnapshot=await api.getDocFromServer(api.doc(db,'schools',schoolId));check();const school=schoolSnapshot.exists()?schoolSnapshot.data():null;
    // Independent, school-scoped reads; retain the same validation and final role check.
@@ -178,7 +179,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){return {skipped:sub.name}}
     const scoped=selectSubjectDraftRoster(roster,elective);
     const stored=draftInventory.get(settingsId);
-    const restored=stored?verifyStoredCompleteClassDraft({...context,settings,expectedStudentIds:scoped.studentIds,stored}):null;
+    const restored=stored?verifyStoredCompleteClassDraftFor({...context,settings,expectedStudentIds:scoped.studentIds,stored}):null;
     // A current saved Draft always takes precedence. Otherwise display only
     // historical entries whose original year, components and roster are verified.
     // Never synthesize missing values or save during load.
@@ -193,7 +194,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     let entries=restored?.entries??[],loadedCount=0,needsReview=false;
     // The Main Ledger holds the latest saved marks (Admin's own Save ends there; a Teacher saves only there).
     if(mainLedger)entries=mainLedger.entries;
-    else if(!restored){
+    else if(!restored&&!isUpperClass(classId)){
      const history=await loadAdminLegacyMarks({db,api,actor,schoolId,classId,subjectId:sub.id,term:examId,assertCurrent:check,studentReader});check();
      const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:scoped.studentIds});
      entries=prefill.entries;loadedCount=prefill.loaded;
@@ -215,7 +216,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   prepareTimer=setTimeout(()=>{
    if(disposed||busy||grid||!isCurrent()||$('work').hidden||panel.hidden||auth.currentUser?.uid!==actor.uid)return;
    const classId=$('schoolClass').value,examId=$('term').value,n=seq;
-   if(!/^(?:[1-9]|10)$/.test(classId)||!Object.hasOwn(gridTerms,examId))return;
+   if(!/^(?:[1-9]|1[0-2])$/.test(classId)||!Object.hasOwn(gridTerms,examId))return;
    const check=scopeCheck(n,classId,examId);
    void ready.start(gridKey(classId,examId),()=>prepareGrid(classId,examId,check)).catch(()=>{});
   },350);

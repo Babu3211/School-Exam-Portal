@@ -3,8 +3,21 @@
 // Untrusted draft rows are never accepted as official results or grades.
 import {validateSchoolId} from './school-paths.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
+import {savedRowIds} from './class-scope.mjs';
 import {CLASS_DRAFT_FORMAT,completeClassDraftId} from './complete-class-draft-document.mjs';
 const isId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
+// A student who joined (or left) after the marks were saved must not close the whole class.
+// The saved rows are verified against their own students; rows of students who are still in
+// the class are returned, and the ones without marks are named in missingStudentIds.
+export function followClassRoster({stored,expectedStudentIds,verify}){
+ const saved=savedRowIds(stored),now=new Set(expectedStudentIds),had=new Set(saved);
+ if(!saved.length||had.size!==saved.length||saved.length===now.size&&saved.every(id=>now.has(id)))return verify(expectedStudentIds);
+ const verified=verify([...saved].sort()),entries=Object.freeze(verified.entries.filter(r=>now.has(r.studentId)));
+ return Object.freeze({...verified,entries,rosterCount:entries.length,missingStudentIds:Object.freeze([...now].filter(id=>!had.has(id)))});
+}
+export function verifyStoredCompleteClassDraftFor(args){
+ return followClassRoster({...args,verify:expectedStudentIds=>verifyStoredCompleteClassDraft({...args,expectedStudentIds})});
+}
 export function verifyStoredCompleteClassDraft({
  schoolId,classId,subjectId,examId,settings,expectedStudentIds,stored
 }){

@@ -24,7 +24,7 @@ const exact={
  'Foreign, inactive or duplicate subject':'विषयको सक्रिय अवस्था, पहिचान र Credit Hour जाँच्नुहोस्।',
  'Foreign, inactive or duplicate student':'विद्यार्थीको सक्रिय अवस्था र अभिलेख जाँच्नुहोस्।',
  'Duplicate class subject marks':'एउटै विद्यार्थी र विषयका दोहोरो अङ्क भेटिए। अभिलेख जाँच्नुहोस्।',
- 'Incompatible V46 IEMIS assessment components':'सुरक्षित अङ्कका शीर्षकहरू V46 IEMIS ढाँचासँग मिलेनन्। Assessment Settings जाँच्नुहोस्।',
+ 'Incompatible V46 IEMIS assessment components':'सुरक्षित अङ्कका शीर्षक IEMIS ढाँचासँग मिलेनन्। Assessment Settings जाँच्नुहोस्।',
  'V47 publication runtime unavailable':'V47 को सुरक्षित प्रकाशन सर्भर उपलब्ध छैन। सुरक्षित मस्यौदा यथावत् छ।',
  'Settings already exist. No changes made':'छानिएका Term मध्ये कुनैको सेटिङ पहिल्यै छ। कुनै नयाँ सेटिङ सिर्जना गरिएको छैन।',
  'Choose distinct examination terms':'फरक Term हरू मात्र छान्नुहोस्।',

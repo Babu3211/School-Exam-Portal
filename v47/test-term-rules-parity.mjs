@@ -13,12 +13,12 @@ function verifyTermGuards(source){
   const termLists=[...source.matchAll(/(?:data|d|c)\.(?:term|examId)\s+in\s+(\[[^\]]+\])/g)]
     .map(match=>parseTerms(match[1]));
   assert.equal(termLists.length,7,'Unexpected number of term/examId guards (6 academic + Teacher direct Main Ledger)');
-  const restricted=termLists.filter(list=>JSON.stringify(list)===JSON.stringify(['1st','2nd','final']));
-  assert.equal(restricted.length,2,'Only the reviewed-save and Teacher direct Main Ledger paths may use the three-term allowlist');
+  const restricted=termLists.filter(list=>JSON.stringify(list)===JSON.stringify(['1st','2nd','3rd','final']));
+  assert.equal(restricted.length,2,'The reviewed-save and Teacher direct Main Ledger paths use the four school terms');
   for(const list of termLists){
     assert.ok(
       JSON.stringify(list)===JSON.stringify(expected)
-        || JSON.stringify(list)===JSON.stringify(['1st','2nd','final']),
+        || JSON.stringify(list)===JSON.stringify(['1st','2nd','3rd','final']),
       'Unexpected term allowlist: '+JSON.stringify(list)
     );
   }
@@ -48,7 +48,7 @@ verifyTermGuards(rules);
 // accidental broadening/narrowing of one dependent draft path.
 assert.throws(
   ()=>verifyTermGuards(rules.replace("data.term in ['weekly','monthly','1st','2nd','3rd','final']","data.term in ['1st','2nd','final']")),
-  /Only the reviewed-save and Teacher direct Main Ledger paths/
+  /Unexpected term allowlist/
 );
 assert.throws(
   ()=>verifyTermGuards(rules.replace("d.examId in ['weekly','monthly','1st','2nd','3rd','final']","d.examId in ['weekly','monthly','1st','2nd','3rd','final','custom']")),

@@ -7,7 +7,7 @@ assert.equal(settingsSummary(p),'सिकाइ उपलब्धि १० ·
 assert.deepEqual(primaryAchievements(p),{count:10,full:40});
 for(const bad of [0,-1,1.5,'',1251])assert.throws(()=>buildSettings({schoolId:S,classId:'4',subjectId:'soc',examId:'1st',achievements:bad}));
 const g=buildSettings({schoolId:S,classId:'11',subjectId:'eng',examId:'final',parts:partTemplates('11','English','final')});
-assert.equal(settingsSummary(g),'Theory ७५ + Internal २५ = १००');
+assert.equal(settingsSummary(g),'Theory ७५ + Internal / Practical २५ = १००');
 const sum=t=>t.map(c=>c.name+' '+c.fullMarks).join(', ');
 assert.equal(sum(partTemplates('7','Nepali','1st')),'Participation 4, Practical/Project 36, First Term Examination 10');
 assert.equal(sum(partTemplates('7','Nepali','2nd')),'Participation 4, Practical/Project 36, Second Term Examination 10');

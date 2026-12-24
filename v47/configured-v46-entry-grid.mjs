@@ -2,11 +2,14 @@
 // private Draft transactions. Never writes official marks or changes V46.
 import {IemisEntryGrid,iemisEntryValues} from './iemis-entry.js';
 import {achievementLabel} from './teacher-mark-display.mjs';
+import {isUpperClass} from './class-scope.mjs';
 import {iemisComponentKey,iemisSubjectKey} from './iemis-ledger.js';
 import {validateConfiguredMarkComponents,inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 export const gridTerms=Object.freeze({'1st':'first','2nd':'second','3rd':'third',final:'annual'});
 export function configuredGridSchema({schoolId,classId,examId,subjectId,settings}){
  const components=validateConfiguredMarkComponents(settings,{schoolId,classId,examId,subjectId});
+ // Classes 11/12: the school's own parts (Theory, Internal/Practical) as they stand.
+ if(isUpperClass(classId))return components.map(c=>({key:c.key,name:c.name,max:c.fullMarks,label:c.name+' ('+c.fullMarks+')',storageKey:c.key}));
  const primary=Number(classId)<=5;
  const keys=primary?['count','obtained']:['participation','practical','term',...(examId==='final'?['theory']:[])];
  const map=new Map();

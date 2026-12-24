@@ -21,6 +21,14 @@ export const DEFAULT_EXPENSE_HEADS=Object.freeze([
  ['e_misc','22711','विविध खर्च','recurrent'],['e_scholar','27211','छात्रवृत्ति','recurrent'],
  ['e_building','31112','भवन निर्माण','capital'],['e_furniture','31115','फर्निचर तथा फिक्स्चर','capital'],['e_machine','31122','मेसिनरी तथा औजार','capital']
 ].map(([id,code,name,kind])=>({id,code,name,kind})));
+// The full government list the school's own Excel uses. Added on request (settings button), by code.
+export const OFFICIAL_INCOME_HEADS=Object.freeze([['13311','समानीकरण अनुदान'],['13312','सशर्त चालु अनुदान'],['13313','सशर्त पुँजीगत अनुदान'],['14119','लगानीबाट प्राप्त ब्याज तथा लाभांश'],['14121','वित्तीय निकायबाट प्राप्त लाभांश'],['14151','सरकारी सम्पत्तिको बहालबाट प्राप्त आय'],['14211','कृषि उत्पादनको बिक्रीबाट प्राप्त रकम'],['14212','सरकारी सम्पत्तिको बिक्रीबाट प्राप्त रकम'],['14213','अन्य बिक्रीबाट प्राप्त रकम'],['14223','शिक्षा क्षेत्रको आम्दानी'],['14229','अन्य प्रशासनिक सेवा शुल्क'],['14312','प्रशासनिक दण्ड जरिवाना र जफत'],['14411','चालु हस्तान्तरण'],['14421','पुँजीगत हस्तान्तरण'],['15111','बेरुजु'],['15112','निकासा फिर्ता'],['15113','पेश्की फिर्ता']]);
+export const OFFICIAL_EXPENSE_HEADS=Object.freeze([['21111','पारिश्रमिक शिक्षक/कर्मचारी'],['21121','पोशाक'],['21123','औषधी उपचार खर्च'],['21131','स्थानीय भत्ता'],['21132','महँगी भत्ता'],['21134','बैठक भत्ता'],['21135','शिक्षक/कर्मचारी प्रोत्साहन पुरस्कार'],['21139','अन्य भत्ता'],['21211','कर्मचारीको सामाजिक सुरक्षा कोष खर्च'],['21212','कर्मचारीको योगदानमा आधारित निवृत्तिभरण तथा उपदान कोष खर्च'],['21213','कर्मचारीको योगदानमा आधारित बीमा कोष खर्च'],['21214','कर्मचारी कल्याण कोष'],['22111','पानी तथा बिजुली'],['22112','सञ्चार महसुल'],['22212','इन्धन (कार्यालय प्रयोजन)'],['22213','सवारी साधन मर्मत खर्च'],['22214','बिमा तथा नवीकरण खर्च'],['22221','मेसिनरी तथा औजार सञ्चालन तथा सम्भार खर्च'],['22231','निर्मित सार्वजनिक सम्पत्तिको मर्मत सम्भार खर्च'],['22311','मसलन्द तथा कार्यालय सामग्री'],['22312','पशुपंक्षीको आहार'],['22313','पुस्तक तथा सामग्री खर्च'],['22315','पत्रपत्रिका, छपाइ तथा सूचना प्रकाशन खर्च'],['22411','सेवा र परामर्श खर्च'],['22412','सूचना प्रणाली तथा सफ्टवेयर सञ्चालन खर्च'],['22413','करार सेवा शुल्क'],['22511','शिक्षक/कर्मचारी तालिम खर्च'],['22512','सीप विकास तथा जनचेतना तालिम तथा गोष्ठी खर्च'],['22521','उत्पादन सामग्री/सेवा'],['22529','विविध कार्यक्रम खर्च'],['22612','भ्रमण खर्च'],['22619','अन्य भ्रमण खर्च'],['22711','विविध खर्च'],['27211','छात्रवृत्ति'],['28142','घरभाडा'],['28143','सवारी साधन तथा मेसिन/औजार भाडा'],['31112','गैर आवासीय भवन निर्माण/खरिद'],['31113','निर्मित भवनको संरचनात्मक सुधार'],['31114','जग्गा विकास कार्य'],['31115','फर्निचर तथा फिक्स्चर'],['31121','सवारी साधन'],['31122','मेसिनरी तथा औजार'],['31134','कम्प्युटर सफ्टवेयर निर्माण तथा खरिद खर्च'],['31159','अन्य सार्वजनिक निर्माण'],['31411','जग्गा प्राप्ति खर्च']]);
+// Adds only codes the school does not have; existing heads, names and budgets stay as they are.
+export function missingOfficialHeads(heads){
+ const pick=(kind,list,make)=>{const codes=new Set(heads[kind].map(h=>ascii(h.code).trim())),ids=new Set(heads[kind].map(h=>h.id));return list.filter(([code])=>!codes.has(code)&&!ids.has(kind[0]+'_'+code)).map(make)};
+ return {income:pick('income',OFFICIAL_INCOME_HEADS,([code,name])=>({id:'i_'+code,code,name})),expense:pick('expense',OFFICIAL_EXPENSE_HEADS,([code,name])=>({id:'e_'+code,code,name,kind:code[0]==='3'?'capital':'recurrent'}))};
+}
 
 export const VOUCHER_TYPES=Object.freeze({
  income:{name:'आम्दानी',form:'आम्दानी गोश्वारा भौचर (फाराम ५)'},
@@ -38,6 +46,8 @@ export const VOUCHER_TYPES=Object.freeze({
 const NE='०१२३४५६७८९';
 export const ascii=s=>String(s??'').replace(/[०-९]/g,d=>String(NE.indexOf(d)));
 export const nepaliDigits=s=>String(s??'').replace(/[0-9]/g,d=>NE[d]);
+// Whole paisa. ("n|0" would cut every amount above Rs 2,14,74,836.)
+const whole=n=>Math.trunc(Number(n)||0);
 export const toPaisa=v=>{const t=ascii(v).replace(/,/g,'').trim();if(t==='')return 0;if(!/^\d+(\.\d{1,2})?$/.test(t))throw new RangeError('रकम मिलेन: '+v);return Math.round(Number(t)*100)};
 export const rupees=p=>(Number(p||0)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 export const partyKey=s=>String(s??'').trim().replace(/\s+/g,' ').toLowerCase();
@@ -58,16 +68,16 @@ export function moneyAccount(v){return v.mode==='cash'?'cash':'bank:'+(v.bankId|
 // Returns [{acct,dr,cr,source,headId}] for one active voucher; throws if unbalanced or invalid.
 export function journalLines(v){
  const L=[],dr=(acct,amt,x={})=>amt&&L.push({acct,dr:amt,cr:0,...x}),cr=(acct,amt,x={})=>amt&&L.push({acct,dr:0,cr:amt,...x});
- const amt=v.amount|0,src={source:v.source||'internal'},money=moneyAccount(v),party=partyKey(v.party);
+ const amt=whole(v.amount),src={source:v.source||'internal'},money=moneyAccount(v),party=partyKey(v.party);
  switch(v.type){
   case 'income':dr(money,amt,src);cr('inc:'+v.headId,amt,{...src,headId:v.headId});break;
-  case 'expense':{const tds=v.tds|0;if(tds>amt)throw new RangeError('कर कट्टी खर्चभन्दा बढी भयो');dr('exp:'+v.headId,amt,{...src,headId:v.headId});cr(money,amt-tds,src);cr('tds',tds);break}
+  case 'expense':{const tds=whole(v.tds);if(tds>amt)throw new RangeError('कर कट्टी खर्चभन्दा बढी भयो');dr('exp:'+v.headId,amt,{...src,headId:v.headId});cr(money,amt-tds,src);cr('tds',tds);break}
   case 'advance_issue':if(!party)throw new RangeError('पेश्की लिनेको नाम चाहिन्छ');dr('adv:'+party,amt,src);cr(money,amt,src);break;
   case 'advance_settle':{
    if(!party)throw new RangeError('पेश्की फर्छ्योट गर्नेको नाम चाहिन्छ');
-   const lines=(v.lines||[]).filter(l=>(l.amount|0)>0),bills=lines.reduce((a,l)=>a+(l.amount|0),0),ret=v.returned|0,extra=v.extraPaid|0;
+   const lines=(v.lines||[]).filter(l=>whole(l.amount)>0),bills=lines.reduce((a,l)=>a+whole(l.amount),0),ret=whole(v.returned),extra=whole(v.extraPaid);
    const cleared=bills+ret-extra;if(cleared<=0)throw new RangeError('फर्छ्योट रकम शून्य भयो');
-   for(const l of lines)dr('exp:'+l.headId,l.amount|0,{...src,headId:l.headId});
+   for(const l of lines)dr('exp:'+l.headId,whole(l.amount),{...src,headId:l.headId});
    dr(money,ret,src);cr(money,extra,src);cr('adv:'+party,cleared,src);break}
   case 'deposit_in':if(!party)throw new RangeError('धरौटी राख्नेको नाम चाहिन्छ');dr(money,amt);cr('dep:'+party,amt);break;
   case 'deposit_out':if(!party)throw new RangeError('धरौटी फिर्ता लिनेको नाम चाहिन्छ');dr('dep:'+party,amt);cr(money,amt);break;
@@ -105,7 +115,9 @@ export function normaliseVoucher(input,{fyKey,heads,banks}){
   v.amount=v.lines.reduce((a,l)=>a+l.amount,0)+v.returned-v.extraPaid;
  }else{delete v.lines;if(v.type!=='expense')v.tds=0;if(v.type!=='advance_settle'){v.returned=0;v.extraPaid=0}if(!(v.amount>0))throw new RangeError('रकम लेख्नुहोस्')}
  if(v.amount>1e13)throw new RangeError('रकम धेरै ठूलो भयो');
- for(const k of ['party','pan','chequeNo','receiptNo','bankVoucherNo','narration'])v[k]=String(v[k]??'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,k==='narration'?300:120);
+ for(const k of ['party','pan','chequeNo','receiptNo','bankVoucherNo','narration','activityCode','ledgerPage'])v[k]=String(v[k]??'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,k==='narration'?300:120);
+ v.dueDate=v.type==='advance_issue'&&String(v.dueDate??'').trim()?parseBsDate(v.dueDate,null).date:'';
+ if(v.dueDate&&v.dueDate<v.date)throw new RangeError('पेश्की बुझाउने अन्तिम मिति पेश्की दिएको मितिभन्दा अघि भयो');
  v.attachments=Math.max(0,Math.min(999,parseInt(ascii(v.attachments),10)||0));
  journalLines(v);
  return v;
@@ -193,7 +205,7 @@ export function periodStatement(book,vouchers,months){
  const first=Math.min(...months.map(fiscalIndex)),last=Math.max(...months.map(fiscalIndex));
  const part=(kind,budgetMap)=>headMatrix(book,vouchers,kind).map(r=>{
   let before=0,during=0;for(const mo of FISCAL_MONTHS){const i=fiscalIndex(mo);if(i<first)before+=r.months[mo];else if(i<=last)during+=r.months[mo]}
-  const approved=Object.values(budgetMap?.[r.head.id]||{}).reduce((a,b)=>a+(b|0),0);
+  const approved=Object.values(budgetMap?.[r.head.id]||{}).reduce((a,b)=>a+whole(b),0);
   return {head:r.head,approved,before,during,toDate:before+during,remaining:approved-(before+during)};
  });
  const sum=(rows,k)=>rows.reduce((a,r)=>a+r[k],0);
@@ -203,7 +215,7 @@ export function periodStatement(book,vouchers,months){
 }
 export function budgetLedger(book,vouchers){
  return headMatrix(book,vouchers,'expense').map(r=>{
-  const b=book.budget?.[r.head.id]||{},budget=Object.values(b).reduce((a,x)=>a+(x|0),0);
+  const b=book.budget?.[r.head.id]||{},budget=Object.values(b).reduce((a,x)=>a+whole(x),0);
   return {head:r.head,budgetBySource:b,budget,spentBySource:r.sources,spent:r.total,remaining:budget-r.total,percent:budget?Math.round(r.total*1000/budget)/10:null,months:r.months};
  });
 }
@@ -215,6 +227,16 @@ export function advanceRegister(book,vouchers){
  for(const v of sortVouchers(active(vouchers)))for(const l of journalLines(v))if(l.acct.startsWith('adv:')){const r=get(l.acct.slice(4));r.rows.push({v,dr:l.dr,cr:l.cr});r.given+=l.dr;r.settled+=l.cr}
  const list=[...p.values()].map(r=>({...r,balance:r.prior+r.given-r.settled}));
  return {list,outstanding:list.reduce((a,r)=>a+r.balance,0)};
+}
+// Form 15: which advances are still open. Settlements clear the oldest advance first.
+export function openAdvances(book,vouchers,asOf=''){
+ const out=[];
+ for(const r of advanceRegister(book,vouchers).list){
+  let cleared=r.rows.reduce((a,x)=>a+x.cr,0);
+  for(const x of r.rows.filter(x=>x.dr)){const used=Math.min(cleared,x.dr);cleared-=used;const left=x.dr-used;if(!left)continue;
+   const due=x.v?.dueDate||'';out.push({party:r.party,v:x.v??null,narration:x.opening?x.narration:x.v.narration||'',amount:left,due,prior:!!x.opening,overdue:!!due&&!!asOf&&due<asOf})}
+ }
+ return out.sort((a,b)=>(a.prior?0:1)-(b.prior?0:1)||(a.v?.date??'').localeCompare(b.v?.date??''));
 }
 // Forms 19/20/21: deposits per person.
 export function depositRegister(book,vouchers){
