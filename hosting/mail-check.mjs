@@ -1,7 +1,7 @@
-// Read only: the public DKIM record the hosting expects in DNS (public by nature). Nothing else is printed.
-import {uapi} from './cpanel.mjs'; const D = 'babukrishnakhanal.com.np';
-const [r] = await uapi('EmailAuth/validate_current_dkims', {domain: D});
-console.log('DKIM state', r.state); console.log('DKIM name', r.domain); console.log('DKIM expected', r.expected);
-console.log('DKIM found', JSON.stringify((r.records ?? []).map(x => ({state: x.state, current: x.current}))));
-const [s] = await uapi('EmailAuth/validate_current_spfs', {domain: D}); console.log('DKIM check, spf state', s.state);
-const on = await uapi('EmailAuth/validate_current_dkims', {domain: D}); console.log('DKIM valid now', on[0].state);
+// Read only: did recent letters leave the hosting? States only; addresses are masked.
+import {uapi, clean, list} from './cpanel.mjs';
+const kind = a => /gmail\.com$/i.test(a ?? '') ? 'gmail' : 'other';
+for (const [n, p] of [['all', {success: 1, failure: 1, defer: 1, inprogress: 1}]]) try {
+  const rows = await uapi('EmailTrack/search', {start_time: Math.floor(Date.now() / 1000) - 86400, max_results_by_type: 100, ...p});
+  console.log('TRACK', n, rows.length); for (const r of rows.slice(-25)) console.log('TRACK', new Date((r.sendunixtime || r.actionunixtime) * 1000).toISOString().slice(0, 16), 'type', r.type, '| to', kind(r.recipient ?? r.email), '| from domain', String(r.sender ?? '').split('@')[1] ?? '-', '| by', r.transport_method ?? r.transport ?? r.deliveredto ?? '-', '| says', clean(r.message ?? '').slice(0, 300));
+} catch (e) { console.log('TRACK not available', clean(e.message)); }
