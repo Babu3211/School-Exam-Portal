@@ -14,13 +14,13 @@ import {toNepaliDigits} from './salary-book-store.mjs';
 import {openPrintable} from './print-preview.mjs';
 import {bsToday} from './bs-today.mjs';
 import {designsFor,idCardDesign,idCardHtml,idCardCss,idCardPages,PAGE_CSS,pageRule,fitCards,nepaliDate} from './id-card-designs.mjs';
-import {ADMIT_TERMS,admitDocId,cleanExamDate,englishTime,studentSubjects,examRows,admitCardHtml,admitCss,admitPages,fitAdmits} from './admit-card.mjs';
+import {ADMIT_TERMS,admitDocId,cleanExamDate,englishTime,studentSubjects,examRows,admitCardHtml,simpleAdmitHtml,admitCss,admitPages,fitAdmits} from './admit-card.mjs';
 const NE_CLASS={ECD:'ई.सी.डी.',LKG:'एल.के.जी.',UKG:'यू.के.जी.'};
 export const className=(c,ne)=>ne?NE_CLASS[c]??toNepaliDigits(c):c;
 const text=(...v)=>v.map(x=>typeof x==='string'||typeof x==='number'?String(x).trim():'').find(Boolean)??'';
 export function studentPerson(s,ne){
  const nepali=text(s.studentNameNepali,s.nameNepali),english=text(s.nameEnglish,s.nameEn,s.name),name=ne?nepali||english:english||nepali;
- const p={id:s.id,name,guardian:text(s.guardianName,s.fatherName,s.motherName),home:text(s.permanentAddress,s.temporaryAddress),dob:nepaliDate(text(s.dob),ne?'ne':'en'),contact:text(s.phone),serial:text(s.studentIemisId,s.admissionNo),symbol:text(s.symbolNo),roll:className(text(s.rollNo),ne)};
+ const p={id:s.id,name,guardian:text(s.guardianName,s.fatherName,s.motherName),home:text(s.permanentAddress,s.temporaryAddress),dob:nepaliDate(text(s.dob),ne?'ne':'en'),contact:text(s.phone),serial:text(s.studentIemisId,s.admissionNo),symbol:text(s.symbolNo),registration:text(s.nebRegNo),roll:className(text(s.rollNo),ne)};
  p.klass=className(s.class,ne)+(text(s.section)?' ('+text(s.section)+')':'');
  p.grade=p.klass+(p.roll?(ne?', रोल नं. ':', Roll No. ')+p.roll:'');
  p.noEnglish=!ne&&!/[A-Za-z]/.test(name);
@@ -50,7 +50,7 @@ input[type=checkbox]{width:22px;height:22px;flex:none;margin:0}.tip{font-size:13
 #previewBox{overflow:auto;background:#dfe6ee;border-radius:10px;padding:10px;max-height:75vh}#pages{width:max-content;margin:auto}#pages .page{margin:0 0 12px;box-shadow:0 1px 6px #1a365040}
 @media(max-width:560px){section{padding:12px}main button.main{width:100%}.designs{grid-template-columns:repeat(2,1fr)}.routine label{grid-template-columns:24px 1fr 130px}}`;
 const MARKUP=`<div class="tabs" role="group" aria-label="कार्ड">${Object.entries(TABS).map(([k,t])=>'<button type="button" data-tab="'+k+'">'+t+'</button>').join('')}</div>
-<section id="scope"><div class="pick"><label id="termBox">परीक्षा<select id="term"></select></label><label id="classBox">कक्षा<select id="classId"></select></label><label>कार्डको भाषा<select id="language"><option value="ne">नेपाली</option><option value="en">English</option></select></label></div></section>
+<section id="scope"><div class="pick"><label id="termBox">परीक्षा<select id="term"></select></label><label class="admitOnly">प्रवेशपत्रको ढाँचा<select id="form"><option value="simple">साधारण (Excel जस्तै)</option><option value="routine">परीक्षा तालिकासहित</option></select></label><label id="numberBox">कार्डमा छाप्ने नम्बर<select id="number"><option value="symbol">Symbol No.</option><option value="roll">Roll No.</option></select></label><label id="classBox">कक्षा<select id="classId"></select></label><label>कार्डको भाषा<select id="language"><option value="ne">नेपाली</option><option value="en">English</option></select></label></div></section>
 <p id="status" role="status" aria-live="polite"></p>
 <section id="designBox"><h2>मन परेको डिजाइन छान्नुहोस्</h2><div class="designs" id="designs"></div></section>
 <section id="routineBox" hidden><h2>परीक्षा तालिका (Routine)</h2><p class="tip">मिति नेपालीमा लेख्नुहोस्, जस्तै २०८३-०९-१५। बार आफैं आउँछ। ✓ हटाएको विषय प्रवेशपत्रमा देखिँदैन।</p><div class="pick"><label>परीक्षाको समय<input type="text" id="time" maxlength="60" placeholder="बिहान ११:०० – २:००"></label><label>सूचना (तल छापिन्छ)<input type="text" id="note" maxlength="160"></label></div><div class="routine" id="routine" style="margin-top:12px"></div><button type="button" id="saveRoutine">तालिका Save गर्ने</button></section>
@@ -65,6 +65,8 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
  let disposed=false,request=0,tab=TABS[destination?.hash?.slice(1)]?destination.hash.slice(1):'student',ready=false,busy=false,dirty=false;
  let school={},logo='',sign='',subjects=[],assignments=null,routine=null,records=[];
  const chosen={student:'id-1',teacher:'staff-1'},photos=new Map(),classes=new Map();let staff=null;
+ // The school's admit card is in English; ID cards keep the language the school saved.
+ const languages={card:'ne',admit:'en'};
  const live=()=>!disposed&&isCurrent()&&auth?.currentUser?.uid===member.uid;
  const say=(t,k='')=>{$('status').textContent=t;$('status').className=k};
  if(member.role!=='school_admin'){root.querySelector('main').textContent='परिचयपत्र र प्रवेशपत्र School Admin ले मात्र बनाउन मिल्छ।';return ()=>{disposed=true;element.remove()}}
@@ -83,6 +85,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
  const schoolText=()=>({name:ne()?school.nameNepali||school.nameEnglish:school.nameEnglish||school.nameNepali,address:ne()?school.addressNepali||school.addressEnglish:school.addressEnglish||school.addressNepali,established:ne()?school.establishedNepali&&'स्था. '+toNepaliDigits(school.establishedNepali):school.establishedEnglish&&'Estd. '+school.establishedEnglish,phone:$('phone').value.trim(),email:$('email').value.trim()});
  const people=()=>records.map(r=>tab==='teacher'?staffPerson(r,ne()):studentPerson(r,ne()));
  const picked=()=>new Set([...$('list').querySelectorAll('input[value]:checked')].map(b=>b.value));
+ const simple=()=>tab==='admit'&&$('form').value==='simple';
  const css=()=>idCardCss({logo,sign})+admitCss({logo,sign});
  function drawDesigns(){
   const sample=people()[0]??(tab==='teacher'?{name:ne()?'शिक्षकको नाम':'Teacher Name',position:ne()?'माध्यमिक शिक्षक':'Secondary Teacher',home:'—',serial:'T-001',contact:'98XXXXXXXX'}:{name:ne()?'विद्यार्थीको नाम':'Student Name',guardian:'—',home:'—',grade:ne()?'१०':'10',dob:'—',contact:'98XXXXXXXX',serial:'001'});
@@ -98,7 +101,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
    if(why){const s=doc.createElement('small');s.textContent=why;t.append(s)}l.append(b,t);r.append(l);return r};
   const top=row('सबै','',null,true);top.classList.add('all');top.querySelector('input').id='chooseAll';
   $('list').replaceChildren(top,...all.map(p=>{
-   const unsure=tab==='admit'&&studentSubjects({student:records.find(r=>r.id===p.id),subjects,classId:$('classId').value,assignments}).unsure;
+   const unsure=tab==='admit'&&!simple()&&studentSubjects({student:records.find(r=>r.id===p.id),subjects,classId:$('classId').value,assignments}).unsure;
    const why=[tab!=='admit'&&p.missing.length&&'विवरण बाँकी: '+p.missing.join(', '),tab==='admit'&&p.noEnglish&&'विवरण बाँकी: English नाम',unsure&&(assignments?'विषय तोकिएको छैन, सबै विषय छापिन्छ':'ऐच्छिक विषय मिलेन, कार्डमा आउँदैन')].filter(Boolean).join(' · ');
    const r=row((p.roll?p.roll+'. ':'')+p.name,why,p.id,had?had.has(p.id):true),f=doc.createElement('label'),i=doc.createElement('input'),s=doc.createElement('span');
    f.className='file';s.textContent='फोटो';i.type='file';i.accept='image/*';i.setAttribute('aria-label',p.name+' को फोटो');i.onchange=async()=>{const file=i.files[0];i.value='';if(file&&await addPhoto(p.id,file)){f.classList.add('on');s.textContent='फोटो ✓';preview()}};
@@ -123,7 +126,10 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
   const all=$('chooseAll');if(all){all.checked=ids.size===records.length;all.indeterminate=ids.size>0&&ids.size<records.length}
   $('previewSection').hidden=!records.length;$('print').disabled=!list.length;$('print').textContent=list.length?toNepaliDigits(list.length)+' जनाको '+(tab==='admit'?'प्रवेशपत्र':'परिचयपत्र')+' छाप्ने / PDF':'पहिले नाम छान्नुहोस्';
   const pages=$('pages');pages.style.zoom='1';
-  if(tab==='admit'){
+  if(simple()){
+   pages.innerHTML=admitPages(list.map(p=>simpleAdmitHtml({person:p,school:schoolText(),term:$('term').value,year,number:$('number').value,language:lang(),hasLogo:!!logo,hasSign:!!sign})),true);
+   if(list.length)fitAdmits(pages);
+  }else if(tab==='admit'){
    const plan=readRoutine(false),klass=$('classId').value;
    pages.innerHTML=admitPages(list.map(p=>admitCardHtml({person:p,school:schoolText(),term:$('term').value,year,time:$('time').value.trim(),note:$('note').value.trim(),language:lang(),hasLogo:!!logo,hasSign:!!sign,rows:examRows(studentSubjects({student:records.find(r=>r.id===p.id),subjects,classId:klass,assignments}).subjects,plan)})));
    if(list.length)fitAdmits(pages);
@@ -132,7 +138,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
    pages.innerHTML=idCardPages(list.map(p=>idCardHtml({design:d.id,person:p,school:schoolText(),valid:nepaliDate($('valid').value,lang()),language:lang(),teacher:tab==='teacher',hasLogo:!!logo,hasSign:!!sign})),{upright:!!d.upright,paper:$('paper').value});
    if(list.length)fitCards(pages);
   }
-  const wide=$('previewBox').clientWidth-20;if(wide>0&&$('paper').value==='a4')pages.style.zoom=String(Math.min(1,wide/794));
+  const wide=$('previewBox').clientWidth-20;if(wide>0&&(tab==='admit'||$('paper').value==='a4'))pages.style.zoom=String(Math.min(1,wide/(simple()?1123:794)));
  }
  // Resized here, on the device, so 40 phone photos still print; nothing is uploaded.
  async function picture(file,w,h,type='image/jpeg'){
@@ -145,7 +151,8 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
   const check=()=>{session();if(mine!==request)throw Error('Selection changed')};
   records=[];subjects=[];assignments=null;routine=null;dirty=false;$('people').hidden=$('routineBox').hidden=$('previewSection').hidden=true;$('list').replaceChildren();$('pages').replaceChildren();
   for(const b of root.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===tab));
-  $('termBox').hidden=$('routineBox').hidden=mode!=='admit';$('routineBox').hidden=true;$('classBox').hidden=mode==='teacher';$('designBox').hidden=mode==='admit';
+  $('language').value=languages[mode==='admit'?'admit':'card'];for(const x of root.querySelectorAll('.admitOnly'))x.hidden=mode!=='admit';
+  $('termBox').hidden=mode!=='admit';$('numberBox').hidden=!simple();$('routineBox').hidden=true;$('classBox').hidden=mode==='teacher';$('designBox').hidden=mode==='admit';
   for(const x of root.querySelectorAll('#details .id'))x.hidden=mode==='admit';$('saveChoice').hidden=mode==='admit';
   if(!ready)return;if(mode!=='admit')drawDesigns();
   if(mode!=='teacher'&&!klass){say('कक्षा छान्नुहोस्।');return}
@@ -158,7 +165,8 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
    }else{
     if(!classes.has(klass)){const r=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId:member.schoolId,classId:klass,activeOnly:true,allowEmpty:true});check();classes.set(klass,r.students.sort(byRoll))}
     records=classes.get(klass);
-    if(mode==='admit'&&records.length){
+    if(simple())$('number').value=records.some(r=>text(r.symbolNo))?'symbol':'roll';
+    else if(mode==='admit'&&records.length){
      const list=(await readSchoolSubjectCatalog({db,api,actor,schoolId:member.schoolId,schoolClass:klass,assertCurrent:check})).filter(s=>s.active!==false);check();
      if(['11','12'].includes(klass)){
       const s=await api.getDocsFromServer(api.query(api.collection(db,...base,'subject_assignments'),api.where('class','==',klass),api.limit(2001)));check();if(s.docs.length>2000)throw Error('Assignment list exceeds safe limit');
@@ -169,8 +177,8 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
     }
    }
    if(!records.length){say(mode==='teacher'?'कार्यरत शिक्षक वा कर्मचारी भेटिएन।':'यो कक्षामा विद्यार्थी छैनन्।');return}
-   say(mode==='admit'&&!subjects.length?'यो कक्षामा विषय राखिएको छैन। Subject Management मा विषय थप्नुहोस्।':'',mode==='admit'&&!subjects.length?'err':'');
-   if(mode==='admit')drawRoutine();else drawDesigns();
+   const none=mode==='admit'&&!simple()&&!subjects.length;say(none?'यो कक्षामा विषय राखिएको छैन। Subject Management मा विषय थप्नुहोस्।':'',none?'err':'');
+   if(mode!=='admit')drawDesigns();else if(!simple())drawRoutine();
    drawPeople();preview();
   }catch(e){if(mine===request&&live()){records=[];say('विवरण आएन: '+neError(e),'err')}}
  }
@@ -188,10 +196,11 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
   if(await save($('saveRoutine'),()=>{plan=readRoutine(true);return api.setDoc(ref('school_settings',admitDocId(year,term)),{...stamp(),year,term,classes:{[klass]:plan}},{merge:true})},'✓ कक्षा '+className(klass,true)+' को परीक्षा तालिका Save भयो।'))dirty=false;
  };
  const leave=()=>!dirty||doc.defaultView.confirm('परीक्षा तालिका Save भएको छैन। नराखी जाने?');
- let shown={classId:'',term:'1st'};
+ let shown={classId:'',term:'1st',form:'simple'};
  for(const b of root.querySelectorAll('[data-tab]'))b.onclick=()=>{if(b.dataset.tab!==tab&&leave()){tab=b.dataset.tab;void open()}};
- for(const id of ['classId','term'])$(id).onchange=()=>{if(!leave()){$(id).value=shown[id];return}shown={classId:$('classId').value,term:$('term').value};void open()};
- $('language').onchange=()=>{if(tab==='admit'&&records.length){keepWords();showWords()}if(tab!=='admit')drawDesigns();if(records.length){drawPeople();preview()}};
+ for(const id of ['classId','term','form'])$(id).onchange=()=>{if(!leave()){$(id).value=shown[id];return}shown={classId:$('classId').value,term:$('term').value,form:$('form').value};void open()};
+ $('number').onchange=()=>preview();
+ $('language').onchange=()=>{languages[tab==='admit'?'admit':'card']=lang();if(tab==='admit'&&!simple()&&records.length){keepWords();showWords()}if(tab!=='admit')drawDesigns();if(records.length){drawPeople();preview()}};
  for(const id of ['valid','phone','email'])$(id).onchange=()=>{drawDesigns();if(records.length)preview()};
  $('paper').onchange=()=>preview();
  $('list').onchange=e=>{if(e.target.type!=='checkbox')return;if(e.target.id==='chooseAll')for(const b of $('list').querySelectorAll('input[value]'))b.checked=e.target.checked;preview()};
@@ -204,8 +213,8 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
  $('sign').onchange=async()=>{const f=$('sign').files[0];$('sign').value='';if(!f)return;try{sign=await picture(f,400,120,'image/png');$('signBox').classList.add('on');$('signBox').firstElementChild.textContent='दस्तखत राखियो ✓';if(records.length)preview()}catch{say('दस्तखतको फोटो खोल्न मिलेन।','err')}};
  $('print').onclick=()=>{
   if(!live())return;
-  if(tab==='admit')try{readRoutine(true)}catch(e){say(e.message,'err');$('status').scrollIntoView({block:'center'});return}
-  const pages=$('pages').cloneNode(true),d=design(),form=tab==='admit'?{}:{upright:!!d.upright,paper:$('paper').value};
+  if(tab==='admit'&&!simple())try{readRoutine(true)}catch(e){say(e.message,'err');$('status').scrollIntoView({block:'center'});return}
+  const pages=$('pages').cloneNode(true),d=design(),form=tab==='admit'?{landscape:simple()}:{upright:!!d.upright,paper:$('paper').value};
   openPrintable('<!doctype html><html lang="ne"><head><meta charset="utf-8"><title>'+TABS[tab]+'</title><style>'+pageRule(form)+'html,body{margin:0;padding:0}'+PAGE_CSS+css()+'@media screen{body{background:#dfe6ee}.page{margin:0 auto 12px}}</style></head><body>'+pages.innerHTML+'</body></html>',TABS[tab]);
  };
  void open();
@@ -215,7 +224,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
    const [registry,profile,branding,saved]=await Promise.all([get(),get('school_settings','profile'),get('login_branding','main').catch(()=>null),get('school_settings','id_cards')]);
    if(profile&&profile.schoolId!==member.schoolId)throw Error('Cross-school profile rejected');
    school=profile??{};school.nameEnglish||=text(registry?.name);logo=brandingMain(member.schoolId,branding)?.logo??'';
-   if(saved?.schoolId===member.schoolId){for(const k of ['student','teacher'])if(designsFor(k==='teacher').some(d=>d.id===saved[k]))chosen[k]=saved[k];if(['ne','en'].includes(saved.language))$('language').value=saved.language;for(const k of ['valid','phone','email'])if(typeof saved[k]==='string')$(k).value=saved[k]}
+   if(saved?.schoolId===member.schoolId){for(const k of ['student','teacher'])if(designsFor(k==='teacher').some(d=>d.id===saved[k]))chosen[k]=saved[k];if(['ne','en'].includes(saved.language))languages.card=saved.language;for(const k of ['valid','phone','email'])if(typeof saved[k]==='string')$(k).value=saved[k]}
    $('cardCss').textContent=css();ready=true;await open();
   }catch(e){if(live())say('विद्यालयको विवरण आएन: '+neError(e)+'\nमेनुबाट फेरि खोल्नुहोस्।','err')}
  })();
