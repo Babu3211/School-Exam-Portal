@@ -118,7 +118,7 @@ const INNER={original:'17mm 26mm 15mm',classic:'17mm 26mm 14mm',gold:'20mm 29mm 
 const FACE='Georgia,"Times New Roman",serif';
 export const CERTIFICATE_CSS=`
 .cert{position:relative;box-sizing:border-box;overflow:hidden;color:#1c2430;font-family:${FACE};font-size:var(--fs);line-height:1.75;background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.cert *{box-sizing:border-box}.cert p,.cert h1,.cert h2{margin:0}
+.cert *{box-sizing:border-box}.cert p,.cert h1,.cert h2{margin:0}.cert p{font-size:inherit;line-height:inherit}
 .cert .art{position:absolute;inset:0;width:100%;height:100%}
 .cert .mark{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3mm;opacity:.1;padding:18mm 30mm 0;text-align:center;color:var(--a);font-weight:700;font-size:25pt;line-height:1.3}
 .cert .mark img{height:88mm;max-width:110mm;object-fit:contain}

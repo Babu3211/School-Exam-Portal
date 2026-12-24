@@ -25,3 +25,16 @@ export async function runCertificates({page:p,open,seed,snapshot,shot,school}){
  assert.deepEqual(await snapshot(),before,'Making a certificate writes nothing');
  console.log('PASS certificates: nine designs, one A4 page, phone width, nothing saved');
 }
+// From the portal menu: the same login, no second one, and the page fits on a phone.
+export async function runPortalCertificates({page:q,menu,shot}){
+ await menu('./certificate-make.html');const page=q.locator('#nativePage');await page.locator('#certificateWork').waitFor();
+ assert.equal(await q.locator('#moduleWorkspaceFrame').count(),0);
+ for(const id of ['logout','login','password'])assert.equal(await page.locator('#'+id).isVisible(),false,id);
+ await page.locator('#classId').selectOption('10');await page.locator('#student option').nth(2).waitFor({state:'attached'});await page.locator('#student').selectOption({index:2});
+ const size=q.viewportSize();
+ for(const width of [390,1280]){await q.setViewportSize({width,height:900});await q.waitForTimeout(250);
+  const look=await page.locator('#preview .cert').evaluate(c=>{const i=c.querySelector('.inner');return {over:i.scrollHeight-i.clientHeight,right:c.getBoundingClientRect().right,wide:document.documentElement.scrollWidth}});
+  assert.ok(look.over<=1&&look.right<=width&&look.wide<=width,width+' '+JSON.stringify(look));await shot(width)}
+ const [w]=await Promise.all([q.waitForEvent('popup'),page.locator('#print').click()]);await w.locator('.cert').filter({hasText:'Sita Kumari Rai'}).waitFor();await w.close();await q.setViewportSize(size);
+ console.log('PASS certificates open inside the portal with its one login');
+}

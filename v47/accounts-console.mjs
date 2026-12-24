@@ -51,11 +51,14 @@ const EASY_PARTY={income:'कसबाट आयो?',expense:'कसलाई �
 const MAIN_TYPES=['income','expense','advance_issue','advance_settle'];
 const EASY_REPORTS=[['ie_month','यो महिना कति आयो, कति गयो'],['cashbook','नगद र बैंकको हिसाब'],['budget','बजेट कति बाँकी छ'],['advance_pending','कसको पेश्की बाँकी छ'],['ie_year','वर्षभरको आम्दानी र खर्च']];
 const easyName=t=>(EASY[t]?.[0]??VOUCHER_TYPES[t]?.name??t).replace(/^[➕➖] /u,'');
-export function mountAccounts({root=document,requestedSchool=schoolRouteHint(location.search)}={}){
+const ownPage={get:()=>location.hash,set:hash=>history.replaceState(null,'',hash)};
+export function mountAccounts({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),isCurrent=()=>true,route=ownPage}={}){
+const ending=new AbortController(),{signal}=ending;let unsubscribe=null;
+const active=()=>!signal.aborted&&isCurrent();
 const $=id=>root.getElementById(id);
 let auth,authSdk,api,db,actor=null,busy=false,epoch=0;
 let fy='',version=0,book=null,vouchers=[],exists=false,years=[],entryType=null,editing=null,settingsDirty=false,schoolInfo={};
-let stock=emptyStock(),stockVersion=0,itemsDirty=false;
+let stock=emptyStock(),stockVersion=0,itemsDirty=false,itemsCarried=false;
 let registers={},regDirty=false,salaryForm=null,salaryBook;
 const message=(t,k='')=>{const m=$('message');m.textContent=t;m.className=k};
 const readDocument=async p=>{const s=await api.getDocFromServer(api.doc(db,...p.split('/')));return s.exists()?s.data():null};
@@ -67,23 +70,23 @@ function lock(v){busy=v;for(const id of ['login','logout','schoolId','email','pa
  if(!v){$('login').disabled=!auth||!!actor;$('logout').disabled=!auth?.currentUser;for(const id of ['schoolId','email','password'])$(id).disabled=!!actor}
  for(const id of ['reload','yearSelect','entrySave','saveSettings'])$(id).disabled=v||!actor}
 function resetWork(){epoch++;actor=null;book=null;vouchers=[];$('accountsWork').hidden=true;$('loginArea').hidden=false}
-$('connect').onclick=async()=>{if(auth)return;try{({auth,authSdk,db,api}=await connectSchoolFirebase());
- authSdk.onAuthStateChanged(auth,u=>{if(actor&&u?.uid!==actor.uid){resetWork();message('प्रयोगकर्ता परिवर्तन भयो।','err')}if(!busy)lock(false)});
+$('connect').onclick=async()=>{if(auth)return;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);
+ unsubscribe=authSdk.onAuthStateChanged(auth,u=>{if(actor&&u?.uid!==actor.uid){resetWork();message('प्रयोगकर्ता परिवर्तन भयो।','err')}if(!busy)lock(false)});
  $('connect').disabled=true;lock(false);message('जडान भयो।');
  if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}}catch(e){message('जडान असफल: '+errText(e),'err')}};
 $('login').onclick=async()=>{
  if(busy||!auth)return;resetWork();const req=epoch;lock(true);
  try{
-  const id=validateSchoolId($('schoolId').value.trim()),fresh=!auth.currentUser;
+  const id=validateSchoolId($('schoolId').value.trim()),fresh=!auth.currentUser;if(connection&&fresh)throw new Error('मुख्य पोर्टलमा फेरि Login गर्नुहोस्।');
   const cred=fresh?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};$('password').value='';
   if((!fresh&&!await enforceSchoolIdle(auth,authSdk))||req!==epoch)return;
   const s=await verifySchoolSession({schoolId:id,uid:cred.user.uid,readDocument});
   if(s.role!=='school_admin')throw new Error('लेखा School Admin ले मात्र खोल्न पाउनुहुन्छ।');
-  const [school,profile]=await Promise.all([readDocument('schools/'+id),readDocument('schools/'+id+'/school_settings/profile').catch(()=>null)]);
+  const [school,profile,saved]=await Promise.all([readDocument('schools/'+id),readDocument('schools/'+id+'/school_settings/profile').catch(()=>null),listAccountYears({db,api,schoolId:id})]);if(req!==epoch)return;
   actor={uid:cred.user.uid,schoolId:id};
   schoolInfo={name:profile?.nameNepali||school?.name||'',address:profile?.addressNepali||profile?.addressEnglish||'',code:id};
   $('schoolTitle').textContent=schoolInfo.name;$('schoolMeta').textContent='EMIS: '+id;
-  years=await listAccountYears({db,api,schoolId:id});fillYears();
+  years=saved;fillYears();
   if(fresh)startVerifiedSchoolActivity();
   await openYear($('yearSelect').value);
   $('accountsWork').hidden=false;$('loginArea').hidden=true;applyHash();
@@ -99,7 +102,8 @@ function fillYears(){
  sel.value=years[0]||'2083-84';
 }
 async function openYear(key){
- const r=await loadAccountYear({db,api,schoolId:actor.schoolId,fy:key});
+ const place={db,api,schoolId:actor.schoolId,fy:key};
+ const [r,st,forms]=await Promise.all([loadAccountYear(place),loadStock(place),loadRegisters(place)]);
  fy=key;salaryBook=undefined;version=r.version;exists=r.exists;vouchers=r.vouchers;
  if(r.exists)book=r.book;
  else{
@@ -122,11 +126,11 @@ async function openYear(key){
   try{await readSalary()}catch{salaryBook=undefined}
   const sb=salaryBook;if(sb){book.school.headTeacher||=sb.school.principal;book.school.accountant||=sb.school.accountOfficer;const b=book.banks[0];if(b&&!b.name){b.name=sb.bank.bankName;b.branch=sb.bank.bankBranch}}
  }
- const st=await loadStock({db,api,schoolId:actor.schoolId,fy:key});stock=st.stock;stockVersion=st.version;itemsDirty=false;
+ stock=st.stock;stockVersion=st.version;itemsDirty=false;
  if(!st.version){const prev=years.filter(y=>y<key).sort().at(-1);if(prev){const ps=(await loadStock({db,api,schoolId:actor.schoolId,fy:prev})).stock;
   // New year: closing stock of the last year becomes the opening stock (quantity and average rate).
   stock.items=ps.items.map(i=>{const L=itemLedger(ps,i.id);return {...i,openingQty:L.qty,openingRate:L.qty?Math.round(L.value*1000/L.qty):0}});itemsDirty=stock.items.length>0}}
- registers=await loadRegisters({db,api,schoolId:actor.schoolId,fy:key});regDirty=false;salaryForm=null;
+ itemsCarried=itemsDirty;registers=forms;regDirty=false;salaryForm=null;
  settingsDirty=!exists;renderAll();
  message(exists?'आ.व. '+fyLabel(fy)+' को लेखा खुल्यो।':'आ.व. '+fyLabel(fy)+' नयाँ हो। "लेखा सुरु गर्ने" थिच्नुहोस्।'+(years.some(y=>y<key)?' गत वर्षको बाँकी रकम आफैं आइसकेको छ।':''));
 }
@@ -141,11 +145,11 @@ async function readSalary(){if(salaryBook===undefined){const r=await loadSalaryB
 function showTab(t){if(t==='payroll')void openPayroll();for(const p of root.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==t;for(const b of root.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',String(b.dataset.tab===t));if($('moreTabs').querySelector('[data-tab="'+t+'"]'))showMore(true)}
 function showMore(v){$('moreTabs').hidden=!v;$('moreToggle').setAttribute('aria-expanded',String(v));$('moreToggle').textContent=v?'थप ▴':'थप ▾'}
 $('moreToggle').onclick=()=>showMore($('moreTabs').hidden);
-const openTab=t=>{history.replaceState(null,'','#'+t);showTab(t);if(t==='reports')renderReport();if(t==='registers')renderRegisters()};
-function applyHash(){const h=location.hash.slice(1),[tab,arg]=HASH[h]??([...root.querySelectorAll('[data-panel]')].some(p=>p.dataset.panel===h)?[h]:['home']);showTab(tab);
+const openTab=t=>{route.set('#'+t);showTab(t);if(t==='reports')renderReport();if(t==='registers')renderRegisters()};
+function applyHash(){const h=route.get().slice(1),[tab,arg]=HASH[h]??([...root.querySelectorAll('[data-panel]')].some(p=>p.dataset.panel===h)?[h]:['home']);showTab(tab);
  if(tab==='entry'&&arg)startEntry(arg);if(tab==='reports'){if(arg)$('reportSelect').value=arg;setPeriodOptions();renderReport()}}
 $('tabs').onclick=e=>{const t=e.target.closest('button')?.dataset.tab;if(t)openTab(t)};
-addEventListener('hashchange',()=>{if(actor)applyHash()});
+if(!connection)addEventListener('hashchange',()=>{if(actor)applyHash()},{signal});
 
 // ---------- rendering ----------
 const money=p=>'<td class="n">'+rupees(p)+'</td>';
@@ -420,8 +424,8 @@ $('auditExcel').onclick=()=>{
 // ---------- settings ----------
 const rs=p=>p?(p/100).toFixed(2):'';
 function renderSettings(){
- for(const el of root.querySelectorAll('[data-s]')){const [a,b]=el.dataset.s.split('.');if(document.activeElement!==el)el.value=book[a][b]??''}
- for(const el of root.querySelectorAll('[data-money]')){const [a,b]=el.dataset.money.split('.');if(document.activeElement!==el)el.value=rs(book[a][b])}
+ for(const el of root.querySelectorAll('[data-s]')){const [a,b]=el.dataset.s.split('.');if(root.activeElement!==el)el.value=book[a][b]??''}
+ for(const el of root.querySelectorAll('[data-money]')){const [a,b]=el.dataset.money.split('.');if(root.activeElement!==el)el.value=rs(book[a][b])}
  $('bankRows').innerHTML=book.banks.map((b,i)=>'<tr><td data-l="बैंकको नाम"><input data-bank="'+i+'.name" value="'+esc(b.name)+'"></td><td data-l="शाखा"><input data-bank="'+i+'.branch" value="'+esc(b.branch)+'"></td><td data-l="खाता नं."><input data-bank="'+i+'.accountNo" value="'+esc(b.accountNo)+'"></td><td data-l="साउन १ को रकम (रु.)"><input data-bankopen="'+esc(b.id)+'" value="'+rs(book.opening.banks[b.id])+'"></td><td>'+(book.banks.length>1&&!vouchers.some(v=>v.bankId===b.id)?'<button class="danger" data-delbank="'+i+'">×</button>':'')+'</td></tr>').join('');
  $('openRows').innerHTML=[...book.opening.advances.map((a,i)=>['advances',i,a,'गत वर्षको पेश्की']),...book.opening.deposits.map((a,i)=>['deposits',i,a,'बाँकी धरौटी'])].map(([k,i,a,l])=>'<tr><td class="wide"><b>'+l+'</b></td><td data-l="नाम"><input data-open="'+k+'.'+i+'.party" value="'+esc(a.party)+'"></td><td data-l="रकम (रु.)"><input data-open="'+k+'.'+i+'.amount" value="'+rs(a.amount)+'"></td><td data-l="कैफियत"><input data-open="'+k+'.'+i+'.note" value="'+esc(a.note)+'"></td><td><button class="danger" data-delopen="'+k+'.'+i+'">×</button></td></tr>').join('');
  const full=$('budgetFull').checked,has=s=>[book.budget,book.incomeEstimate].some(m=>Object.values(m).some(x=>x?.[s])),src=Object.entries(SOURCES).filter(([s])=>full||has(s)||['federal','local','internal'].includes(s)),off=full?'':' hidden';
@@ -470,7 +474,7 @@ $('saveSettings').onclick=async()=>{
   if(!years.includes(fy)){years=[...years,fy];const o=$('yearSelect').selectedOptions[0];if(o)o.text=fyLabel(fy)}
   renderAll();message('Save भयो।','ok')}catch(e){message('Save भएन: '+errText(e),'err')}finally{lock(false)}
 };
-addEventListener('beforeunload',e=>{if(settingsDirty&&exists){e.preventDefault();e.returnValue=''}});
+addEventListener('beforeunload',e=>{if(settingsDirty&&exists){e.preventDefault();e.returnValue=''}},{signal});
 $('exportBackup').onclick=()=>download(new Blob([JSON.stringify({format:'smss-v47-school-accounts-1',schoolId:actor.schoolId,fiscalYear:fy,exportedAt:new Date().toISOString(),book,vouchers,stock},null,1)],{type:'application/json'}),fileBase()+'_Backup.json');
 
 // ---------- other forms / registers ----------
@@ -558,6 +562,9 @@ mf.onsubmit=async e=>{e.preventDefault();if(busy)return;
  const input=Object.fromEntries(['type','itemId','date','qty','rate','party','demandNo','orderNo','voucherNo','note'].map(n=>[n,MF(n).value]));
  lock(true);try{const r=await addStockMove({...ctx(),expectedVersion:stockVersion,input});stock=r.stock;stockVersion=r.version;for(const n of ['qty','rate','party','demandNo','orderNo','voucherNo','note'])MF(n).value='';renderStock();message('सामानको विवरण Save भयो।','ok')}catch(err){message('Save भएन: '+errText(err),'err')}finally{lock(false)}};
 
-if(location.pathname.endsWith('/accounts.html'))queueMicrotask(()=>$('connect').click());
+if(connection||location.pathname.endsWith('/accounts.html'))queueMicrotask(()=>{if(active())$('connect').click()});
+return {openHash(){if(!actor)return false;applyHash();return true},
+ mayLeave:()=>!(settingsDirty&&exists||itemsDirty&&!itemsCarried||regDirty)||!actor||confirm('Save नगरिएका परिवर्तन हराउँछन्। यो पेज छोड्ने?'),
+ dispose(){resetWork();ending.abort();unsubscribe?.()}};
 }
 if(location.pathname.endsWith('/accounts.html'))mountAccounts();

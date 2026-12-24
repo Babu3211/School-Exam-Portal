@@ -34,20 +34,21 @@ export function studentCertificateData(student){
  return {data,nepali};
 }
 
-export function mountCertificates({root=document,requestedSchool=schoolRouteHint(location.search)}={}){
+export function mountCertificates({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),isCurrent=()=>true}={}){
 const $=id=>root.getElementById(id);
-let auth,authSdk,api,db,actor=null,busy=false,epoch=0,classRequest=0,school=null,students=[],design=CERTIFICATE_DESIGNS[0].id,timer=null;
+let auth,authSdk,api,db,actor=null,busy=false,epoch=0,classRequest=0,school=null,students=[],design=CERTIFICATE_DESIGNS[0].id,timer=null,unsubscribe=null,disposed=false;
+const active=()=>!disposed&&isCurrent();
 const classes=new Map();
 const message=(t,k='')=>{const m=$('message');m.textContent=t;m.className=k};
 const errText=e=>/[\u0900-\u097F]/.test(String(e?.message??''))?e.message:neError(e);
 const readDocument=async p=>{const s=await api.getDocFromServer(api.doc(db,...p.split('/')));return s.exists()?s.data():null};
-const css=root.createElement('style');css.textContent=CERTIFICATE_CSS;root.head.append(css);
+const css=document.createElement('style');css.textContent=CERTIFICATE_CSS;(root===document?document.head:root).append(css);
 
 // ---------- form ----------
 for(const [k,v] of Object.entries(CERTIFICATE_KINDS))$('kind').add(new Option(v,k));$('kind').value='both';
 for(const c of CLASSES)$('classId').add(new Option(/^\d/.test(c)?'कक्षा '+c:c,c));
 for(const [key,label,choices] of FIELDS){
- const l=root.createElement('label'),input=root.createElement(choices?'select':'input');l.textContent=label;input.id='f-'+key;
+ const l=document.createElement('label'),input=document.createElement(choices?'select':'input');l.textContent=label;input.id='f-'+key;
  if(choices)for(const [v,t] of choices)input.add(new Option(t,v));else{input.maxLength=160;input.autocomplete='off'}
  l.append(input);$('fields').append(l);
 }
@@ -70,14 +71,14 @@ function drawDesigns(){
 }
 const drawAll=()=>{drawDesigns();drawPreview()};
 for(const d of CERTIFICATE_DESIGNS){
- const b=root.createElement('button');b.type='button';b.id='design-'+d.id;b.innerHTML='<span class="thumb" style="width:100%"><span class="sheet" style="display:block"></span></span>';
- const t=root.createElement('span');t.textContent=d.name+(d.page==='portrait'?' (ठाडो)':' (तेर्सो)');b.append(t);
+ const b=document.createElement('button');b.type='button';b.id='design-'+d.id;b.innerHTML='<span class="thumb" style="width:100%"><span class="sheet" style="display:block"></span></span>';
+ const t=document.createElement('span');t.textContent=d.name+(d.page==='portrait'?' (ठाडो)':' (तेर्सो)');b.append(t);
  b.onclick=()=>{design=d.id;remember();for(const x of CERTIFICATE_DESIGNS)$('design-'+x.id).setAttribute('aria-pressed',String(x.id===design));drawPreview()};
  $('designs').append(b);
 }
 $('fields').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(drawPreview,150)});
 $('f-principal').addEventListener('change',remember);
-let lastWidth=0;new ResizeObserver(()=>{const w=$('designs').clientWidth;if(actor&&w&&Math.abs(w-lastWidth)>1){lastWidth=w;drawAll()}}).observe($('designs'));
+let lastWidth=0;const resize=new ResizeObserver(()=>{const w=$('designs').clientWidth;if(actor&&w&&Math.abs(w-lastWidth)>1){lastWidth=w;drawAll()}});resize.observe($('designs'));
 
 function fillStudent(){
  const s=students.find(x=>x.id===$('student').value),made=s?studentCertificateData(s):null;
@@ -113,7 +114,7 @@ $('classId').onchange=()=>void openClass();
 $('student').onchange=fillStudent;
 $('kind').onchange=drawAll;
 $('print').onclick=async()=>{
- if(!actor||busy)return;
+ if(!actor||busy||!active())return;
  if(!field('name').value.trim()){message('पहिले विद्यार्थी छान्नुहोस् वा नाम लेख्नुहोस्।','err');$('student').focus();$('message').scrollIntoView({block:'center'});return}
  const o=options();openPrintable(certificateDocument(o),CERTIFICATE_KINDS[o.kind]);message('');
 };
@@ -124,21 +125,21 @@ function lock(v){busy=v;for(const id of ['login','logout','schoolId','email','pa
 function resetWork(){epoch++;classRequest++;clearTimeout(timer);actor=null;school=null;students=[];classes.clear();lastWidth=0;$('classId').value='';$('student').replaceChildren(new Option('पहिले कक्षा छान्नुहोस्',''));$('student').disabled=true;
  for(const [k,,c] of FIELDS)if(!c)field(k).value='';$('preview').replaceChildren();for(const s of $('designs').querySelectorAll('.sheet'))s.replaceChildren();
  $('certificateWork').hidden=true;$('loginArea').hidden=false}
-$('connect').onclick=async()=>{if(auth)return;try{({auth,authSdk,db,api}=await connectSchoolFirebase());
- authSdk.onAuthStateChanged(auth,u=>{if(actor&&u?.uid!==actor.uid){resetWork();message('प्रयोगकर्ता परिवर्तन भयो।','err')}if(!busy)lock(false)});
+$('connect').onclick=async()=>{if(auth)return;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);
+ unsubscribe=authSdk.onAuthStateChanged(auth,u=>{if(actor&&u?.uid!==actor.uid){resetWork();message('प्रयोगकर्ता परिवर्तन भयो।','err')}if(!busy)lock(false)});
  $('connect').disabled=true;lock(false);message('जडान भयो।');
  if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}}catch(e){message('जडान असफल: '+errText(e),'err')}};
 $('login').onclick=async()=>{
  if(busy||!auth)return;resetWork();const turn=epoch;lock(true);
  try{
-  const id=validateSchoolId($('schoolId').value.trim()),fresh=!auth.currentUser;
+  const id=validateSchoolId($('schoolId').value.trim()),fresh=!auth.currentUser;if(connection&&fresh)throw Error('मुख्य पोर्टलमा फेरि Login गर्नुहोस्।');
   const cred=fresh?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};$('password').value='';
   if(!fresh&&!await enforceSchoolIdle(auth,authSdk))throw Error('Login सत्र समाप्त भयो। फेरि Login गर्नुहोस्।');
   if(turn!==epoch)return;
   const session=await verifySchoolSession({schoolId:id,uid:cred.user.uid,readDocument});
   if(session.role!=='school_admin')throw Error('प्रमाणपत्र School Admin ले मात्र बनाउन पाउनुहुन्छ।');
   const [registry,profile,branding]=await Promise.all([readDocument('schools/'+id),readDocument('schools/'+id+'/school_settings/profile'),readDocument('schools/'+id+'/login_branding/main')]);
-  if(turn!==epoch||auth.currentUser?.uid!==cred.user.uid)return;
+  if(turn!==epoch||!active()||auth.currentUser?.uid!==cred.user.uid)return;
   actor={uid:cred.user.uid,schoolId:id};school={profile:schoolProfileView(profile??{},registry?.name),logo:brandingMain(id,branding)?.logo??''};
   if(fresh)startVerifiedSchoolActivity();
   design=certificateDesign(remembered().design).id;field('issueDate').value=bsToday();field('conduct').value='good';field('principal').value=typeof remembered().principal==='string'?remembered().principal:'';
@@ -149,5 +150,6 @@ $('login').onclick=async()=>{
 };
 $('logout').onclick=async()=>{resetWork();await authSdk.signOut(auth);message('Sign out भयो।')};
 $('connect').click();
+return {dispose(){disposed=true;resetWork();resize.disconnect();unsubscribe?.()}};
 }
 if(typeof location!=='undefined'&&location.pathname.endsWith('/certificate-make.html'))mountCertificates();
