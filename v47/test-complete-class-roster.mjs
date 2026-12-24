@@ -182,3 +182,4 @@ await assert.rejects(loadCompleteClassRoster({...base,api:mock([]),allowEmpty:'y
 const archived=[['s1',{schoolId,class:'9',active:false}]];
 assert.equal((await loadCompleteClassRoster({...base,api:mock(archived),activeOnly:true,allowEmpty:true})).count,0);
 console.log('PASS complete class display allows empty classes explicitly without changing default roster guards');
+await import('./test-class-roll.mjs');

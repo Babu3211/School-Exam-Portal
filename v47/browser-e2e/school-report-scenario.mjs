@@ -2,15 +2,15 @@
 // mistakes are found, the finding opens the page where it is corrected, nothing is written.
 import assert from 'node:assert/strict';
 export async function runSchoolReport({page:p,db,base,open}){
- await db.doc(base+'/students/d01').update({rollNo:'2',phone:''});await db.doc(base+'/students/d02').update({rollNo:'2'});
+ await db.doc(base+'/students/d01').update({rollNo:'2',admissionNo:'A-2',phone:''});await db.doc(base+'/students/d02').update({rollNo:'2',admissionNo:'A-2'});
  const all=async()=>Object.fromEntries(await Promise.all(['students','marks','attendance','subjects','mark_settings','members'].map(async n=>[n,(await db.collection(base+'/'+n).get()).docs.map(d=>[d.id,JSON.stringify(d.data())])])));
  const before=await all();
  await open(p,'./school-report.html');const v=p.locator('#nativeSchoolReport');await v.locator('#body').waitFor();
  const area=id=>v.locator('[data-area='+id+']'),students=area('students');
  assert.equal(await v.locator('.area[open]').count(),0,'The page opens as a short list');assert.match(await students.locator('.pill.bad').textContent(),/नमिलेको/);
  await students.locator('summary').first().click();
- const check=students.locator('details.bad',{hasText:'रोल नम्बर दोहोरिएको'});await check.locator('summary').click();
- assert.match(await check.locator('li').first().textContent(),/रोल 2: Synthetic Student 1, Synthetic Student 2/);
+ const check=students.locator('details.bad',{hasText:'भर्ना नम्बर एकभन्दा बढी'});await check.locator('summary').click();
+ assert.match(await check.locator('li').first().textContent(),/A-2: Synthetic Student 1 .*रोल 1\), Synthetic Student 2 .*रोल 2\)/,'old roll numbers in the records do not count');
  assert.match(await students.textContent(),/कक्षा 7400040/);await students.locator('.rights summary').click();assert.ok(await students.locator('.rights li').count()>3);
  for(const s of await v.locator('.area:not([open])>summary').all().then(l=>l.reverse()))await s.click();
  const size=p.viewportSize();

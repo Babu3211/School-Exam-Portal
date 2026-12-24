@@ -62,7 +62,7 @@ export async function renameStudentWithRosterManifest({db,api,auth,actor,schoolI
   if(typeof p.name!=='string'||studentDisplayName(p)!==p.name||studentDisplayName({...p,name:clean.name})!==clean.name)throw Error('Legacy alternate name requires operator review');
   const oldRoll=p.rollNo??'';
   if(typeof oldRoll!=='string')throw Error('Legacy roll number requires operator review');
-  if(expected!==null&&(expected.classId!==cls||expected.name!==p.name||expected.rollNo!==oldRoll))throw Error('Student details changed; reload before editing');
+  if(expected!==null&&(expected.classId!==cls||expected.name!==p.name||rollNo!==undefined&&expected.rollNo!==oldRoll))throw Error('Student details changed; reload before editing');
   const patch={};
   if(clean.name!==p.name)patch.name=clean.name;
   if(rollNo!==undefined&&(clean.rollNo??'')!==oldRoll)patch.rollNo=clean.rollNo??'';

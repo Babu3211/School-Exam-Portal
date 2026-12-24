@@ -41,6 +41,6 @@ assert.match(ui,/collectCompleteSchoolStudentExport\(/);
 assert.match(ui,/verifySchoolSession\(/);
 assert.match(ui,/after\.role!==before\.role/);
 assert.match(ui,/downloadFile\(studentWorkbook\(records\),'Students-Class-/,'Existing loaded Excel export must be preserved');
-assert.match(ui,/downloadFile\(studentWorkbook\(result\.rows\),'Students-All-/);
+assert.match(ui,/downloadFile\(studentWorkbook\(withClassRolls\(result\.rows\)\),'Students-All-/);
 assert.doesNotMatch(ui,/\.csv\b/);
 console.log('PASS: 1500-school-student paginated Excel rows, tenant and auth rejection, bounds, UI wiring');
