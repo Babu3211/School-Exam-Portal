@@ -10,3 +10,9 @@ export function bsToday(now=new Date()){
  for(const [year,months] of Object.entries(YEARS))for(const [i,days] of months.entries()){if(left<days)return year+'/'+pad(i+1)+'/'+pad(left+1);left-=days}
  return '';
 }
+// Weekday (0 = Sunday) of a BS date written 2083-09-15; null when that day does not exist in the table above.
+export function bsWeekday(date){
+ const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(date??''),day=m&&YEARS[m[1]]?.[m[2]-1];if(!day||+m[3]<1||+m[3]>day)return null;
+ let days=+m[3]-1;for(const [year,months] of Object.entries(YEARS)){if(+year<+m[1])days+=months.reduce((a,b)=>a+b,0);else if(year===m[1])days+=months.slice(0,m[2]-1).reduce((a,b)=>a+b,0)}
+ return new Date(START+days*DAY).getUTCDay();
+}
