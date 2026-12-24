@@ -21,7 +21,7 @@ export const examScreen=`@media screen {
  }
  main.v46-exam #reportArea .report-tabs a,
  main.v46-exam :is(#work,#reportArea,#sheetArea,#ledgerArea) :is(.marks-grid-tools,.marks-entry-mode,.report-actions,.marks-grid-footer) button:not([hidden]),
- main.v46-exam :is(#exportExcel,#previewSheet,#printSheet):not([hidden]){
+ main.v46-exam :is(#exportExcel,#previewSheet,#printSheet,#saveSheetJpeg,#printLedger,#printClassSheets,#wallClass,#wallAll):not([hidden]){
   box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
   background:#edf3fb;color:#31516f;border:0;border-radius:8px;font:bold 13px/1.35 system-ui,sans-serif;
   padding:10px 14px;text-align:center;text-decoration:none;min-height:44px;min-width:0;

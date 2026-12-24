@@ -1,6 +1,9 @@
 import {v46LedgerHeadingHtml,V46_LEDGER_HEADING_CSS} from './v46-ledger-layout.mjs';
 import {reportSubjectNames} from './registered-subject-picker.mjs';
-import {installReportScreenStyle} from './report-screen-presentation.mjs';
+import {installReportScreenStyle} from './report-screen-presentation.mjs?v=2';
+import {ledgerPrintHtml,hideRepeatedColumns,singleSheetA4,classSheetsHtml,withSchoolLogo,wallResultRows,wallResultHtml} from './report-print.mjs';
+import {openPrintable} from './print-preview.mjs';
+import {brandingMain} from './school-branding.mjs';
 import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
 import {assertSameIemisTransferSnapshot,savedReportDirectIemisGrid} from './iemis-transfer-workbook.mjs';
 import {combineTerminalGradeSheets,renderGradeSheetLayoutSample} from './iemis-grade-sheet-print-preview.mjs';
@@ -70,7 +73,102 @@ let finalPrint=new Set();
 function selectedSheet(){
  const ids=selectedPair()?[$('student').value,selectedPair()]:[$('student').value];
  const draft=()=>ids.length>1?combineTerminalGradeSheets(id=>report.printFor(id),ids,$('term').value):report.printFor(ids[0]);
- return ids.every(id=>finalPrint.has(id))?finalSheet(report,ids,draft):draft();
+ const sheet=ids.every(id=>finalPrint.has(id))?finalSheet(report,ids,draft):draft();
+ // Private NEB reviews keep their own layout; every other sheet carries the school logo and prints on A4.
+ return sheet.ready&&!report.nebPrivateGradePreview?{...sheet,html:singleSheetA4(document,withSchoolLogo(sheet.html,schoolLogo))}:sheet;
+}
+// The logo saved in School Profile, read once per login. Without one the sheets print as before.
+let schoolLogo='',logoSchool=null;
+async function loadSchoolLogo(member,check){
+ if(logoSchool===member.schoolId)return;
+ const logo=await readDocument('schools/'+member.schoolId+'/login_branding/main').then(d=>brandingMain(member.schoolId,d)?.logo??'').catch(()=>'');
+ check();schoolLogo=logo;logoSchool=member.schoolId;
+}
+const extraButton=(id,label,after,run)=>{const b=after.ownerDocument.createElement('button');b.type='button';b.id=id;b.textContent=label;b.disabled=true;b.onclick=run;after.after(b);return b};
+// The whole class in one print: every student, one or two on each A4 page.
+let sheetLayout=null,classPrint=null;
+if(mode==='sheet'){
+ classPrint=extraButton('printClassSheets','पूरै कक्षा Print',jpegButton,()=>printClassSheets());
+ const label=classPrint.ownerDocument.createElement('label');label.textContent='कक्षा Print गर्दा';
+ sheetLayout=label.ownerDocument.createElement('select');sheetLayout.id='sheetLayout';label.append(sheetLayout);classPrint.before(label);
+}
+function refreshSheetLayout(){
+ if(!sheetLayout)return;
+ const chosen=sheetLayout.value,terminal=$('term').value!=='final';
+ sheetLayout.replaceChildren(new Option('एउटा A4 मा १ जना','1'),...(terminal?[new Option('एउटा A4 मा २ जना','2')]:[]));
+ if(terminal&&chosen==='2')sheetLayout.value='2';
+}
+async function printClassSheets(){
+ if(!report||classPrint.disabled||report.nebPrivateGradePreview===true||report.individualOnly&&!simpleSheet)return;
+ const snapshot=report,seq=sessionSeq,review=reviewSeq,member=actor,klass=$('schoolClass').value,term=$('term').value,perPage=Number(sheetLayout.value)||1;
+ classPrint.disabled=true;$('sheetStatus').textContent='पूरै कक्षाको Grade Sheet तयार हुँदैछ…';
+ try{
+  await verifyAgain(member,seq,review,klass,term);if(report!==snapshot)throw Error('Report changed');
+  const ready=[],left=[];
+  for(const st of snapshot.students){
+   const draft=()=>snapshot.printFor(st.id),sheet=finalPrint.has(st.id)?finalSheet(snapshot,[st.id],draft):draft();
+   if(sheet.ready)ready.push(withSchoolLogo(sheet.html,schoolLogo));else left.push(String(st.nameEnglish??st.name??st.id));
+  }
+  if(!ready.length)throw Error('No Grade Sheet is ready for this class');
+  openPrintable(classSheetsHtml(document,ready,{perPage}),'Grade Sheet — कक्षा '+klass);
+  $('sheetStatus').textContent=ready.length+' जनाको Grade Sheet Print का लागि तयार छ।'+(left.length?' तयार नभएका: '+left.join(', '):'');
+ }catch(e){if(active()&&report===snapshot)$('sheetStatus').textContent='पूरै कक्षा Print रोकियो: '+neError(e)}
+ finally{if(active()&&report===snapshot)classPrint.disabled=$('printSheet').disabled}
+}
+// Print of the ledger on the screen, fitted to A4.
+const ledgerPrint=mode==='sheet'?null:extraButton('printLedger','Print / PDF (A4)',$('exportExcel'),async()=>{
+ if(!report||ledgerPrint.disabled)return;
+ const snapshot=report,seq=sessionSeq,review=reviewSeq,member=actor,klass=$('schoolClass').value,term=$('term').value;
+ ledgerPrint.disabled=true;
+ try{
+  await verifyAgain(member,seq,review,klass,term);if(report!==snapshot)throw Error('Report changed');
+  const table=configuredTable?configuredTableElement(0,configuredTable.rows.length):$('gradeOutput').querySelector('table');
+  const heading=v46LedgerHeadingHtml({school:{...snapshot.school,logoDataUrl:schoolLogo||snapshot.school?.logoDataUrl},classNo:snapshot.classNo??klass,term:snapshot.term??term,mode:reportMode});
+  openPrintable(ledgerPrintHtml(document,{table,heading,headingCss:V46_LEDGER_HEADING_CSS,schoolCode:member.schoolId,title:({grade:'Grade Ledger',number:'Mark Ledger',entry:'Mark Entry Ledger'})[reportMode]+' — Class '+klass}),'Ledger — कक्षा '+klass);
+ }catch(e){if(active()&&report===snapshot)status('Ledger Print रोकियो: '+neError(e))}
+ finally{if(active()&&report===snapshot)ledgerPrint.disabled=false}
+});
+// Result with names and GPA for the wall: the class on the screen's Class box, or every class of the term.
+let wallBox=null;
+if(compact&&mode!=='sheet'&&reportMode==='grade'){
+ const doc=$('ledgerArea').ownerDocument;wallBox=doc.createElement('section');wallBox.id='wallResult';
+ const title=doc.createElement('h2'),note=doc.createElement('p');title.textContent='भित्तामा टाँस्ने नतिजा';
+ note.id='wallStatus';note.setAttribute('role','status');note.textContent='विद्यार्थीको नाम र GPA, A4 पानामा। माथि Class र Term छान्नुहोस्।';
+ wallBox.append(title,note);$('ledgerArea').before(wallBox);
+ const all=extraButton('wallAll','सबै कक्षा Print',note,()=>printWallResult(true)),one=extraButton('wallClass','यो कक्षा Print',note,()=>printWallResult(false));all.disabled=one.disabled=false;
+ const row=doc.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:8px';row.append(one,all);note.after(row);
+}
+async function printWallResult(everyClass){
+ if(!actor||busy||loading||!wallBox)return;
+ const say=t=>{$('wallStatus').textContent=t},member=actor,seq=sessionSeq,term=$('term').value,start=$('schoolClass').value,buttons=[$('wallClass'),$('wallAll')];
+ if(!everyClass&&!/^(?:[1-9]|10)$/.test(start)){say('यो नतिजा कक्षा १ देखि १० सम्मको बन्छ।');return}
+ const wanted=everyClass?Array.from({length:10},(_,i)=>String(i+1)):[start],classes=[],left=new Map();
+ // Classes left out, together with their reason.
+ const skipped=()=>[...left].map(([why,list])=>'कक्षा '+list.join(', ')+' — '+why).join('; ');
+ const same=()=>active()&&seq===sessionSeq&&actor===member&&$('term').value===term;
+ for(const b of buttons)b.disabled=true;
+ try{
+  for(const klass of wanted){
+   say('कक्षा '+klass+' को नतिजा तयार हुँदैछ…');
+   if(report?.classNo!==klass||report?.term!==term||$('schoolClass').value!==klass){
+    if(everyClass){$('schoolClass').value=klass;$('schoolClass').onchange()}
+    // The same verified load as "View Ledger": same source, same checks, same refusals.
+    await $('load').onclick();
+   }
+   if(!same()||$('schoolClass').value!==klass)throw Error('School Login, class or term changed during review');
+   const rows=report?.summary?.rows?wallResultRows(report):[];
+   if(!rows.some(r=>r.complete)){const why=rows.length?'अङ्क अपूरो':($('progress').textContent.replace(/^रिपोर्ट खुलेन: /,'').replace(/।\s*$/,'')||'नतिजा खुलेन').slice(0,120);left.set(why,[...(left.get(why)??[]),klass]);continue}
+   classes.push({school:report.school,classNo:klass,term,rows});
+  }
+  if(!classes.length){say('Print गर्न मिल्ने नतिजा भेटिएन: '+skipped()+'।');return}
+  const waiting=classes.map(c=>[c.classNo,c.rows.filter(r=>r.gpa==='Pending').length]).filter(([,n])=>n);
+  openPrintable(wallResultHtml(document,classes,{logo:schoolLogo}),'नतिजा');
+  say(classes.length+' कक्षाको नतिजा तयार छ।'+(left.size?' समावेश नभएका: '+skipped()+'।':'')+(waiting.length?' अङ्क अपूरो (Pending) देखिएका: '+waiting.map(([c,n])=>'कक्षा '+c+' मा '+n+' जना').join(', ')+'।':''));
+ }catch(e){if(active())say('नतिजा Print रोकियो: '+neError(e))}
+ finally{
+  if(active()){for(const b of buttons)b.disabled=false;
+   if(everyClass&&same()&&$('schoolClass').value!==start){$('schoolClass').value=start;$('schoolClass').onchange()}}
+ }
 }
 function clearReview(){
  finalPrint=new Set();if($('sheetPublished'))$('sheetPublished').textContent='';
@@ -80,7 +178,7 @@ function clearReview(){
  resetPair();configuredTable=null;configuredPage=0;if($('configuredPaging'))$('configuredPaging').hidden=true;
  reviewSeq++;sheetSeq++;report=null;$('cancel').disabled=true;$('ledgerArea').hidden=true;$('sheetArea').hidden=true;
  $('student').replaceChildren();$('student').disabled=true;$('gradeOutput').replaceChildren();$('v46LedgerHeading')?.remove();
- $('previewSheet').disabled=true;$('printSheet').disabled=true;$('exportExcel').disabled=true;if(jpegButton)jpegButton.disabled=true;
+ $('previewSheet').disabled=true;$('printSheet').disabled=true;$('exportExcel').disabled=true;if(jpegButton)jpegButton.disabled=true;if(ledgerPrint)ledgerPrint.disabled=true;if(classPrint)classPrint.disabled=true;
  $('sheetFrame').onload=null;delete $('sheetFrame').dataset.loadedStudent;delete $('sheetFrame').dataset.loadedSelection;$('sheetFrame').removeAttribute('srcdoc');$('sheetStatus').textContent='';
  $('progress').textContent=compact?'':'सम्पूर्ण कक्षाको पूर्वावलोकन लोड भएको छैन।';
  if(compact){$('message').textContent='';$('reportErrorDetail').textContent='';$('reportErrorDetail').hidden=true;}
@@ -213,7 +311,7 @@ $('cancel').onclick=()=>{clearReview();status('हेर्न मात्र �
 function showSheet(){
  const seq=++sheetSeq,frame=$('sheetFrame'),studentId=$('student').value,selection=sheetKey();
  if(simpleSheet){const scroll=$('gradeSheetPaperScroll');scroll.dataset.paper=selectedPair()?'pair':$('term').value==='final'?'final':'terminal';scroll.scrollLeft=0;frame.style.height='';}
- frame.onload=null;delete frame.dataset.loadedStudent;delete frame.dataset.loadedSelection;$('printSheet').disabled=true;if(jpegButton)jpegButton.disabled=true;if($('nebPrivatePrint'))$('nebPrivatePrint').disabled=true;
+ frame.onload=null;delete frame.dataset.loadedStudent;delete frame.dataset.loadedSelection;$('printSheet').disabled=true;if(jpegButton)jpegButton.disabled=true;if(classPrint)classPrint.disabled=true;if($('nebPrivatePrint'))$('nebPrivatePrint').disabled=true;
  if(!report){frame.removeAttribute('srcdoc');return}
  try{
   const doc=selectedSheet();
@@ -225,6 +323,7 @@ function showSheet(){
    if(simpleSheet)fitGradeSheetToScreen(frame);
    $('printSheet').disabled=(report.individualOnly===true&&!simpleSheet)||report.nebPrivateGradePreview===true;
    if(jpegButton)jpegButton.disabled=$('printSheet').disabled||!gradeSheetJpegSupported(frame.contentDocument,!!selectedPair());
+   if(classPrint){classPrint.disabled=$('printSheet').disabled;refreshSheetLayout()}
    if($('nebPrivatePrint'))$('nebPrivatePrint').disabled=!(report.nebPrivateGradePreview===true&&doc.privatePrintAllowed===true&&!selectedPair());
    $('sheetStatus').textContent=simpleSheet?'':'पूर्वावलोकन मात्र — आधिकारिक प्रयोगका लागि मान्य छैन।';
   };
@@ -240,6 +339,11 @@ function showV46LedgerHeading(data){
 function renderConfiguredPage(){
  if(!configuredTable||!report?.configuredMarksPreview)return;
  const size=200,total=configuredTable.rows.length,start=configuredPage*size;
+ $('gradeOutput').replaceChildren(configuredTableElement(start,size));
+ $('configuredPaging').hidden=false;$('configuredPageLabel').textContent=(start+1)+'–'+Math.min(start+size,total)+' / '+total;
+ $('configuredPrevious').disabled=configuredPage===0;$('configuredNext').disabled=start+size>=total;
+}
+function configuredTableElement(start,size){
  const table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody');
  const groupHeader=document.createElement('tr');
  if(configuredTable.groups[0].label===''){
@@ -265,9 +369,7 @@ function renderConfiguredPage(){
  head.append(header);
  }
  for(const row of configuredTable.rows.slice(start,start+size)){const tr=document.createElement('tr');for(const v of row){const td=document.createElement('td');td.textContent=String(v);tr.append(td)}body.append(tr)}
- table.append(head,body);$('gradeOutput').replaceChildren(table);
- $('configuredPaging').hidden=false;$('configuredPageLabel').textContent=(start+1)+'–'+Math.min(start+size,total)+' / '+total;
- $('configuredPrevious').disabled=configuredPage===0;$('configuredNext').disabled=start+size>=total;
+ table.append(head,body);hideRepeatedColumns(table);return table;
 }
 if($('configuredPaging')){
  $('configuredPrevious').onclick=()=>{if(configuredPage>0){configuredPage--;renderConfiguredPage()}};
@@ -320,6 +422,7 @@ $('load').onclick=async()=>{
   if(configuredGrade&&data.configuredGradePreview!==true)throw Error('Configured grade preview unavailable');
   await verifyAgain(member,seq,review,klass,term);
   check();if(automaticPrevious&&await hasSavedClassDraft({member,klass,term,check}))throw Error('Saved marks changed during review; reload');check();report=data;
+  if(data.nebPrivateGradePreview!==true)await loadSchoolLogo(member,check);
   if(simpleSheet&&$('sheetPublished')&&source==='sparkReviewedSave'&&data.configuredGradePreview===true){
    finalPrint=await finalStudents({db,api,schoolId:member.schoolId,classId:klass,term,studentIds:data.students.map(st=>st.id)}).catch(()=>new Set());check();
    $('sheetPublished').textContent=finalPrint.size?'✓ '+finalPrint.size+' / '+data.students.length+' विद्यार्थीको नतिजा प्रकाशित छ। प्रकाशित विद्यार्थीको Grade Sheet अन्तिम रूपमा छापिन्छ।':'नतिजा प्रकाशन भएको छैन। Manage Exam → Online Result Publish बाट प्रकाशन गरेपछि Grade Sheet अन्तिम रूपमा छापिन्छ।';
@@ -454,7 +557,7 @@ $('load').onclick=async()=>{
   if(data.configuredMarksPreview===true){
    if(!['configuredDraft','configuredCommitted','sparkReviewedSave'].includes(source)||(source==='configuredDraft'&&member.role!=='school_admin')||!['number','entry'].includes(reportMode)||!$('configuredPaging'))throw Error('Configured marks review is not a grade report');
    configuredTable=data.ledgerTableFor(reportMode);configuredPage=0;renderConfiguredPage();showV46LedgerHeading(data);
-   $('ledgerArea').hidden=false;$('exportExcel').disabled=false;
+   $('ledgerArea').hidden=false;$('exportExcel').disabled=false;if(ledgerPrint)ledgerPrint.disabled=false;
    if($('exportIemisTransfer')&&member.role==='school_admin'&&reportMode==='entry'&&['configuredDraft','configuredCommitted'].includes(source)&&data.unconfiguredSubjectCount===0&&/^(?:[1-9]|10)$/.test(klass)&&['1st','2nd','3rd','final'].includes(term)&&typeof data.iemisTransferExcelFor==='function'){$('exportIemisTransfer').hidden=false;$('exportIemisTransfer').disabled=false;$('iemisTransferHint').hidden=false}
    $('progress').textContent=data.rosterCount+' विद्यार्थी / '+data.subjectCount+' विषय — विद्यालयको Assessment Settings अनुसार '+(data.unconfiguredSubjectCount?'('+data.unconfiguredSubjectCount+' दर्ता भएका विषयको Settings छैन; समावेश छैनन्) ':'')+(source==='sparkReviewedSave'?'विद्यालयभित्र समीक्षा गरी सुरक्षित अङ्क। आधिकारिक होइन।':source==='configuredCommitted'?'प्रमाणित प्रकाशन अभिलेख।':'सुरक्षित मस्यौदा।');
    $('progress').textContent+=reportSubjectNames(data.unconfiguredSubjectNames,data.unconfiguredSubjectCount);
@@ -466,8 +569,8 @@ $('load').onclick=async()=>{
   const table=document.createElement('table'),thead=document.createElement('thead'),tbody=document.createElement('tbody');
   const selectedLedger=data.ledgers?.[reportMode];
   if(!selectedLedger)throw Error('Verified V46 ledger mode missing');
-  thead.innerHTML=selectedLedger.head;tbody.innerHTML=selectedLedger.body;table.append(thead,tbody);
-  $('gradeOutput').replaceChildren(table);showV46LedgerHeading(data);$('ledgerArea').hidden=simpleSheet;$('exportExcel').disabled=simpleSheet||data.summary?.complete===false;
+  thead.innerHTML=selectedLedger.head;tbody.innerHTML=selectedLedger.body;table.append(thead,tbody);hideRepeatedColumns(table);
+  $('gradeOutput').replaceChildren(table);showV46LedgerHeading(data);$('ledgerArea').hidden=simpleSheet;$('exportExcel').disabled=simpleSheet||data.summary?.complete===false;if(ledgerPrint)ledgerPrint.disabled=false;
   for(const st of data.students){const option=document.createElement('option');option.value=st.id;option.textContent=String(st.nameEnglish??st.name??st.id);$('student').append(option)}
   $('student').disabled=false;$('previewSheet').disabled=false;$('sheetArea').hidden=false;refreshPairOptions();showSheet();
   if(data.summary?.complete===false)$('progress').textContent+=' — अपूर्ण विषयका Marks, Grade र GPA खाली राखिएका छन्।';
