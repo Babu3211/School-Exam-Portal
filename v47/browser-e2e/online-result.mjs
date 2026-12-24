@@ -162,6 +162,54 @@ try{
  assert.doesNotMatch(await ledger.evaluate(e=>e.shadowRoot.querySelector('main').textContent),/आन्तरिक समीक्षा/);
  console.log('PASS published class prints the final Grade Sheet, unpublished class stays marked; ledger has no standing notice');
 
+ // Printing: every page is a real PDF of what the print window shows.
+ {
+  const dot='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+  await db.doc(base+'/login_branding/main').set({schoolId:sid,version:1,logo:dot,banner:''});
+  const printed=async(button,name)=>{
+   const [w]=await Promise.all([a.context.waitForEvent('page'),button.click()]);await w.waitForLoadState();await w.evaluate(()=>document.fonts.ready);
+   const pdf=await w.pdf({preferCSSPageSize:true,printBackground:true,path:shots+'/'+name+'.pdf'}),raw=pdf.toString('latin1'),box=raw.match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)/);
+   const wide=Number(box[1])>Number(box[2]),long=Math.max(Number(box[1]),Number(box[2]));assert.ok(Math.abs(long-841.89)<3,'A4 paper: '+name);
+   await w.emulateMedia({media:'print'});
+   // Nothing may be wider than the paper inside its margins.
+   const over=await w.evaluate(()=>[...document.querySelectorAll('table,.sheet,.wall')].reduce((n,e)=>Math.max(n,e.getBoundingClientRect().width),0)*25.4/96);
+   assert.ok(over<=(wide?285:194),name+' is '+over+'mm wide');
+   return {w,wide,pages:(raw.match(/\/Type\s*\/Page\b/g)||[]).length};
+  };
+  await goto('grade-sheet.html');const g=p.locator('#nativeGradeReport[data-route="grade-sheet"]');await g.locator('#reportArea').waitFor();
+  await g.locator('#schoolClass').selectOption('7');await g.locator('#term').selectOption('1st');await g.locator('#load').click();await g.locator('#printClassSheets:enabled').waitFor();
+  assert.match(await g.frameLocator('#sheetFrame').locator('html').innerHTML(),/size:A4 portrait/);assert.equal(await g.frameLocator('#sheetFrame').locator('img.school-logo').count(),1);
+  let r=await printed(g.locator('#printClassSheets'),'class-one-per-page');assert.deepEqual([r.pages,r.wide],[40,false]);assert.equal(await r.w.locator('.sheet').count(),40);
+  assert.equal(await r.w.locator('.sheet').filter({hasText:'UNAPPROVED'}).count(),1,'only the student who is not published keeps the notice');await r.w.close();
+  await g.locator('#sheetLayout').selectOption('2');await g.locator('#printClassSheets:enabled').waitFor();
+  r=await printed(g.locator('#printClassSheets'),'class-two-per-page');assert.deepEqual([r.pages,r.wide],[20,true]);await r.w.close();
+  console.log('PASS whole class Grade Sheets: 40 A4 pages with one student, 20 with two');
+
+  for(const [route,kind] of [['mark-ledger','MARKWISE LEDGER'],['grade-ledger','GRADEWISE LEDGER']]){
+   await goto(route+'.html');const l=p.locator('#nativeGradeReport[data-route="'+route+'"]');await l.locator('#reportArea').waitFor();
+   await l.locator('#schoolClass').selectOption('7');await l.locator('#term').selectOption('1st');assert.equal(await l.locator('#printLedger').isEnabled(),false);
+   await l.locator('#load').click();await l.locator('#printLedger:enabled').waitFor();
+   // On the screen a marks column is about as wide as its heading, not stretched across the page.
+   const widest=await l.locator('#gradeOutput table').evaluate(t=>Math.max(...[...t.tBodies[0].rows[0].cells].slice(-3).map(c=>c.getBoundingClientRect().width)));assert.ok(widest<130,'column '+widest);
+   assert.ok(await l.locator('#gradeOutput tbody tr').first().evaluate(row=>row.getBoundingClientRect().height)<45,'names stay on one line');
+   await l.locator('#gradeOutput').screenshot({path:shots+'/'+route+'-screen.png'});
+   r=await printed(l.locator('#printLedger'),route);assert.ok(r.pages<=2);const text=await r.w.locator('body').textContent();assert.ok(text.includes(kind));
+   assert.equal(await r.w.locator('tbody tr').count(),40);assert.doesNotMatch(await r.w.locator('thead').textContent(),/School Name/);await r.w.close();
+  }
+  console.log('PASS Mark Ledger and Grade Ledger print on A4 with close columns');
+
+  const l=p.locator('#nativeGradeReport[data-route="grade-ledger"]'),gpa=await l.locator('#gradeOutput tbody tr').first().locator('td').last().textContent();
+  r=await printed(l.locator('#wallClass'),'wall-one-class');assert.equal(r.pages,1);
+  assert.equal(await r.w.locator('.cols tbody tr').first().locator('td').last().textContent(),gpa,'wall GPA is the ledger GPA');assert.match(await r.w.locator('body').textContent(),/Babukrishna Khanal/);await r.w.close();
+  r=await printed(l.locator('#wallAll'),'wall-all-classes');assert.equal(r.pages,2);
+  assert.deepEqual(await r.w.locator('.wall h2').allTextContents(),['RESULT : CLASS 6','RESULT : CLASS 7']);await r.w.close();
+  await l.locator('#wallAll:enabled').waitFor();const said=await l.locator('#wallStatus').textContent();assert.match(said,/२|2 कक्षाको नतिजा तयार छ/);assert.match(said,/कक्षा 8 — अङ्क अपूरो/);
+  assert.equal(await l.locator('#schoolClass').inputValue(),'7');
+  await p.setViewportSize({width:390,height:800});await l.screenshot({path:shots+'/grade-ledger-phone.png'});await p.setViewportSize({width:1280,height:900});
+  await db.doc(base+'/login_branding/main').delete();
+  console.log('PASS wall result: one class and all classes, GPA equal to the ledger, incomplete class named and left out');
+ }
+
  // Parent on a phone. The results above were published before the school had a logo; it must still appear.
  const logo='data:image/png;base64,'+(await readFile(new URL('../icon-192.png',import.meta.url))).toString('base64');assert.ok(logo.length<120000);
  await db.doc(base+'/login_branding/main').set({schoolId:sid,version:1,logo,banner:''});
