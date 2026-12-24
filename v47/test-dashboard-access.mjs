@@ -128,8 +128,8 @@ assert.equal((html.match(/class="module-icon icon-/g)??[]).length,16);
 // Preserve the original academic navigation and access checks. Finance now has
 // two mutually exclusive native disclosures instead of two single links.
 const financeGroups=[
- {id:'salaryMenu',title:'Salary Setup',dir:'./',file:'salary.html',hashes:["#staff","#scale","#reference-import","#monthly","#salary-sheet","#monthly-advance","#paid-period","#restricted-epfFatwari","#restricted-insuranceFatwari","#reference-cit","#reference-tds","#bank-letter","#reference-backup"]},
- {id:'accountingMenu',title:'Accounting',dir:'./',file:'accounts.html',hashes:["#home","#entry-income","#entry-expense","#review","#payroll","#reports","#bank","#audit","#settings"]}
+ {id:'salaryMenu',title:'Salary Setup',dir:'./',file:'salary.html',hashes:["#staff","#scale","#reference-import","#paid-period","#monthly-advance","#monthly","#salary-sheet","#bank-letter","#restricted-epfFatwari","#reference-cit","#restricted-insuranceFatwari","#reference-tds","#reference-backup"]},
+ {id:'accountingMenu',title:'Accounting',dir:'./',file:'accounts.html',hashes:["#home","#settings","#entry-income","#entry-expense","#payroll","#review","#bank","#reports","#audit"]}
 ];
 let academicHtml=html,lastGroup=-1;
 for(const g of financeGroups){
@@ -177,14 +177,14 @@ assert.match(html,/id="mobileMenuToggle"[^>]*\bhidden\b/);assert.match(readFileS
  console.log('PASS scoped optional school photo, no external URL, logout reset and bounded session load');
 }
 
-assert.deepEqual([...academicHtml.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),['1','other','3','6','4','9','10','other','other','other']);console.log('PASS shared Quick Access artwork mappings');
+assert.deepEqual([...academicHtml.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),['1','4','3','6','other','9','other','10','other','other']);console.log('PASS shared Quick Access artwork mappings');
 
 const statSection=html.slice(html.indexOf('id="dashboardMetricCards"'),html.indexOf('class="dashboard-lower-grid"'));
 const statOrder=['data-metric="students"','data-metric="staff"','id="dashboardActiveClassCount"','data-metric="exams"','data-metric="subjects"'];
 assert.ok(statOrder.every((id,i)=>statSection.includes(id)&&(i===0||statSection.indexOf(id)>statSection.indexOf(statOrder[i-1]))),'V46 four original metrics first; V47 Subjects retained');
 
 const sidebar=html.slice(html.indexOf('<nav id="schoolModuleNavigation"'),html.indexOf('</nav>',html.indexOf('<nav id="schoolModuleNavigation"')));
-const ordered=['class="portal-home"','href="./school-settings.html"','id="iemisImporterMenu"','id="studentRecordMenu"','id="manageExamMenu"','id="teacherStaffMenu"','id="reportsMenu"','id="salaryMenu"','id="accountingMenu"','id="settingsMenu"','id="dataTransferMenu"'];
+const ordered=['class="portal-home"','href="./school-settings.html"','id="teacherStaffMenu"','id="studentRecordMenu"','id="manageExamMenu"','id="iemisImporterMenu"','id="reportsMenu"','id="salaryMenu"','id="accountingMenu"','id="dataTransferMenu"','id="settingsMenu"'];
 assert.ok(ordered.every((tag,i)=>sidebar.includes(tag)&&(!i||sidebar.indexOf(tag)>sidebar.indexOf(ordered[i-1]))));
 const examMenu=sidebar.match(/<details id="manageExamMenu">[\s\S]*?<\/details>/)[0];
 for(const route of ['subjects.html','marks-entry.html','primary-assessment.html','mark-ledger.html','grade-ledger.html','grade-sheet.html','mark-entry-ledger.html','exams.html','teacher-assigned-class.html','online-result-publish.html','question-paper.html'])assert.ok(examMenu.includes('href="./'+route+'"'));
@@ -236,8 +236,8 @@ console.log('PASS duty-only teacher menu: no assignment, attendance-only, marks-
 assert.match(html,/id="dashboardReleaseNotice"[^>]*role="note"/);
 assert.match(html,/id="sidebarMarksEntry"/);
 
-// V46 familiar navigation order; keep existing V47 destinations and access gates.
-const familiar=['Home','School Profile','Student Record','Manage Exam','Teacher | Staff','Reports','Settings','Data Import/Export','Help &amp; Guide','Logout'];
+// The order the work is done in, as the owner asked (2083-09-09 B.S.); keep existing V47 destinations and access gates.
+const familiar=['Home','School Profile','Teacher | Staff','Student Record','Manage Exam','IEMIS Importer','Reports','Salary Setup','Accounting','Data Import/Export','Settings','Help &amp; Guide','Logout'];
 let previous=-1;for(const label of familiar){const next=sidebar.indexOf('>'+label+'<',previous+1);assert.ok(next>previous,'Missing or reordered sidebar item '+label);previous=next;}
 for(const route of ['./students.html','./staff.html','./attendance.html','./marks-entry.html','./teacher-assigned-class.html','./online-result-publish.html','./mark-ledger.html','./mark-entry-ledger.html','./grade-ledger.html','./grade-sheet.html','./report-preview.html','./primary-assessment.html#portfolioArea','./subjects.html','./exams.html','./question-paper.html','./primary-assessment.html','./school-settings.html','./school-admin.html','./admin.html'])assert.ok(sidebar.includes('href="'+route+'"'),'Existing V47 route lost: '+route);
 assert.match(sidebar,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/subject-manager\.html">Assessment Settings<\/a>/);
