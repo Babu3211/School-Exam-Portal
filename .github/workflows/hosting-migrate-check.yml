@@ -1,18 +1,25 @@
-name: Moving V47 data - count only (nothing is copied)
+name: Moving V47 data - rehearsal (live is only read, copy is thrown away)
 on:
   push:
     branches: [ops/hosting-migrate-check]
 permissions:
   contents: read
 jobs:
-  count:
+  rehearse:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - name: Count
+      - run: npm install --no-package-lock --no-audit --no-fund --no-save --ignore-scripts pg@8 && node hosting/test/test-convert.mjs
+      - name: Rehearse
         env: {FIREBASE_KEY: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}'}
-        run: node hosting/migrate/inventory.mjs
+        run: node hosting/migrate/rehearse.mjs

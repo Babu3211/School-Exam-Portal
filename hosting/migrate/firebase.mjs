@@ -9,6 +9,8 @@ export async function connect(json) {
   return {
     docs, collections: async (parent = docs) => { const all = []; let pageToken; do { const r = await call(`${FS}${parent}:listCollectionIds`, {pageSize: 300, ...(pageToken ? {pageToken} : {})}); all.push(...(r.collectionIds ?? [])); pageToken = r.nextPageToken; } while (pageToken); return all; },
     count: async collectionId => { const r = await call(`${FS}${docs}:runAggregationQuery`, {structuredAggregationQuery: {structuredQuery: {from: [{...(collectionId ? {collectionId} : {}), allDescendants: true}]}, aggregations: [{alias: 'n', count: {}}]}}); return Number(r[0].result.aggregateFields.n.integerValue); },
+    // Every record at one single moment, in name order. An index-free read of the whole database.
+    records: async function* () { let last = null, readTime = null; for (;;) { const r = await call(`${FS}${docs}:runQuery`, {structuredQuery: {from: [{allDescendants: true}], orderBy: [{field: {fieldPath: '__name__'}, direction: 'ASCENDING'}], limit: 300, ...(last ? {startAt: {values: [{referenceValue: last}], before: false}} : {})}, ...(readTime ? {readTime} : {})}); readTime ??= r[0]?.readTime; const d = r.filter(x => x.document).map(x => x.document); yield* d; if (d.length < 300) return; last = d.at(-1).name; } },
     accounts: async function* () { let t; do { const r = await call(`${ID}v1/projects/${project}/accounts:batchGet?maxResults=500${t ? '&nextPageToken=' + encodeURIComponent(t) : ''}`); yield* r.users ?? []; t = r.users?.length ? r.nextPageToken : null; } while (t); },
     hash: async () => (await call(`${ID}admin/v2/projects/${project}/config`)).signIn?.hashConfig ?? null,
   };
