@@ -9,7 +9,7 @@ import {listSchools} from './school-list-service.mjs';
 import {setSchoolActive} from './school-status-service.mjs';
 import {mountSchoolApplications} from './school-applications.mjs';
 import {mountSchoolPlans} from './school-plans.mjs';
-const $=id=>document.getElementById(id);let auth,db,api,actor=null,cursor=null,mutating=false,connecting=false,signingIn=false,signingOut=false,sessionEpoch=0,refreshEpoch=0;
+const $=id=>document.getElementById(id);let auth,db,api,actor=null,cursor=null,mutating=false,connecting=false,signingIn=false,signingOut=false,resetBusy=false,sessionEpoch=0,refreshEpoch=0;
 const status=message=>{$('message').textContent=message};
 const cleanAuthError=error=>{const message=error?.message;if(typeof message==='string'&&['विद्यालयको IEMIS Code ५–२० अङ्कको हुनुपर्छ।','School ID र IEMIS Code एउटै हुनुपर्छ।','विद्यालयको नाम ३–१६० अक्षरको हुनुपर्छ।','Admin UID मान्य छैन।'].includes(message))return message;const code=String(error?.code??'');if(code==='auth/invalid-credential'||code==='auth/wrong-password'||code==='auth/user-not-found')return 'Email वा Password मिलेन।';if(code==='auth/operation-not-allowed')return 'यो सुविधा अहिले उपलब्ध छैन।';if(code==='auth/user-disabled')return 'यो खाता निष्क्रिय छ।';if(code==='auth/network-request-failed')return 'Internet जडान असफल भयो। पुनः प्रयास गर्नुहोस्।';if(code.startsWith('auth/'))return 'प्रमाणीकरण असफल भयो। Email, Password वा अनुमति जाँच्नुहोस्।';if(code==='permission-denied'||code==='firestore/permission-denied')return 'अनुमति छैन। Super Admin अधिकार जाँच्नुहोस्।';if(code==='unavailable'||code==='firestore/unavailable')return 'सेवा अहिले उपलब्ध छैन। पुनः प्रयास गर्नुहोस्।';return 'अनुरोध पूरा भएन। विवरण जाँचेर पुनः प्रयास गर्नुहोस्।';};
 const showError=error=>status(cleanAuthError(error));
@@ -48,6 +48,14 @@ $('connect').onclick=async()=>{if(connecting||db)return;connecting=true;$('conne
  };
 
  $('login').onclick=async()=>{if(signingIn||signingOut||mutating)return;signingIn=true;$('login').disabled=true;try{await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value);$('password').value='';await verifyAdmin();}catch(e){clearAdmin();try{if(auth?.currentUser)await authSdk.signOut(auth)}catch{}showError(e)}finally{$('password').value='';signingIn=false;$('login').disabled=false}};
+ $('forgotPasswordPanel').onsubmit=async event=>{event.preventDefault();if(resetBusy)return;
+  const email=$('forgotPasswordEmail').value.trim(),say=text=>{$('forgotPasswordStatus').textContent=text};
+  if(!email||!$('forgotPasswordEmail').validity.valid){say('दर्ता भएको सही Email लेख्नुहोस्।');return}
+  resetBusy=true;$('sendPasswordReset').disabled=true;say('पठाउँदै…');
+  // The server answers the same whether or not the account exists, so this never says which emails are registered.
+  try{await authSdk.sendPasswordResetEmail(auth,email);$('forgotPasswordEmail').value='';say('यो Email दर्ता छ भने Reset Link पठाइयो। Inbox र Spam हेर्नुहोस्। Link 1 घण्टा चल्छ।')}
+  catch(e){say(e?.code==='auth/invalid-email'?'दर्ता भएको सही Email लेख्नुहोस्।':e?.code==='auth/too-many-requests'?'धेरै पटक मागियो। 15 मिनेटपछि फेरि प्रयास गर्नुहोस्।':'Link पठाउन सकिएन। Internet जाँचेर फेरि प्रयास गर्नुहोस्।')}
+  finally{resetBusy=false;$('sendPasswordReset').disabled=false}};
  signOutForIdle=()=>authSdk.signOut(auth);
  $('logout').onclick=async()=>{if(mutating||signingIn||signingOut){status('हालको प्रक्रिया पूरा नभएसम्म पर्खनुहोस्।');return}signingOut=true;$('logout').disabled=true;try{await authSdk.signOut(auth);clearAdmin();status('सफलतापूर्वक साइन आउट भयो।')}catch(e){showError(e)}finally{signingOut=false;if(actor)$('logout').disabled=false}};
  status('जडान भयो। अधिकृत Super Admin बाट साइन इन गर्नुहोस्।');
@@ -93,5 +101,6 @@ $('refresh').onclick=()=>{if(mutating||signingIn||signingOut)return;cursor=null;
 $('schoolId').addEventListener('input',()=>{$('iemis').value=$('schoolId').value.trim()});
 $('register').onclick=async()=>{if(mutating||signingIn||signingOut)return;if(!actor||auth?.currentUser?.uid!==actor.uid){clearAdmin();status('सत्र परिवर्तन भयो। फेरि Sign in गर्नुहोस्।');return}try{const schoolId=$('schoolId').value.trim();const suppliedIemis=$('iemis').value.trim();if(!/^[0-9]{5,20}$/.test(schoolId))throw new Error('विद्यालयको IEMIS Code ५–२० अङ्कको हुनुपर्छ।');if(suppliedIemis!==schoolId)throw new Error('School ID र IEMIS Code एउटै हुनुपर्छ।');const schoolName=$('schoolName').value.trim(),adminUid=$('adminUid').value.trim();if(schoolName.length<3||schoolName.length>160)throw new Error('विद्यालयको नाम ३–१६० अक्षरको हुनुपर्छ।');if(!/^[A-Za-z0-9_-]{6,128}$/.test(adminUid))throw new Error('Admin UID मान्य छैन।');if(!confirm('यो विद्यालय निष्क्रिय अवस्थामा दर्ता गरी पहिलो Admin तोक्ने हो?'))return;if(!actor||auth?.currentUser?.uid!==actor.uid){clearAdmin();status('सत्र परिवर्तन भयो। फेरि Sign in गर्नुहोस्।');return}const form={id:schoolId,name:schoolName,iemisCode:schoolId};const mutationActor=actor,mutationSession=sessionEpoch;mutating=true;$('register').disabled=true;$('logout').disabled=true;$('refresh').disabled=true;$('next').disabled=true;try{await onboardSchool({db,api,actor:mutationActor,form,adminUid});if(sessionEpoch!==mutationSession||actor!==mutationActor||auth?.currentUser?.uid!==mutationActor.uid)return;cursor=null;await refresh();void refreshCounts();status('विद्यालय निष्क्रिय अवस्थामा दर्ता भयो। पुष्टि गरेपछि मात्र सक्रिय गर्नुहोस्।')}finally{mutating=false;if(sessionEpoch===mutationSession&&actor===mutationActor&&auth?.currentUser?.uid===mutationActor.uid){$('register').disabled=false;$('logout').disabled=false;$('refresh').disabled=false}}}catch(e){if(actor&&auth?.currentUser?.uid===actor.uid)showError(e)}};
 
+$('forgotPassword').onclick=()=>{const panel=$('forgotPasswordPanel'),open=panel.hidden;panel.hidden=!open;$('forgotPassword').setAttribute('aria-expanded',String(open));if(open){$('forgotPasswordEmail').value=$('email').value.trim();$('forgotPasswordEmail').focus()}};
 // Connect automatically; only a verified platform account can reveal school management.
 queueMicrotask(()=>$('connect').click());
