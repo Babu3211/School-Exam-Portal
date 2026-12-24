@@ -1,0 +1,31 @@
+name: V47 on own hosting - place live copy (Firebase only read, DNS unchanged)
+on:
+  push:
+    branches: [ops/hosting-live]
+permissions:
+  contents: read
+concurrency: {group: hosting-live}
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm install --no-package-lock --no-audit --no-fund --no-save --ignore-scripts pg@8 esbuild@0.25.5 && node node_modules/esbuild/install.js && node v47/build-hosting.mjs
+      - run: node hosting/build-release.mjs rel && npx esbuild hosting/server.mjs --bundle --platform=node --format=cjs --target=node20 --external:pg-native --outfile=rel/app.js
+      - name: Place live copy
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+          CPANEL_USER: ${{ secrets.CPANEL_USER }}
+          CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+          FIREBASE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}
+        run: node hosting/live.mjs
