@@ -35,6 +35,6 @@ assert.equal(modern.length,26,'Preserve exact V46 Excel columns');
 assert.equal(row[9],'9');
 assert.equal(row[20],'9800000000');
 const ui=readFileSync(new URL('students-console.mjs',import.meta.url),'utf8');
-assert.match(ui,/records\.map\(studentExcelRow\)/);
-assert.match(ui,/STUDENT_EXCEL_HEADERS\.map\(\(\)=> ''\)/);
+assert.match(ui,/studentWorkbook\(records\)/);
+assert.match(ui,/studentSample\(\)/);
 console.log('V46/V47 student Excel 26-column exact schema parity passed');

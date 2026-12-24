@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix: {part: [rules, run, online-result, payroll, daily-work, server, trial]}
+      matrix: {part: [rules, run, online-result, payroll, daily-work, records-excel, server, trial]}
     services:
       postgres:
         image: postgres:16
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - run: npm install --no-package-lock --no-audit --no-fund --no-save --ignore-scripts pg@8 esbuild@0.25.5 playwright@1.52.0 jsdom@26 && node node_modules/esbuild/install.js
-      - if: contains(fromJSON('["run","online-result","payroll","daily-work","trial"]'), matrix.part)
+      - if: contains(fromJSON('["run","online-result","payroll","daily-work","records-excel","trial"]'), matrix.part)
         run: npx playwright install --with-deps chromium || { sudo apt-get -o Acquire::Retries=3 update && npx playwright install --with-deps chromium; }
       - run: node v47/build-hosting.mjs
       - name: Rules, accounts and storage
@@ -40,7 +40,7 @@ jobs:
           node hosting/test/test-backup.mjs
           bash hosting/test/run-rules-tests.sh
       - name: Real browser on PostgreSQL
-        if: contains(fromJSON('["run","online-result","payroll","daily-work"]'), matrix.part)
+        if: contains(fromJSON('["run","online-result","payroll","daily-work","records-excel"]'), matrix.part)
         run: node --import ./hosting/test/browser-hooks.mjs v47/browser-e2e/${{ matrix.part }}.mjs
       - name: The packed program
         if: matrix.part == 'server'

@@ -7,13 +7,12 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {createSchoolStore} from './firestore-adapter.mjs';
 import {collectCompleteSchoolStaffExport} from './complete-school-staff-excel.mjs';
-import {excelWorkbook} from './excel-workbook.mjs';
 import {V46_STAFF_EXCEL_HEADERS,v46StaffExcelRow} from './v46-staff-excel-schema.mjs';
-import {readV47StudentXlsx} from './read-v47-student-xlsx.mjs';
-import {previewV46StaffExcelRows} from './staff-excel-preview.mjs';
+import {readStaffFile,planStaffUpload,staffSample,staffWorkbook} from './staff-excel-upload.mjs';
+import {downloadFile} from './record-excel-file.mjs';
+import {uploadPanel,uploadError,UPLOAD_STYLE} from './excel-upload-panel.mjs';
 import {staffEditSnapshot,saveStaffProfile,STAFF_EDIT_FIELDS} from './staff-profile-edit.mjs';
-import {importNewStaff,MAX_STAFF_IMPORT} from './staff-import-save.mjs';
-import {checkExistingStaffEmployeeIds} from './staff-import-duplicate-preflight.mjs';
+import {importNewStaff} from './staff-import-save.mjs';
 import {APPOINTMENT_TYPES} from './staff-appointment-types.mjs';
 import {manualStaffImportCells} from './manual-staff-registration.mjs';
 import {narrowNamesOnScroll} from './narrow-names.mjs';
@@ -29,13 +28,25 @@ setRevisionAction($('saveStaffEdit'),1,'staff details');
 pairNameFields($('manualStaffName'),$('manualStaffNepali'),s=>{$('manualStaffStatus').textContent=s});
 const editNames=pairNameFields($('editStaff-nameEnglish'),$('editStaff-nameNepali'),s=>{$('staffEditStatus').textContent=s});
 const ENGLISH_NAME_NEEDED='Name (English) मा English अक्षरमा नाम लेख्नुहोस्।';
-let reviewedCells=null,importing=false,editing=false,editState=null;
-function clearEdit(){editState=null;$('staffEditArea').hidden=true;$('saveStaffEdit').disabled=true;$('editStaffId').value='';for(const k of STAFF_EDIT_FIELDS)$('editStaff-'+k).value='';$('staffEditStatus').textContent='';}
-const clearImport=()=>{reviewedCells=null;$('saveStaffImport').disabled=true;};
+let reviewedRows=null,importing=false,editing=false,editState=null;
+function clearEdit(){editState=null;$('saveStaffEdit').disabled=true;$('editStaffId').value='';for(const k of STAFF_EDIT_FIELDS)$('editStaff-'+k).value='';$('staffEditStatus').textContent='';}
+const upload=uploadPanel({rows:$('staffImportRows'),counts:$('staffImportArea').querySelector('.upload-counts'),save:$('saveStaffImport'),noun:'कर्मचारी'});
+const clearImport=()=>{reviewedRows=null;upload.clear();};
+// One screen at a time: the list, the add form, the edit form or the Excel upload.
+const SCREENS={list:'records',add:'staffAddArea',edit:'staffEditArea',excel:'staffImportArea'};
+function show(name){
+ const admin=actor?.role==='school_admin';
+ for(const [key,id] of Object.entries(SCREENS))$(id).hidden=key!==name||key!=='list'&&!admin;
+ for(const id of ['addStaffAction','staffExcelAction','downloadStaffTemplate','staffActionHeader'])$(id).hidden=!admin;
+}
+const waiting=()=>busy||loading||exporting||importing||editing||previewBusy;
+$('addStaffAction').onclick=()=>{if(waiting()||actor?.role!=='school_admin')return;$('manualStaffStatus').textContent='';status('');show('add');$('manualStaffId').focus()};
+$('staffExcelAction').onclick=()=>{if(waiting()||actor?.role!=='school_admin')return;clearImport();$('staffImportFile').value='';$('staffImportSummary').textContent='';status('');show('excel');$('staffImportFile').click()};
+for(const back of root.querySelectorAll('.staff-back'))back.onclick=()=>{if(waiting()||!actor)return;previewToken++;clearImport();clearEdit();show('list')};
 // The Admin's list shows every detail of a person on one line, and what is still to fill in.
 const DETAIL_COLUMNS=[['स्थिति'],['Appointment Type',6,true],['Appointment Date (BS)',5,true],['Qualification',7,true],['Subject',8],['Phone',9,true],['Permanent Address',3],['Status',10]];
 const staffTable=$('staffRows').closest('table');
-{const style=document.createElement('style');style.textContent='.staff-lines{width:auto;min-width:100%;border-collapse:separate;border-spacing:0}.staff-lines th,.staff-lines td{white-space:nowrap;vertical-align:middle;padding:6px 10px}.staff-lines .who{position:sticky;left:0;z-index:1;background:#fff;font-weight:600;box-shadow:inset -2px 0 #b8c8d8}.staff-lines button{min-height:36px;margin:0 4px 0 0;padding:5px 10px;font-size:13px;white-space:nowrap}.staff-lines .ok{color:#15803d;font-weight:600}.staff-lines .todo{color:#b45309;font-weight:600}@media(max-width:700px){.staff-lines td.who{max-width:42vw;overflow:hidden;text-overflow:ellipsis}}';staffTable.before(style);staffTable.classList.add('staff-lines');narrowNamesOnScroll(staffTable.parentElement,'.who');staffTable.querySelectorAll('thead th')[1].classList.add('who');}
+{const style=document.createElement('style');style.textContent='.staff-lines{width:auto;min-width:100%;border-collapse:separate;border-spacing:0}.staff-lines th,.staff-lines td{white-space:nowrap;vertical-align:middle;padding:6px 10px}.staff-lines .who{position:sticky;left:0;z-index:1;background:#fff;font-weight:600;box-shadow:inset -2px 0 #b8c8d8}.staff-lines button{min-height:36px;margin:0 4px 0 0;padding:5px 10px;font-size:13px;white-space:nowrap}.staff-lines .ok{color:#15803d;font-weight:600}.staff-lines .todo{color:#b45309;font-weight:600}@media(max-width:700px){.staff-lines td.who{max-width:42vw;overflow:hidden;text-overflow:ellipsis}}.staff-back{background:#fff;color:#175e9e;border-color:#a7bed6;margin:0 0 12px}'+UPLOAD_STYLE;staffTable.before(style);staffTable.classList.add('staff-lines');narrowNamesOnScroll(staffTable.parentElement,'.who');staffTable.querySelectorAll('thead th')[1].classList.add('who');}
 function showDetailColumns(on){
  for(const th of staffTable.querySelectorAll('th[data-detail]'))th.remove();
  if(on)for(const [label] of DETAIL_COLUMNS){const th=document.createElement('th');th.dataset.detail='';th.textContent=label;$('staffActionHeader').before(th)}
@@ -52,10 +63,10 @@ function detailCells(fields){
 const status=s=>{if(active())$('message').textContent=s;};
 const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;};
 function reset(){
- epoch++;previewToken++;clearImport();clearEdit();actor=null;$('staffActionHeader').hidden=true;showDetailColumns(false);
- $('staffImportArea').hidden=true;$('staffImportFile').value='';$('staffAddArea').hidden=true;$('manualStaffForm').reset();$('manualStaffStatus').textContent='';
- $('staffImportRows').replaceChildren();$('staffImportSummary').textContent='No Excel file reviewed';store=null;schoolId=null;cursor=null;seen=new Set();hasMore=false;loading=false;
- clearProtectedRecordReview(root);$('records').hidden=true;$('staffRows').replaceChildren();$('count').textContent='';
+ epoch++;previewToken++;clearImport();clearEdit();actor=null;show(null);showDetailColumns(false);
+ $('staffImportFile').value='';$('manualStaffForm').reset();$('manualStaffStatus').textContent='';
+ $('staffImportSummary').textContent='';store=null;schoolId=null;cursor=null;seen=new Set();hasMore=false;loading=false;
+ clearProtectedRecordReview(root);$('staffRows').replaceChildren();$('count').textContent='';
  $('next').disabled=true;$('exportAll').disabled=true;$('logout').disabled=true;
 }
 const assertCurrent=(token,selectedActor,selectedStore,selectedSchool,uid)=>{
@@ -98,9 +109,8 @@ $('login').onclick=async()=>{
    assertSession:()=>{if(request!==epoch||auth?.currentUser?.uid!==uid||actor!==member||schoolId!==selectedSchool)throw new Error('School session changed')}});
   actor=member;schoolId=selectedSchool;store=selectedStore;
   if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}
-  $('heading').textContent='Staff — '+String(school.name??selectedSchool);
-  $('mode').textContent=member.role==='viewer'?'Viewer — Read-only':member.role==='teacher'?'Teacher — Read-only':'School Admin — Staff management';
-  $('records').hidden=false;$('staffActionHeader').hidden=member.role!=='school_admin';showDetailColumns(member.role==='school_admin');$('previewStaffImport').disabled=member.role!=='school_admin';$('staffImportArea').hidden=member.role!=='school_admin';$('staffAddArea').hidden=member.role!=='school_admin';$('logout').disabled=false;$('exportAll').disabled=false;
+  $('heading').textContent='Teacher / Staff — '+String(school.name??selectedSchool);
+  show('list');showDetailColumns(member.role==='school_admin');$('logout').disabled=false;$('exportAll').disabled=false;
   busy=false;await loadPage(true);
  }catch(e){
   if(active()&&request===epoch){reset();try{if(!connection&&auth?.currentUser)await authSdk.signOut(auth)}catch{}status('Login असफल: '+neError(e))}
@@ -133,8 +143,8 @@ async function loadPage(resetPage=false){
    $('staffRows').append(tr);
   }
   cursor=next.cursor;hasMore=next.hasMore;
-  $('count').textContent=seen.size+' staff records loaded'+(hasMore?' — more available':' — end of school roster');
-  status('विद्यालयका Staff विवरण पढियो।');
+  $('count').textContent='जम्मा '+seen.size+' जना'+(hasMore?' देखाइयो; बाँकीका लागि Load more थिच्नुहोस्':'');
+  $('next').hidden=!hasMore;status('');
  }catch(e){if(token===epoch){hasMore=false;$('next').disabled=true;status('Staff विवरण लोड भएन: '+neError(e))}}
  finally{if(token===epoch){loading=false;$('refresh').disabled=false;$('next').disabled=!hasMore;$('exportAll').disabled=!actor||exporting;}}
 }
@@ -152,14 +162,14 @@ async function openEdit(id){
   $('editStaffId').value=expected.staffId;
   for(const k of STAFF_EDIT_FIELDS)$('editStaff-'+k).value=expected.values[k];
   $('editStaff-email').readOnly=expected.linked;
-  $('staffEditArea').hidden=false;$('saveStaffEdit').disabled=false;
+  show('edit');$('saveStaffEdit').disabled=false;
   $('staffEditStatus').textContent=expected.linked?'जोडिएको खाताको इमेल परिवर्तन गर्न मिल्दैन।':'कर्मचारी विवरण सम्पादन गरी सुरक्षित गर्नुहोस्।';
   const nameNote=editNames.open();if(nameNote)$('staffEditStatus').textContent+=' '+nameNote;
-  $('staffEditArea').scrollIntoView({block:'nearest'});
+  $('staffEditArea').scrollIntoView({block:'start'});
  }catch(e){if(token===epoch)status('Staff विवरण सम्पादन गर्न मिलेन: '+neError(e))}
  finally{editing=false}
 }
-$('cancelStaffEdit').onclick=()=>{if(!editing)clearEdit()};
+$('cancelStaffEdit').onclick=()=>{if(!editing){clearEdit();show('list')}};
 $('saveStaffEdit').onclick=async()=>{
  if(editing||!editState||actor?.role!=='school_admin')return;
  const {id,expected,token,selectedActor,selectedStore,selectedSchool,uid}=editState;
@@ -171,88 +181,57 @@ $('saveStaffEdit').onclick=async()=>{
  try{
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');check();
   await saveStaffProfile({db,api,actor:selectedActor,schoolId:selectedSchool,id,expected,values,confirmed:true,assertCurrent:check});
-  check();clearEdit();await loadPage(true);status('कर्मचारी विवरण सुरक्षित भयो।');if(active())window.alert('Updated successfully.');
- }catch(e){if(token===epoch){clearEdit();status('सम्पादन पुष्टि भएन: '+neError(e)+'। सूची पुनः लोड गरी जाँच्नुहोस्।')}}
+  check();clearEdit();show('list');await loadPage(true);status('कर्मचारी विवरण सुरक्षित भयो।');if(active())window.alert('Updated successfully.');
+ }catch(e){if(token===epoch){clearEdit();show('list');status('सम्पादन पुष्टि भएन: '+neError(e)+'। सूची पुनः लोड गरी जाँच्नुहोस्।')}}
  finally{editing=false;$('cancelStaffEdit').disabled=false}
 };
 $('downloadStaffTemplate').onclick=()=>{
  if(actor?.role!=='school_admin'||!actor.active)return;
- const url=URL.createObjectURL(excelWorkbook(V46_STAFF_EXCEL_HEADERS,[],{sheetName:'Staff'})),link=document.createElement('a');
- try{link.href=url;link.download='SMSS-Staff-Template.xlsx';document.body.append(link);link.click()}finally{link.remove();URL.revokeObjectURL(url)}
+ downloadFile(staffSample(),'Teacher-Staff-Sample.xlsx');status('Excel Sample डाउनलोड भयो। भरेर "Excel Upload" थिच्नुहोस्।');
 };
-$('staffImportFile').onchange=()=>{
- previewToken++;clearImport();$('staffImportRows').replaceChildren();
- $('staffImportSummary').textContent='Excel changed. Review the selected file again.';
-};
-$('previewStaffImport').onclick=async()=>{
- if(previewBusy||importing||!actor||actor.role!=='school_admin')return;
- clearImport();
- const token=epoch,review=++previewToken,selectedActor=actor,selectedStore=store,selectedSchool=schoolId,uid=actor.uid;
- const file=$('staffImportFile').files?.[0];previewBusy=true;$('previewStaffImport').disabled=true;
- $('staffImportRows').replaceChildren();$('staffImportSummary').textContent='Checking staff Excel...';
- const assertSession=()=>{assertCurrent(token,selectedActor,selectedStore,selectedSchool,uid);
-  if(review!==previewToken)throw new Error('Excel selection changed');
- };
+// Every staff record of this school, read fresh from the server.
+async function allStaff(check,toRow=x=>x){
+ const live=createSchoolStore({db,api:{...api,getDocs:api.getDocsFromServer},member:actor,schoolId,assertSession:check});
+ return (await collectCompleteSchoolStaffExport({store:live,assertSession:check,toRow})).rows;
+}
+async function requireAdmin(selectedSchool,uid,check){
+ check();if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login समय समाप्त भयो');check();
+ const session=await verifySchoolSession({schoolId:selectedSchool,uid,readDocument});check();
+ if(session.role!=='school_admin')throw Error('School Admin permission required');
+}
+// Choosing the file only shows what it would do; nothing is saved yet.
+$('staffImportFile').onchange=async()=>{
+ clearImport();const review=++previewToken,file=$('staffImportFile').files?.[0];
+ if(!file||importing||actor?.role!=='school_admin'){$('staffImportSummary').textContent='';return}
+ const token=epoch,selectedActor=actor,selectedStore=store,selectedSchool=schoolId,uid=actor.uid;
+ const check=()=>{assertCurrent(token,selectedActor,selectedStore,selectedSchool,uid);if(review!==previewToken)throw Error('Excel selection changed')};
+ previewBusy=true;$('staffImportSummary').textContent='Excel जाँच हुँदैछ…';
  try{
-  assertSession();
-  if(!file||typeof file.name!=='string'||!/\.xlsx$/i.test(file.name))
-   throw new Error('केवल Excel (.xlsx) फाइल छान्नुहोस्।');
-  if(!await enforceSchoolIdle(auth,authSdk))throw new Error('Login समय समाप्त भयो');
-  const before=await verifySchoolSession({schoolId:selectedSchool,uid,readDocument});
-  assertSession();
-  if(before.role!=='school_admin')throw new Error('School Admin permission required');
-  const cells=await readV47StudentXlsx(file,{columns:11,maxDataRows:1500});
-  assertSession();
-  const result=previewV46StaffExcelRows({schoolId:selectedSchool,cells});
-  const existing=await checkExistingStaffEmployeeIds({
-   store:createSchoolStore({db,api:{...api,getDocs:api.getDocsFromServer},member:selectedActor,schoolId:selectedSchool,assertSession}),preview:result,assertSession,
-   onProgress:count=>{assertSession();$('staffImportSummary').textContent=count+' existing Staff checked for duplicates...';}
-  });
-  assertSession();
-  const after=await verifySchoolSession({schoolId:selectedSchool,uid,readDocument});
-  assertSession();
-  if(after.role!=='school_admin'||after.role!==before.role)throw new Error('School Admin role changed');
-  for(const item of result.rows.slice(0,1500)){
-   const tr=document.createElement('tr');
-   for(const value of [item.row,item.employeeId,item.nameEnglish,item.nameNepali]){
-    const td=document.createElement('td');td.textContent=String(value);tr.append(td);
-   }
-   $('staffImportRows').append(tr);
-  }
-  const details=[...result.errors.map(item=>'Row '+item.row+': '+item.error),
-                 ...existing.duplicates.map(item=>'Row '+item.row+': Employee ID '+item.employeeId+' already exists in this school'),
-                 ...result.warnings.map(item=>'Row '+item.row+': '+item.warning)];
-  $('staffImportSummary').textContent=result.rows.length+' Excel rows; '+existing.scanned+
-   ' existing school Staff checked; '+result.errors.length+' Excel errors; '+
-   existing.duplicates.length+' matching existing Employee IDs; '+result.warnings.length+
-   ' warnings. '+(existing.ready?'No conflicts found in this preflight. ':'Resolve conflicts before future import. ')+
-   'अहिलेसम्म कुनै अभिलेख सुरक्षित गरिएको छैन।'+
-   (details.length?' First issues: '+details.slice(0,8).join(' | '):'');
-  if(existing.ready&&result.warnings.length===0&&result.rows.length>0&&result.rows.length<=MAX_STAFF_IMPORT&&existing.scanned+result.rows.length<=5000){reviewedCells=structuredClone(cells);$('saveStaffImport').disabled=false;}
-  else $('staffImportSummary').textContent+=' सुरक्षित गर्न १–१०० त्रुटिरहित नयाँ अभिलेख, Employee ID र अंग्रेजी नाम आवश्यक छन्।';
- }catch(e){
-  if(token===epoch&&review===previewToken&&actor===selectedActor)
-   $('staffImportSummary').textContent='Excel पूर्वावलोकन असफल: '+neError(e)+' — कुनै अभिलेख परिवर्तन भएको छैन।';
- }finally{
-  previewBusy=false;
-  $('previewStaffImport').disabled=!actor||actor.role!=='school_admin'||importing;
- }
+  await requireAdmin(selectedSchool,uid,check);
+  const rows=await readStaffFile(file);check();
+  const plan=await planStaffUpload({rows,existing:await allStaff(check)});check();
+  upload.show(plan);if(plan.add.length)reviewedRows=rows;
+  $('staffImportSummary').textContent=plan.add.length?'तल हेरेर ठीक भए थप्नुहोस्। अहिलेसम्म केही सुरक्षित भएको छैन।':plan.errors.length?'थप्न मिल्ने नयाँ कर्मचारी छैन। Excel मा सच्याएर फेरि छान्नुहोस्।':plan.skip.length?'यो Excel का सबै कर्मचारी पहिले नै दर्ता छन्।':'Excel मा कर्मचारीको विवरण भेटिएन।';
+ }catch(e){if(token===epoch&&review===previewToken){clearImport();$('staffImportSummary').textContent=uploadError(e)}}
+ finally{if(review===previewToken||token!==epoch)previewBusy=false}
 };
 $('saveStaffImport').onclick=async()=>{
- if(importing||previewBusy||!reviewedCells||actor?.role!=='school_admin')return;
- const cells=reviewedCells,token=epoch,review=previewToken,selectedActor=actor,selectedStore=store,selectedSchool=schoolId,uid=actor.uid;
- if(!confirmSaveReview('नयाँ कर्मचारी विवरण सुरक्षित गर्ने हो? पुराना विवरण र खाता परिवर्तन हुँदैनन्।'))return;
- importing=true;clearImport();$('staffImportFile').disabled=true;$('previewStaffImport').disabled=true;$('login').disabled=true;$('logout').disabled=true;
+ if(importing||previewBusy||!reviewedRows||actor?.role!=='school_admin')return;
+ const rows=reviewedRows,token=epoch,review=previewToken,selectedActor=actor,selectedStore=store,selectedSchool=schoolId,uid=actor.uid;
+ if(!confirmSaveReview($('saveStaffImport').textContent+'?\nपुराना कर्मचारीको विवरण र Login खाता बदलिँदैनन्।'))return;
+ importing=true;$('saveStaffImport').disabled=true;$('staffImportFile').disabled=true;$('login').disabled=true;$('logout').disabled=true;
  const check=()=>{assertCurrent(token,selectedActor,selectedStore,selectedSchool,uid);if(review!==previewToken)throw Error('Excel selection changed')};
  try{
-  check();if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login समय समाप्त भयो');
+  await requireAdmin(selectedSchool,uid,check);$('staffImportSummary').textContent='सुरक्षित हुँदैछ…';
+  // Someone may have added staff since the review: look again, and add only what is still new.
+  const plan=await planStaffUpload({rows,existing:await allStaff(check)});check();
+  if(!plan.add.length)throw Error('नयाँ कर्मचारी बाँकी छैन');
   const liveStore=createSchoolStore({db,api:{...api,getDocs:api.getDocsFromServer},member:selectedActor,schoolId:selectedSchool,assertSession:check});
-  const saved=await importNewStaff({db,api,actor:selectedActor,schoolId:selectedSchool,cells,store:liveStore,confirmed:true,assertCurrent:check});
-  check();$('staffImportRows').replaceChildren();$('staffImportFile').value='';
-  $('staffImportSummary').textContent=saved.count+' नयाँ कर्मचारी विवरण सुरक्षित भए। कुनै Teacher Account सिर्जना गरिएको छैन।';window.alert('Saved successfully.');
-  await loadPage(true);
- }catch(e){if(token===epoch&&actor===selectedActor)$('staffImportSummary').textContent='Import पुष्टि भएन: '+neError(e)+'। पुनः प्रयास गर्नुअघि Staff सूची र Excel फेरि जाँच्नुहोस्।';}
- finally{importing=false;$('staffImportFile').disabled=false;$('previewStaffImport').disabled=!actor||actor.role!=='school_admin';$('login').disabled=!auth;$('logout').disabled=!actor;}
+  const saved=await importNewStaff({db,api,actor:selectedActor,schoolId:selectedSchool,cells:[[...V46_STAFF_EXCEL_HEADERS],...plan.add.map(x=>x.cells)],store:liveStore,confirmed:true,assertCurrent:check});
+  check();clearImport();$('staffImportFile').value='';show('list');await loadPage(true);
+  status(saved.count+' नयाँ कर्मचारी थपिए।'+(plan.errors.length?' सच्याउनुपर्ने '+plan.errors.length+' पङ्क्ति थपिएनन्।':''));window.alert('Saved successfully.');
+ }catch(e){if(token===epoch&&actor===selectedActor){clearImport();$('staffImportFile').value='';$('staffImportSummary').textContent='कर्मचारी थपिएनन्: '+uploadError(e)+'। फाइल फेरि छान्नुहोस्।'}}
+ finally{importing=false;$('staffImportFile').disabled=false;$('login').disabled=!auth;$('logout').disabled=!actor}
 };
 $('manualStaffForm').onsubmit=async e=>{
  e.preventDefault();
@@ -264,17 +243,17 @@ $('manualStaffForm').onsubmit=async e=>{
  try{cells=manualStaffImportCells({schoolId:selectedSchool,fields:{employeeId:$('manualStaffId').value,nameEnglish:$('manualStaffName').value,nameNepali:$('manualStaffNepali').value,appointment:$('manualStaffAppointment').value,level:$('manualStaffLevel').value,date:$('manualStaffDate').value,address:$('manualStaffAddress').value,qualification:$('manualStaffQualification').value,subject:$('manualStaffSubject').value,phone:$('manualStaffPhone').value}});}
  catch(e){$('manualStaffStatus').textContent=neError(e);return;}
  if(!confirmSaveReview('Staff: '+$('manualStaffName').value+' | ID: '+$('manualStaffId').value+'\nपुराना कर्मचारी र Login account परिवर्तन हुँदैनन्।'))return;
- importing=true;clearImport();$('manualStaffSave').disabled=true;$('previewStaffImport').disabled=true;$('staffImportFile').disabled=true;$('login').disabled=true;$('logout').disabled=true;
+ importing=true;clearImport();$('manualStaffSave').disabled=true;$('staffImportFile').disabled=true;$('login').disabled=true;$('logout').disabled=true;
  try{
   check();if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login समय समाप्त भयो');
   const fresh=await verifySchoolSession({schoolId:selectedSchool,uid,readDocument});check();if(fresh.role!=='school_admin')throw Error('School Admin permission required');
   const liveStore=createSchoolStore({db,api:{...api,getDocs:api.getDocsFromServer},member:selectedActor,schoolId:selectedSchool,assertSession:check});
   const saved=await importNewStaff({db,api,actor:selectedActor,schoolId:selectedSchool,cells,store:liveStore,confirmed:true,assertCurrent:check});
   check();if(saved.count!==1)throw Error('Staff save not verified');
-  $('manualStaffForm').reset();$('manualStaffStatus').textContent='नयाँ कर्मचारी दर्ता भयो। Salary को कर्मचारी विवरणमा आफैं आउँछ; खाता नं., PAN जस्ता बाँकी विवरण त्यहीँ थप्नुहोस्।';window.alert('Saved successfully.');
-  await loadPage(true);
+  $('manualStaffForm').reset();show('list');await loadPage(true);
+  status('नयाँ कर्मचारी दर्ता भयो। Salary को कर्मचारी विवरणमा आफैं आउँछ; खाता नं., PAN जस्ता बाँकी विवरण त्यहीँ थप्नुहोस्।');window.alert('Saved successfully.');
  }catch(e){if(token===epoch&&actor===selectedActor)$('manualStaffStatus').textContent='दर्ता पुष्टि भएन: '+neError(e)+'। पुनः प्रयास गर्नुअघि सूची रुजु गर्नुहोस्।';}
- finally{importing=false;$('manualStaffSave').disabled=false;$('staffImportFile').disabled=false;$('previewStaffImport').disabled=actor?.role!=='school_admin';$('login').disabled=!auth;$('logout').disabled=!actor;}
+ finally{importing=false;$('manualStaffSave').disabled=false;$('staffImportFile').disabled=false;$('login').disabled=!auth;$('logout').disabled=!actor;}
 };
 $('refresh').onclick=()=>loadPage(true);
 $('next').onclick=()=>loadPage(false);
@@ -296,18 +275,12 @@ $('exportAll').onclick=async()=>{
   if(after.role!==before.role)throw new Error('विद्यालय अनुमति फेरियो।');
   if(!await enforceSchoolIdle(auth,authSdk))throw new Error('Login समय समाप्त भयो।');
   assertSession();
-  const workbook=excelWorkbook(result.headers,result.rows,{sheetName:'Staff'});
-  assertSession();
-  const url=URL.createObjectURL(workbook),link=document.createElement('a');
-  try{
-   link.href=url;link.download='smss-v47-all-staff-'+selectedSchool+'.xlsx';
-   document.body.append(link);link.click();
-  }finally{link.remove();URL.revokeObjectURL(url)}
-  status(result.count+' Staff विवरण Excel (.xlsx) मा Export भयो। यो Database Backup होइन।');
+  downloadFile(staffWorkbook(result.rows),'Teacher-Staff-'+selectedSchool+'.xlsx');
+  status(result.count+' कर्मचारीको विवरण Excel मा निस्कियो।');
  }catch(e){if(token===epoch&&actor===selectedActor)status('Excel Export रोकियो: '+neError(e))}
  finally{exporting=false;if(token===epoch&&actor===selectedActor)$('exportAll').disabled=false}
 };
 if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
-return ()=>{if(disposed)return;disposed=true;epoch++;previewToken++;actor=null;schoolId=null;store=null;reviewedCells=null;editState=null;seen.clear();unsubscribe?.();};
+return ()=>{if(disposed)return;disposed=true;epoch++;previewToken++;actor=null;schoolId=null;store=null;reviewedRows=null;editState=null;seen.clear();unsubscribe?.();};
 }
 if(location.pathname.endsWith('/staff.html'))mountStaff();
