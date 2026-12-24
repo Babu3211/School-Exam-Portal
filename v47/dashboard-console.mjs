@@ -80,7 +80,7 @@ function warmNativeViews(){
 let dailyModulesAsked=false;
 function warmDailyWork(){
  warmNativeViews();
- if(verified?.role==='school_admin')void import('./native-page-view.mjs').then(m=>Promise.allSettled(['subject-manager.html','salary.html','accounts.html'].map(name=>m.preparePage(name)))).catch(()=>{});
+ if(verified?.role==='school_admin')void import('./native-page-view.mjs').then(m=>Promise.allSettled(['subject-manager.html','salary.html','accounts.html','certificate-make.html'].map(name=>m.preparePage(name)))).catch(()=>{});
  if(dailyModulesAsked)return;dailyModulesAsked=true;
  void globalThis.__v47NativeViewsReady.then(()=>{
   let urls=[];try{urls=JSON.parse($('dailyModules')?.textContent??'[]')}catch{}
@@ -93,7 +93,7 @@ const mountNativeOnlineResult=deferredNativeMount(()=>import('./native-online-re
 const mountNativeIdCards=deferredNativeMount(()=>import('./native-id-cards-view.mjs').then(m=>m.mountNativeIdCards));
 const NATIVE_ROUTES=new Map([['./id-cards.html',mountNativeIdCards],['./online-result-publish.html',mountNativeOnlineResult],['./school-admin.html',mountNativeSchoolAdmin],['./school-archive.html',mountNativeSchoolArchive],['./marks-preview.html',mountNativeRawDiagnostics],['./ledger-exceptions.html',mountNativeRawDiagnostics],['./computer-marks.html',mountNativeRawDiagnostics],['./primary-assessment.html',mountNativePrimaryAssessment],['./records.html',mountNativeReviewWorkspace],['./question-paper.html',mountNativeReviewWorkspace],['./teacher-draft-review.html',mountNativeReviewWorkspace],['./staff.html',mountNativeStaff],['./subjects.html',mountNativeSubjectWorkspace],['./assignments.html',mountNativeSubjectWorkspace],['./mark-ledger.html',mountNativeGradeReport],['./mark-entry-ledger.html',mountNativeGradeReport],['./grade-ledger.html',mountNativeGradeReport],['./grade-sheet.html',mountNativeGradeReport],['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
 // Salary, Accounts and Subject Settings: their own page files, on this page's login.
-const PAGE_FILES=new Set(['./salary.html','./accounts.html','./subject-manager.html'].map(page=>new URL(page,location.href).pathname));
+const PAGE_FILES=new Set(['./salary.html','./accounts.html','./subject-manager.html','./certificate-make.html'].map(page=>new URL(page,location.href).pathname));
 for(const path of PAGE_FILES)NATIVE_ROUTES.set(path,mountNativePage);
 const $=id=>document.getElementById(id);
 if(location.hash==='#diagnostics')document.body.classList.add('show-diagnostics');

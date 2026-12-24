@@ -1,9 +1,10 @@
-// Salary, Accounts and Subject Settings inside the portal: the same login as every other menu,
+// Salary, Accounts, Subject Settings and certificates inside the portal: the same login as every other menu,
 // so there is no second login, Sign out or school strip. The markup is the page's own file.
 import {installSavePresentation} from './save-control-presentation.mjs';
 import {desktopLayoutStyle} from './desktop-layout-style.mjs';
 const pages={'salary.html':{url:'./salary.html',load:()=>import('./salary-console.mjs?v=payroll-7').then(m=>m.mountSalaryBook)},
  'accounts.html':{url:'./accounts.html',load:()=>import('./accounts-console.mjs?v=easy-7').then(m=>m.mountAccounts)},
+ 'certificate-make.html':{url:'./certificate-make.html',load:()=>import('./certificate-make.mjs').then(m=>m.mountCertificates)},
  'subject-manager.html':{url:'./subject-manager.html',load:()=>import('./subject-manager-console.mjs').then(m=>m.mountSubjectManager)}};
 const text=url=>fetch(url).then(r=>{if(!r.ok)throw Error('Page unavailable');return r.text()});
 let sheet=null;const ready=new Map();
