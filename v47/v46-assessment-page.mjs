@@ -26,7 +26,6 @@ export const V46_CSS=`.v46{--blue:#1769d2;--navy:#12345b;--line:#e4ebf4;--muted:
 .v46 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.v46 .panel .fields>label{display:flex;align-items:center;gap:9px;padding:10px 12px;border:1px solid #dce5f0;border-radius:9px;background:#fbfdff;font-size:13px;font-weight:600;color:#31516f;cursor:pointer;min-height:44px}
 .v46 .fields select{min-width:0;flex:1;max-width:100%}
 .v46 .say{margin:0 0 10px;padding:9px 12px;border-radius:8px;background:#eef4fa;font-size:14px}.v46 .say:empty{display:none}
-.v46 :is([data-cdc-matrix-delete],[data-cdc-class-delete-all]){display:none!important}
 .v46 [data-cdc-matrix-table] :is([data-cdc-matrix-name],thead tr:first-child th:first-child){position:sticky;left:0;z-index:1;background:#f7faff;border-right:1px solid var(--line)}
 @media(max-width:700px){.v46 .fields{grid-template-columns:minmax(0,1fr)!important}.v46 .toolbar{flex-direction:column;gap:8px}.v46 .toolbar :is(input,select){width:100%;font-size:16px;min-height:46px}.v46 .toolbar button{width:100%;min-height:46px}.v46 .panel{padding:14px}.v46 .tablewrap table{min-width:680px}.v46 .tablewrap{border-radius:12px}.v46 .toolbar>*,.v46 :is(input,select,textarea,button){max-width:100%}.v46 .panel .fields>label{flex-wrap:wrap}}`;
 
