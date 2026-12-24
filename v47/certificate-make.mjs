@@ -9,6 +9,7 @@ import {schoolProfileView} from './school-settings-profile.mjs';
 import {brandingMain} from './school-branding.mjs';
 import {bsToday} from './bs-today.mjs';
 import {isNepali} from './nepali-name.mjs';
+import {withClassRolls,byClassList} from './class-roll.mjs';
 import {CERTIFICATE_KINDS,CONDUCTS,CERTIFICATE_DESIGNS,CERTIFICATE_CSS,certificateDesign,genderKey,designSize,certificateMarkup,certificateDocument,fitCertificate} from './certificate-designs.mjs';
 
 const CLASSES=['ECD','LKG','UKG',...Array.from({length:12},(_,i)=>String(i+1))],MAX_STUDENTS=500,MM=96/25.4;
@@ -99,8 +100,7 @@ async function openClass(){
    const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',actor.schoolId,'students'),api.where('class','==',c),api.limit(MAX_STUDENTS)));
    if(turn!==epoch)return;
    const rows=snap.docs.map(d=>({...d.data(),id:d.id}));if(rows.some(r=>r.schoolId!==actor.schoolId))throw Error('अर्को विद्यालयको अभिलेख भेटियो।');
-   const roll=r=>Number(first(r.rollNo))||Infinity;
-   classes.set(c,rows.sort((a,b)=>roll(a)===roll(b)?listName(a).localeCompare(listName(b)):roll(a)-roll(b)));
+   classes.set(c,withClassRolls(rows).sort(byClassList));
   }
   if(turn!==epoch||request!==classRequest)return;
   students=classes.get(c);

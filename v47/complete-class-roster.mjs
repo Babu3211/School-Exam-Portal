@@ -1,6 +1,7 @@
 import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 import {loadClassRoster} from './attendance-roster.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
+import {withClassRolls} from './class-roll.mjs';
 // Reads every page from the verified school/class collection. Do not use
 // a manually selected subset as the authoritative roster.
 export async function loadCompleteClassRoster({db,api,actor,schoolId,classId,pageSize=100,maxStudents=MAX_CLASS_STUDENTS,activeOnly=false,allowEmpty=false}){
@@ -42,7 +43,7 @@ export async function loadCompleteClassRoster({db,api,actor,schoolId,classId,pag
  if(!students.length&&!allowEmpty)throw new Error('Class has no students');
  // Marks staging MUST still see inactive students so its strict validation
  // can reject them; attendance explicitly opts into active-only selection.
- const eligible=activeOnly?students.filter(isActiveEnrolledStudent):students;
+ const numbered=withClassRolls(students),eligible=activeOnly?numbered.filter(isActiveEnrolledStudent):numbered;
  if(!eligible.length&&!allowEmpty)throw new Error('Class has no active students for attendance');
  return {students:eligible,studentIds:eligible.map(s=>s.id),
   count:eligible.length,pages,excludedInactive:students.length-eligible.length};
