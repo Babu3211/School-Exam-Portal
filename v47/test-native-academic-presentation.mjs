@@ -4,7 +4,7 @@ import {nativeAcademicRoute,NATIVE_ACADEMIC_ROUTES,dailyPresentationStyle,academ
 const source=readFileSync(new URL('./dashboard-console.mjs',import.meta.url),'utf8');
 const routeLine=source.split('\n').find(l=>l.startsWith('const NATIVE_ROUTES='));
 // Online Result Publish, ID / Admit Cards and the Full Report carry their own complete style.
-const routes=[...routeLine.matchAll(/\['\.\/([^']+)\.html',mount/g)].map(m=>m[1]).filter(route=>!['online-result-publish','id-cards','school-report'].includes(route));
+const routes=[...routeLine.matchAll(/\['\.\/([^']+)\.html',mount/g)].map(m=>m[1]).filter(route=>!['online-result-publish','id-cards','school-report','iemis-importer','iemis-mobile'].includes(route));
 assert.match(routeLine,/online-result-publish\.html',mountNativeOnlineResult/);
 assert.deepEqual([...routes].sort(),[...NATIVE_ACADEMIC_ROUTES].sort());
 assert.equal(new Set(routes).size,23);

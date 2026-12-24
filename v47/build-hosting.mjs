@@ -2,6 +2,7 @@
 import {mkdir,readdir,copyFile,rm,readFile,writeFile} from 'node:fs/promises';
 import {extname} from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {copyWebFiles} from './build-iemis-connector.mjs';
 const source=new URL('./',import.meta.url);
 const dist=new URL('./dist/',import.meta.url);
 const config=JSON.parse(await readFile(new URL('firebase.json',source),'utf8'));
@@ -75,6 +76,8 @@ for(const name of ['robots.txt','sitemap.xml']){
  assets.add(name);
 }
 for(const name of assets)await copyFile(new URL(name,source),new URL(name,dist));
+// V46's IEMIS importer files, at the addresses its Android and Windows apps know.
+await copyWebFiles(dist);
 // Apply to every hosted HTML page, including the explicitly allowed finance
 // previews, without editing module-specific markup or authorization code.
 for(const name of assets){

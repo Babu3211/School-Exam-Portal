@@ -149,8 +149,8 @@ for(const g of financeGroups){
  assert.equal((html.match(new RegExp('href="'+(g.dir??'./accounting/').replace(/[./]/g,'\\$&')+g.file.replace('.','\\.')+'(?:#[^"]*)?"','g'))??[]).length,g.hashes.length);
  const position=html.indexOf(group),nav=html.indexOf('id="schoolModuleNavigation"');assert.ok(position>nav&&position<html.indexOf('</nav>',nav)&&position>lastGroup);lastGroup=position;academicHtml=academicHtml.replace(group,'');
 }
-assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,11);
-assert.equal((academicHtml.match(/class="sidebar-icon"/g)??[]).length,9);
+assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,12);
+assert.equal((academicHtml.match(/class="sidebar-icon"/g)??[]).length,10);
 console.log('PASS two independent admin-gated finance disclosures, all 21 exact submenu routes, all existing academic destinations retained');
 assert.doesNotMatch(html,/<span class="module-icon[^>]*><svg/);
 for(const icon of ['⚡','🏫','🎓','📝','👩‍🏫','✍️','📅','📈','⚙️','📋','📊'])assert.ok(html.includes(icon),'Missing familiar icon '+icon);
@@ -177,14 +177,14 @@ assert.match(html,/id="mobileMenuToggle"[^>]*\bhidden\b/);assert.match(readFileS
  console.log('PASS scoped optional school photo, no external URL, logout reset and bounded session load');
 }
 
-assert.deepEqual([...academicHtml.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),['1','3','6','4','9','10','other','other','other']);console.log('PASS shared Quick Access artwork mappings');
+assert.deepEqual([...academicHtml.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),['1','other','3','6','4','9','10','other','other','other']);console.log('PASS shared Quick Access artwork mappings');
 
 const statSection=html.slice(html.indexOf('id="dashboardMetricCards"'),html.indexOf('class="dashboard-lower-grid"'));
 const statOrder=['data-metric="students"','data-metric="staff"','id="dashboardActiveClassCount"','data-metric="exams"','data-metric="subjects"'];
 assert.ok(statOrder.every((id,i)=>statSection.includes(id)&&(i===0||statSection.indexOf(id)>statSection.indexOf(statOrder[i-1]))),'V46 four original metrics first; V47 Subjects retained');
 
 const sidebar=html.slice(html.indexOf('<nav id="schoolModuleNavigation"'),html.indexOf('</nav>',html.indexOf('<nav id="schoolModuleNavigation"')));
-const ordered=['class="portal-home"','href="./school-settings.html"','id="studentRecordMenu"','id="manageExamMenu"','id="teacherStaffMenu"','id="reportsMenu"','id="salaryMenu"','id="accountingMenu"','id="settingsMenu"','id="dataTransferMenu"'];
+const ordered=['class="portal-home"','href="./school-settings.html"','id="iemisImporterMenu"','id="studentRecordMenu"','id="manageExamMenu"','id="teacherStaffMenu"','id="reportsMenu"','id="salaryMenu"','id="accountingMenu"','id="settingsMenu"','id="dataTransferMenu"'];
 assert.ok(ordered.every((tag,i)=>sidebar.includes(tag)&&(!i||sidebar.indexOf(tag)>sidebar.indexOf(ordered[i-1]))));
 const examMenu=sidebar.match(/<details id="manageExamMenu">[\s\S]*?<\/details>/)[0];
 for(const route of ['subjects.html','marks-entry.html','primary-assessment.html','mark-ledger.html','grade-ledger.html','grade-sheet.html','mark-entry-ledger.html','exams.html','teacher-assigned-class.html','online-result-publish.html','question-paper.html'])assert.ok(examMenu.includes('href="./'+route+'"'));
