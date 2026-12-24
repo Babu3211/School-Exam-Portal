@@ -11,6 +11,6 @@ School Exam Management and Attendance Portal.
 
 - Production testing branch: `main` (V44)
 - Next development branch: `smss-v45-work`
-- Firebase plan: Spark (free services only)
+- Runs on the school's own HedzTech hosting since 2026-12-24 (https://smss.babukrishnakhanal.com.np). Not on Firebase. See CLAUDE.md.
 
 > This live V44 release is open for pilot testing. Please avoid entering sensitive real student information during testing and report any errors before using it for official school records.

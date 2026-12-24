@@ -2,7 +2,7 @@ name: V47 on own hosting - all checks (invented data)
 # Never touches Firebase or the live portal. Checks only: placing on the hosting is separate.
 on:
   push:
-    branches: [ops/hosting-server, ops/hosting-speed]
+    branches: [ops/hosting-server, ops/hosting-speed, smss-v47-multischool-work]
 permissions:
   contents: read
 jobs:
