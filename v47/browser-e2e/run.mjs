@@ -85,7 +85,7 @@ if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=
 const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
 const {initializeApp,deleteApp}=requireAdmin('firebase-admin/app');
 const {getAuth}=requireAdmin('firebase-admin/auth');
-const {getFirestore}=requireAdmin('firebase-admin/firestore');
+const {getFirestore,FieldValue}=requireAdmin('firebase-admin/firestore');
 const app=initializeApp({projectId},'browser-emulator-only');
 const admin=getAuth(app),db=getFirestore(app);
 const password='Synthetic-Test-Only-47!';
@@ -2374,30 +2374,32 @@ try{
      assert.deepEqual(paint,{mounted:true,hidden:true,loginHidden:true});
      const view=page.locator('#nativeSchoolAdmin');
      await view.locator('#schoolArea').waitFor({state:'visible'});
-     await view.locator('#members .member-card').first().waitFor({state:'visible'});
+     await view.locator('#members .member-row').first().waitFor({state:'visible'});
      const adminOldViewport=page.viewportSize();
      await page.setViewportSize({width:375,height:812});
      try{
-      // Phone: every name, role and action fits without sideways scrolling.
+      // Phone: every name is on screen at once and the page itself never scrolls sideways.
+      // The runner has no Devanagari font and draws wide boxes, so the table may scroll in its own frame here.
       const memberLayout=await view.locator('#members').evaluate(box=>{
-       const cards=[...box.querySelectorAll('.member-card')].map(c=>{const r=c.getBoundingClientRect(),n=c.querySelector('.member-name').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&n.left>=0&&n.right<=innerWidth&&n.width>0});
-       return {cards,scrolls:box.scrollWidth>box.clientWidth+1,pageWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+       const cards=[...box.querySelectorAll('.member-row')].map(c=>{const n=c.querySelector('.member-name').getBoundingClientRect();return n.left>=0&&n.right<=innerWidth&&n.width>0});
+       const frame=box.closest('.member-table').getBoundingClientRect();
+       return {cards,frameFits:frame.left>=0&&frame.right<=innerWidth,pageWidth:document.documentElement.scrollWidth,viewport:innerWidth};
       });
-      assert.ok(memberLayout.cards.length>=school.accounts.length&&memberLayout.cards.every(Boolean),JSON.stringify(memberLayout));assert.equal(memberLayout.scrolls,false);assert.ok(memberLayout.pageWidth<=memberLayout.viewport+2,JSON.stringify(memberLayout));
-      const teacherCard=view.locator('.member-card[data-uid="alpha-teacher"]');
+      assert.ok(memberLayout.cards.length>=school.accounts.length&&memberLayout.cards.every(Boolean),JSON.stringify(memberLayout));assert.equal(memberLayout.frameFits,true,JSON.stringify(memberLayout));assert.ok(memberLayout.pageWidth<=memberLayout.viewport+2,JSON.stringify(memberLayout));
+      const teacherCard=view.locator('.member-row[data-uid="alpha-teacher"]');
       if(await teacherCard.count()){
-       assert.equal(await teacherCard.locator('.member-menu').isVisible(),false);
+       assert.equal(await view.locator('.member-menu-row[data-for="alpha-teacher"]').isVisible(),false);
        await teacherCard.locator('.member-menu-button').click();
-       assert.deepEqual(await teacherCard.locator('.member-menu button').allTextContents(),['निष्क्रिय गर्नुहोस्','वित्तीय जिम्मेवारी','हटाउने']);
+       assert.deepEqual(await view.locator('.member-menu-row[data-for="alpha-teacher"] button').allTextContents(),['निष्क्रिय गर्नुहोस्','वित्तीय जिम्मेवारी','हटाउने']);
        assert.equal(await view.locator('#exportSchoolSnapshot').isVisible(),false);
       }
       await mkdir('v47-dashboard-visual-artifacts',{recursive:true});
       await page.screenshot({path:'v47-dashboard-visual-artifacts/users-roles-phone.png',fullPage:true});
-      console.log('PASS Users & Roles phone cards, one action menu and collapsed Advanced tools');
+      console.log('PASS Users & Roles phone table, one action menu and collapsed Advanced tools');
      }finally{if(adminOldViewport)await page.setViewportSize(adminOldViewport)}
      assert.match(await view.locator('#schoolTitle').textContent(),new RegExp(school.sid));
-     assert.equal(await view.locator('.member-card[data-uid="'+school.accounts[0][0]+'"]').count(),1);
-     assert.equal(await view.locator('.member-card[data-uid="'+schools.find(other=>other.sid!==school.sid).accounts[0][0]+'"]').count(),0);
+     assert.equal(await view.locator('.member-row[data-uid="'+school.accounts[0][0]+'"]').count(),1);
+     assert.equal(await view.locator('.member-row[data-uid="'+schools.find(other=>other.sid!==school.sid).accounts[0][0]+'"]').count(),0);
      assert.equal(await view.locator('#connect').isVisible(),false);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      await page.setViewportSize({width:390,height:844});
@@ -2923,11 +2925,11 @@ try{
       // independent non-IEMIS class settings. Exercise real create-only UI
       // transactions with temporary emulator fixtures, not live school data.
       assert.deepEqual(await view.locator('#catalogClass option').allTextContents(),['ECD','LKG','UKG',...Array.from({length:12},(_,i)=>String(i+1))]);
-      for(const [klass,subjectId,subjectName,full] of [['ECD','browser_ecd_scope','Play and Exploration',17],['12','browser_grade12_scope','Advanced Robotics',83]]){
-       const subjectRef=db.doc('schools/'+school.sid+'/subjects/'+subjectId);
-       const settingsRef=db.doc('schools/'+school.sid+'/mark_settings/'+klass+'_'+subjectId+'_1st');
-       assert.equal((await subjectRef.get()).exists,false);
-       assert.equal((await settingsRef.get()).exists,false);
+      for(const [klass,subjectName,full] of [['ECD','Play and Exploration',17],['12','Advanced Robotics',83]]){
+       // The record key is made by the page and never shown; read it from the saved record.
+       const named=db.collection('schools/'+school.sid+'/subjects').where('name','==',subjectName);
+       assert.equal((await named.get()).size,0);
+       let subjectId,subjectRef,settingsRef;
        try{
         await view.locator('#catalogClass').selectOption(klass);
         await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
@@ -2937,17 +2939,43 @@ try{
 
         await view.locator('#addSubjectAction').click();
         assert.equal(await view.locator('#catalogWork').isVisible(),false);
-        await view.locator('#subjectId').fill(subjectId);
+        assert.equal(await view.locator('#subjectId').isVisible(),false,'No typed record key');
         await view.locator('#subjectName').fill(subjectName);
         await view.locator('#creditHour').fill('1');
         await view.locator('#theoryFullMarks').fill(String(full));
         await view.locator('#practicalFullMarks').fill('0');
         approveSaveReview(page);await view.locator('#save').click();
         await view.locator('#catalogRows tr').filter({hasText:subjectName}).waitFor({state:'visible'});
-        const subject=(await subjectRef.get()).data();
+        const created=await named.get();assert.equal(created.size,1);
+        subjectId=created.docs[0].id;subjectRef=created.docs[0].ref;
+        assert.equal(subjectId,'c'+klass+'_'+subjectName.toLowerCase().replaceAll(' ','_'));
+        settingsRef=db.doc('schools/'+school.sid+'/mark_settings/'+klass+'_'+subjectId+'_1st');
+        assert.equal((await settingsRef.get()).exists,false);
+        const subject=created.docs[0].data();
         assert.equal(subject.schoolId,school.sid);assert.equal(subject.class,klass);assert.equal(subject.theoryFullMarks,full);
-        const subjectRow=view.locator('#catalogRows tr').filter({hasText:subjectId});
-        assert.equal(await subjectRow.locator('td').nth(1).textContent(),klass);
+        const subjectRow=view.locator('#catalogRows tr').filter({hasText:subjectName});
+        assert.equal(await subjectRow.locator('td').nth(1).textContent(),subjectName);
+        assert.ok(!(await view.locator('#catalogWork').innerText()).includes(subjectId),'The record key stays out of the list');
+        assert.ok((await view.locator('#message').textContent()).endsWith(subjectName));
+        // The same name twice in one class is refused before anything is saved.
+        await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+        await view.locator('#addSubjectAction').click();
+        await view.locator('#subjectName').fill(' '+subjectName.toUpperCase());
+        await view.locator('#creditHour').fill('1');await view.locator('#theoryFullMarks').fill('10');await view.locator('#practicalFullMarks').fill('0');
+        await view.locator('#save').click();
+        await view.locator('#message').filter({hasText:'पहिल्यै छ'}).waitFor({state:'visible'});
+        assert.equal((await db.collection('schools/'+school.sid+'/subjects').where('class','==',klass).get()).docs.filter(d=>d.data().name.toLowerCase()===subjectName.toLowerCase()).length,1);
+        await view.locator('#cancelSubjectEdit').click();
+        // A missing Credit Hour is added by choosing the subject's name.
+        await subjectRef.update({creditHour:FieldValue.delete()});
+        await view.locator('#refreshCatalog').click();
+        await subjectRow.getByRole('button',{name:'Edit Credit Hour',exact:true}).click();
+        assert.equal(await view.locator('#repairSubjectId option:checked').textContent(),subjectName);
+        await view.locator('#repairCreditHour').fill('1');await view.locator('#inspectRepair').click();
+        approveSaveReview(page);await view.locator('#applyRepair:enabled').click();
+        await view.locator('#message').filter({hasText:'थपियो: '+subjectName}).waitFor({state:'visible'});
+        assert.deepEqual((await subjectRef.get()).data(),subject);
+        await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
         assert.match(await view.locator('#catalogStatus').textContent(),new RegExp('Class '+klass+' · [0-9]+ subjects'));
         await subjectRow.getByRole('button',{name:'Edit',exact:true}).click();
         assert.equal(await view.locator('#catalogWork').isVisible(),false);
@@ -3024,7 +3052,7 @@ try{
          assert.equal(await settings.locator('#nebAnnualReference').isVisible(),false);
          console.log('PASS NEB Final reference in actual Settings UI: class codes, consent, no save, scope reset: '+school.sid);
         }
-       }finally{await settingsRef.delete();await subjectRef.delete();}
+       }finally{await settingsRef?.delete();for(const d of (await db.collection('schools/'+school.sid+'/subjects').where('class','==',klass).get()).docs)if(d.data().name.startsWith(subjectName))await d.ref.delete();}
        await page.locator('#moduleWorkspaceHome').click();
        await page.locator('#verifiedSidebar a[href="./subjects.html"]').click();
        await view.locator('#catalogWork').waitFor({state:'visible'});
@@ -3158,51 +3186,43 @@ try{
      });
      assert.deepEqual(paint,{mounted:true,hidden:true,teacherHidden:true,adminHidden:true});
      const view=page.locator('#nativePrimaryAssessment');
-     // V46-style page: entry first, other sections in collapsed "थप" boxes; open them to inspect.
+     // V46's own page: entry first, V47's other sections in the closed box below; open it to inspect.
+     const work=view.locator('#v46Assessment'),cdc=n=>work.locator('#cdcAssessmentDialog [data-cdc="'+n+'"]');
+     await cdc('class').waitFor();
+     assert.equal(await cdc('accessNotice').isVisible(),role==='viewer');
+     // Reference, local curriculum and older records load only when their box is opened.
+     await view.locator('#cdcMore').evaluate(d=>{d.open=true});
      await view.locator('details[data-for="referenceArea"]').waitFor({state:'attached'});
      await wait(page,()=>{const r=document.getElementById('nativePrimaryAssessment')?.shadowRoot;return !!r&&!r.getElementById('referenceArea').hidden});
      // The dashboard shows each collapsed box as a button panel; open them all to inspect.
      await view.locator('details.pa-more').evaluateAll(ds=>ds.forEach(d=>{d.open=true;d.hidden=false}));
      await view.locator('#referenceArea').waitFor({state:'visible'});
      assert.match(await view.locator('#identity').textContent(),new RegExp(school.sid));
-     assert.equal(await view.locator('#teacherWorksheet').isVisible(),['teacher','school_admin'].includes(role));
+     assert.equal(await view.locator('#teacherWorksheet').isVisible(),false);
      assert.equal(await view.locator('#portfolioArea').isVisible(),role!=='teacher');
      assert.equal(await view.locator('#adminDraftArea').isVisible(),role==='school_admin');
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
+     const openMath=async()=>{
+      await cdc('class').selectOption('1');await cdc('subject').locator('option[value="Mathematics"]').waitFor({state:'attached'});await cdc('subject').selectOption('Mathematics');
+      await cdc('themePick').selectOption({index:1});await work.locator('[data-cdc-matrix-student]').first().waitFor()};
+     const firstRow=()=>work.locator('[data-cdc-matrix-student]').first(),rating=()=>firstRow().locator('[data-cdc-matrix-rating=regular]').first();
      if(role==='teacher'){
-      await view.locator('#teacherGrade').selectOption('1');
-      await view.locator('#teacherLoadSubjects').evaluate(b=>b.click());
-      await view.locator('#teacherSubject option[value="math"]').waitFor({state:'attached'});
-      await view.locator('#teacherSubject').selectOption('math');
-      await view.locator('[data-pa-mode=class]').click();
-      await view.locator('#teacherOpenWorksheet').evaluate(b=>b.click());
-      await view.locator('#teacherMatrixSave:enabled').waitFor({state:'visible'});
-      const rating=view.locator('#teacherMatrixRows select').first();
-      const changed=(await rating.inputValue())==='3'?'2':'3';
-      await rating.selectOption(changed);
+      await openMath();
+      const changed=await rating().inputValue()==='3'?'2':'3';
+      if(await rating().isEnabled())await rating().selectOption(changed);
       page.once('dialog',dialog=>dialog.dismiss());
       await page.locator('#moduleWorkspaceHome').click();
       assert.equal(await view.isVisible(),true,'Unsaved assessment must remain after declining navigation');
-      assert.equal(await rating.inputValue(),changed);
+      assert.equal(await rating().inputValue(),changed);
       page.once('dialog',dialog=>dialog.accept());
      }
      if(role==='school_admin'&&school.sid===schools[0].sid){
-      await view.locator('#teacherGrade').selectOption('1');
-      await view.locator('#teacherLoadSubjects').evaluate(b=>b.click());
-      await view.locator('#teacherSubject option[value="math"]').waitFor({state:'attached'});
-      await view.locator('#teacherSubject').selectOption('math');
-      await view.locator('[data-pa-mode=single]').click();
-      await view.locator('#teacherOpenWorksheet').evaluate(b=>b.click());
-      await view.locator('#teacherSaveDraft:enabled').waitFor({state:'visible'});
-      const rating=view.locator('#teacherDraftRows select').first();await rating.selectOption('3');
-      await view.locator('#teacherSaveDraft').click();
-      // Admin entry now saves straight into the school's main CDC record (cdc_observations), not a private Admin Draft.
-      await wait(page,()=>document.getElementById('nativePrimaryAssessment')?.shadowRoot?.getElementById('teacherDraftSaveStatus').textContent.includes('सुरक्षित भयो'));
-      const savedStudentId=await view.locator('#teacherStudent').inputValue();
-      await view.locator('#teacherOpenWorksheet').evaluate(b=>b.click());
-      await view.locator('#teacherSaveDraft:enabled').waitFor({state:'visible'});
-      if(await view.locator('#teacherStudent').inputValue()!==savedStudentId){await view.locator('#teacherStudent').selectOption(savedStudentId);await view.locator('#teacherSaveDraft:enabled').waitFor({state:'visible'});}
-      assert.equal(await view.locator('#teacherDraftRows select').first().inputValue(),'3');
+      await openMath();
+      const savedStudentId=await firstRow().getAttribute('data-cdc-matrix-student');
+      await rating().selectOption('3');await work.locator('[data-cdc-matrix-save]').click();
+      // Admin entry saves straight into the school's main CDC record (cdc_observations), not a private Admin Draft.
+      await wait(page,()=>document.getElementById('nativePrimaryAssessment')?.shadowRoot?.querySelector('[data-cdc-multi] [role=status]')?.textContent.includes('सुरक्षित भयो'));
+      assert.equal(await rating().inputValue(),'3');
       const observations=(await db.collection('schools/'+school.sid+'/cdc_observations').get()).docs.map(d=>d.data()).filter(d=>d.studentId===savedStudentId&&d.level===3);
       assert.ok(observations.length>=1,'Admin rating saved in the main CDC record');
       console.log('PASS native Admin direct assessment saves to the main CDC record and reloads');
@@ -3680,12 +3700,12 @@ try{
    const membership=db.doc('schools/'+schools[0].sid+'/members/'+newUid);
    assert.equal((await membership.get()).exists,false);
    page.once('dialog',dialog=>dialog.accept());await page.locator('#add').click();
-   const row=page.locator('.member-card[data-uid="'+newUid+'"]');await row.waitFor({state:'visible'});
+   const row=page.locator('.member-row[data-uid="'+newUid+'"]');await row.waitFor({state:'visible'});
    assert.deepEqual((await membership.get()).data(),{uid:newUid,schoolId:schools[0].sid,role:'viewer',active:false});
    const before=await newSession();try{await login(before.page,schools[0].sid,newUid,false,'1',newEmail)}finally{await before.context.close()}
    await row.locator('.member-menu-button').click();
-   page.once('dialog',dialog=>dialog.accept());await row.getByRole('button',{name:'सक्रिय गर्नुहोस्',exact:true}).click();
-   await wait(page,uid=>document.querySelector('.member-card[data-uid="'+uid+'"]')?.dataset.active==='true',newUid);
+   page.once('dialog',dialog=>dialog.accept());await row.locator('xpath=following-sibling::tr[1]').getByRole('button',{name:'सक्रिय गर्नुहोस्',exact:true}).click();
+   await wait(page,uid=>document.querySelector('.member-row[data-uid="'+uid+'"]')?.dataset.active==='true',newUid);
    const after=await newSession();try{await login(after.page,schools[0].sid,newUid,true,'1',newEmail)}finally{await after.context.close()}
    const foreign=await newSession();try{await login(foreign.page,schools[1].sid,newUid,false,'1',newEmail)}finally{await foreign.context.close()}
    assert.equal((await db.doc('v47_super_admins/'+newUid).get()).exists,false);
@@ -3915,10 +3935,10 @@ try{
    assert.deepEqual((await staffRef.get()).data(),{...staff,email:batchEmail,authUid:linkedUid});
    assert.deepEqual((await foreignStaff.get()).data(),{...staff,schoolId:foreign.sid});
    const before=await newSession();try{await login(before.page,school.sid,linkedUid,false,'1',batchEmail)}finally{await before.context.close()}
-   const row=page.locator('.member-card[data-uid="'+linkedUid+'"]');await row.waitFor({state:'visible'});
+   const row=page.locator('.member-row[data-uid="'+linkedUid+'"]');await row.waitFor({state:'visible'});
    await row.locator('.member-menu-button').click();
-   page.once('dialog',dialog=>dialog.accept());await row.getByRole('button',{name:'सक्रिय गर्नुहोस्',exact:true}).click();
-   await wait(page,uid=>document.querySelector('.member-card[data-uid="'+uid+'"]')?.dataset.active==='true',linkedUid);
+   page.once('dialog',dialog=>dialog.accept());await row.locator('xpath=following-sibling::tr[1]').getByRole('button',{name:'सक्रिय गर्नुहोस्',exact:true}).click();
+   await wait(page,uid=>document.querySelector('.member-row[data-uid="'+uid+'"]')?.dataset.active==='true',linkedUid);
    const after=await newSession();try{await login(after.page,school.sid,linkedUid,true,'1',batchEmail);await after.page.goto(origin+'/primary-assessment.html?schoolId='+school.sid);await wait(after.page,()=>document.getElementById('status').textContent.includes('मूल्याङ्कन जिम्मेवारी तोकिएको छैन'));assert.equal(await after.page.locator('#teacherWorksheet').isVisible(),false)}finally{await after.context.close()}
    const wrong=await newSession();try{await login(wrong.page,foreign.sid,linkedUid,false,'1',batchEmail)}finally{await wrong.context.close()}
    // Name and class-filtered subject dropdowns; one button creates and activates.

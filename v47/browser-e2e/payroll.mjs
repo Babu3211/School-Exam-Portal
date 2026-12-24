@@ -2,9 +2,10 @@
 // and synthetic Auth/Firestore emulator data only.
 import assert from 'node:assert/strict';
 import {runPayroll,PAYROLL_STAFF} from './payroll-scenario.mjs';
+import {runCertificates,runPortalCertificates} from './certificate-scenario.mjs';
 import {createRequire} from 'node:module';
 import {once} from 'node:events';
-import {mkdtemp,writeFile,readFile,rm,mkdir} from 'node:fs/promises';
+import {mkdtemp,writeFile,readFile,rm,mkdir,copyFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {build} from 'esbuild';
 import {chromium} from 'playwright';
@@ -52,8 +53,8 @@ try{
   return {context,page,errors};
  };
  await mkdir(shots,{recursive:true});
- const login=async(p,uid)=>{
-  await p.goto(origin+'/salary.html');await p.waitForFunction(()=>!document.getElementById('login').disabled);
+ const login=async(p,uid,file='salary.html')=>{
+  await p.goto(origin+'/'+file);await p.waitForFunction(()=>!document.getElementById('login').disabled);
   await p.locator('#schoolId').fill(sid);await p.locator('#email').fill(email(uid));await p.locator('#password').fill(password);await p.locator('#login').click();
  };
  const a=await session({viewport:{width:1280,height:900}}),p=a.page;
@@ -88,12 +89,44 @@ try{
    await p.locator('#manualStaffName').fill('राम');assert.equal(await p.locator('#manualStaffName').inputValue(),'');
   },
   readVouchers:async()=>(await db.collection(base+'/account_books/2083-84/months').get()).docs.flatMap(d=>d.data().vouchers),
+  keep:(w,n)=>w.screenshot({path:shots+'/accounts-voucher-'+n+'.png',fullPage:true}),keepFile:f=>copyFile(f,shots+'/accounts-voucher.xlsx'),
   shot:n=>p.screenshot({path:shots+'/payroll-'+n+'.png',fullPage:true})});
  assert.equal((await db.doc(base+'/salary_books/2083-84').get()).data().book.settings.paid.length,1);
+ await runCertificates({page:p,school:PROFILE.nameEn,shot:w=>p.screenshot({path:shots+'/certificate-'+w+'.png',fullPage:true}),
+  open:async()=>{await p.goto('about:blank');await p.goto(origin+'/certificate-make.html?schoolId='+sid)},
+  seed:async()=>{for(const [i,s] of [{name:'Hari Magar',rollNo:'1'},{name:'Sita Kumari Rai',rollNo:'2',gender:'Female',fatherName:'Ram Rai',motherName:'Gita Rai',permanentAddress:'धादिङ',dob:'2067/05/12'}].entries())await db.doc(base+'/students/cert'+i).set({schoolId:sid,class:'10',active:true,...s})},
+  snapshot:async()=>[(await db.collection(base+'/students').get()).docs.map(d=>d.data()),(await db.collection(base+'/certificates').get()).size]});
  assert.deepEqual(a.errors,[]);await a.context.close();
  const t=await session({viewport:{width:390,height:800}});await login(t.page,'pay-teacher');
  await t.page.locator('#message').filter({hasText:'School Admin ले मात्र'}).waitFor();assert.equal(await t.page.locator('#salaryWork').isHidden(),true);await t.context.close();
+ const u=await session({viewport:{width:390,height:800}});await login(u.page,'pay-teacher','certificate-make.html');
+ await u.page.locator('#message').filter({hasText:'School Admin ले मात्र'}).waitFor();assert.equal(await u.page.locator('#certificateWork').isHidden(),true);await u.context.close();
  console.log('PASS paid history is stored under the live Rules; a teacher cannot open salaries');
+ // The same two pages from the portal menu: one login, nothing to sign out of twice, no second round of reads.
+ const portal=await session({viewport:{width:1280,height:900}}),q=portal.page,said=[];let keepOpen=false;
+ q.on('dialog',d=>{said.push(d.message());return keepOpen?d.dismiss():d.accept()});
+ await q.goto(origin+'/');await q.waitForFunction(()=>!document.getElementById('dashboardLogin').disabled);
+ await q.locator('#dashboardSchool').fill(sid);await q.locator('#dashboardEmail').fill(email('pay-admin'));await q.locator('#dashboardPassword').fill(password);await q.locator('#dashboardLogin').click();
+ await q.waitForFunction(()=>!document.getElementById('verifiedSidebar').hidden);
+ const menu=href=>q.evaluate(h=>document.querySelector('#verifiedSidebar a[href="'+h+'"]').click(),href),address=q.url();
+ for(const [href,work,panel] of [['./salary.html#staff','salaryWork','staff'],['./accounts.html#home','accountsWork','home']]){
+  await menu(href);const page=q.locator('#nativePage');await page.locator('#'+work).waitFor();await page.locator('[data-panel='+panel+']').waitFor();
+  assert.equal(await q.locator('#moduleWorkspaceFrame').count(),0);
+  for(const id of ['signOutTop','logout','login','password','schoolTitle'])assert.equal(await page.locator('#'+id).isVisible(),false,href+' '+id);
+  assert.equal(await q.locator('#sidebarLogout').count(),1);assert.equal(q.url(),address,'the portal address stays');
+  await q.screenshot({path:shots+'/portal-'+work+'.png'});
+ }
+ await runPortalCertificates({page:q,menu,shot:w=>q.screenshot({path:shots+'/portal-certificate-'+w+'.png',fullPage:true})});
+ // Another menu entry of the open page keeps what was typed; leaving it asks first.
+ await menu('./salary.html#staff');await q.locator('#staffRows tr').first().waitFor();await menu('./salary.html#bank-letter');await q.locator('#nativePage [data-panel=bank-letter]').waitFor();
+ await menu('./salary.html#reference-backup');await q.locator('#nativePage [data-panel=import]').waitFor();
+ await q.locator('#tabs [data-tab=school]').click();const typed=q.locator('#nativePage [data-bank]').first();await typed.fill('Typed Bank');await typed.blur();
+ await menu('./salary.html#scale');await q.locator('#nativePage [data-panel=scale]').waitFor();await q.locator('#tabs [data-tab=school]').click();assert.equal(await typed.inputValue(),'Typed Bank');assert.deepEqual(said,[]);
+ keepOpen=true;await menu('./students.html');assert.equal(said.length,1);assert.equal(await typed.inputValue(),'Typed Bank');
+ keepOpen=false;await menu('./students.html');await q.locator('#nativeStudents #recordsArea').waitFor();assert.equal(await q.locator('#nativePage').count(),0);
+ await q.locator('#sidebarLogout').evaluate(b=>b.click());await q.waitForFunction(()=>document.getElementById('verifiedSidebar').hidden);
+ assert.deepEqual(portal.errors,[]);await portal.context.close();
+ console.log('PASS Salary and Accounts open inside the portal with its one login; typed work is kept');
 }finally{
  await browser?.close();server?.close();await rm(temp,{recursive:true,force:true});await deleteApp(app);
 }

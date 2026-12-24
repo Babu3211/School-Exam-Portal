@@ -5,16 +5,16 @@ export const PAYROLL_STAFF=[
  {name:'राम थापा',nameNepali:'राम थापा',nameEnglish:'Ram Thapa',levelCategory:'मा.वि. तृतीय',appointmentType:'permanent',status:'कार्यरत'},
  {name:'सीता राई',nameNepali:'सीता राई',nameEnglish:'Sita Rai',levelCategory:'प्राथमिक तृतीय',appointmentType:'relief',status:'कार्यरत'},
  {name:'गीता मगर',nameNepali:'गीता मगर',nameEnglish:'Gita Magar',position:'Office',appointmentType:'officeHelper',status:'कार्यरत'}];
-export async function runPayroll({page:p,openSalary,staffPage=null,registerPerson=null,schoolProfile=null,openAccounts,readVouchers,shot=async()=>{}}){
+export async function runPayroll({page:p,openSalary,staffPage=null,registerPerson=null,schoolProfile=null,openAccounts,readVouchers,keep=null,keepFile=null,shot=async()=>{}}){
  const dialogs=[];let answer=()=>true;
  p.on('dialog',d=>{dialogs.push(d.message());return answer(d.message())?d.accept(d.type()==='prompt'?'परीक्षण':undefined):d.dismiss()});
- // Every list is a table with one line per record; it scrolls sideways inside its box and the name stays in view.
+ // Every list is a table with one line per record; it scrolls sideways inside its box the name stays in view and narrows to two lines while moved.
  const oneLine=async(table,last,name)=>{
   const size=p.viewportSize();for(const width of [390,1280]){await p.setViewportSize({width,height:800});
    const look=await p.locator(table).evaluate(async(t,last)=>{const box=t.parentElement,rows=[...t.querySelectorAll('tbody tr:not(.group)')],who=rows[0].querySelector('.who');
-    box.scrollLeft=0;const start=who.getBoundingClientRect().left-box.getBoundingClientRect().left;box.scrollLeft=1e4;await new Promise(requestAnimationFrame);const b=box.getBoundingClientRect(),w=who.getBoundingClientRect();
-    return {tall:Math.max(...rows.map(r=>r.getBoundingClientRect().height)),columns:[t.querySelectorAll('thead th').length,rows[0].cells.length],name:Math.round(w.left-b.left-Math.max(0,start-box.scrollLeft)),nameWidth:w.width/b.width,last:rows[0].querySelector(last).getBoundingClientRect().right<=b.right+1,page:document.documentElement.scrollWidth<=innerWidth+2}},last);
-   assert.ok(look.tall<=60&&look.columns[0]===look.columns[1]&&Math.abs(look.name)<=2&&look.nameWidth<.55&&look.last&&look.page,table+' '+width+' '+JSON.stringify(look));
+    box.scrollLeft=0;for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);const tall=()=>Math.max(...rows.map(r=>r.getBoundingClientRect().height)),still=tall(),start=who.getBoundingClientRect().left-box.getBoundingClientRect().left;box.scrollLeft=1e4;for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);box.scrollLeft=1e4;const b=box.getBoundingClientRect(),w=who.getBoundingClientRect();
+    return {still,tall:tall(),columns:[t.querySelectorAll('thead th').length,rows[0].cells.length],name:Math.round(w.left-b.left-Math.max(0,start-box.scrollLeft)),nameWidth:w.width/b.width,last:rows[0].querySelector(last).getBoundingClientRect().right<=b.right+1,page:document.documentElement.scrollWidth<=innerWidth+2}},last);
+   assert.ok(look.tall<=62&&look.still<=60&&look.columns[0]===look.columns[1]&&Math.abs(look.name)<=2&&look.nameWidth<.55&&look.last&&look.page,table+' '+width+' '+JSON.stringify(look));
    await shot(name+'-right-'+width);await p.locator(table).evaluate(t=>{t.parentElement.scrollLeft=0});await shot(name+'-left-'+width)}
   await p.setViewportSize(size)};
  const said=text=>p.locator('#message').filter({hasText:text}).waitFor();
@@ -59,13 +59,13 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  assert.match(await p.locator('#staffRows tr').filter({hasText:'गीता मगर'}).textContent(),/38,203\.00/);
  answer=()=>false;await gita.selectOption('विद्यालय सहयोगी');answer=()=>true;assert.equal(await gita.inputValue(),'प्राविधिक धार सहायक प्रशिक्षक');
  await gita.selectOption('विद्यालय सहयोगी');assert.match(await p.locator('#staffRows tr').filter({hasText:'गीता मगर'}).textContent(),/15,000\.00/);await shot('salary-staff-dropdown');
- // A table with one line per person; it scrolls sideways inside its box and the name stays in view.
+ // A table with one line per person; it scrolls sideways inside its box the name stays in view and narrows to two lines while moved.
  {
   const size=p.viewportSize();for(const width of [320,390,1280]){await p.setViewportSize({width,height:800});
    const look=await p.locator('#staffTable').evaluate(async t=>{const box=t.parentElement,row=t.querySelector('tbody tr'),who=row.querySelector('.who'),lines=[...t.querySelectorAll('tbody tr')].map(r=>r.getBoundingClientRect().height);
-    box.scrollLeft=1e4;await new Promise(requestAnimationFrame);const b=box.getBoundingClientRect(),w=who.getBoundingClientRect(),last=row.querySelector('[data-remove]').getBoundingClientRect();
-    const r={lines,columns:[t.querySelectorAll('th').length,row.cells.length],name:Math.round(w.left-b.left),nameWidth:w.width/b.width,last:last.right<=b.right+1,page:document.documentElement.scrollWidth<=innerWidth+2};return r});
-   assert.ok(look.lines.every(h=>h<=52),'one line per person '+JSON.stringify(look));assert.deepEqual(look.columns,[17,17]);assert.ok(Math.abs(look.name)<=2&&look.nameWidth<.55&&look.last&&look.page,JSON.stringify(look));
+    box.scrollLeft=1e4;for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);box.scrollLeft=1e4;const b=box.getBoundingClientRect(),w=who.getBoundingClientRect(),last=row.querySelector('[data-remove]').getBoundingClientRect();
+    const r={lines,moved:Math.max(...[...t.querySelectorAll('tbody tr')].map(r=>r.getBoundingClientRect().height)),columns:[t.querySelectorAll('th').length,row.cells.length],name:Math.round(w.left-b.left),nameWidth:w.width/b.width,last:last.right<=b.right+1,page:document.documentElement.scrollWidth<=innerWidth+2};return r});
+   assert.ok(look.lines.every(h=>h<=52)&&look.moved<=62,'one line per person '+JSON.stringify(look));assert.deepEqual(look.columns,[17,17]);assert.ok(Math.abs(look.name)<=2&&look.nameWidth<.55&&look.last&&look.page,JSON.stringify(look));
    await shot('salary-staff-right-'+width);await p.locator('#staffTable').evaluate(t=>{t.parentElement.scrollLeft=0});await shot('salary-staff-left-'+width)}
   const ram=p.locator('#staffRows tr').filter({hasText:'राम थापा'});
   const state=await ram.locator('.state').textContent(),gaps=await ram.locator('button.gap').count();assert.match(state,/बाँकी/);assert.ok(gaps>=2);
@@ -157,12 +157,18 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  await p.locator('[data-bank="0.name"]').fill('परीक्षण बैंक');await p.locator('[data-bank="0.accountNo"]').fill('123');await p.locator('[data-bankopen=main]').fill('500000');await shot('accounts-settings');
  await p.locator('#set-budget>summary').click();await shot('accounts-budget');
  await p.locator('#saveSettings').click();await said('Save भयो');await p.locator('#tabs [data-tab=home]').click();await shot('accounts-home');
+ // Plain-language help: what to do when, and what the words mean.
+ await p.locator('#dutyFold>summary').click();await p.locator('#wordFold>summary').click();assert.match(await p.locator('#dutyList').textContent(),/हरेक दिन.*हरेक महिना.*वर्षभरमा/s);assert.ok(await p.locator('#wordList tr').count()>=15);await shot('accounts-help');
  // Four answers are enough to write an entry.
  await p.locator('#homeGo [data-start=expense]').click();
- assert.deepEqual(await p.locator('#entryForm [data-f]:visible').evaluateAll(x=>x.map(e=>e.dataset.f)),['date','amount','headId','party','source','mode']);
+ assert.deepEqual(await p.locator('#entryForm [data-f]:visible').evaluateAll(x=>x.map(e=>e.dataset.f)),['date','amount','headId','party','source','mode','tax']);
  assert.equal(await p.locator('#entryPreview').textContent(),'');
  await p.locator('#entryForm [name=date]').fill('2083-05-02');await p.locator('#entryForm [name=amount]').fill('1500');await p.locator('#entryForm [name=headId]').selectOption({index:2});await p.locator('#entryForm [name=party]').fill('परीक्षण पसल');
  await p.locator('#entryPreview').filter({hasText:'बाट रु. 1,500.00 घट्छ'}).waitFor();await shot('accounts-entry');
+ // Choosing the kind of bill works out the tax held back; changing back clears it.
+ const tds=()=>p.locator('#entryForm [name=tds]').inputValue();
+ await p.locator('#taxKind').selectOption('service');assert.equal(await tds(),'225.00');await p.locator('#taxVat').check();assert.equal(await tds(),'19.91');await shot('accounts-tax');
+ await p.locator('#taxKind').selectOption('goods');assert.equal(await tds(),'');assert.match(await p.locator('#taxNote').textContent(),/काट्नु पर्दैन/);await p.locator('#taxKind').selectOption('none');
  await p.locator('#entrySave').click();await p.locator('#entryDone').filter({hasText:'लेखियो'}).waitFor();await shot('accounts-done');
  await p.locator('#entryDone [data-list]').click();assert.equal(await p.locator('#voucherRows tr').count(),1);await shot('accounts-list');
  await p.locator('#tabs [data-tab=reports]').click();await p.locator('#reportGo [data-report=budget]').click();await shot('accounts-reports');
@@ -175,6 +181,29 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  const row=(await p.locator('#payRows tr td:nth-child(3)').textContent()),net=Math.round(Number(digits(row).replace(/[^0-9.]/g,''))*100);
  const epf=vouchers.find(v=>/:epf\]/.test(v.narration)).amount;
  assert.equal(vouchers.reduce((a,v)=>a+v.amount-v.tds,0),net+epf);
+ // गोश्वारा भौचर: the school's Excel layout, alone or several entries on one form, printed and as Excel.
+ const sheetOf=async click=>{const [w]=await Promise.all([p.waitForEvent('popup'),click()]);await w.locator('.voucher table').first().waitFor();const got=await w.locator('.form-page').evaluateAll(x=>x.map(e=>({text:e.innerText,cols:e.querySelectorAll('col').length})));await keep?.(w,got.length);await w.close();return got};
+ await p.locator('#tabs [data-tab=vouchers]').click();await p.locator('#vMonth').selectOption('');
+ const total=await p.locator('#voucherRows tr').count();
+ const one=await sheetOf(()=>p.locator('#voucherRows [data-print]').first().click());
+ assert.equal(one.length,1);assert.equal(one[0].cols,11);for(const word of ['गोश्वारा भौचर','क्रियाकलाप / कार्यक्रम संकेत नं.','स्रोत व्यहोर्ने संस्था','भुक्तानी पाउनेको नाम','स्वीकृत गर्ने'])assert.ok(one[0].text.includes(word),word);
+ for(const id of vouchers.slice(0,2).map(v=>v.id))await p.locator('[data-pick="'+id+'"]').check();
+ const joined=await sheetOf(()=>p.locator('[data-pickdo=one]').click());assert.equal(joined.length,1);
+ const waiting=p.waitForEvent('download');await p.locator('[data-pickdo=oneXlsx]').click();const book=await (await waiting).path();
+ const bytes=(await import('node:fs')).readFileSync(book).toString('utf8');assert.ok(bytes.includes('गोश्वारा भौचर')&&bytes.includes('mergeCells'));
+ assert.ok(bytes.includes('<v>'+((vouchers[0].amount+vouchers[1].amount)/100)+'</v>'),'combined total is a number in Excel');
+ await keepFile?.(book);
+ await p.locator('[data-pickdo=clear]').click();assert.equal(await p.locator('#pickBar').isVisible(),false);
+ await p.locator('#voucherRows').locator('xpath=ancestor::div[@data-panel]').locator('summary').first().click();
+ const every=await sheetOf(()=>p.locator('#printMonthVouchers').click());assert.equal(every.length,total);
+ await p.locator('#tabs [data-tab=reports]').click();
+ for(const id of ['daily','cash_summary','head_month','ie_range','advance_pending','balance_sheet']){await p.locator('#reportSelect').selectOption(id);await p.locator('#reportHost table').waitFor();assert.equal(await p.locator('#toWrap').isVisible(),id==='ie_range');assert.equal(await p.locator('#headWrap').isVisible(),id==='head_month');await shot('accounts-report-'+id)}
+ // Every report says in one line what it shows, and every register too.
+ for(const id of await p.locator('#reportSelect option').evaluateAll(o=>o.map(x=>x.value))){await p.locator('#reportSelect').selectOption(id);assert.ok((await p.locator('#reportHelp').textContent()).length>10,id)}
+ if(!await p.locator('#moreTabs').isVisible())await p.locator('#moreToggle').click();
+ await p.locator('#tabs [data-tab=registers]').click();for(const id of await p.locator('#regSelect option').evaluateAll(o=>o.map(x=>x.value))){await p.locator('#regSelect').selectOption(id);assert.ok((await p.locator('#regHelp').textContent()).length>10,id)}
+ for(const id of ['irregularity','vehicle','guarantee']){const [w]=await Promise.all([p.waitForEvent('popup'),p.locator('[data-blank='+id+']').click()]);await w.locator('table tbody tr').nth(17).waitFor();await w.close()}
+ await shot('accounts-registers');await p.locator('#tabs [data-tab=stock]').click();await shot('accounts-stock');
  // The dashboard menu link opens the salary payment tab, and nothing can be posted twice.
  await openAccounts('payroll');await p.locator('#payRows .ok').waitFor();assert.equal(await p.locator('#payRows [data-post]').count(),0);
  for(const [width,height] of [[390,800],[1280,900]]){await p.setViewportSize({width,height});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'overflow '+width)}

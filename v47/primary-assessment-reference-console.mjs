@@ -23,7 +23,7 @@ import {readSavedAssessmentDraftReport,exportSavedAssessmentDraft,readClassAsses
 import {neError} from './nepali-feedback.mjs';
 import {readTeacherDashboardDuties} from './teacher-dashboard-duties.mjs';
 import {readMemberDisplayNames,memberAccountLabel} from './teacher-staff-link.mjs';
-export function mountPrimaryAssessment({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true,requestedHash=location.hash,printDocument=null}={}){
+export function mountPrimaryAssessment({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true,requestedHash=location.hash,printDocument=null,entry=true}={}){
 let disposed=false,unsubscribe=null;
 const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id);
@@ -698,7 +698,7 @@ async function initialize(){try{
  await fill();
  if(actor!==member||auth.currentUser?.uid!==member.uid)throw Error('School session changed');
  bindVerifiedModuleActivity(member,()=>active()&&actor===member);
- $('identity').textContent='Academic Year 2083 · '+sid;$('referenceArea').hidden=false;$('adminDraftArea').hidden=actor.role!=='school_admin';$('localSourceArea').hidden=actor.role!=='school_admin';$('portfolioArea').hidden=!['school_admin','viewer'].includes(actor.role);$('teacherWorksheet').hidden=!['teacher','school_admin'].includes(actor.role);if(!$('teacherWorksheet').hidden)autoLoad();if(actor.role==='school_admin'){$('teacherWorksheet').querySelector('h2').textContent='CDC मूल्याङ्कन — Admin Direct Entry (Private Draft)';$('teacherLoadSubjects').textContent='Load Subjects';const note=$('teacherWorksheet').querySelector('.cdc-access');if(note)note.textContent='Admin को आफ्नै निजी Draft मात्र। शिक्षक र पुराना अभिलेख परिवर्तन हुँदैनन्। Annual Review मा शिक्षकका Draft अलग छन्।';}$('status').textContent='विद्यालयको अनुमति पुष्टि भयो।';
+ $('identity').textContent='Academic Year 2083 · '+sid;$('referenceArea').hidden=false;$('adminDraftArea').hidden=actor.role!=='school_admin';$('localSourceArea').hidden=actor.role!=='school_admin';$('portfolioArea').hidden=!['school_admin','viewer'].includes(actor.role);$('teacherWorksheet').hidden=!['teacher','school_admin'].includes(actor.role);if(!entry)$('teacherWorksheet').hidden=true;if(!$('teacherWorksheet').hidden)autoLoad();if(actor.role==='school_admin'){$('teacherWorksheet').querySelector('h2').textContent='CDC मूल्याङ्कन — Admin Direct Entry (Private Draft)';$('teacherLoadSubjects').textContent='Load Subjects';const note=$('teacherWorksheet').querySelector('.cdc-access');if(note)note.textContent='Admin को आफ्नै निजी Draft मात्र। शिक्षक र पुराना अभिलेख परिवर्तन हुँदैनन्। Annual Review मा शिक्षकका Draft अलग छन्।';}$('status').textContent='विद्यालयको अनुमति पुष्टि भयो।';
  if(requestedHash==='#portfolioArea'&&actor.role==='school_admin')$('portfolioArea').scrollIntoView({block:'start'});
 }catch(e){if(active()){clear();$('status').textContent='Dashboard बाट प्रमाणित विद्यालयमा लगइन गरी पुनः खोल्नुहोस्: '+neError(e)}}}
 
@@ -739,4 +739,13 @@ const dispose=()=>{if(disposed)return;disposed=true;clear();unsubscribe?.();wind
 dispose.mayLeave=()=>!active()||classEntry.mayLeave(message=>window.confirm(message));
 return dispose;
 }
-if(location.pathname.endsWith('/primary-assessment.html'))mountPrimaryAssessment();
+// Opened on its own (not inside the Dashboard): the same work area on top, the older sections below.
+if(location.pathname.endsWith('/primary-assessment.html')){
+ const main=document.querySelector('main'),work=document.createElement('div');work.id='cdcWork';
+ main.querySelector('header').after(work);
+ mountPrimaryAssessment({entry:false});
+ void import('./v46-assessment-page.mjs').then(({mountV46Assessment,V46_CSS})=>{
+  const style=document.createElement('style');style.textContent=V46_CSS;document.head.append(style);
+  mountV46Assessment({root:document,host:work,schoolId:schoolRouteHint(location.search),reports:location.hash==='#portfolioArea'});
+ });
+}

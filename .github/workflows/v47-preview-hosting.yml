@@ -101,6 +101,7 @@ jobs:
           node v47/test-console-integration.mjs
           node v47/test-exam-screen-contract.mjs
           node v47/test-primary-assessment-class-entry.mjs
+          node v47/test-primary-assessment-cdc-form.mjs
           test -f v47/dist/primary-assessment-class-entry.mjs
           grep -q 'id="teacherMatrixArea"' v47/dist/primary-assessment.html
           node v47/test-grade-report-browser-ui.mjs

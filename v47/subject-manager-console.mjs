@@ -8,7 +8,9 @@ import {isEnglishSubjectName} from './subject-validation.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {MAIN_TERMS,EXTRA_TERMS,termLabel,isPrimaryClass,primaryAchievements,settingsSummary,buildSettings,partTemplates,suggestFromOtherTerms,newSubjectId,defaultSubjectMarks,renameKeepsOldMarks,deleteBatches,countsText,np} from './subject-manager-core.mjs';
 
-const $=id=>document.getElementById(id);
+export function mountSubjectManager({root=document,connection=null,requestedSchool=null,search=location.search,isCurrent=()=>true}={}){
+let disposed=false;const active=()=>!disposed&&isCurrent();
+const $=id=>root.getElementById(id);
 const status=t=>{$('status').textContent=t};
 let auth,authSdk,db,api,schoolId,actor,busy=false,view=null;
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props)){if(k==='onclick')e.onclick=v;else if(k==='class')e.className=v;else if(v!==undefined)e.setAttribute(k,v)}for(const k of kids)e.append(k);return e};
@@ -21,7 +23,7 @@ async function guard(){
  if(s.role!=='school_admin')throw Error('School Admin required');
 }
 // The class menu is locked too: a change made while busy was ignored, leaving another class's subjects under the new class name.
-function lock(v){busy=v;for(const b of document.querySelectorAll('button,#cls'))b.disabled=v}
+function lock(v){busy=v;for(const b of root.querySelectorAll('button,#cls'))b.disabled=v}
 async function run(label,fn){if(busy)return;lock(true);status(label+'…');try{await guard();await fn();}catch(e){status('रोकियो: '+neError(e))}finally{lock(false)}}
 
 async function load(){
@@ -209,14 +211,14 @@ async function deleteSubject(s){
 }
 
 async function start(){
- ({auth,authSdk,db,api}=await connectSchoolFirebase());
- try{schoolId=validateSchoolId(schoolRouteHint(location.search))}catch{schoolId=null}
+ ({auth,authSdk,db,api}=connection??await connectSchoolFirebase());
+ try{schoolId=validateSchoolId(requestedSchool??schoolRouteHint(search))}catch{schoolId=null}
  if(!auth.currentUser||!schoolId){$('signin').hidden=false;status('');return}
- await guard();
+ await guard();if(!active())return;
  actor={uid:auth.currentUser.uid,role:'school_admin',schoolId,active:true};
  try{startVerifiedSchoolActivity()}catch{}
- bindVerifiedModuleActivity?.({uid:actor.uid,schoolId,role:'school_admin'},()=>true);
- const hint=new URLSearchParams(location.search).get('classId');
+ bindVerifiedModuleActivity?.({uid:actor.uid,schoolId,role:'school_admin'},active);
+ const hint=new URLSearchParams(search).get('classId');
  if(hint&&[...$('cls').options].some(o=>o.value===hint))$('cls').value=hint;
  $('app').hidden=false;
  $('cls').onchange=()=>{closeEditor();run('लोड गर्दै',load)};
@@ -224,4 +226,7 @@ async function start(){
  $('addSubject').onclick=()=>openSubject(null);
  await run('लोड गर्दै',load);
 }
-start().catch(e=>{status('खोल्न सकिएन: '+neError(e));$('signin').hidden=false});
+start().catch(e=>{if(!active())return;status('खोल्न सकिएन: '+neError(e));$('signin').hidden=false});
+return {dispose(){disposed=true}};
+}
+if(location.pathname.endsWith('/subject-manager.html'))mountSubjectManager();

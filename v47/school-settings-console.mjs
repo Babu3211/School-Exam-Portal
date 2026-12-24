@@ -3,7 +3,7 @@ import {neError,confirmSaveReview} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
-import {schoolProfileView,validateSchoolProfile,canEditSchoolProfile,profileSignature,schoolProfileAlreadyStored,SCHOOL_PROFILE_FIELDS} from './school-settings-profile.mjs';
+import {schoolProfileView,validateSchoolProfile,canEditSchoolProfile,profileSignature,schoolProfileAlreadyStored,nepaliDigits,establishedEnglishFrom,SCHOOL_PROFILE_FIELDS} from './school-settings-profile.mjs';
 export function mountSchoolProfile({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
 const $=id=>root.getElementById(id);
 let disposed=false,unsubscribe=null;
@@ -19,6 +19,14 @@ function reset(){
  $('saveProfile').hidden=true;for(const id of ['iemis','name','active','role'])$(id).textContent='';
  for(const field of SCHOOL_PROFILE_FIELDS)$(field).value='';
 }
+// The English establishment fills itself from the Nepali one until the Admin writes it differently.
+let suggested='';
+$('establishedNepali').oninput=()=>{
+ const english=$('establishedEnglish'),next=establishedEnglishFrom($('establishedNepali').value);
+ if(!english.value.trim()||english.value===suggested)english.value=next;
+ suggested=next;
+};
+$('establishedNepali').onchange=()=>{$('establishedNepali').value=nepaliDigits($('establishedNepali').value)};
 function lock(value){
  busy=value;
  for(const id of ['login','logout','schoolId','email','password'])$(id).disabled=value;
@@ -73,6 +81,7 @@ $('login').onclick=async()=>{
   $('iemis').textContent=id;$('name').textContent=String(school.name);
   $('active').textContent='Active';$('role').textContent=session.role;
   for(const field of SCHOOL_PROFILE_FIELDS)$(field).value=profile[field];
+  suggested=establishedEnglishFrom(profile.establishedNepali);
   $('profileAccess').textContent=canEditSchoolProfile(session.role)?
    'School Admin may edit this school profile. IEMIS ID and registered status are locked.':
    'Read-only — Teacher / Viewer accounts cannot save, edit or delete school settings.';
@@ -94,7 +103,7 @@ $('saveProfile').onclick=async()=>{
   const currentSession=await verifySchoolSession({schoolId:current.schoolId,uid:current.uid,readDocument});
   if(!active()||currentSession.role!=='school_admin'||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)
    throw new Error('School Admin permission changed');
-  if(!confirmSaveReview('School ID: '+current.schoolId+'\nविद्यालयको नाम र ठेगाना पुनः जाँच गर्नुहोस्।','Update')){message('Update cancelled.');return;}
+  if(!confirmSaveReview('School ID: '+current.schoolId+'\nविद्यालयको नाम, ठेगाना र स्थापना पुनः जाँच गर्नुहोस्।','Update')){message('Update cancelled.');return;}
   const baseline=profileSignature(loadedProfile);
   const unchanged=await api.runTransaction(db,async transaction=>{
    const [schoolSnap,memberSnap,settingsSnap]=await Promise.all([
@@ -119,7 +128,7 @@ $('saveProfile').onclick=async()=>{
   },{maxAttempts:2});
   if(!active()||request!==epoch||actor!==current||auth.currentUser?.uid!==current.uid)return;
   loadedProfile=schoolProfileView(data);setRevisionAction($('saveProfile'),1,'school profile');
-  message(unchanged?'विद्यालय विवरणमा परिवर्तन छैन। पुनः Write गरिएको छैन।':'विद्यालयको नाम र ठेगाना सुरक्षित गरियो। IEMIS ID परिवर्तन भएको छैन।');if(!unchanged)window.alert('Updated successfully.');
+  message(unchanged?'विद्यालय विवरणमा परिवर्तन छैन। पुनः Write गरिएको छैन।':'विद्यालयको नाम, ठेगाना र स्थापना सुरक्षित गरियो। IEMIS ID परिवर्तन भएको छैन।');if(!unchanged)window.alert('Updated successfully.');
  }catch(e){if(request===epoch&&actor===current)message('विद्यालय विवरण सुरक्षित भएन: '+neError(e))}
  finally{lock(false)}
 };

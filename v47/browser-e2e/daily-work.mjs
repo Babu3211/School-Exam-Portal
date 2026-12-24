@@ -67,10 +67,10 @@ try{
 
  const a=await login('dw-admin'),p=a.page;
  await open(p,'./subject-manager.html');
- const manager=p.frameLocator('#moduleWorkspaceFrame');
+ const manager=p.locator('#nativePage');
  await manager.locator('#cls').selectOption('7');
  await manager.locator('#list').getByRole('cell',{name:'Mathematics',exact:true}).first().waitFor();
- assert.equal(await p.locator('#moduleWorkspaceFrame').evaluate(f=>getComputedStyle(f).visibility),'visible');
+ assert.equal(await p.locator('#moduleWorkspaceFrame').count(),0,'the page uses the portal login, not a second one in a frame');
  console.log('PASS Subject and Assessment Settings page opens from the School Admin menu');
 
  await open(p,'./attendance.html');
@@ -112,6 +112,13 @@ try{
  const stored=(await db.doc(base+'/login_branding/photos').get()).data(),main=(await db.doc(base+'/login_branding/main').get()).data();
  assert.equal(stored.photos.length,5);assert.equal(main.banner,stored.photos[0]);assert.ok(main.logo.startsWith('data:image/'));
  await q.waitForFunction(src=>document.getElementById('dashboardWelcomePhoto').getAttribute('src')===src&&document.querySelector('.portal-mark').getAttribute('src').startsWith('data:image/'),main.banner);
+ // Establishment in both languages: the English one fills itself, and a later login shows the map without a button.
+ for(const [id,v] of [['addressEnglish','Dhunibesi-05, Dhading'],['establishedNepali','2046']]){await profile.locator('#'+id).fill(v);await profile.locator('#'+id).press('Tab')}
+ await profile.locator('#saveProfile').click();await profile.getByText('स्थापना सुरक्षित गरियो').waitFor();
+ const saved47=(await db.doc(base+'/school_settings/profile').get()).data();assert.deepEqual([saved47.establishedNepali,saved47.establishedEnglish],['२०४६','2046 B.S.']);
+ const located=await login('dw-viewer',wide);assert.equal(await located.page.locator('#schoolMapFrame').isVisible(),true);assert.match(await located.page.locator('#schoolMapFrame').getAttribute('src'),/^https:\/\/maps\.google\.com\/maps\?.*Dhunibesi/);
+ assert.deepEqual(located.errors,[]);await located.context.close();
+ console.log('PASS establishment saved in Nepali and English; school map shown without a button');
  assert.deepEqual(c.errors,[]);await c.context.close();
  const guest=await session(wide);await guest.page.locator('#dashboardSchool').fill(sid);await guest.page.locator('#dashboardEmail').focus();
  await guest.page.locator('#loginPhotos .login-slide').nth(4).waitFor({state:'attached'});assert.equal(await guest.page.locator('#loginPhotos').isVisible(),true);
