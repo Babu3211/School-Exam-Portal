@@ -6,6 +6,8 @@ import {STUDENT_FILE_HEADERS,studentFileRow} from './v46-student-excel-schema.mj
 import {STUDENT_OPTIONAL_FIELDS} from './student-validation.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
+import {byClassList} from './class-roll.mjs';
+import {nepaliName} from './nepali-name.mjs';
 import {recordWorkbook,readRecordFile,typedDate,typedNumber,sameText,ExcelFileError} from './record-excel-file.mjs';
 export const MAX_STUDENT_UPLOAD=500;
 const FIELDS={rollNo:['S.N','SN','Roll No','Roll Number','Roll','रोल नं','क्र.सं.'],iemisCode:['IEMIS Code'],studentIemisId:['Student IEMIS Id','Student IEMIS No','Student IEMIS Number'],
@@ -21,10 +23,8 @@ export function studentClassFromExcel(value){
  return SCHOOL_CLASSES.includes(plain)?plain:null;
 }
 export const readStudentFile=file=>readRecordFile(file,FIELDS,['name','class']);
-const order=s=>{const i=SCHOOL_CLASSES.indexOf(String(s.class??s.className??''));return i<0?99:i};
 export function studentWorkbook(students){
- const roll=s=>Number(s.rollNo??s.roll)||1e9;
- const rows=[...students].sort((a,b)=>order(a)-order(b)||roll(a)-roll(b)||studentDisplayName(a).localeCompare(studentDisplayName(b))).map(studentFileRow);
+ const rows=[...students].sort(byClassList).map(studentFileRow);
  return recordWorkbook({sheetName:'Students',headers:STUDENT_FILE_HEADERS,rows});
 }
 export function studentSample(){
@@ -32,7 +32,8 @@ export function studentSample(){
   ['कोठा','कसरी भर्ने'],
   ['Student Name','अनिवार्य। विद्यार्थीको नाम English मा, जस्तै: Sita Thapa'],
   ['Class','अनिवार्य। ECD, LKG, UKG, 1 देखि 12 मध्ये एउटा'],
-  ['S.N','रोल नम्बर, जस्तै: 1'],
+  ['S.N','खाली छोड्न मिल्छ। रोल नम्बर नामको A–Z क्रमबाट आफैं बन्छ।'],
+  ['Student Name in Nepali','खाली छोड्न मिल्छ। English नामबाट आफैं बन्छ।'],
   ['Student IEMIS Id / Admission Number','भएमा भर्नुहोस्। एउटै नम्बर दुई विद्यार्थीमा राख्न मिल्दैन।'],
   ['DOB','वि.सं. मा, जस्तै: 2070-01-05'],
   ['Date of Birth (A.D.)','ई.सं. मा, जस्तै: 2013-04-18'],
@@ -44,9 +45,9 @@ export function studentSample(){
 const first=(s,...keys)=>{for(const k of keys)if(String(s[k]??'').trim())return String(s[k]).trim();return ''};
 const person=s=>({iemis:first(s,'studentIemisId','studentIEMISId','iemisId','studentIemisNo','iemisStudentNo'),admission:first(s,'admissionNo','admissionNumber'),
  names:[s.nameEnglish,s.name,s.nameEn,s.studentName,s.nameNepali].map(sameText).filter(Boolean),class:String(s.class??s.className??''),section:sameText(s.section),
- roll:first(s,'rollNo','roll').replace(/^0+(?=\d)/,''),father:sameText(s.fatherName),dob:first(s,'dob','dobBs'),active:isActiveEnrolledStudent(s),label:studentDisplayName(s)});
+father:sameText(s.fatherName),dob:first(s,'dob','dobBs'),active:isActiveEnrolledStudent(s),label:studentDisplayName(s)});
 // The same child: one name in one class, and nothing recorded on both sides that says otherwise.
-const differs=(a,b)=>['iemis','admission','roll','father','dob'].some(k=>a[k]&&b[k]&&a[k]!==b[k]);
+const differs=(a,b)=>['iemis','admission','father','dob'].some(k=>a[k]&&b[k]&&a[k]!==b[k]);
 const same=(a,b)=>a.class===b.class&&a.names.some(n=>b.names.includes(n))&&!differs(a,b);
 const LABEL={name:'Student Name',phone:'Guardian Contact Number'};
 // electives: {class: {optionalSubject1:[{name}],optionalSubject2:[…]}} for Classes 9 and 10 in the file.
@@ -56,16 +57,16 @@ export function planStudentUpload({rows,schoolId,existing,electives={}}){
  for(const {row,values} of rows){
   const v={...values},label=v.name||v.studentNameNepali||v.studentIemisId||v.admissionNo;
   if(!label)continue; // only a serial number was filled in
-  const out={row,label,detail:v.class?'कक्षा '+v.class+(v.rollNo?' · रोल '+v.rollNo:''):''};
+  const out={row,label,detail:v.class?'कक्षा '+v.class:''};
   try{
    const bad=m=>{throw new ExcelFileError(m)};
-   for(const k of ['studentIemisId','admissionNo','phone','symbolNo','birthRegistrationNo','nebRegNo','iemisCode','rollNo'])v[k]=typedNumber(v[k]);
-   v.dob=typedDate(v.dob);v.dobAD=typedDate(v.dobAD);v.rollNo=v.rollNo.replace(/\.0+$/,'');
+   for(const k of ['studentIemisId','admissionNo','phone','symbolNo','birthRegistrationNo','nebRegNo','iemisCode'])v[k]=typedNumber(v[k]);
+   v.dob=typedDate(v.dob);v.dobAD=typedDate(v.dobAD);if(!v.studentNameNepali)v.studentNameNepali=nepaliName(v.name);
    if(v.iemisCode&&v.iemisCode!==schoolId)bad('IEMIS Code अर्को विद्यालयको छ');
    if(!v.name)bad('Student Name (English) लेखिएको छैन');
    if(v.name.length<2||v.name.length>160)bad('नाम २ देखि १६० अक्षरको हुनुपर्छ');
    const cls=studentClassFromExcel(v.class);if(!cls)bad(v.class?'कक्षा "'+v.class+'" मिलेन। ECD, LKG, UKG वा 1–12 लेख्नुहोस्':'Class लेखिएको छैन');
-   v.class=cls;out.detail='कक्षा '+cls+(v.rollNo?' · रोल '+v.rollNo:'');
+   v.class=cls;out.detail='कक्षा '+cls;
    for(const [k,max] of Object.entries(STUDENT_OPTIONAL_FIELDS))if(v[k]?.length>max)bad((LABEL[k]??FIELDS[k]?.[0]??k)+' धेरै लामो छ');
    const me=person(v),at=(list,f)=>list.find(f);
    const id=at(known,s=>me.iemis&&s.iemis===me.iemis)??at(known,s=>me.admission&&s.admission===me.admission);
@@ -75,8 +76,6 @@ export function planStudentUpload({rows,schoolId,existing,electives={}}){
    }
    if(at(known,s=>same(s,me))){skip.push(out);continue}
    if(at(taken,s=>me.iemis&&s.iemis===me.iemis||me.admission&&s.admission===me.admission||same(s,me)))bad('Excel मा यो विद्यार्थी दोहोरिएको छ');
-   const clash=me.roll&&at([...known.filter(s=>s.active),...taken],s=>s.class===cls&&s.section===me.section&&s.roll===me.roll);
-   if(clash)bad('रोल '+v.rollNo+' मा "'+clash.label+'" छ');
    for(const [slot,title] of [['optionalSubject1','Optional Subject I'],['optionalSubject2','Optional Subject II']]){
     if(!v[slot])continue;
     if(!['9','10'].includes(cls))bad(title+' कक्षा 9 र 10 मा मात्र लेख्नुहोस्');
@@ -87,7 +86,7 @@ export function planStudentUpload({rows,schoolId,existing,electives={}}){
    if((size.get(cls)??0)>=MAX_CLASS_STUDENTS)bad('कक्षा '+cls+' मा '+MAX_CLASS_STUDENTS+' विद्यार्थी पुगिसक्यो');
    if(add.length>=MAX_STUDENT_UPLOAD)bad('एक पटकमा '+MAX_STUDENT_UPLOAD+' जना मात्र थपिन्छ। बाँकी फेरि upload गर्नुहोस्');
    size.set(cls,(size.get(cls)??0)+1);taken.push({...me,label:v.name});
-   const {iemisCode,...student}=v;
+   const {iemisCode,rollNo,...student}=v; // the roll number comes from the class list, not from the file
    add.push({...out,student:Object.fromEntries(Object.entries(student).filter(([,x])=>x!==''))});
   }catch(e){if(!(e instanceof ExcelFileError))throw e;errors.push({...out,note:e.message})}
  }

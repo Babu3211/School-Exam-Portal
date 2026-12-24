@@ -20,9 +20,10 @@ const existing=[{id:'a',name:'Asha Rai',class:'1',rollNo:'1',studentIemisId:'000
 const plan=(rows,extra={})=>planStudentUpload({rows,schoolId,existing,...extra});
 const mixed=plan([row({name:'Asha R.',class:'1',studentIemisId:'0000101'}),row({name:'BINOD  RAI',class:'1',rollNo:'2'}),row({name:'Chandra Rai',class:'Class 1',rollNo:'3',phone:'0980'}),
  row({name:'Chandra Rai',class:'1',rollNo:'3'}),row({name:'Dawa Rai',class:'1',rollNo:'2'}),row({name:'Eka Rai',class:'13'}),row({class:'1'}),row({name:'',studentNameNepali:'गीता',class:'1'}),row({name:'Other Rai',class:'1',iemisCode:'999999999'})]);
-assert.deepEqual(mixed.add.map(x=>x.student),[{name:'Chandra Rai',class:'1',rollNo:'3',phone:'0980'}]);
+assert.deepEqual(mixed.add.map(x=>x.student),[{name:'Chandra Rai',class:'1',phone:'0980',studentNameNepali:'चन्द्र राई'},{name:'Dawa Rai',class:'1',studentNameNepali:'दावा राई'}],'the Nepali name is made; the roll number comes from the class list, not the file');
+assert.equal(plan([row({name:'Binod Rai',class:'1',rollNo:'7'})]).skip.length,1,'an old export stays recognised after roll numbers have moved');
 assert.equal(mixed.skip.length,2);assert.match(mixed.skip[0].note,/Asha Rai/);
-assert.deepEqual(mixed.errors.map(x=>x.note.match(/दोहोरिएको|रोल 2|कक्षा "13"|Student Name|अर्को विद्यालय/)?.[0]),['दोहोरिएको','रोल 2','कक्षा "13"','Student Name','अर्को विद्यालय']);
+assert.deepEqual(mixed.errors.map(x=>x.note.match(/दोहोरिएको|कक्षा "13"|Student Name|अर्को विद्यालय/)?.[0]),['दोहोरिएको','कक्षा "13"','Student Name','अर्को विद्यालय']);
 assert.equal(JSON.stringify(existing),before,'Existing students are never changed');
 // A namesake with another father or date of birth is another child.
 assert.equal(planStudentUpload({schoolId,existing:[{id:'a',name:'Asha Rai',class:'1',fatherName:'Hari Rai'}],rows:[row({name:'Asha Rai',class:'1',fatherName:'Ram Rai'})]}).add.length,1);

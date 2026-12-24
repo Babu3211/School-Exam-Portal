@@ -12,6 +12,7 @@ import {join,resolve} from 'node:path';
 import {build} from 'esbuild';
 import {chromium} from 'playwright';
 import {excelWorkbook} from '../excel-workbook.mjs';
+import {nepaliName} from '../nepali-name.mjs';
 // Run report contract tests in the same isolated browser acceptance job.
 await import('../test-grade-report-browser-ui.mjs');
 import {parseLocalAssessmentSource,LOCAL_SOURCE_REVISION} from '../primary-assessment-local-source.mjs';
@@ -2085,7 +2086,7 @@ try{
      assert.equal(await studentView.locator('#recordsArea').isVisible(),false);
      await studentView.locator('#importArea .student-back').click();
      assert.ok(await studentView.locator('#recordsArea').evaluate(el=>Boolean(el.compareDocumentPosition(el.getRootNode().getElementById('createArea'))&Node.DOCUMENT_POSITION_FOLLOWING)));
-     assert.equal(await studentView.locator('#recordsArea .student-list-actions button').count(),6);
+     assert.equal(await studentView.locator('#recordsArea .student-list-actions button').count(),7);// the seventh shows only while Nepali names are missing
      const actionGeometry=await studentView.locator('#recordsArea .student-list-actions').evaluate(el=>{
       const style=getComputedStyle(el),buttons=[...el.querySelectorAll('button')].filter(b=>!b.hidden),rects=buttons.map(b=>{const r=b.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,h:r.height}});
       return {gap:style.columnGap,rowGap:style.rowGap,rects};
@@ -4235,12 +4236,11 @@ try{
     assert.equal(await page.locator('#editArea').isVisible(),true);
     assert.equal(await page.locator('#editName').inputValue(),initial.name);
     await page.locator('#editName').fill('Browser Corrected Synthetic');
-    await page.locator('#editRoll').fill('');
     approveSaveReview(page);
     assert.equal(await page.locator('#saveStudentEdit').textContent(),'Update');
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('editArea').hidden&&document.getElementById('message').textContent.includes('विद्यार्थीको विवरण सुरक्षित भयो'));
-    assert.deepEqual((await pupil.get()).data(),{...initial,name:'Browser Corrected Synthetic',rollNo:''});
+    assert.deepEqual((await pupil.get()).data(),{...initial,name:'Browser Corrected Synthetic'});
     assert.equal((await manifest.get()).data().names.browser_edit_fixture,'Browser Corrected Synthetic');
     assert.equal((await manifest.get()).data().version,2);
     await row.getByRole('button',{name:'Edit',exact:true}).click();
@@ -4269,13 +4269,13 @@ try{
     assert.equal((await pupil.get()).data().section,'B');
     assert.equal((await manifest.get()).data().version,2,'Profile-only update must not change roster version');
     await row.getByRole('button',{name:'Edit',exact:true}).click();
-    await pupil.update({rollNo:'9'}); // concurrent synthetic profile change
-    await page.locator('#editRoll').fill('10');
+    await pupil.update({phone:'9'}); // concurrent synthetic profile change
+    await page.locator('#editName').fill('Stale Synthetic');
     const failedEditConfirmation=approveSaveReview(page,undefined,true,undefined,false);
     await page.locator('#saveStudentEdit').click();
     await wait(page,()=>document.getElementById('message').textContent.includes('सच्याउन सकिएन'));
     await failedEditConfirmation;
-    assert.equal((await pupil.get()).data().rollNo,'9');
+    assert.equal((await pupil.get()).data().phone,'9');assert.equal((await pupil.get()).data().name,'Browser Corrected Synthetic');
     assert.equal((await manifest.get()).data().version,2);
     await page.locator('#cancelStudentEdit').click();
     assert.equal(await page.locator('#editArea').isVisible(),false);
@@ -4285,7 +4285,7 @@ try{
     try{
      await page.locator('#addStudentAction').click();
      await page.locator('#newName').fill('Browser New Synthetic');
-     await page.locator('#newRoll').fill('');
+     assert.equal(await page.locator('[data-student-field="studentNameNepali"]').inputValue(),nepaliName('Browser New Synthetic'));
      await page.evaluate(()=>{
       const list=document.getElementById('recordsArea'),save=document.getElementById('createStudent');
       window.__studentCreatePremature=false;
@@ -4322,7 +4322,7 @@ try{
    }finally{await viewer.context.close()}
    assert.deepEqual((await betaRef.get()).data(),betaBefore);
    assert.equal((await db.collection(base+'/marks').get()).size,marksBefore);
-   console.log('PASS Chromium Student Information: Admin name/optional roll edit, named manifest version, stale editor denial, Viewer read-only and foreign school/marks unchanged');
+   console.log('PASS Chromium Student Information: Admin name edit, named manifest version, stale editor denial, Viewer read-only and foreign school/marks unchanged');
   }finally{
    await registry.set(original);
    await manifest.delete();await pupil.delete();

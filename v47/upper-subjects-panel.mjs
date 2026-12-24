@@ -6,6 +6,7 @@ import {createSchoolSubject} from './subject-create-service.mjs';
 import {buildSettings,defaultSubjectMarks,newSubjectId,np} from './subject-manager-core.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {rollOrSymbol} from './v46-ledger-layout.mjs';
+import {byStudentName} from './class-roll.mjs';
 const TERMS=[['1st','पहिलो त्रैमासिक'],['2nd','दोस्रो त्रैमासिक'],['3rd','तेस्रो त्रैमासिक'],['final','वार्षिक']];
 // ctx: {el,db,api,actor,schoolId,view,run,load,status,editor,closeEditor}
 export function upperSubjectButtons(ctx){
@@ -44,7 +45,7 @@ async function openChoices({el,db,api,actor,schoolId,view,run,load,status,editor
  const roster=await loadDisplayClassRoster({db,api,actor,schoolId,classId:cls});
  if(!roster.students.length)throw Error('यो कक्षामा विद्यार्थी छैनन्। पहिले विद्यार्थी थप्नुहोस्।');
  const read=async()=>new Map((await Promise.all(subjects.map(async s=>{const d=await api.getDocFromServer(upperRosterRef(api,db,schoolId,cls,s.id));return d.exists()?[s.id,{...d.data(),ids:upperRosterIds(d.data(),{schoolId,classId:cls,subjectId:s.id})}]:null}))).filter(Boolean));
- const existing=await read(),students=[...roster.students].sort((a,b)=>(Number(rollOrSymbol(a))||1e9)-(Number(rollOrSymbol(b))||1e9)||studentDisplayName(a).localeCompare(studentDisplayName(b),'en'));
+ const existing=await read(),students=[...roster.students].sort(byStudentName);
  const boxes=new Map(subjects.map(s=>[s.id,new Map()])),counts=new Map();
  const count=s=>{counts.get(s.id).textContent=np([...boxes.get(s.id).values()].filter(b=>b.checked).length)};
  const table=el('table',{class:'v46 choices'}),head=el('tr',{},el('th',{},'विद्यार्थी'));
