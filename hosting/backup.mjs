@@ -24,23 +24,24 @@ export const verifyBackup = (pool, file) => inTransaction(pool, '', async c => {
   await c.query('create temp table smss_records_check(like smss_records including all) on commit drop'); await c.query('create temp table smss_accounts_check(like smss_accounts including all) on commit drop');
   await load(c, file, '_check'); const s = await digest(c, '_check'), want = createHash('sha256'); for await (const v of lines(file)) want.update(JSON.stringify(v) + '\n'); if (want.digest('hex') !== s.sha256) throw Error('Backup did not load back identically'); return s;
 });
-export async function createBackup(pool, dir, now = new Date()) {
-  await mkdir(dir, {recursive: true, mode: 0o700}); const t = now.toISOString().replace(/\D/g, ''), name = `smss-${t.slice(0, 8)}-${t.slice(8, 14)}.jsonl.gz`, part = join(dir, name + '.part');
+export async function createBackup(pool, dir, now = new Date(), keepAlso = null) {
+  await mkdir(dir, {recursive: true, mode: 0o700}); const have = new Set(await readdir(dir)); while (have.has(`smss-${now.toISOString().replace(/\D/g, '').replace(/^(\d{8})(\d{6}).*/, '$1-$2')}.jsonl.gz`)) now = new Date(now.getTime() + 1000); // never replace an earlier backup
+  const t = now.toISOString().replace(/\D/g, ''), name = `smss-${t.slice(0, 8)}-${t.slice(8, 14)}.jsonl.gz`, part = join(dir, name + '.part');
   const made = await inTransaction(pool, ' isolation level repeatable read read only', async c => {
     const zip = createGzip(), out = zip.pipe(createWriteStream(part, {mode: 0o600})), done = once(out, 'finish'), sum = summary(); done.catch(() => {}); zip.on('error', () => {});
     const put = async s => { if (!zip.write(s + '\n')) await once(zip, 'drain'); };
     await put(JSON.stringify({smssBackup: 1, at: now.toISOString()})); for await (const l of rows(c)) { sum.add(l); await put(l); } const s = sum.end(); await put(JSON.stringify(s)); zip.end(); await done; return s;
   });
-  await verifyBackup(pool, part); await rename(part, join(dir, name)); await prune(dir); return {name, ...made};
+  await verifyBackup(pool, part); await rename(part, join(dir, name)); await prune(dir, keepAlso); return {name, ...made};
 }
 export async function listBackups(dir) { return (await readdir(dir).catch(() => [])).filter(n => NAME.test(n)).sort(); }
-async function prune(dir) { // newest 3 always, one a day for 14 days, one a month for 12 months
-  const all = (await listBackups(dir)).reverse(), days = new Set(), months = new Set(), keep = new Set(all.slice(0, 3));
+async function prune(dir, keepAlso) { // newest 3 always, one a day for 14 days, one a month for 12 months
+  const all = (await listBackups(dir)).reverse(), days = new Set(), months = new Set(), keep = new Set([...all.slice(0, 3), keepAlso]);
   for (const n of all) { const [, y, m, d] = NAME.exec(n); if (days.size < 14 && !days.has(y + m + d)) { days.add(y + m + d); keep.add(n); } if (months.size < 12 && !months.has(y + m)) { months.add(y + m); keep.add(n); } }
   for (const n of all) if (!keep.has(n)) await unlink(join(dir, n)); for (const n of await readdir(dir)) if (n.endsWith('.part') && Date.now() - (await stat(join(dir, n))).mtimeMs > 86400000) await unlink(join(dir, n));
 }
 export async function restoreBackup(pool, dir, name) { // takes a fresh backup first; then everything changes together or nothing does
-  if (!NAME.test(name)) throw Error('Unknown backup name'); const file = join(dir, name), wanted = await verifyBackup(pool, file), before = await createBackup(pool, dir);
+  if (!NAME.test(name)) throw Error('Unknown backup name'); const file = join(dir, name), wanted = await verifyBackup(pool, file), before = await createBackup(pool, dir, new Date(), name);
   await inTransaction(pool, '', async c => {
     await c.query('lock table smss_records, smss_accounts, smss_sessions in access exclusive mode'); await c.query('delete from smss_records'); await c.query('delete from smss_accounts'); await c.query('delete from smss_sessions');
     await load(c, file, ''); if ((await digest(c, '')).sha256 !== wanted.sha256) throw Error('Restore check failed'); await c.query(`select setval('smss_version', greatest((select last_value from smss_version), (select coalesce(max(version), 1) from smss_records)))`);
