@@ -111,6 +111,15 @@ try{
  await v46.locator('#v46History').click();const lines=v46.locator('#v46HistoryRows tr');await lines.nth(1).waitFor();assert.deepEqual((await lines.evaluateAll(l=>l.map(r=>[...r.cells].slice(2).map(c=>c.textContent).join('|')))),['दैनिक|—|40|37|2|1','विषयगत|Mathematics|40|39|0|1']);
  await fits('Day summary');await v46.locator('.panel.form').scrollIntoViewIfNeeded();await p.screenshot({path:shots+'/attendance-history.png'});
  {const wideView=await login('dw-admin',{viewport:{width:1280,height:860}});await open(wideView.page,'./attendance.html');const x=wideView.page.locator('#v46Attendance');await x.locator('#v46Class').selectOption('7');await x.locator('#v46Rows tr').nth(39).waitFor();await fits('Attendance on a computer',wideView.page);await wideView.page.waitForFunction(()=>{const e=document.elementFromPoint(640,400);return e?.id==='nativeAttendance'});await wideView.page.screenshot({path:shots+'/attendance-computer.png'});assert.deepEqual(wideView.errors,[]);await wideView.context.close()}
+ // Class 11: a subject without a saved list is taken by the whole class; with one, only its students are listed.
+ {const upper=['u01','u02'].map((id,i)=>({id,schoolId:sid,class:'11',active:true,rollNo:i+1,name:'Synthetic Upper '+(i+1),nameEnglish:'Synthetic Upper '+(i+1)})),made=['students/u01','students/u02','subjects/dw_physics','elective_roster_manifests/11_dw_physics'];
+  for(const {id,...rest} of upper)await db.doc(base+'/students/'+id).set(rest);await db.doc(base+'/subjects/dw_physics').set({schoolId:sid,class:'11',name:'Physics',creditHour:5,active:true});
+  await v46.locator('#v46Class').selectOption('11');await v46.locator('#v46Subject').selectOption('dw_physics');await says(/Save भएको छैन/);assert.equal(await list.count(),2);
+  await db.doc(base+'/'+made[3]).set({schoolId:sid,classId:'11',subjectId:'dw_physics',ids:['u02'],version:1});await v46.locator('#v46Refresh').click();
+  await list.filter({hasText:'Synthetic Upper 1'}).waitFor({state:'detached'});await list.filter({hasText:'Synthetic Upper 2'}).waitFor();assert.equal(await list.count(),1);
+  await v46.locator('#v46Save').click();await says(/सुरक्षित भयो/);const kept11=await db.collection(base+'/subject_attendance/11/subjects/dw_physics/days/'+ad+'/students').get();assert.deepEqual(kept11.docs.map(d=>d.id),['u02']);
+  for(const d of kept11.docs)await d.ref.delete();for(const path of made)await db.doc(base+'/'+path).delete();
+ }
  console.log('PASS V46 attendance page by subject with Leave, and the day summary');
  for(const c of ['attendance','attendance_notes'])for(const d of (await db.collection(base+'/'+c).get()).docs)await d.ref.delete();
  // The earlier workspace below it still works.

@@ -16,6 +16,8 @@ import {NOTE_REMARK_MAX,dailyStatus,readAttendanceNotes,saveAttendanceNotes} fro
 import {saveSubjectAttendancePage} from './subject-attendance-page.mjs';
 import {validateSubjectAttendance} from './subject-attendance-service.mjs';
 import {readLegacyAttendance} from './legacy-attendance-history.mjs';
+import {isUpperClass} from './class-scope.mjs';
+import {readUpperSubjectRoster} from './upper-subject-roster.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {boundedReadBatch} from './bounded-read-batch.mjs';
 import {schoolProfileView} from './school-settings-profile.mjs';
@@ -26,7 +28,7 @@ import {openPrintable} from './print-preview.mjs';
 import {neError} from './nepali-feedback.mjs';
 
 const STATUS=[['present','Present'],['absent','Absent'],['leave','Leave']];
-const UPPER=['9','10','11','12'],SUBJECT_SAVE=25;
+const ELECTIVE=['9','10'],SUBJECT_SAVE=25;
 const englishDigits=v=>String(v??'').replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d));
 /** 2083-9-9 or २०८३-०९-०९ → 2083-09-09 */
 export const normalBsDate=v=>{const m=englishDigits(v).trim().match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);return m?[m[1],m[2].padStart(2,'0'),m[3].padStart(2,'0')].join('-'):''};
@@ -154,9 +156,10 @@ export function mountV46Attendance({host,connection=null,schoolId,expectedRole=n
   }
   return saved;
  }
- /** In classes 9–12 only the students who take the subject are listed. */
+ /** In classes 9–12 only the students who take the subject are listed; null means the whole class does. */
  async function takes(want){
-  if(!UPPER.includes(want.classId))return null;
+  if(isUpperClass(want.classId)){const ids=await readUpperSubjectRoster({db,api,schoolId,classId:want.classId,subjectId:want.subjectId});check();return ids&&new Set(ids)}
+  if(!ELECTIVE.includes(want.classId))return null;
   const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'subject_assignments'),api.where('subjectId','==',want.subjectId),api.limit(1501)));check();
   if(snap.docs.length>1500)throw Error('Subject enrollment exceeds the class limit');
   return new Set(snap.docs.map(d=>d.data()).filter(d=>d.schoolId===schoolId&&d.class===want.classId&&d.subjectId===want.subjectId&&isActiveEnrolledStudent(d)).map(d=>d.studentId));
