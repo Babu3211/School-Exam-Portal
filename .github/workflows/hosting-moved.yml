@@ -1,0 +1,23 @@
+name: Old web.app address forwards to the new portal
+on:
+  push:
+    branches: [ops/hosting-moved]
+permissions:
+  contents: read
+jobs:
+  moved:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Moved page
+        env: {FIREBASE_KEY: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}'}
+        run: |
+          set -euo pipefail
+          curl -fsS https://smss.babukrishnakhanal.com.np/health | grep -q '"ok":true'   # never forward to a portal that is down
+          umask 077; printf '%s' "$FIREBASE_KEY" > "$RUNNER_TEMP/key.json"; trap 'rm -f "$RUNNER_TEMP/key.json"' EXIT
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/key.json" npx --yes firebase-tools@14.21.0 deploy --only hosting --project smss-exam-portal-v47 --config hosting/moved/firebase.json --non-interactive > "$RUNNER_TEMP/log" 2>&1 || { echo FAIL deploy; grep -E '^Error' "$RUNNER_TEMP/log" | cut -c1-200; exit 1; }
+          for i in $(seq 12); do curl -fsS "https://smss-exam-portal-v47.web.app/?check=$i" | grep -q 'नयाँ ठेगानामा सर्‍यो' && { echo "OK   old address shows the moved page"; exit 0; }; sleep 5; done; echo FAIL not visible; exit 1
