@@ -3,10 +3,12 @@ import {Firestore} from './firestore.mjs'; import {part, getApp, parts} from './
 export * from './firestore.mjs';
 // While a page opens, V47 asks for the same record many times within a second or two (each cost a trip to the server).
 // Identical reads share one answer for a few seconds. Any save, login or logout empties it, and transactions never use it,
-// so saving still always compares with the newest record.
+// so saving still always compares with the newest record. Every tap, key or choice by the user also starts afresh:
+// only repeats caused by one and the same action are shared.
 const SHARE_MS = 4000;
-export function sharedReads(send, now = () => performance.now()) {
+export function sharedReads(send, now = () => performance.now(), events = globalThis.document ? globalThis : null) {
   let kept = new Map(), epoch = 0; const empty = () => { kept = new Map(); epoch++; };
+  for (const e of ['pointerdown', 'click', 'input', 'change', 'submit', 'keydown', 'popstate', 'hashchange', 'pageshow', 'visibilitychange']) events?.addEventListener?.(e, empty, {capture: true, passive: true});
   return async (op, body, fresh, token) => {
     if (op === 'commit') { empty(); try { return await send(op, body, token); } finally { empty(); } }
     if (fresh) return send(op, body, token);
