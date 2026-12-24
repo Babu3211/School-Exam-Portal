@@ -1,14 +1,18 @@
 // The real portal on the hosting: its own folder and database, filled with an exact copy of the live Firebase data.
 // Firebase is only read. The public address (DNS) is not changed here. Logs are public: counts only.
 import {createRequire} from 'node:module'; import {mkdtempSync, readFileSync, rmSync} from 'node:fs'; import {tmpdir} from 'node:os'; import {join} from 'node:path';
-import {uapi, save, list, mkdir, upload, step, ask, hex, clean, secrets} from './cpanel.mjs'; import {connect} from './migrate/firebase.mjs'; import {move} from './migrate/move.mjs'; import {pgStorage, pgAccounts, prepareDatabase} from './pg-storage.mjs'; import {createBackup} from './backup.mjs';
+import {uapi, save, list, mkdir, upload, step, ask, hex, clean, secrets} from './cpanel.mjs'; import {connect} from './migrate/firebase.mjs'; import {freezeRules} from './migrate/freeze.mjs'; import {rulesRelease} from './migrate/rules-release.mjs'; import {move} from './migrate/move.mjs'; import {pgStorage, pgAccounts, prepareDatabase} from './pg-storage.mjs'; import {createBackup} from './backup.mjs';
 const ROOT = 'babukrishnakhanal.com.np', SITE = 'smss.' + ROOT, APP = 'smss_live_app', WEB = 'public_html/smss_live_web', LOOK = 'public_html/smss_test_web', build = readFileSync('rel/build.txt', 'utf8').trim(), wait = s => new Promise(r => setTimeout(r, s * 1000));
 const pg = createRequire(import.meta.url)('pg'), pool = new pg.Pool({host: '127.0.0.1', user: 'postgres', password: 'postgres', database: 'postgres'}), dir = mkdtempSync(join(tmpdir(), 'live-'));
 const health = async (name, test) => step(name, async () => { let h; for (let i = 0; i < 36; i++) { h = await ask(SITE, 'GET', '/health'); if (h.status === 200 && test(h.json)) return h.json; await wait(5); } throw Error(`no answer in time (HTTP ${h.status})`); });
 try {
   const d = await step('read domains', () => uapi('DomainInfo/list_domains')); if (d.main_domain !== ROOT) throw Error('Unexpected main domain');
   // 1. exact copy of the live data, compared record by record
-  await prepareDatabase(pool); const f = await connect(process.env.FIREBASE_KEY), r = await step('read live data (read only)', () => move({firebase: f, pool, storage: pgStorage(pool), accountStore: pgAccounts(pool)})), h = await f.hash();
+  await prepareDatabase(pool); const f = await connect(process.env.FIREBASE_KEY);
+  // 0. stop new entries in Firebase, so nothing can be missed; reading stays open and the earlier Rules stay stored
+  const rel = rulesRelease(f.call, f.project), now = await rel.current(), ours = readFileSync('v47/firestore.rules', 'utf8'), closed = freezeRules(ours);
+  if (now.text === closed) console.log('OK   Firebase entries already closed'); else { if (now.text !== ours) throw Error('Live Rules differ from the ones this portal uses'); console.log('OK   live Rules are the same as here; earlier version id ' + now.id); await step('close new entries in Firebase', () => rel.activate(closed)); await wait(75); if ((await rel.current()).text !== closed) throw Error('Entries are not closed'); }
+  const r = await step('read live data (read only)', () => move({firebase: f, pool, storage: pgStorage(pool), accountStore: pgAccounts(pool)})), h = await f.hash();
   if (r.sent !== r.stored || r.same !== r.sent || r.accountsSame !== r.accounts || r.withPassword !== r.accounts || r.orphans) throw Error('The copy is not identical'); if (await f.count() !== r.sent) throw Error('Live data changed while copying: try again'); console.log(`OK   identical copy: ${r.sent} records, ${r.accounts} accounts`);
   const made = await createBackup(pool, dir);
   // 2. the program, its database and settings
