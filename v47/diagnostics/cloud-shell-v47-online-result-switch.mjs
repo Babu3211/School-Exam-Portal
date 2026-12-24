@@ -10,7 +10,7 @@ import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 const project='smss-exam-portal-v47',sid='300160003',field='onlineResultPublishingEnabled';
 const path='projects/'+project+'/databases/(default)/documents/schools/'+sid;
-export const RULE_BLOB='de15aa03f04de1d5e6375f38a0d8a8b449eba92d';
+export const RULE_BLOB='a070f73c2b9195d5d5d49ead0e4b7d50d1f1bffe';
 const blob=s=>{const b=Buffer.from(s,'utf8');return createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};
 export function readSwitch(doc){
  if(doc?.name!==path||!Number.isFinite(Date.parse(doc.updateTime)))throw Error('Invalid school document');
