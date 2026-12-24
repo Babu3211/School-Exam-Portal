@@ -123,7 +123,7 @@ export const PAGE_CSS=`.page{box-sizing:border-box;width:210mm;height:296.5mm;ba
 .page.wide{grid-template-columns:repeat(2,85.6mm);grid-auto-rows:54mm;gap:3.5mm 4mm;padding:6.2mm 17.4mm}.page.tall{grid-template-columns:repeat(3,54mm);grid-auto-rows:85.6mm;gap:5mm 6mm;padding:14.8mm 18mm}
 .page.pvc.wide{width:85.6mm;height:53.9mm;padding:0;display:block}.page.pvc.tall{width:54mm;height:85.5mm;padding:0;display:block}
 .slot{contain:strict;break-inside:avoid;position:relative;overflow:hidden;width:85.6mm;height:54mm}.tall .slot{width:54mm;height:85.6mm}.slot>.wallet{position:absolute;left:0;top:0;transform-origin:0 0;transform:scale(.377952756)}`;
-export const pageRule=({upright=false,paper='a4'}={})=>'@page{margin:0;size:'+(paper==='pvc'?(upright?'54mm 85.6mm':'85.6mm 54mm'):'A4 portrait')+'}';
+export const pageRule=({upright=false,paper='a4',landscape=false}={})=>'@page{margin:0;size:'+(paper==='pvc'?(upright?'54mm 85.6mm':'85.6mm 54mm'):landscape?'A4 landscape':'A4 portrait')+'}';
 // Long school names, addresses and rows shrink to their box; nothing is cut off.
 export function fitCards(root){
  const px=el=>parseFloat(root.ownerDocument.defaultView.getComputedStyle(el).fontSize);
