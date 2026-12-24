@@ -2,11 +2,15 @@
 // Every report returns {id,title,form,headers:[...],rows:[[...]],foot:[...]|null,money:[colIndex...],note}.
 import {annualStatement,itemLedger,inspection,qtyText,STOCK_KINDS,MOVE_TYPES} from './accounts-stock.mjs';
 import {SOURCES,MONTH_NAMES,FISCAL_MONTHS,QUARTERS,VOUCHER_TYPES,fiscalIndex,rupees,nepaliDigits,journalLines,sortVouchers,
- cashBook,headMatrix,periodStatement,budgetLedger,advanceRegister,depositRegister,bankReconciliation,trialBalance,balanceSheet,accountName,rememberParties} from './accounts-core.mjs';
+ cashBook,headMatrix,periodStatement,budgetLedger,advanceRegister,depositRegister,bankReconciliation,trialBalance,balanceSheet,openAdvances,accountName,rememberParties} from './accounts-core.mjs';
 
 export const REPORTS=Object.freeze([
  {id:'vouchers',form:'फा. ५/९',title:'भौचर किताब (सबै गोश्वारा भौचर)',period:'month'},
+ {id:'daily',form:'',title:'दैनिक लेखा (प्राप्ति र भुक्तानी)',period:'month'},
  {id:'cashbook',form:'फा. १२',title:'बैंक नगदी किताब',period:'month'},
+ {id:'cash_summary',form:'',title:'मासिक बैंक नगदी किताब (सारांश)',period:'year'},
+ {id:'head_month',form:'',title:'एउटा शीर्षकको मासिक विवरण',period:'year'},
+ {id:'ie_range',form:'',title:'आय व्यय — कुन महिनादेखि कुनसम्म',period:'range'},
  {id:'income_month',form:'फा. ६',title:'मासिक आम्दानी खाता',period:'year'},
  {id:'income_year',form:'फा. ७',title:'वार्षिक आम्दानी खाता (स्रोतगत)',period:'year'},
  {id:'expense_month',form:'फा. १०',title:'मासिक खर्च खाता',period:'year'},
@@ -45,15 +49,17 @@ const headOf=(book,v)=>{const id=v.headId;return book.heads.income.find(h=>h.id=
 export function periodMonths(period,value){
  if(period==='month')return [Number(value)];
  if(period==='quarter')return QUARTERS.find(q=>q.id===Number(value))?.months??QUARTERS[0].months;
+ if(period==='range'){const [a,b]=String(value??'').split('-').map(m=>fiscalIndex(Number(m)));return a>=0&&b>=a?FISCAL_MONTHS.slice(a,b+1):[...FISCAL_MONTHS]}
  return [...FISCAL_MONTHS];
 }
 export function periodLabel(period,value){
  if(period==='month')return monthName(Number(value))+' महिना';
  if(period==='quarter')return QUARTERS.find(q=>q.id===Number(value))?.name??'';
+ if(period==='range'&&value){const months=periodMonths(period,value);return monthName(months[0])+' देखि '+monthName(months.at(-1))+' सम्म'}
  return 'पूरा आर्थिक वर्ष';
 }
 
-export function buildReport(id,{book,vouchers,stock=null,period='year',value=null,bankId=null,statementBalance=0,uidName=u=>u}){
+export function buildReport(id,{book,vouchers,stock=null,period='year',value=null,bankId=null,headId=null,asOf='',statementBalance=0,uidName=u=>u}){
  stock=stock??{items:[],moves:[],inspection:{}};
  const meta=REPORTS.find(r=>r.id===id);if(!meta)throw new RangeError('रिपोर्ट भेटिएन');
  const months=periodMonths(period,value),lastMonth=months.at(-1);
@@ -71,6 +77,36 @@ export function buildReport(id,{book,vouchers,stock=null,period='year',value=nul
     R(v.status==='cancelled'?0:L.reduce((a,l)=>a+l.dr,0)),v.status==='cancelled'?'रद्द: '+(v.cancelReason||''):(v.history?.length>1?'सच्याइएको':'')]);
   }
   out.foot=['जम्मा','','','','','','','','',R(out.rows.reduce((a,r)=>a+r[9].money,0)),''];break}
+ case 'daily':{
+  out.headers=['क्र.सं.','मिति','विवरण','सं. नं.','शीर्षक','भौचर / बिल नं.','प्राप्ति','भुक्तानी','माध्यम'];
+  let got=0,paid=0;
+  for(const v of sortVouchers(active.filter(v=>inPeriod(v,months)&&!['cash_withdraw','cash_deposit'].includes(v.type)))){
+   let dr=0,cr=0;for(const l of journalLines(v))if(l.acct==='cash'||l.acct.startsWith('bank:')){dr+=l.dr;cr+=l.cr}
+   if(!dr&&!cr)continue;got+=dr;paid+=cr;
+   const heads=headOf(book,v)?[headOf(book,v)]:(v.lines||[]).map(l=>book.heads.expense.find(h=>h.id===l.headId)).filter(Boolean);
+   out.rows.push([nepaliDigits(out.rows.length+1),v.date,[v.party,v.narration].filter(Boolean).join(' — ')||typeName(v),heads.map(h=>h.code).filter(Boolean).join(', '),heads.map(h=>h.name).join(', ')||typeName(v),[v.no,v.receiptNo].filter(Boolean).join(' / '),R(dr),R(cr),v.mode==='cash'?'नगद':'बैंक']);
+  }
+  out.foot=['','','जम्मा','','','',R(got),R(paid),''];
+  const end=balanceSheet(book,vouchers.filter(v=>upTo(v,lastMonth)));out.note='अवधिको अन्त्यमा नगद रु. '+rupees(end.assets.cash)+', बैंक रु. '+rupees(end.assets.bank)+', जम्मा रु. '+rupees(end.assets.cash+end.assets.bank)+'।';break}
+ case 'cash_summary':{
+  out.headers=['महिना','भौचर नं.','नगद डेबिट','नगद क्रेडिट','नगद बाँकी','बैंक डेबिट','बैंक क्रेडिट','बैंक बाँकी','पेश्की डेबिट','पेश्की क्रेडिट','पेश्की बाँकी','नगद र बैंक जम्मा'];
+  const o=balanceSheet(book,[]).assets,bal=[o.cash,o.bank,o.advances],total=[0,0,0,0,0,0];
+  out.rows.push(['अ.ल्या.','','','',R(bal[0]),'','',R(bal[1]),'','',R(bal[2]),R(bal[0]+bal[1])]);
+  for(const m of FISCAL_MONTHS){
+   const list=active.filter(v=>v.month===m),sum=[0,0,0,0,0,0],nos=list.map(v=>v.no).sort((a,b)=>a-b);
+   for(const v of list)for(const l of journalLines(v)){const i=l.acct==='cash'?0:l.acct.startsWith('bank:')?1:l.acct.startsWith('adv:')?2:-1;if(i<0)continue;sum[i*2]+=l.dr;sum[i*2+1]+=l.cr;bal[i]+=l.dr-l.cr}
+   sum.forEach((n,i)=>total[i]+=n);
+   out.rows.push([monthName(m),nos.length?nepaliDigits(nos[0]+(nos.length>1?'–'+nos.at(-1):'')):'',R(sum[0]),R(sum[1]),R(bal[0]),R(sum[2]),R(sum[3]),R(bal[1]),R(sum[4]),R(sum[5]),R(bal[2]),R(bal[0]+bal[1])]);
+  }
+  out.foot=['जम्मा','',R(total[0]),R(total[1]),R(bal[0]),R(total[2]),R(total[3]),R(bal[1]),R(total[4]),R(total[5]),R(bal[2]),R(bal[0]+bal[1])];
+  if(bal[0]<0||out.rows.some(r=>r[4].money<0))out.note='⚠ नगद बाँकी ऋणात्मक देखियो। गत वर्षको नगद मौज्दात वा बैंकबाट नगद झिकेको लेख्न छुटेको छ कि जाँच्नुहोस्।';break}
+ case 'head_month':{
+  const all=[...book.heads.income.map(h=>['income',h]),...book.heads.expense.map(h=>['expense',h])],[kind,h]=all.find(([,x])=>x.id===headId)??all[0];
+  const row=headMatrix(book,vouchers,kind).find(r=>r.head.id===h.id);let run=0;
+  out.title=headName(h)+' — मासिक '+(kind==='income'?'प्राप्ति':'भुक्तानी');
+  out.headers=['सि.नं.','महिना','मासिक जम्मा रकम','हालसम्मको','कैफियत'];
+  FISCAL_MONTHS.forEach((m,i)=>{run+=row.months[m];out.rows.push([nepaliDigits(i+1),monthName(m),R(row.months[m]),R(run),''])});
+  out.foot=['','जम्मा रकम',R(row.total),R(row.total),''];break}
  case 'cashbook':{
   const cb=cashBook(book,vouchers,{bankId});
   out.headers=['मिति','भौचर नं.','विवरण','नगद डेबिट','नगद क्रेडिट','नगद बाँकी','बैंक डेबिट','बैंक क्रेडिट','चेक नं.','बैंक बाँकी','बजेट खर्च संकेत','बजेट खर्च रकम','पेश्की दिइएको','पेश्की फर्छ्योट','गत वर्षको पेश्की फर्छ्योट','विविध डेबिट','विविध क्रेडिट'];
@@ -106,7 +142,7 @@ export function buildReport(id,{book,vouchers,stock=null,period='year',value=nul
   for(const r of b)out.rows.push([headName(r.head),r.head.kind==='capital'?'पुँजीगत':'चालु',R(r.budget),R(r.spent),R(r.remaining),r.percent==null?'-':nepaliDigits(r.percent)+'%',Object.entries(r.budgetBySource).map(([k,v])=>SOURCES[k]+': '+rupees(v)).join(', ')]);
   out.foot=['जम्मा','',R(b.reduce((a,r)=>a+r.budget,0)),R(b.reduce((a,r)=>a+r.spent,0)),R(b.reduce((a,r)=>a+r.remaining,0)),'',''];
   if(b.some(r=>r.remaining<0))out.note='⚠ केही शीर्षकमा बजेटभन्दा बढी खर्च भएको छ।';break}
- case 'faatwari':case 'ie_month':case 'ie_quarter':case 'ie_year':{
+ case 'faatwari':case 'ie_month':case 'ie_quarter':case 'ie_year':case 'ie_range':{
   const st=periodStatement(book,vouchers,months);
   const side=(rows,label)=>rows.filter(r=>r.approved||r.toDate).map(r=>[label,headName(r.head),R(r.approved),R(r.before),R(r.during),R(r.toDate),R(r.remaining)]);
   out.headers=['','संकेत / शीर्षक','स्वीकृत','गत अवधिसम्म','यो अवधिको','हालसम्मको','बाँकी'];
@@ -121,9 +157,11 @@ export function buildReport(id,{book,vouchers,stock=null,period='year',value=nul
   const upto=id==='advance_pending'?vouchers.filter(v=>upTo(v,lastMonth)):vouchers;
   const a=advanceRegister(book,upto);
   if(id==='advance_pending'){
-   out.headers=['पेश्की लिने','गत वर्षको बाँकी','यो वर्ष दिइएको','फर्छ्योट','बाँकी पेश्की','अन्तिम कारोबार'];
-   for(const r of a.list.filter(r=>r.balance))out.rows.push([r.party,R(r.prior),R(r.given),R(r.settled),R(r.balance),r.rows.at(-1)?.v?.date??'गत वर्ष']);
-   out.foot=['जम्मा',R(a.list.reduce((s,r)=>s+r.prior,0)),R(a.list.reduce((s,r)=>s+r.given,0)),R(a.list.reduce((s,r)=>s+r.settled,0)),R(a.outstanding),''];
+   out.headers=['पेश्की लिएको मिति','भौचर नं.','पेश्कीको विवरण','पेश्की लिने','यो वर्षको — म्याद ननाघेको','यो वर्षको — म्याद नाघेको','फर्छ्योटको अन्तिम म्याद','गत वर्षको','जम्मा बाँकी पेश्की'];
+   const open=openAdvances(book,upto,asOf),t=[0,0,0];
+   for(const x of open){const i=x.prior?2:x.overdue?1:0;t[i]+=x.amount;out.rows.push([x.v?.date??'गत वर्ष',x.v?.no??'',x.narration,x.party,R(i===0?x.amount:0),R(i===1?x.amount:0),x.due,R(i===2?x.amount:0),R(x.amount)])}
+   out.foot=['जम्मा','','','',R(t[0]),R(t[1]),'',R(t[2]),R(a.outstanding)];
+   if(t[1])out.note='⚠ म्याद नाघेको पेश्की रु. '+rupees(t[1])+' छ।';
   }else{
    out.headers=['पेश्की लिने','मिति','भौचर नं.','विवरण','दिइएको (डेबिट)','फर्छ्योट (क्रेडिट)','बाँकी'];
    for(const r of a.list){let bal=0;for(const x of r.rows){bal+=x.dr-x.cr;out.rows.push([r.party,x.v?.date??'',x.v?.no??'',x.opening?x.narration:[typeName(x.v),x.v.narration].filter(Boolean).join(' — '),R(x.dr),R(x.cr),R(bal)])}}
@@ -161,12 +199,13 @@ export function buildReport(id,{book,vouchers,stock=null,period='year',value=nul
   for(const r of tb.rows)out.rows.push([r.name,R(r.dr),R(r.cr)]);
   out.foot=['जम्मा',R(tb.dr),R(tb.cr)];if(tb.dr!==tb.cr)out.note='⚠ डेबिट र क्रेडिट बराबर भएन।';break}
  case 'balance_sheet':{
-  const b=balanceSheet(book,vouchers);
-  out.headers=['दायित्व तथा कोष','रकम','सम्पत्ति','रकम'];
-  const L=[['सञ्चित कोष (शुरु)',b.liabilities.openingFund],['यो वर्षको बचत (आय − व्यय)',b.liabilities.surplus],['धरौटी',b.liabilities.deposits],['कर कट्टी तिर्न बाँकी',b.liabilities.tds]];
-  const A=[['नगद मौज्दात',b.assets.cash],['बैंक मौज्दात',b.assets.bank],['पेश्की बाँकी',b.assets.advances],['',null]];
-  for(let i=0;i<4;i++)out.rows.push([L[i][0],R(L[i][1]),A[i][0],A[i][1]==null?'':R(A[i][1])]);
-  out.foot=['जम्मा',R(b.liabilities.total),'जम्मा',R(b.assets.total)];
+  const b=balanceSheet(book,vouchers),o=balanceSheet(book,[]);
+  out.headers=['दायित्व तथा कोष','गत वर्षको रकम','यो वर्षको रकम','फरक','सम्पत्ति','गत वर्षको रकम','यो वर्षको रकम','फरक'];
+  const L=[['सञ्चित कोष (शुरु)','openingFund'],['यो वर्षको बचत (आय − व्यय)','surplus'],['धरौटी','deposits'],['कर कट्टी तिर्न बाँकी','tds']].map(([n,k])=>[n,o.liabilities[k],b.liabilities[k]]);
+  const A=[['नगद मौज्दात','cash'],['बैंक मौज्दात','bank'],['पेश्की बाँकी','advances']].map(([n,k])=>[n,o.assets[k],b.assets[k]]);
+  const side=x=>x?[x[0],R(x[1]),R(x[2]),R(x[2]-x[1])]:['','','',''];
+  for(let i=0;i<4;i++)out.rows.push([...side(L[i]),...side(A[i])]);
+  out.foot=[...side(['जम्मा',o.liabilities.total,b.liabilities.total]),...side(['जम्मा',o.assets.total,b.assets.total])];
   out.note='यो वर्ष पुँजीगत खर्च रु. '+rupees(b.capital)+' (जग्गा, भवन, फर्निचर आदि) खर्चमा लेखिएको छ; यस्ता सम्पत्ति जिन्सी/लगत किताबमा राख्नुहोस्।';break}
  case 'audit_trail':{
   out.headers=['भौचर नं.','मिति','कार्य','कहिले','कसले','कारण / पहिलेको विवरण'];
@@ -194,7 +233,7 @@ export function buildReport(id,{book,vouchers,stock=null,period='year',value=nul
   for(const r of inspection(stock))out.rows.push([r.item.code,r.item.name,STOCK_KINDS[r.item.kind],r.item.unit,r.item.location,qtyText(r.book),r.counted==null?'':qtyText(r.counted),r.diff==null?'':(r.diff===0?'0':(r.diff<0?'-':'+')+qtyText(Math.abs(r.diff))),r.diff?'जाँच आवश्यक':'']);
   break}
  }
- out.blankZero=['cashbook','income_month','expense_month','income_year','expense_year','advance_ledger','deposit_goshwara','deposit_personal'].includes(id);
+ out.blankZero=['daily','cash_summary','cashbook','advance_pending','income_month','expense_month','income_year','expense_year','advance_ledger','deposit_goshwara','deposit_personal'].includes(id);
  out.money=out.headers.map((_,i)=>out.rows.some(r=>r[i]&&typeof r[i]==='object'));
  return out;
 }

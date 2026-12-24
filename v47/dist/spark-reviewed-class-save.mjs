@@ -1,15 +1,16 @@
 import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 // Firebase-only school-internal saved marks candidate. No Admin SDK/server.
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
-import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
+import {isLedgerClass,isUpperClass,LEDGER_TERMS} from './class-scope.mjs';
+import {verifyStoredCompleteClassDraft,followClassRoster} from './restore-complete-class-draft.mjs';
 import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
 import {verifyStoredTeacherMainLedgerDraft,TEACHER_MAIN_LEDGER_DRAFT_FORMAT} from './teacher-class-draft.mjs';
 import {verifyElectiveManifest,isElectiveSubject,electiveManifestId} from './elective-roster-manifest.mjs';
 const uidOk=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
-// Keep this candidate aligned with the currently activated three-term Firestore Rules.
+// Keep aligned with the Firestore Rules.
 function scope({schoolId,classId,subjectId,examId}){
  if(typeof schoolId!=='string'||!/^[0-9]{5,20}$/.test(schoolId))throw Error('Invalid school');
- if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','final'].includes(examId))throw Error('Reviewed class Save supports Classes 1–10 and three terms only');
+ if(!isLedgerClass(classId)||!LEDGER_TERMS.includes(examId))throw Error('Reviewed class Save supports Classes 1–12 and four terms only');
  return {schoolId,classId,subjectId,examId,id:completeClassDraftId({classId,subjectId,examId})};
 }
 // elective: undefined = class roster; otherwise the Classes 9/10 elective roster manifest (null = missing).
@@ -18,8 +19,7 @@ function eligibleRoster(manifest,s,elective){
  if(elective!==undefined)return verifyElectiveManifest({schoolId:s.schoolId,classId:s.classId,subjectId:s.subjectId,manifest,elective});
  return [...manifest.ids].sort();
 }
-function validateData({s,manifest,settings,stored,elective}){
- const ids=eligibleRoster(manifest,s,elective);
+function validateData({s,manifest,settings,stored,elective,ids=eligibleRoster(manifest,s,elective)}){
  if(settings?.id!==s.id||settings.active!==true)throw Error('Current settings required');
  const verified=verifyStoredCompleteClassDraft({...s,settings:{...settings,settingsId:s.id},expectedStudentIds:ids,stored});
  if(!same(verified.entries.map(x=>x.studentId),ids))throw Error('Canonical complete roster order required');
@@ -47,6 +47,7 @@ const get=async(tx,ref)=>{const r=await tx.get(ref);return r.exists()?r.data():n
 async function electiveFor(tx,r,s){
  const subject=await get(tx,r.subject);
  if(subject?.schoolId!==s.schoolId||subject.class!==s.classId||subject.active!==true||typeof subject.name!=='string')throw Error('Active class subject required');
+ if(isUpperClass(s.classId))return await get(tx,r.elective())??undefined;
  return isElectiveSubject(s.classId,subject.name)?await get(tx,r.elective()):undefined;
 }
 export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision,expectedSaveRevision=0,expectedDraftSnapshot=null,assertCurrent=()=>{},...input}){
@@ -81,11 +82,14 @@ export async function readReviewedClass({db,api,auth,actor,...input}){
 }
 
 // Used by the multi-subject report inside its single read transaction.
+// Correcting a student's name also raises the class roster version. Marks are stored by student ID,
+// so an earlier version stays valid while the exact same students are in the class (checked below).
 export function verifyReviewedClassSnapshot({manifest,settings,saved,elective,...input}){
  const s=scope(input);
- if(saved?.format!=='smss-v47-spark-reviewed-class-save-v1'||Object.keys(saved).sort().join(',')!=='classId,components,draft,examId,format,rosterVersion,saveRevision,savedAt,savedBy,schoolId,subjectId'||['schoolId','classId','subjectId','examId'].some(k=>saved[k]!==s[k])||saved.rosterVersion!==manifest?.version||!Number.isSafeInteger(saved.saveRevision)||saved.saveRevision<1||!uidOk(saved.savedBy)||!same(saved.components,settings?.components))throw Error('Saved class is missing or stale');
+ if(saved?.format!=='smss-v47-spark-reviewed-class-save-v1'||Object.keys(saved).sort().join(',')!=='classId,components,draft,examId,format,rosterVersion,saveRevision,savedAt,savedBy,schoolId,subjectId'||['schoolId','classId','subjectId','examId'].some(k=>saved[k]!==s[k])||!Number.isSafeInteger(saved.rosterVersion)||saved.rosterVersion<1||!(saved.rosterVersion<=manifest?.version)||!Number.isSafeInteger(saved.saveRevision)||saved.saveRevision<1||!uidOk(saved.savedBy)||!same(saved.components,settings?.components))throw Error('Saved class is missing or stale');
  const teacherSaved=saved.draft?.format===TEACHER_MAIN_LEDGER_DRAFT_FORMAT;
  if(teacherSaved&&saved.draft.updatedBy!==saved.savedBy)throw Error('Teacher saved record identity mismatch');
- const verified=teacherSaved?verifyStoredTeacherMainLedgerDraft({...s,actor:{uid:saved.savedBy,schoolId:s.schoolId,role:'teacher',active:true},settings:{...settings,settingsId:s.id},expectedStudentIds:eligibleRoster(manifest,s,elective),stored:saved.draft}):validateData({s,manifest,settings,stored:saved.draft,elective});
+ const verified=followClassRoster({stored:saved.draft,expectedStudentIds:eligibleRoster(manifest,s,elective),verify:ids=>
+  teacherSaved?verifyStoredTeacherMainLedgerDraft({...s,actor:{uid:saved.savedBy,schoolId:s.schoolId,role:'teacher',active:true},settings:{...settings,settingsId:s.id},expectedStudentIds:ids,stored:saved.draft}):validateData({s,manifest,settings,stored:saved.draft,ids})});
  return {...verified,saveRevision:saved.saveRevision,adminReviewed:!teacherSaved,schoolInternal:true,official:false,publicationAllowed:false};
 }

@@ -85,7 +85,9 @@ export function arrangeNativeReportWorkspace(root,name){
 export function mountNativeGradeReport({host,connection,member,isCurrent,navigate,authorization=Promise.resolve(true),destination}){
  const name=destination.pathname.split('/').pop().replace(/\.html$/,'');
  const view=VIEWS[name];if(!view)throw Error('Unknown grade report route');
- const element=document.createElement('div');element.id='nativeGradeReport';element.dataset.route=name;
+ // Manage Exam > Wall Result: the same page and checks, showing only the wall result.
+ const wall=name==='grade-ledger'&&destination.hash==='#wall';
+ const element=document.createElement('div');element.id='nativeGradeReport';element.dataset.route=name;if(wall)element.dataset.wall='';
  const root=element.attachShadow({mode:'open'});
  const style=document.createElement('style');style.textContent=view.style+' :host{display:block;min-width:0} main{max-width:100%;margin:0;padding:0;min-width:0} [hidden]{display:none!important} section{max-width:100%;overflow-x:auto} p{overflow-wrap:anywhere}';
  const main=document.createElement('main');main.innerHTML=view.markup;root.append(style,main);host.replaceChildren(element);
@@ -119,7 +121,7 @@ export function mountNativeGradeReport({host,connection,member,isCurrent,navigat
   main .simple-grade-sheet #sheetPreviousOptions #individualReviewArea{flex-direction:row;align-items:center}
   main .simple-grade-sheet #sheetPreviousOptions #individualReview{width:auto}
   main .simple-sheet-output{overflow:visible!important}
-  main .simple-sheet-output .sheet-print-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  main .simple-sheet-output .sheet-print-actions{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:8px 0}
   main .simple-sheet-output .sheet-print-actions #printSheet:not(:disabled){background:#1769d2;color:white}
   main #gradeSheetPaperScroll{width:100%;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;border:1px solid #dce5f0;border-radius:6px;box-sizing:border-box}
   main #gradeSheetPaperScroll #sheetFrame{display:block;max-width:none!important;width:max(100%,530px);height:800px;border:0;box-sizing:border-box}
@@ -128,6 +130,7 @@ export function mountNativeGradeReport({host,connection,member,isCurrent,navigat
   main .sheet-paper-hint{font-size:12px;color:#465e78;margin:6px 0}
   @media(min-width:800px){main .sheet-paper-hint{display:none}}
   }`;
+ if(wall){main.classList.add('wall-only');style.textContent+=' main.v46-exam.wall-only #reportArea :is(.report-tabs,.report-actions,#ledgerArea,#sheetArea){display:none!important} main.wall-only #wallResult{border:0;padding:0;margin:14px 0 0}';}
  let disposed=false,dispose=null;
  root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
  root.addEventListener('click',event=>{
@@ -141,7 +144,7 @@ export function mountNativeGradeReport({host,connection,member,isCurrent,navigat
  const controller=import('./grade-report-console.mjs');
  void Promise.all([authorization,controller]).then(([allowed,{mountGradeReport}])=>{
   if(disposed||!isCurrent()||allowed!==true)return;
-  dispose=mountGradeReport({root,connection,requestedSchool:member.schoolId,expectedRole:member.role,mode:view.mode,isCurrent,initialFilters:{classId:destination.searchParams.get('classId'),term:destination.searchParams.get('term')}});
+  dispose=mountGradeReport({root,connection,requestedSchool:member.schoolId,expectedRole:member.role,mode:view.mode,wall,isCurrent,initialFilters:{classId:destination.searchParams.get('classId'),term:destination.searchParams.get('term')}});
  }).catch(()=>{if(!disposed&&isCurrent())root.getElementById('message').textContent='Ledger/Grade Sheet खोल्न सकिएन। मेनुबाट फेरि खोल्नुहोस्।';});
  return ()=>{disposed=true;dispose?.();element.remove();};
 }

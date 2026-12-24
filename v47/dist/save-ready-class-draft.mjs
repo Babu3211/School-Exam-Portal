@@ -1,3 +1,5 @@
+import {isUpperClass} from './class-scope.mjs';
+import {readUpperSubjectRoster} from './upper-subject-roster.mjs';
 import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
 import {readElectiveDraftCatalogue,recheckElectiveDraftRoster} from './elective-draft-transaction.mjs';
@@ -54,7 +56,7 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   if(!setting.exists()||c?.id!==id)throw Error('Verified Examination Settings missing');
   const settings={...c,settingsId:id};
   validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
-  if((['11','12'].includes(classId)||['9','10'].includes(classId)&&electiveSlotForSubject(sub.name))&&!elective)throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
+  if(['9','10'].includes(classId)&&electiveSlotForSubject(sub.name)&&!elective)throw Object.assign(Error('Elective Draft requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
   const roster=compactDraftRoster(manifest,schoolId,classId);
   if(roster.count>MAX_CLASS_STUDENTS)throw new RangeError('A class may have at most 100 students. Nothing was saved.');
   return {roster,settings,prior};
@@ -73,7 +75,6 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   if(!Number.isSafeInteger(current)||current!==expectedRevision)throw Error('Class Draft changed in another session. Reload before saving.');
   if(prior.exists()){
    const p=prior.data();
-   if(['11','12'].includes(classId)&&(!Array.isArray(p?.entries)||!sameMarkJson(p.entries.map(r=>r.studentId).sort(),planned.data.entries.map(r=>r.studentId).sort())))throw Error('Existing NEB Draft has different enrollment; preserve it and review separately');
    if(p?.format!==planned.data.format||p.state!=='draft'||p.schoolId!==schoolId||p.classId!==classId||p.subjectId!==subjectId||p.examId!==examId||p.settingsId!==id||teacher&&p.updatedBy!==uid)throw Error('Stored Draft identity mismatch');
   }
  };
@@ -83,6 +84,8 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   if(before&&!sameDraftRoster(before.roster,current.roster))throw Error('Class roster changed before Draft commit');
   if(before&&!sameMarkJson(before.settings.components,current.settings.components))throw Error('Examination Settings changed before Draft commit');
   checkPinned(current);
+  // Whole class: make sure no subject list was saved meanwhile.
+  if(!elective&&isUpperClass(classId)&&await readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get:r=>tx.get(r)}))throw Error('Loaded elective roster changed; reload');
   if(elective){
    current.elective=await recheckElectiveDraftRoster({db,api,get:r=>tx.get(r),schoolId,classId,subjectId,roster:current.roster,catalogue,check});
    if(!sameMarkJson(current.elective.studentIds,pinned.electiveStudentIds))throw Error('Loaded elective roster changed; reload');

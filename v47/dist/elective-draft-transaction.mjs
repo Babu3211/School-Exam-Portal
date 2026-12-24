@@ -2,6 +2,7 @@
 // which student documents must be read. No browser-supplied subset is trusted.
 // Publication still requires the independent trusted server transaction.
 import {verifiedSubjectRosterCandidate,electiveSlotForSubject} from './elective-roster-review.mjs';
+import {readUpperSubjectRoster} from './upper-subject-roster.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
 const validId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id);
 const exact=(a,b)=>sameMarkJson(a,b);
@@ -37,9 +38,10 @@ export async function recheckElectiveDraftRoster({db,api,get,schoolId,classId,su
  const selected=actual.find(s=>s.id===subjectId);
  if(!selected?.active)throw Error('Selected subject changed');
  if(['11','12'].includes(classId)){
-  const result=await readNebSubjectAssignmentEvidence({db,api,get,schoolId,classId,subjectId,studentIds:roster.studentIds,check});
-  if(!result.studentIds.length)throw Error('No verified assigned students');
-  return {...result,catalogue:actual};
+  const chosen=await readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get});check();
+  const ids=new Set(chosen??roster.studentIds),studentIds=[...roster.studentIds].sort().filter(id=>ids.has(id));
+  if(!studentIds.length)throw Error('No student takes this subject');
+  return {studentIds,catalogue:actual};
  }
  if(!electiveSlotForSubject(selected.name))throw Error('Selected elective changed');
  const students=await collect(roster.studentIds,async id=>{
@@ -52,22 +54,3 @@ export async function recheckElectiveDraftRoster({db,api,get,schoolId,classId,su
  return {studentIds:candidate.studentIds,students,catalogue:actual};
 }
 
-// Exact per-student assignment reads include non-existent documents. A
-// concurrent assignment create for a roster member conflicts with the Save
-// transaction. No assumption that an unassigned student is enrolled.
-export async function readNebSubjectAssignmentEvidence({db,api,get,schoolId,classId,subjectId,studentIds,check}){
- if(!['11','12'].includes(classId)||!/^\d{5,20}$/.test(schoolId)||!validId(subjectId)||!Array.isArray(studentIds)||!studentIds.length||studentIds.length>1500||studentIds.some(id=>!validId(id))||new Set(studentIds).size!==studentIds.length)throw Error('Invalid NEB assignment roster');
- const entries=[];
- for(let i=0;i<studentIds.length;i+=40){
-  await check();const batch=await Promise.all(studentIds.slice(i,i+40).map(async studentId=>{
-   const id=studentId+':'+subjectId,path='schools/'+schoolId+'/subject_assignments/'+id;
-   const snap=await get(api.doc(db,...path.split('/')));await check();
-   if(!snap||typeof snap.exists!=='function'||snap.id!==undefined&&snap.id!==id||snap.ref?.path!==undefined&&snap.ref.path!==path)throw Error('Invalid assignment document identity');
-   if(!snap.exists())return {studentId,state:'missing'};
-   const a=snap.data();if(!a||a.schoolId!==schoolId||a.class!==classId||a.studentId!==studentId||a.subjectId!==subjectId||Object.hasOwn(a,'active')&&typeof a.active!=='boolean')throw Error('Invalid NEB assignment record');
-   return {studentId,state:a.active===false?'inactive':'assigned'};
-  }));entries.push(...batch);
- }
- await check();entries.sort((a,b)=>a.studentId<b.studentId?-1:a.studentId>b.studentId?1:0);
- return {studentIds:entries.filter(e=>e.state==='assigned').map(e=>e.studentId),assignments:entries};
-}

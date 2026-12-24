@@ -11,7 +11,7 @@ import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs
 import {refreshElectiveRosterManifests} from '../../elective-roster-manifest.mjs';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
 const rules=electiveRosterCandidateRules();
-assert.equal((await import('../../diagnostics/assessment-delete-candidate-rules.mjs')).assessmentDeleteCandidateRules(),readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8'),'canonical Rules must equal the candidate chain head');
+assert.equal((await import('../../diagnostics/classes-11-12-candidate-rules.mjs')).classes1112CandidateRules(),readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8'),'canonical Rules must equal the candidate chain head');
 const projectId='demo-v47-elective-ledger',schoolId='300160003',classId='9',examId='1st';
 const MATH='optmath',ACC='optacc',NEP='nepali';
 const env=await initializeTestEnvironment({projectId,firestore:{rules}});
@@ -91,16 +91,16 @@ try{
  assert.equal(t2.saveRevision,3);
  console.log('PASS Admin elective Ledger Save and Teacher correction after Admin');
 
- stage='A changed student choice makes the old ledger stale until re-saved';
+ stage='A changed student choice: the ledger follows the present students of the subject';
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'students','s2'),{optionalSubject1:'Opt. I Accountancy'}));
  const changed=await refresh();
  assert.deepEqual(changed.subjects.map(s=>[s.subjectId,s.count,s.written]).sort(),[[ACC,3,true],[MATH,1,true]]);
- await assert.rejects(readReviewedClass({db:adminDb,api,auth:aAuth,actor:admin,schoolId,classId,subjectId:MATH,examId}));
+ assert.deepEqual((await readReviewedClass({db:adminDb,api,auth:aAuth,actor:admin,schoolId,classId,subjectId:MATH,examId})).entries.map(e=>e.studentId),['s1']);
  await assert.rejects(teacherSave({ids:['s1','s2'],rev:3}));                       // old list no longer valid
  const t3=await teacherSave({ids:['s1'],rev:3,mark:31});
  assert.equal(t3.rosterCount,1);
  assert.deepEqual((await readReviewedClass({db:adminDb,api,auth:aAuth,actor:admin,schoolId,classId,subjectId:MATH,examId})).entries.map(e=>e.studentId),['s1']);
- console.log('PASS student choice change: refreshed elective roster, stale ledger rejected, re-save accepted');
+ console.log('PASS student choice change: refreshed elective roster, ledger follows it, old list refused, re-save accepted');
 
  stage='Compulsory subject still needs the full class';
  await env.withSecurityRulesDisabled(c=>api.setDoc(p(c.firestore(),'teacher_assignments',schoolId+':teacherA:'+classId+':'+NEP),{schoolId,uid:'teacherA',classId,subjectId:NEP,active:true}));

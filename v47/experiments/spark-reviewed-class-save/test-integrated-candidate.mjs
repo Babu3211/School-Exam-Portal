@@ -78,7 +78,7 @@ try{
   const read=await readReviewedClass(role);assert.equal(read.entries.length,70);assert.equal(read.entries[2].isAbsent,true);assert.equal(read.official,false);
  }
  const reportArgs={...viewer,classNo:classId,term:examId,assertCurrent:()=>{},configuredMarks:true};
- const report=await loadSparkReviewedSaveReport(reportArgs);assert.equal(report.reviewedSavePreview,true);assert.equal(report.official,false);assert.equal(report.rosterCount,70);assert.equal(report.ledgerTableFor('number').rows.length,70);assert.equal(report.ledgerTableFor('number').rows[2][5],'Abs');// V46 Markwise: 5 identity columns, then the subject
+ const report=await loadSparkReviewedSaveReport(reportArgs);assert.equal(report.reviewedSavePreview,true);assert.equal(report.official,false);assert.equal(report.rosterCount,70);assert.equal(report.ledgerTableFor('number').rows.length,70);assert.equal(report.ledgerTableFor('number').rows[2][3],'Abs');// three identity columns, then the subject
  await assert.rejects(saveReviewedClass({...teacher,expectedDraftRevision:1}));
  await assert.rejects(saveReviewedClass({...viewer,expectedDraftRevision:1}));
  await assertFails(api.getDoc(path(env.authenticatedContext('otheradmin').firestore(),'spark_reviewed_class_saves',id)));
@@ -97,11 +97,14 @@ try{
  assert.equal((await loadSparkReviewedSaveReport({...reportArgs,...admin})).rosterCount,70);
  await assert.rejects(readReviewedClass(viewer));
  await assert.rejects(loadSparkReviewedSaveReport(reportArgs));
- // Any other student list, or a save newer than the roster, is still refused.
- for(const roster of [{version:3,ids:[...ids,'extra_student']},{version:3,ids:ids.slice(1)},{version:3,ids:[...ids.slice(1),'extra_student']},{version:0,ids}]){
+ // A student who joined or left later: the saved marks of the present students stay open.
+ for(const [roster,kept,missing] of [[{version:3,ids:[...ids,'extra_student']},70,1],[{version:3,ids:ids.slice(1)},69,0],[{version:3,ids:[...ids.slice(1),'extra_student']},69,1]]){
   await env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore(),'class_roster_manifests',classId),roster));
-  await assert.rejects(readReviewedClass(admin));
+  const read=await readReviewedClass(admin);assert.equal(read.entries.length,kept);assert.equal(read.missingStudentIds.length,missing);assert.ok(read.entries.every(r=>roster.ids.includes(r.studentId)));
  }
+ // A save newer than the roster is still refused.
+ await env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore(),'class_roster_manifests',classId),{version:0,ids}));
+ await assert.rejects(readReviewedClass(admin));
  await env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore(),'class_roster_manifests',classId),{version:2,ids}));
  // Admin can obtain stale prior revision and atomically refresh it against
  // the new roster/current private review. No per-student writes.

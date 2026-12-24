@@ -14,7 +14,7 @@ assert.match(source,/enforceSchoolIdle\(/);
 assert.match(source,/classDraftRevision=null/);
 assert.match(source,/expectedRevision=classDraftRevision/);
 assert.match(source,/classDraftRevision=priorDraft\?\(restoredDraft\?\.revision\?\?0\):0/);
-assert.match(source,/verifyStoredCompleteClassDraft\(/);
+assert.match(source,/verifyStoredCompleteClassDraftFor\(/);
 assert.match(source,/restoredById\.get\(student\.id\)/);
 assert.match(source,/const \[draftSnap,ledgerSnap\]=await Promise\.all\(/);
 assert.match(source,/api\.getDocFromServer\(api\.doc\(db,'schools',selectedSchoolId,'spark_reviewed_class_saves',draftDocId\)\)/);

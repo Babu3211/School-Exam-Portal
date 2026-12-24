@@ -3,8 +3,8 @@
 import {electiveSlotForSubject,reviewElectiveRosters} from './elective-roster-review.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
-import {readNebSubjectAssignmentEvidence} from './elective-draft-transaction.mjs';
-const upper=classId=>['11','12'].includes(classId);
+import {readUpperSubjectRoster} from './upper-subject-roster.mjs';
+import {isUpperClass as upper} from './class-scope.mjs';
 const relevant=classId=>['9','10'].includes(classId);
 const sameIds=(a,b)=>{const left=[...a].sort(),right=[...b].sort();return left.length===right.length&&left.every((id,i)=>id===right[i])};
 export function projectElectiveSubject({schoolId,classId,subjectId,students,subjects,expectedStudentIds}){
@@ -26,10 +26,13 @@ export async function readElectiveSubjectRoster({db,api,actor,schoolId,classId,s
  const subject=subjects.find(s=>s.id===subjectId);
  if(!subject||subject.active!==true)throw Error('Active class subject missing');
  if(upper(classId)){
+  // No saved list means the whole class takes the subject.
+  const chosen=await readUpperSubjectRoster({db,api,schoolId,classId,subjectId});await assertCurrent();
+  if(!chosen)return null;
   const roster=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId,activeOnly:true,maxStudents:1500});await assertCurrent();
   if(!sameIds(roster.studentIds,expectedStudentIds))throw Error('Class roster changed; review required');
-  const evidence=await readNebSubjectAssignmentEvidence({db,api,get:r=>api.getDocFromServer(r),schoolId,classId,subjectId,studentIds:roster.studentIds,check:assertCurrent});
-  const ids=new Set(evidence.studentIds);return {students:roster.students.filter(s=>ids.has(s.id)),studentIds:evidence.studentIds,count:ids.size,classCount:roster.count,complete:true,nebAssignmentOnly:true,missingSelections:roster.count-ids.size,unresolvedSelections:0,writeAuthorized:false};
+  const ids=new Set(chosen),students=roster.students.filter(s=>ids.has(s.id)),studentIds=roster.studentIds.filter(id=>ids.has(id));
+  return {students,studentIds,count:studentIds.length,classCount:roster.count,complete:true,missingSelections:0,unresolvedSelections:0,writeAuthorized:false};
  }
  if(!electiveSlotForSubject(subject.name))return null;
  // A compact names-only manifest cannot supply optionalSubject1/2.
@@ -38,7 +41,6 @@ export async function readElectiveSubjectRoster({db,api,actor,schoolId,classId,s
  return projectElectiveSubject({schoolId,classId,subjectId,students:roster.students,subjects,expectedStudentIds});
 }
 export function electiveReviewNotice(result){
- if(result.nebAssignmentOnly)return result.count+' / '+result.classCount+' विद्यार्थी यस विषयमा दर्ता छन्। सुरक्षित roster आवश्यक छ; यो आधिकारिक NEB दर्ता प्रमाण होइन।';
  return result.count+' / '+result.classCount+' विद्यार्थीको ऐच्छिक विषय पुष्टि भयो। '+(result.complete?'':'छुटेका '+result.missingSelections+' र नमिलेका '+result.unresolvedSelections+' विषय छनोट अझै समीक्षा गर्नुपर्छ। ')+'सूची हेर्न मात्र मिल्छ। ऐच्छिक विषयको सुरक्षित मस्यौदा तथा प्रकाशन अझै सक्रिय छैन।';
 }
 export function assertFullClassReportEnrollment({schoolId,classId,students,subjects,configuredSubjects}){
@@ -67,8 +69,10 @@ export async function refreshSubjectDraftRoster({roster,assertCurrent=()=>{},...
 
 // Pure report enrollment: all configured subject rows must be based on the
 // verified full active catalogue, never on a subset inferred from marks.
-export function configuredReportEnrollment({schoolId,classId,students,subjects,registeredSubjects=subjects}){
+// upperRosters (Classes 11/12): subject id -> chosen student ids; a subject without a list is taken by the whole class.
+export function configuredReportEnrollment({schoolId,classId,students,subjects,registeredSubjects=subjects,upperRosters=null}){
  const ids=students.map(s=>s.id).sort(),result=new Map(subjects.map(s=>[s.id,ids]));
+ if(upper(classId)){for(const s of subjects){const chosen=upperRosters?.get(s.id);if(chosen){const set=new Set(chosen);result.set(s.id,ids.filter(id=>set.has(id)))}}return result}
  if(!['9','10'].includes(classId)||!subjects.some(s=>electiveSlotForSubject(s.name)))return result;
  const active=registeredSubjects.filter(s=>s.active===true);
  const review=reviewElectiveRosters({schoolId,classId,students,subjects:active});

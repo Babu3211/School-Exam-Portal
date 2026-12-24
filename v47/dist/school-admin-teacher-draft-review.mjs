@@ -1,3 +1,5 @@
+import {isLedgerClass,LEDGER_TERMS} from './class-scope.mjs';
+import {readUpperSubjectRoster} from './upper-subject-roster.mjs';
 import {sameFirestoreRecord} from './firestore-record-equality.mjs';
 import {loadDraftRoster} from './draft-roster-source.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
@@ -80,14 +82,14 @@ export async function loadSchoolAdminTeacherDraftReview({
  const components=validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
  const upper=['11','12'].includes(classId);
  if(upper&&(typeof api.getDocFromServer!=='function'||typeof api.getDocsFromServer!=='function'))throw Error('NEB server-only roster evidence required');
- const isElective=upper||['9','10'].includes(classId)&&!!electiveSlotForSubject(duty.subjectName);
- // The shared reviewed-save ledger is IEMIS 1–10 only. NEB 11/12, other
- // terms and elective subjects stay on the private Teacher Draft path.
- const registryForSharedLedger=['1','2','3','4','5','6','7','8','9','10'].includes(classId)
+ const upperIds=upper?await readUpperSubjectRoster({db,api,schoolId,classId,subjectId}):null;check();
+ const isElective=!!upperIds||['9','10'].includes(classId)&&!!electiveSlotForSubject(duty.subjectName);
+ // Subjects taken by part of a class stay on the private Teacher Draft path.
+ const registryForSharedLedger=isLedgerClass(classId)
   ?await readDocument('schools/'+schoolId):null;
  const sharedLedgerLookup=!!registryForSharedLedger&&registryForSharedLedger.rosterManifestMode==='ready'
   &&registryForSharedLedger.sparkReviewedClassSavesEnabled===true
-  &&['1st','2nd','final'].includes(examId)&&!isElective;
+  &&LEDGER_TERMS.includes(examId)&&!isElective;
  const readRoster=async()=>{
   const full=await loadCompleteClassRoster({db,api:upper?{...api,getDocs:api.getDocsFromServer}:api,actor,schoolId,classId});check();
   if(!isElective)return full;

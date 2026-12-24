@@ -65,7 +65,10 @@ export async function saveCanonicalCdcAssessment(args){
   const payload=indicator?indicatorPayload({schoolId,grade,model,student,actor,record}):
     observationPayload({schoolId,grade,model,student,actor,record});
   const collectionName=indicator?'cdc_serofero_indicators':'cdc_observations';
-  const id=(await stable(payload)).slice(0,40);
+  // A value put back after a correction (3 → 4 → 3 on one date) is a new entry, not the first one again.
+  const revision=record.revision??0;
+  if(!Number.isSafeInteger(revision)||revision<0)throw Error('Invalid correction number');
+  const id=(await stable(revision?{...payload,revision}:payload)).slice(0,40);
   const ref=api.doc(db,'schools',schoolId,collectionName,id);
   try{
    await api.setDoc(ref,{...payload,createdAt:api.serverTimestamp()});

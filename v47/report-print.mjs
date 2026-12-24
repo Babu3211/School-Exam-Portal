@@ -2,6 +2,7 @@
 // sheets, tables and GPAs V47 has already verified and never reads, computes or writes marks.
 import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
 import {rollOrSymbol} from './v46-ledger-layout.mjs';
+import {wallStatements,wallTerm,nepaliDigits} from './wall-statement.mjs';
 const MM=96/25.4;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const page=(title,css,body)=>'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+'</title><style>'+css+'</style></head><body>'+body+'</body></html>';
@@ -90,42 +91,45 @@ export function ledgerPrintHtml(doc,{table,heading,headingCss='',schoolCode='',t
 }
 
 // ---- Result of a class for the wall -------------------------------------------------------
-const TERM={'1st':'First Terminal Examination','2nd':'Second Terminal Examination','3rd':'Third Terminal Examination',final:'Annual (Final) Examination'};
+// Words of the sheet in each language; the two-language sheet carries English headings and both statements.
+const WORDS={en:{sn:'S.N.',roll:'Roll',symbol:'Symbol',name:'Student Name',result:'RESULT : CLASS ',date:'Date: ',era:' B.S.',signers:SIGNERS},
+ ne:{sn:'क्र.सं.',roll:'रोल नं.',symbol:'सिम्बोल नं.',name:'विद्यार्थीको नाम',result:'नतिजा : कक्षा ',date:'मिति: ',era:'',signers:['कक्षा शिक्षक','परीक्षा संयोजक','प्रधानाध्यापक']}};
 // GPA as on the Grade Sheet; without one, the reason instead of a blank.
 export function wallResultRows(report){
  const byId=new Map((report?.summary?.rows??[]).map(r=>[r?.studentId,r]));
  return (report?.students??[]).map(st=>{
   const row=byId.get(st.id),subjects=row?.subjects??[],has=Number.isFinite(row?.gpa);
-  return {name:String(st.nameEnglish??st.nameEn??row?.studentName??st.name??''),roll:rollOrSymbol(st),symbol:[st.symbolNo,st.symbolNumber,st.examSymbolNo].some(v=>String(v??'').trim()),
+  return {name:String(st.nameEnglish??st.nameEn??row?.studentName??st.name??''),nameNepali:String(st.nameNepali??st.studentNameNepali??'').trim(),roll:rollOrSymbol(st),symbol:[st.symbolNo,st.symbolNumber,st.examSymbolNo].some(v=>String(v??'').trim()),
    gpa:has?row.gpa.toFixed(2):!subjects.length||subjects.some(s=>!s.summary||s.summary.missing||s.summary.absent!==true&&s.summary.complete!==true)?'Pending':subjects.some(s=>s.summary.absent)?'Absent':'NG',complete:has};
  });
 }
 const WALL_CSS='*{box-sizing:border-box}body{margin:0;font-family:Arial,"Noto Sans Devanagari",sans-serif;color:#111}'
  +'.wall{position:relative;width:190mm;height:276mm;margin:0 auto;border:1.2mm solid #1000cc;padding:5mm 5mm 0;overflow:hidden;break-after:page}.wall:last-child{break-after:auto}'
  +'.wall:after{content:"";position:absolute;inset:.9mm;border:.4mm solid #1000cc;pointer-events:none}'
- +'.wall header{height:41mm;text-align:center;padding:0 24mm;position:relative}.wall header img{position:absolute;left:1mm;top:0;width:23mm;height:23mm;object-fit:contain}'
+ +'.wall header{height:36mm;text-align:center;padding:0 24mm;position:relative}.wall header img{position:absolute;left:1mm;top:0;width:23mm;height:23mm;object-fit:contain}'
  +'.wall h1{margin:0;color:#1a1aa6;font-family:Georgia,"Times New Roman",serif;text-transform:uppercase;line-height:1.15}.wall header p{margin:1mm 0 0;font-size:11pt}.wall header p.exam{font-weight:bold;font-size:13pt;text-transform:uppercase}'
  +'.wall h2{display:inline-block;margin:2mm 0 0;padding:1.2mm 9mm;background:#d8312a;color:#fff;font-size:17pt;border-radius:2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
- +'.cols{display:flex;gap:4mm;justify-content:center;align-items:flex-start;height:204mm}.cols table{border-collapse:collapse;table-layout:fixed}'
+ +'.cols{display:flex;gap:4mm;justify-content:center;align-items:flex-start}.wall .say{margin:0 3mm 2mm;font-size:11pt;line-height:1.35;text-align:justify}.wall .say p{margin:0 0 1mm}.cols table{border-collapse:collapse;table-layout:fixed}'
  +'.cols th,.cols td{border:1px solid #1000cc;padding:0 1.2mm;text-align:center;overflow:hidden;white-space:nowrap;line-height:1}.cols th{background:#e4eafb;color:#102b65;font-size:.82em;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
  +'.cols tbody tr:nth-child(even){background:#f5f7ff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.cols .n{text-align:left}.cols td.n,.cols td.g{font-weight:bold}'
  +'.wall footer{position:absolute;left:9mm;right:9mm;bottom:4mm;height:19mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:10pt}.wall footer span{border-top:1px solid #333;padding-top:1mm;min-width:42mm;text-align:center}.wall footer em{position:absolute;left:0;top:0;font-style:normal}';
 const PER_PAGE=80,ROOM=203;
 // classes: [{school,classNo,term,rows}]. Every class starts on its own A4 page.
-export function wallResultHtml(doc,classes,{logo='',issueDate=todayAssessmentDate2083()}={}){
+export function wallResultHtml(doc,classes,{logo='',issueDate=todayAssessmentDate2083(),language='both'}={}){
  if(!classes.length)throw Error('Class result required');
  const picture=/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(logo)?'<img src="'+logo+'" alt="">':'';
  const pages=classes.flatMap(({school,classNo,term,rows})=>{
-  const name=String(school?.nameEnglish??'').trim(),rolls=rows.some(r=>r.roll),out=[];
-  if(!name||!rows.length||!TERM[term])throw Error('Class result required');
+  const w=WORDS[language==='ne'?'ne':'en'],ne=language==='ne',dig=v=>ne?nepaliDigits(v):v,statements=wallStatements({term,classNo,language}),room=ROOM-statements.length*12;
+  const nepaliName=String(school?.nameNepali??'').trim(),name=ne&&nepaliName||String(school?.nameEnglish??'').trim(),rolls=rows.some(r=>r.roll),out=[];
+  if(!name||!rows.length)throw Error('Class result required');
   for(let start=0;start<rows.length;start+=PER_PAGE){
    const part=rows.slice(start,start+PER_PAGE),two=part.length>25,per=two?Math.ceil(part.length/2):part.length;
-   const row=Math.min(10,ROOM/(per+1)),size=Math.min(two?14:17,row*1.75),width=two?87:150,small=two?9:14;
+   const row=Math.min(10,room/(per+1)),size=Math.min(two?14:17,row*1.75),width=two?87:150,small=two?9:14;
    const cols=[small,...(rolls?[two?10:18]:[]),0,two?18:26];cols[cols.indexOf(0)]=width-cols.reduce((a,b)=>a+b,0);
-   const side=(list,from)=>'<table style="width:'+width+'mm;font-size:'+size.toFixed(2)+'pt"><colgroup>'+cols.map(c=>'<col style="width:'+c+'mm">').join('')+'</colgroup><thead><tr style="height:'+row.toFixed(2)+'mm"><th>S.N.</th>'+(rolls?'<th>'+(rows.some(r=>r.symbol)?'Symbol':'Roll')+'</th>':'')+'<th class="n">Student Name</th><th>GPA</th></tr></thead><tbody>'
-    +list.map((r,i)=>'<tr style="height:'+row.toFixed(2)+'mm"><td>'+(from+i+1)+'</td>'+(rolls?'<td>'+esc(r.roll)+'</td>':'')+'<td class="n">'+esc(r.name)+'</td><td class="g">'+esc(r.gpa)+'</td></tr>').join('')+'</tbody></table>';
-   out.push('<section class="wall"><header>'+picture+'<h1 style="font-size:'+Math.min(20,560/name.length).toFixed(1)+'pt">'+esc(name)+'</h1><p>'+esc(school.addressEnglish??'')+'</p><p class="exam">'+esc(TERM[term])+' - 2083</p><h2>RESULT : CLASS '+esc(classNo)+'</h2></header>'
-    +'<div class="cols">'+side(part.slice(0,per),start)+(two?side(part.slice(per),start+per):'')+'</div><footer><em>Date: '+(issueDate?esc(issueDate)+' B.S.':'....................')+'</em>'+signatures+'</footer></section>');
+   const side=(list,from)=>'<table style="width:'+width+'mm;font-size:'+size.toFixed(2)+'pt"><colgroup>'+cols.map(c=>'<col style="width:'+c+'mm">').join('')+'</colgroup><thead><tr style="height:'+row.toFixed(2)+'mm"><th>'+w.sn+'</th>'+(rolls?'<th>'+(rows.some(r=>r.symbol)?w.symbol:w.roll)+'</th>':'')+'<th class="n">'+w.name+'</th><th>GPA</th></tr></thead><tbody>'
+    +list.map((r,i)=>'<tr style="height:'+row.toFixed(2)+'mm"><td>'+dig(from+i+1)+'</td>'+(rolls?'<td>'+esc(dig(r.roll))+'</td>':'')+'<td class="n">'+esc(ne&&r.nameNepali||r.name)+'</td><td class="g">'+esc(r.gpa)+'</td></tr>').join('')+'</tbody></table>';
+   out.push('<section class="wall"><header>'+picture+'<h1 style="font-size:'+Math.min(20,560/name.length).toFixed(1)+'pt">'+esc(name)+'</h1><p>'+esc(ne&&school.addressNepali||(school.addressEnglish??''))+'</p><p class="exam">'+esc(wallTerm(term,ne?'ne':'en'))+' - '+dig('2083')+'</p><h2>'+w.result+esc(dig(classNo))+'</h2></header><div class="say">'+statements.map(([l,text])=>'<p lang="'+l+'">'+esc(text)+'</p>').join('')+'</div>'
+    +'<div class="cols">'+side(part.slice(0,per),start)+(two?side(part.slice(per),start+per):'')+'</div><footer><em>'+w.date+(issueDate?esc(dig(issueDate))+w.era:'....................')+'</em>'+w.signers.map(s=>'<span>'+s+'</span>').join('')+'</footer></section>');
   }
   return out;
  });

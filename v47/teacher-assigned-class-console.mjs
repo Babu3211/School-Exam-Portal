@@ -309,7 +309,7 @@ $('loadTeacherDraft').onclick=async()=>{
   const schoolSnap=await api.getDocFromServer(api.doc(db,'schools',id));
   const directLedger=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true&&
    schoolSnap.data()?.sparkAssignedTeacherInternalSaveEnabled===true&&roster.mode==='ready'&&
-   /^(?:[1-9]|10)$/.test(classId)&&['1st','2nd','final'].includes(examId);
+   /^(?:[1-9]|1[0-2])$/.test(classId)&&['1st','2nd','3rd','final'].includes(examId);
   stage='Main Mark Ledger: roster manifest';
   const manifestSnap=directLedger?await api.getDocFromServer(api.doc(db,'schools',id,'class_roster_manifests',classId)):null;
   stage='Main Mark Ledger: saved record';
@@ -465,7 +465,7 @@ $('saveTeacherDraft').onclick=async()=>{
   const check=()=>{if(epoch!==request||draftEpoch!==current||actor!==selectedActor||auth?.currentUser?.uid!==selectedActor.uid)throw Error('Teacher Login changed')};
   check();
   const schoolSnap=await api.getDocFromServer(api.doc(db,'schools',c.schoolId));check();
-  const sharedLedgerEnabled=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true&&schoolSnap.data()?.sparkAssignedTeacherInternalSaveEnabled===true&&/^(?:[1-9]|10)$/.test(c.classId)&&['1st','2nd','final'].includes(c.examId)&&!!c.loadedContext?.rosterVersion;
+  const sharedLedgerEnabled=schoolSnap.exists()&&schoolSnap.data()?.sparkReviewedClassSavesEnabled===true&&schoolSnap.data()?.sparkAssignedTeacherInternalSaveEnabled===true&&/^(?:[1-9]|1[0-2])$/.test(c.classId)&&['1st','2nd','3rd','final'].includes(c.examId)&&!!c.loadedContext?.rosterVersion;
   if(sharedLedgerEnabled){
    if(!confirmSaveReview('Class: '+c.classId+' | Term: '+c.examId+' | Subject: '+c.subjectId+'\nStudents: '+drafts.length+'\nSave directly to the shared Main Mark Ledger. Online Result publication is separate.',c.saveRevision>0?'Update':'Save'))return;
    const saved=await saveTeacherMarksToMainLedger({db,api,auth,actor:selectedActor,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,examId:c.examId,drafts,loadedContext:c.loadedContext,expectedSaveRevision:c.saveRevision,check});

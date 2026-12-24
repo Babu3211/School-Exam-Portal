@@ -88,7 +88,7 @@ function arrangeNativeEntryMode(root){
  root.querySelector('.marks-filters').before(mode);
  const subject=$('subjectId').closest('label'),actions=$('loadClassMarks').parentElement;
  const show=()=>{
-  const eligible=/^(?:[1-9]|10)$/.test($('schoolClass').value)&&['1st','2nd','3rd','final'].includes($('term').value);
+  const eligible=/^(?:[1-9]|1[0-2])$/.test($('schoolClass').value)&&['1st','2nd','3rd','final'].includes($('term').value);
   all.disabled=!eligible;
   const useGrid=eligible&&gridPreferred;
   all.setAttribute('aria-pressed',String(useGrid));one.setAttribute('aria-pressed',String(!useGrid));

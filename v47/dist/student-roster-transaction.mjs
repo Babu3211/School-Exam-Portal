@@ -24,7 +24,7 @@ export async function createStudentWithRosterManifest({db,api,auth,actor,schoolI
  const id=studentRef.id;
  if(!safeId(id))throw Error('Invalid generated student ID');
  current();
- await api.runTransaction(db,async tx=>{
+ const rosterVersion=await api.runTransaction(db,async tx=>{
   current();
   const [schoolSnap,memberSnap,rosterSnap,studentSnap]=await Promise.all([school,member,roster,studentRef].map(ref=>tx.get(ref)));
   const s=schoolSnap.data(),m=memberSnap.data(),r=rosterSnap.data();
@@ -38,9 +38,9 @@ export async function createStudentWithRosterManifest({db,api,auth,actor,schoolI
    materializeDisplayRoster({schoolId,classId:cls,manifest:next,expectedIds:next.ids,expectedVersion:next.version});
   }
   tx.set(studentRef,student);
-  tx.set(roster,next);
+  tx.set(roster,next);return next.version;
  });
- return {id,...student,manifestUpdated:true};
+ return {id,...student,manifestUpdated:true,rosterVersion};
 }
 
 // Edit only the two requested fields. Keep the document ID, class, all

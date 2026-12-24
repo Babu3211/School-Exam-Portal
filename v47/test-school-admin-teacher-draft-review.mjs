@@ -383,7 +383,7 @@ for(const upperClass of ['11','12']){
  data.set(root+'/class_roster_manifests/'+upperClass,{schoolId,classId:upperClass,version:9,ids:studentIds});
  data.get(root+'/subjects/'+subjectId).class=upperClass;
  for(const id of studentIds)data.get(root+'/students/'+id).class=upperClass;
- for(const id of ['s1','s2'])data.set(root+'/subject_assignments/'+id+':'+subjectId,{schoolId,class:upperClass,studentId:id,subjectId});
+ const listPath=root+'/elective_roster_manifests/'+upperClass+'_'+subjectId,list=ids=>data.set(listPath,{schoolId,classId:upperClass,subjectId,ids});list(['s1','s2']);
  const planned=prepareTeacherClassDraft({actor:teacher,...scope,settings:{...upperSettings,settingsId:newId},expectedStudentIds:['s1','s2'],drafts:marks.slice(0,2)});
  data.set(teacherPath,{...planned.data,updatedAt:{seconds:1,nanoseconds:0}});
  const api=original.args.api;
@@ -405,10 +405,9 @@ for(const upperClass of ['11','12']){
  const {saveVerifiedCompleteClassDraft}=await import('./save-verified-class-draft.mjs');
  const copyArgs={...args,drafts:reviewed.entries.map(e=>({studentId:e.studentId,isAbsent:e.isAbsent,values:e.values})),loadedContext:reviewed.electiveCopyContext,reviewedTeacher:{teacherUid,revision:reviewed.revision,components:reviewed.components}};
  const source=structuredClone(data.get(teacherPath));
- const added=root+'/subject_assignments/s3:'+subjectId;
- data.set(added,{schoolId,class:upperClass,studentId:'s3',subjectId});
+ list(['s1','s2','s3']);
  await assert.rejects(saveVerifiedCompleteClassDraft(copyArgs),/roster changed/i);
- assert.equal(writes,0);data.delete(added);
+ assert.equal(writes,0);list(['s1','s2']);
  const copied=await saveVerifiedCompleteClassDraft(copyArgs);
  assert.equal(copied.rosterCount,2);assert.equal(copied.officialMarksWritten,false);assert.equal(writes,1);
  const target=root+'/class_mark_drafts/'+newId;

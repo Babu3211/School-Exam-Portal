@@ -1,3 +1,5 @@
+import {isLedgerClass,isUpperClass} from './class-scope.mjs';
+import {WALL_LANGUAGES} from './wall-statement.mjs';
 import {v46LedgerHeadingHtml,V46_LEDGER_HEADING_CSS,simplifyLedgerTable} from './v46-ledger-layout.mjs';
 import {reportSubjectNames} from './registered-subject-picker.mjs';
 import {installReportScreenStyle} from './report-screen-presentation.mjs?v=2';
@@ -24,7 +26,7 @@ import {finalSheet,finalStudents} from './published-grade-sheet.mjs?v=2';
 import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs';
 import {loadCommittedReportPreview} from './committed-report-client.mjs';
 import {legacyGradePreviewExcel} from './legacy-grade-report-preview.mjs';
-export function mountGradeReport({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,mode=document.documentElement.dataset.report,isCurrent=()=>true,initialFilters=null}={}){
+export function mountGradeReport({root=document,connection=null,requestedSchool=new URL(location.href).searchParams.get('schoolId'),expectedRole=null,mode=document.documentElement.dataset.report,isCurrent=()=>true,initialFilters=null,wall=location.hash==='#wall'}={}){
 let disposed=false,unsubscribe=null,connecting=false;
 const removeReportScreenStyle=installReportScreenStyle(root);
 const active=()=>!disposed&&isCurrent();
@@ -42,15 +44,14 @@ const pairSelect=$('terminalSecondStudent');
 const jpegButton=mode==='sheet'?$('printSheet').ownerDocument.createElement('button'):null;
 if(jpegButton){jpegButton.id='saveSheetJpeg';jpegButton.type='button';jpegButton.textContent='Save JPG (HD)';jpegButton.disabled=true;$('printSheet').after(jpegButton);}
 if(simpleSheet){$('previewSheet').textContent='View Grade Sheet';const pairLabel=pairSelect?.closest('label');if(pairLabel?.firstChild?.nodeType===3)pairLabel.firstChild.textContent='Print Layout — second student (optional)';}
-// Every ledger uses the separate upper-secondary private NEB source.
 for(const klass of ['11','12'])if(!Array.from($('schoolClass').options).some(o=>o.value===klass))$('schoolClass').append(new Option('Class '+klass,klass));
 // A report-tab filter is only a display preference; never inherit a source, result or authorization.
 if(/^(?:[1-9]|1[012])$/.test(initialFilters?.classId??'')&&Array.from($('schoolClass').options).some(o=>o.value===initialFilters.classId))$('schoolClass').value=initialFilters.classId;
 if(['1st','2nd','3rd','final'].includes(initialFilters?.term)&&Array.from($('term').options).some(o=>o.value===initialFilters.term))$('term').value=initialFilters.term;
-const nebOption=new Option('NEB Term — Private Component Review (Admin)','nebPrivateDraft');nebOption.disabled=true;$('reportSource').append(nebOption);
  const reviewedOption=new Option(simpleSheet?'Saved Marks':'Saved Marks — Free Plan (Internal Preview)','sparkReviewedSave');reviewedOption.disabled=true;reviewedOption.hidden=true;$('reportSource').append(reviewedOption);
  const reviewedAvailable=()=>reviewedSaveReportAvailable({school:reviewedSchool,actor,classId:$('schoolClass').value,term:$('term').value});
-const isUpperSecondary=()=>['11','12'].includes($('schoolClass').value);
+// Classes 11/12 use the same saved marks and the same ledgers as the other classes.
+const isUpperSecondary=()=>false;
 function refreshNebSource(){const select=$('reportSource'),o=select.querySelector('option[value="nebPrivateDraft"]');if(o)o.disabled=actor?.role!=='school_admin'||!isUpperSecondary()||!['1st','2nd','3rd','final'].includes($('term').value);
  if(o){for(const option of select.options)option.hidden=isUpperSecondary()?option!==o:option===o;$('historicalReference').hidden=isUpperSecondary();}
   reviewedOption.disabled=!reviewedAvailable();reviewedOption.hidden=reviewedOption.disabled;
@@ -130,19 +131,24 @@ const ledgerPrint=mode==='sheet'?null:extraButton('printLedger','Print / PDF (A4
 });
 // Result with names and GPA for the wall: the class on the screen's Class box, or every class of the term.
 let wallBox=null;
-if(compact&&mode!=='sheet'&&reportMode==='grade'){
+if(wall&&compact&&mode!=='sheet'&&reportMode==='grade'){
  const doc=$('ledgerArea').ownerDocument;wallBox=doc.createElement('section');wallBox.id='wallResult';
- const title=doc.createElement('h2'),note=doc.createElement('p');title.textContent='भित्तामा टाँस्ने नतिजा';
+ const title=doc.createElement('h2'),note=doc.createElement('p');title.textContent='Wall Result — भित्तामा टाँस्ने नतिजा';
  note.id='wallStatus';note.setAttribute('role','status');note.textContent='विद्यार्थीको नाम र GPA, A4 पानामा। माथि Class र Term छान्नुहोस्।';
  wallBox.append(title,note);$('ledgerArea').before(wallBox);
  const all=extraButton('wallAll','सबै कक्षा Print',note,()=>printWallResult(true)),one=extraButton('wallClass','यो कक्षा Print',note,()=>printWallResult(false));all.disabled=one.disabled=false;
- const row=doc.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:8px';row.append(one,all);note.after(row);
+ const row=doc.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:8px';row.append(one,all);
+ const language=doc.createElement('select'),label=doc.createElement('label');language.id='wallLanguage';label.textContent='व्यहोराको भाषा ';label.append(language);
+ for(const [value,text] of WALL_LANGUAGES)language.append(new Option(text,value));
+ try{const kept=localStorage.getItem('smssWallLanguage');if(WALL_LANGUAGES.some(([v])=>v===kept))language.value=kept}catch{}
+ language.addEventListener('change',()=>{try{localStorage.setItem('smssWallLanguage',language.value)}catch{}});
+ note.after(label,row);
 }
 async function printWallResult(everyClass){
  if(!actor||busy||loading||!wallBox)return;
  const say=t=>{$('wallStatus').textContent=t},member=actor,seq=sessionSeq,term=$('term').value,start=$('schoolClass').value,buttons=[$('wallClass'),$('wallAll')];
- if(!everyClass&&!/^(?:[1-9]|10)$/.test(start)){say('यो नतिजा कक्षा १ देखि १० सम्मको बन्छ।');return}
- const wanted=everyClass?Array.from({length:10},(_,i)=>String(i+1)):[start],classes=[],left=new Map();
+ if(!everyClass&&!isLedgerClass(start)){say('यो नतिजा कक्षा १ देखि १२ सम्मको बन्छ।');return}
+ const wanted=everyClass?Array.from({length:12},(_,i)=>String(i+1)):[start],classes=[],left=new Map();
  // Classes left out, together with their reason.
  const skipped=()=>[...left].map(([why,list])=>'कक्षा '+list.join(', ')+' — '+why).join('; ');
  const same=()=>active()&&seq===sessionSeq&&actor===member&&$('term').value===term;
@@ -157,12 +163,13 @@ async function printWallResult(everyClass){
    }
    if(!same()||$('schoolClass').value!==klass)throw Error('School Login, class or term changed during review');
    const rows=report?.summary?.rows?wallResultRows(report):[];
+   if(!rows.length&&everyClass&&isUpperClass(klass))continue;// a school without Class 11/12
    if(!rows.some(r=>r.complete)){const why=rows.length?'अङ्क अपूरो':($('progress').textContent.replace(/^रिपोर्ट खुलेन: /,'').replace(/।\s*$/,'')||'नतिजा खुलेन').slice(0,120);left.set(why,[...(left.get(why)??[]),klass]);continue}
    classes.push({school:report.school,classNo:klass,term,rows});
   }
   if(!classes.length){say('Print गर्न मिल्ने नतिजा भेटिएन: '+skipped()+'।');return}
   const waiting=classes.map(c=>[c.classNo,c.rows.filter(r=>r.gpa==='Pending').length]).filter(([,n])=>n);
-  openPrintable(wallResultHtml(document,classes,{logo:schoolLogo}),'नतिजा');
+  openPrintable(wallResultHtml(document,classes,{logo:schoolLogo,language:$('wallLanguage').value}),'नतिजा');
   say(classes.length+' कक्षाको नतिजा तयार छ।'+(left.size?' समावेश नभएका: '+skipped()+'।':'')+(waiting.length?' अङ्क अपूरो (Pending) देखिएका: '+waiting.map(([c,n])=>'कक्षा '+c+' मा '+n+' जना').join(', ')+'।':''));
  }catch(e){if(active())say('नतिजा Print रोकियो: '+neError(e))}
  finally{
@@ -187,7 +194,7 @@ function clearReview(){
 // historical V46 component maxima. Primary grades retain count × 4 mapping.
 function settingsReportSource(){
   if(reviewedAvailable())return 'sparkReviewedSave';
- const admin=actor?.role==='school_admin',configuredClass=/^(?:[1-9]|10)$/.test($('schoolClass').value);
+ const admin=actor?.role==='school_admin',configuredClass=isLedgerClass($('schoolClass').value);
  return reportMode==='grade'?(configuredClass?(admin?'configuredGradeDraft':'configuredGradeCommitted'):(admin?'draft':'sparkCommitted')):(admin?'configuredDraft':'configuredCommitted');
 }
 function selectSettingsReportSource(){
@@ -411,7 +418,7 @@ $('load').onclick=async()=>{
  try{
   await verifyAgain(member,seq,review,klass,term);
   const configuredGrade=['configuredGradeDraft','configuredGradeCommitted'].includes(source)||source==='sparkReviewedSave'&&reportMode==='grade';
-  if(configuredGrade&&(reportMode!=='grade'||!/^(?:[1-9]|10)$/.test(klass)||source==='configuredGradeDraft'&&member.role!=='school_admin'))throw Error('Configured grade review requires Classes 1–10 and authorized report source');
+  if(configuredGrade&&(reportMode!=='grade'||!isLedgerClass(klass)||source==='configuredGradeDraft'&&member.role!=='school_admin'))throw Error('Configured grade review requires Classes 1–10 and authorized report source');
   const data=source==='sparkReviewedSave'?await loadSparkReviewedSaveReport({configuredMarks:reportMode!=='grade',configuredGrade,db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,assertCurrent:check,onProgress:s=>{check();$('progress').textContent=s}}):source==='nebPrivateDraft'?await loadSparkDraftReport({nebPrivateGrade:true,db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,assertCurrent:check,onProgress:s=>{check();$('progress').textContent=s}}):(source==='sparkCommitted'||source==='configuredCommitted'||source==='configuredGradeCommitted')?await loadSparkCommittedReport({configuredMarks:source==='configuredCommitted',configuredGrade,db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,assertCurrent:check,onProgress:s=>{check();$('progress').textContent=s}}):(source==='draft'||source==='reviewedDraft'||source==='configuredDraft'||source==='configuredGradeDraft')?await loadSparkDraftReport({requireReviewed:source==='reviewedDraft',configuredMarks:source==='configuredDraft',configuredGrade,db,api,auth,actor:member,schoolId:member.schoolId,classNo:klass,term,assertCurrent:check,onProgress:s=>{check();$('progress').textContent=s}}):source==='committed'
    ?await loadCommittedReportPreview({schoolId:member.schoolId,classNo:klass,term,
     getIdToken:()=>auth.currentUser.getIdToken(),fetchImpl:(...args)=>fetch(...args),assertCurrent:check})

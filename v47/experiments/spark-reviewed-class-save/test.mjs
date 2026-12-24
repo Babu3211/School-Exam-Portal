@@ -27,9 +27,9 @@ try{
  });
  const args={...scope,api,db:env.authenticatedContext('admin').firestore(),actor,auth:{currentUser:{uid:'admin'}}};
  const patchSchool=async data=>env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore()),data));
- for(const invalid of [{classId:'11'},{examId:'3rd'}]){
-  await assert.rejects(saveReviewedClass({...args,...invalid,expectedDraftRevision:1}),/three terms only/);
-  await assert.rejects(readReviewedClass({...args,...invalid}),/three terms only/);
+ for(const invalid of [{classId:'ECD'},{examId:'monthly'}]){
+  await assert.rejects(saveReviewedClass({...args,...invalid,expectedDraftRevision:1}),/four terms only/);
+  await assert.rejects(readReviewedClass({...args,...invalid}),/four terms only/);
  }
  // A roster that differs from the saved Draft (here 71 vs 70) must be rejected before any reviewed class Save.
  await env.withSecurityRulesDisabled(async c=>{

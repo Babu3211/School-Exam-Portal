@@ -3,6 +3,8 @@
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {schoolRouteHint,validateSchoolId} from './school-paths.mjs';
+import {isUpperClass} from './class-scope.mjs';
+import {upperSubjectButtons} from './upper-subjects-panel.mjs';
 import {createSchoolSubject} from './subject-create-service.mjs';
 import {isEnglishSubjectName} from './subject-validation.mjs';
 import {neError} from './nepali-feedback.mjs';
@@ -56,7 +58,7 @@ function render(){
  const sb=el('tbody');subjTable.append(sb);
  subjects.forEach((s,i)=>sb.append(el('tr',{},el('td',{},np(i+1)),el('td',{},s.name+(s.active===false?' (निष्क्रिय)':'')),el('td',{},np(s.creditHour??'—')),el('td',{},el('div',{class:'row'},btn('सम्पादन','light',()=>openSubject(s)),btn('मेटाउनुहोस्','danger',()=>run('विषय मेटाउँदै',()=>deleteSubject(s))))))));
  if(!subjects.length)sb.append(el('tr',{},el('td',{colspan:'4',class:'meta'},'यो कक्षामा विषय छैन। "+ नयाँ विषय" थिच्नुहोस्।')));
- list.append(el('div',{class:'card'},el('h2',{},'१. कक्षा '+cls+' का विषय'),el('div',{class:'tw'},subjTable)));
+ list.append(el('div',{class:'card'},el('h2',{},'१. कक्षा '+cls+' का विषय'),isUpperClass(cls)?upperSubjectButtons({el,db,api,actor,schoolId,view,run,load,status,editor,closeEditor}):'',el('div',{class:'tw'},subjTable)));
  // Assessment Settings form (V46): choose subject and examination, then fill the parts.
  if(subjects.length){
   const subSel=el('select',{});for(const s of subjects)subSel.append(el('option',{value:s.id},s.name));
@@ -191,7 +193,7 @@ async function cascadeSubject(s,already=false){
   api.getDocs(api.query(col('subject_assignments'),api.where('subjectId','==',s.id))),
   api.getDocs(api.query(col('marks'),api.where('subjectId','==',s.id)))
  ]);
- const elective=['9','10'].includes(cls)?await maybeGet(ref('elective_roster_manifests',cls+'_'+s.id)):null;
+ const elective=['9','10','11','12'].includes(cls)?await maybeGet(ref('elective_roster_manifests',cls+'_'+s.id)):null;
  const per=await Promise.all(sets.docs.map(d=>settingDependents(d.data().classId,s.id,d.data().examId,d.id,teachers)));
  const seen=new Set(),uniq=a=>a.filter(r=>!seen.has(r.path)&&seen.add(r.path));
  const dep={settings:sets.docs.map(d=>d.ref),saves:per.flatMap(p=>p.saves),drafts:per.flatMap(p=>p.drafts),teacherDrafts:per.flatMap(p=>p.teacherDrafts),

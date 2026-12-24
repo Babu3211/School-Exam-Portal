@@ -1,3 +1,4 @@
+import {isUpperClass} from './class-scope.mjs';
 import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 import {createReadyGridData} from './ready-grid-data.mjs';
 import {boundedReadBatch} from './bounded-read-batch.mjs';
@@ -22,7 +23,7 @@ import {loadAssignedLegacyMarks,createLegacyGridStudentReader} from './assigned-
 import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
 import {neError,confirmSaveReview} from './nepali-feedback.mjs';
 
-export const teacherGridEligible=(classId,examId)=>/^(?:[1-9]|10)$/.test(classId)&&Object.hasOwn(gridTerms,examId);
+export const teacherGridEligible=(classId,examId)=>/^(?:[1-9]|1[0-2])$/.test(classId)&&Object.hasOwn(gridTerms,examId);
 export function mountTeacherV46Grid({root,connection,member,isCurrent,entryController}){
  if(member?.role!=='teacher'||!member.uid||!member.schoolId)throw Error('Verified Teacher required'); // verified session projection omits active; every operation rechecks live membership
  const {db,api,auth,authSdk}=connection,schoolId=member.schoolId,uid=member.uid;
@@ -113,7 +114,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
     const savedLedger=ledgerSnap?.exists()?verifyReviewedClassSnapshot({schoolId,...context,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data(),elective:electiveDoc}):null;
     let entries=restored?.entries??[],needsReview=false;
     // Already in the Main Ledger: nothing to fill from older marks.
-    if(!restored&&!savedLedger){
+    if(!restored&&!savedLedger&&!isUpperClass(classId)){
      status.dataset.loadPhase='load-legacy-marks';const history=await loadAssignedLegacyMarks({db,api:serverApi,actor,schoolId,classId,subjectId,term:examId,assertCurrent:check,studentReader});check();
      const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:scoped.studentIds});entries=prefill.entries;
      needsReview=!!(prefill.reason||prefill.skipped);

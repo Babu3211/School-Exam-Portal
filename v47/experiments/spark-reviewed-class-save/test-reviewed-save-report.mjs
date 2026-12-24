@@ -44,7 +44,7 @@ console.log('PASS Spark reviewed Save reports: 30 class/term combinations, two s
 const last={...args,classNo:'10',term:'final',configuredMarks:true};
 const key=base+'/spark_reviewed_class_saves/10_math_final',original=docs.get(key);
 // As in V46, the Mark Ledger opens with '—' for a subject not yet saved; it is refused only when nothing is saved.
-docs.delete(key);{const partial=await loadSparkReviewedSaveReport(last);const t=partial.ledgerTableFor('number');const col=t.headers.findIndex(h=>/— /.test(h)&&t.headers.indexOf(h)>=5&&t.rows.every(r=>r[t.headers.indexOf(h)]==='—'));assert.ok(col>=5,'missing subject shown as —');}docs.set(key,original);
+docs.delete(key);{const partial=await loadSparkReviewedSaveReport(last);const t=partial.ledgerTableFor('number');const col=t.headers.findIndex(h=>/— /.test(h)&&t.headers.indexOf(h)>=3&&t.rows.every(r=>r[t.headers.indexOf(h)]==='—'));assert.ok(col>=3,'missing subject shown as —');}docs.set(key,original);
 const bad=structuredClone(original);bad.draft.entries[0].totalObtained=999;docs.set(key,bad);await assert.rejects(loadSparkReviewedSaveReport(last));docs.set(key,original);
 await assert.rejects(loadSparkReviewedSaveReport({...last,assertCurrent:()=>{throw Error('session changed')}}));
 console.log('PASS missing, altered and cancelled reviewed Save report rejection');

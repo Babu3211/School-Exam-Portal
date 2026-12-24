@@ -11,7 +11,7 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,bindVerifiedModuleActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {createSchoolStore} from './firestore-adapter.mjs';
 import {createSchoolStudent} from './student-service.mjs';
-import {restampElectiveRosters} from './elective-roster-manifest.mjs';
+import {restampElectiveRosters,followNewStudentElectives} from './elective-roster-manifest.mjs';
 import {renameStudentWithRosterManifest,EDITABLE_STUDENT_PROFILE_FIELDS} from './student-roster-transaction.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {STUDENT_OPTIONAL_FIELDS} from './student-validation.mjs';
@@ -165,7 +165,9 @@ $('createStudent').onclick=async()=>{
   assertCurrent();
   if(!confirmSaveReview('Student: '+input.name+' | Class: '+klass+' | Roll: '+(input.rollNo||'—'))){status('Save cancelled.');return;}
   const result=await createSchoolStudent({db,api,auth,actor:member,schoolId:sid,input:{...input,...electives}});
-  created=true;assertCurrent();
+  created=true;
+  if(result.manifestUpdated)try{await followNewStudentElectives({db,api,auth,actor:member,schoolId:sid,classId:klass,fromVersion:result.rosterVersion-1})}catch(e){console.error('V47 elective list update after a new student failed',e)}
+  assertCurrent();
   for(const select of electiveInputs.values())select.value='';
   $('newName').value='';$('newRoll').value='';for(const field of root.querySelectorAll('[data-student-field]'))field.value='';
   workspace.classFilter.value=klass;workspace.show('loading',member.role);reopenList=true;

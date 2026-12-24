@@ -199,8 +199,15 @@ try{
   console.log('PASS Mark Ledger and Grade Ledger print on A4 with close columns');
 
   const l=p.locator('#nativeGradeReport[data-route="grade-ledger"]'),gpa=await l.locator('#gradeOutput tbody tr').first().locator('td').last().textContent();
+  // Manage Exam > Wall Result: its own menu item, without the ledger buttons.
+  assert.equal(await l.locator('#wallResult').count(),0);
+  await goto('grade-ledger.html#wall');await p.locator('#nativeGradeReport[data-wall] #wallResult').waitFor();assert.equal(await l.locator('#load').isVisible(),false);
+  await l.locator('#schoolClass').selectOption('7');await l.locator('#term').selectOption('1st');await l.locator('#wallLanguage').selectOption('en');
   r=await printed(l.locator('#wallClass'),'wall-one-class');assert.equal(r.pages,1);
-  assert.equal(await r.w.locator('.cols tbody tr').first().locator('td').last().textContent(),gpa,'wall GPA is the ledger GPA');assert.match(await r.w.locator('body').textContent(),/Babukrishna Khanal/);await r.w.close();
+  assert.equal(await r.w.locator('.cols tbody tr').first().locator('td').last().textContent(),gpa,'wall GPA is the ledger GPA');assert.match(await r.w.locator('body').textContent(),/Babukrishna Khanal/);assert.match(await r.w.locator('.say').textContent(),/First Terminal Examination of the academic year 2083 B\.S\. for the students of Class 7/);await r.w.close();
+  await l.locator('#wallLanguage').selectOption('ne');r=await printed(l.locator('#wallClass'),'wall-nepali');assert.equal(r.pages,1);
+  assert.match(await r.w.locator('.say').textContent(),/शैक्षिक सत्र २०८३ को प्रथम त्रैमासिक परीक्षामा सम्मिलित कक्षा ७/);assert.deepEqual(await r.w.locator('.wall footer span').allTextContents(),['कक्षा शिक्षक','परीक्षा संयोजक','प्रधानाध्यापक']);await r.w.close();
+  await l.locator('#wallLanguage').selectOption('both');
   r=await printed(l.locator('#wallAll'),'wall-all-classes');assert.equal(r.pages,2);
   assert.deepEqual(await r.w.locator('.wall h2').allTextContents(),['RESULT : CLASS 6','RESULT : CLASS 7']);assert.deepEqual(await r.w.locator('.wall footer').first().locator('span').allTextContents(),['Class Teacher','Exam Coordinator','Head Teacher']);await r.w.close();
   await l.locator('#wallAll:enabled').waitFor();const said=await l.locator('#wallStatus').textContent();assert.match(said,/२|2 कक्षाको नतिजा तयार छ/);assert.match(said,/कक्षा 8 — अङ्क अपूरो/);

@@ -8,7 +8,7 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 const idOk=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
 export function summarizeDashboardWork({schoolId,classId,term,date,manifests,subjects,marks,drafts,settings,attendance,ledgerEvidence={}}){
  validateSchoolId(schoolId);
- if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','3rd','final'].includes(term))throw Error('Invalid scope');
+ if(!/^(?:[1-9]|1[0-2])$/.test(classId)||!['1st','2nd','3rd','final'].includes(term))throw Error('Invalid scope');
  validateAttendance({date,class:classId,studentId:'probe',present:true});
  for(const rows of [subjects,marks,drafts,settings,attendance])if(!Array.isArray(rows)||rows.some(r=>r.schoolId!==schoolId))throw Error('Invalid school scope');
  const roster=cls=>{const m=manifests.find(r=>r.classId===cls);if(!m||m.schoolId!==schoolId||!Array.isArray(m.ids)||m.ids.length>1500||m.ids.some(x=>!idOk(x))||new Set(m.ids).size!==m.ids.length)return null;return m.ids};
@@ -106,8 +106,7 @@ export async function loadDashboardWork({schoolId,uid,role,classId,term,date,rea
 // Subjects already saved in the Main Mark Ledger: one small read per configured subject.
 export async function readLedgerProgress({schoolId,classId,term,subjects,settings,readDocument,assertSession}){
  validateSchoolId(schoolId);
- if(!/^(?:[1-9]|10)$/.test(classId)||!['1st','2nd','3rd','final'].includes(term))throw Error('Invalid scope');
- if(term==='3rd')return {};
+ if(!/^(?:[1-9]|1[0-2])$/.test(classId)||!['1st','2nd','3rd','final'].includes(term))throw Error('Invalid scope');
  const saved=await Promise.all(subjects.filter(s=>s.class===classId&&s.active===true&&idOk(s.id)&&settings.some(c=>c.id===classId+'_'+s.id+'_'+term&&c.active===true)).map(async s=>{
   const d=await readDocument('schools/'+schoolId+'/spark_reviewed_class_saves/'+classId+'_'+s.id+'_'+term);assertSession();
   return d&&d.schoolId===schoolId&&d.classId===classId&&d.subjectId===s.id&&d.examId===term?[s.id,{saved:true}]:null;

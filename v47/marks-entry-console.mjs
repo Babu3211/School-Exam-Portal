@@ -25,7 +25,7 @@ import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {canFinalizeAdminSubject,verifyAdminInternalSaveEnabled,finalizeVerifiedAdminSubject} from './admin-internal-subject-save.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
-import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
+import {verifyStoredCompleteClassDraftFor} from './restore-complete-class-draft.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
@@ -72,7 +72,7 @@ $('primarySettingsShortcut').after(nebReferenceBox);
 let nebScope='';
 function refreshNebReference(){
  const classId=$('schoolClass').value,term=$('term').value,subject=$('subjectId').value;
- const enabled=actor?.role==='school_admin'&&['11','12'].includes(classId)&&term==='final';
+ const enabled=actor?.role==='school_admin'&&false;
  nebReferenceBox.hidden=!enabled;
  const scope=enabled?JSON.stringify([classId,term,subject]):'';
  if(nebScope!==scope){nebScope=scope;nebSelect.replaceChildren(new Option('Select NEB reference',''));for(const row of enabled?listNebSubjectReferences(classId):[])nebSelect.append(new Option(row.code+' — '+row.name,row.code));nebText.textContent='';}
@@ -463,7 +463,7 @@ $('loadClassMarks').onclick=async()=>{
   // ledger snapshot. Keep the Admin Draft revision independent (0 on first
   // Admin correction) so the subsequent reviewed Save can CAS-update the
   // same ledger instead of pretending the teacher record is an Admin Draft.
-  const restoredDraft=priorDraft?verifyStoredCompleteClassDraft({
+  const restoredDraft=priorDraft?verifyStoredCompleteClassDraftFor({
    schoolId:selectedSchoolId,classId,subjectId,examId:term,settings,
    expectedStudentIds:roster.studentIds,stored:priorDraft
   }):ledgerSnap?.exists()?verifyReviewedClassSnapshot({

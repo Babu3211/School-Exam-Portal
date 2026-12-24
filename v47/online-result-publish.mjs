@@ -9,7 +9,7 @@ export const RELEASED_CATALOG_KEYS=Object.freeze(['schoolId','active','expiresAt
 const TERM_NAMES=Object.freeze({'1st':'First Term','2nd':'Second Term','3rd':'Third Term',final:'Final Term'});
 const uidOk=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
 export function resultScopeId({year,classId,term}){
- if(typeof year!=='string'||!/^\d{4}$/.test(year)||typeof classId!=='string'||!/^(?:[1-9]|10)$/.test(classId)||!Object.hasOwn(TERM_NAMES,term))throw Error('Invalid result scope');
+ if(typeof year!=='string'||!/^\d{4}$/.test(year)||typeof classId!=='string'||!/^(?:[1-9]|1[0-2])$/.test(classId)||!Object.hasOwn(TERM_NAMES,term))throw Error('Invalid result scope');
  return year+'_'+classId+'_'+term;
 }
 export function nextResultVersion(current){

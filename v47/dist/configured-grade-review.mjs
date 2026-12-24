@@ -8,14 +8,16 @@ import {renderV46TenantLedger} from './iemis-v46-ledger-adapter.mjs';
 import {renderConfiguredGradeSheetPreview} from './iemis-grade-sheet-print-preview.mjs';
 import {validateConfiguredMarkComponents,primaryAchievementPair,inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {iemisEntryValues,iemisEntrySchema} from './iemis-entry.js';
+import {isUpperClass} from './class-scope.mjs';
+import {upperSummary,upperGpa} from './upper-grading.mjs';
 import {iemisComponentKey} from './iemis-ledger.js';
 const terms={'1st':'first','2nd':'second','3rd':'third',final:'annual'};
-export function prepareConfiguredGradeReview({schoolId,school,classNo,term,students,subjects,registeredSubjects=subjects,bySubject}){
- if(!/^(?:[1-9]|10)$/.test(classNo)||!Object.hasOwn(terms,term))throw Error('Configured grade preview requires Classes 1–10 and IEMIS terms');
- const primary=Number(classNo)<=5;
+export function prepareConfiguredGradeReview({schoolId,school,classNo,term,students,subjects,registeredSubjects=subjects,bySubject,upperRosters=null}){
+ if(!/^(?:[1-9]|1[0-2])$/.test(classNo)||!Object.hasOwn(terms,term))throw Error('Configured grade preview requires Classes 1–12 and IEMIS terms');
+ const primary=Number(classNo)<=5,upper=isUpperClass(classNo);
  if(typeof school?.nameEnglish!=='string'||!school.nameEnglish.trim())throw Error('Verified school name required');
  const missingSubjects=new Set();
- const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students,subjects,registeredSubjects});
+ const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students,subjects,registeredSubjects,upperRosters});
  const sparse=subjects.some(s=>enrollment.get(s.id).length!==students.length);
  const names=new Set(),schemas=new Map(),records=[],summaries=new Map();
  const customSubjects=new Set();
@@ -38,10 +40,15 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
   const parts=validateConfiguredMarkComponents(settings,settings),pair=primaryAchievementPair(parts,classNo);
   let verified=new Map();
   if(data.missing!==true){
-   const checked=inspectConfiguredClassMarks({...settings,settings,expectedStudentIds:enrollment.get(sub.id),drafts:data.entries.map(r=>({studentId:r.studentId,isAbsent:r.isAbsent,values:r.isAbsent?undefined:r.values}))});
+   const checked=!enrollment.get(sub.id).length?{ready:[],invalid:[],complete:true}:inspectConfiguredClassMarks({...settings,settings,expectedStudentIds:enrollment.get(sub.id),drafts:data.entries.map(r=>({studentId:r.studentId,isAbsent:r.isAbsent,values:r.isAbsent?undefined:r.values}))});
    if(checked.invalid.length)throw Error('Invalid configured subject Draft');
    verified=new Map(checked.ready.map(r=>[r.studentId,r]));
    for(const r of data.entries){const v=verified.get(r.studentId);if(!v||typeof r.totalObtained!=='number'||!Number.isFinite(r.totalObtained)||Math.abs(r.totalObtained-v.totalObtained)>1e-7||r.isAbsent===true&&r.values!==null)throw Error('Configured Draft total mismatch');}
+  }
+  if(upper){
+   const rowOf=new Map((data.missing===true?[]:data.entries).map(r=>[r.studentId,r]));
+   for(const studentId of enrollment.get(sub.id))summaries.set(JSON.stringify([studentId,sub.id]),upperSummary(data.components,rowOf.get(studentId)));
+   referenceTermCredits=false;continue;
   }
   // Canonical component semantics retain V46 grading, independent of maxima.
   // Other valid configured assessments use the separate internal percentage scale.
@@ -101,18 +108,18 @@ export function prepareConfiguredGradeReview({schoolId,school,classNo,term,stude
   const results=subjects.filter(sub=>enrollment.get(sub.id).includes(st.id)).map(sub=>({subjectId:sub.id,creditHour:sub.creditHour,summary:summaries.get(JSON.stringify([st.id,sub.id]))??null,missing:missingSubjects.has(sub.id)}));
   const complete=results.every(s=>s.summary?.complete===true);
   const weighted=termGpa&&Number(classNo)>=9?results.map(s=>({...s,creditHour:s.summary?s.creditHour*s.summary.inFull/100:null})):results;
-  const gpa=complete?(customSubjects.size?customGpa(weighted,{annual,primary}):iemisGpa(weighted,{annual,primary:primary||termGpa})):null;
+  const gpa=complete?upper?upperGpa(results):(customSubjects.size?customGpa(weighted,{annual,primary}):iemisGpa(weighted,{annual,primary:primary||termGpa})):null;
   return {studentId:st.id,studentName:String(st.nameEnglish??st.name??''),subjects:results,gpa};
  });
  const byStudent=new Map(rows.map(row=>[row.studentId,row]));
  const credits=new Map(subjects.map(sub=>[iemisSubjectKey(sub.name),sub.creditHour]));
  const hasMissingStudentMarks=rows.some(row=>row.subjects.some(subject=>subject.summary?.complete!==true));
- const ledger=customSubjects.size||missingSubjects.size||hasMissingStudentMarks?customLedger(subjects,rows,missingSubjects,{students,school,schoolId,classNo,term}):renderV46TenantLedger({schoolId,schoolName:school.nameEnglish,schoolCode:schoolId,classNo,term,mode:'grade',subjects:subjects.map(s=>s.name),students,records,examId:term,academicYear:'2083',creditFor:name=>credits.get(iemisSubjectKey(name)),componentsFor:name=>schemas.get(iemisSubjectKey(name)),applicable:(st,name)=>{const sub=subjects.find(s=>iemisSubjectKey(s.name)===iemisSubjectKey(name));return !!sub&&enrollment.get(sub.id).includes(st.id)}});
+ const ledger=upper||customSubjects.size||missingSubjects.size||hasMissingStudentMarks?customLedger(subjects,rows,missingSubjects,{students,school,schoolId,classNo,term}):renderV46TenantLedger({schoolId,schoolName:school.nameEnglish,schoolCode:schoolId,classNo,term,mode:'grade',subjects:subjects.map(s=>s.name),students,records,examId:term,academicYear:'2083',creditFor:name=>credits.get(iemisSubjectKey(name)),componentsFor:name=>schemas.get(iemisSubjectKey(name)),applicable:(st,name)=>{const sub=subjects.find(s=>iemisSubjectKey(s.name)===iemisSubjectKey(name));return !!sub&&enrollment.get(sub.id).includes(st.id)}});
  const printFor=(id,{published=false}={})=>{
   const row=byStudent.get(id);
   if(!row)throw Error('Student outside verified class');
   // Absent subjects print as Abs and leave GPA blank, matching the V46 Grade Sheet.
-  return renderConfiguredGradeSheetPreview({school,students,subjects,student:{...row,classNo,term,incomplete:row.subjects.some(subject=>subject.summary?.complete!==true)},academicYear:referenceTermCredits?'2083':undefined,published});
+  return renderConfiguredGradeSheetPreview({school,students,subjects,student:{...row,classNo,term,incomplete:row.subjects.some(subject=>subject.summary?.complete!==true)},academicYear:referenceTermCredits||upper?'2083':undefined,published});
  };
  return Object.freeze({schoolId,school,classNo,term,students,subjects,rosterCount:students.length,subjectCount:subjects.length,ledger,ledgers:Object.freeze({grade:ledger}),electiveRosterPreview:sparse,summary:{complete:rows.every(row=>row.subjects.every(subject=>subject.summary?.complete===true)),total:rows.length,rows},missingSubjectCount:missingSubjects.size,missingSubjectNames:subjects.filter(s=>missingSubjects.has(s.id)).map(s=>s.name),printFor,previewOnly:true,configuredGradePreview:true,customAssessment:customSubjects.size>0,writeAuthorized:false,publicationAllowed:false});
 }
@@ -133,15 +140,14 @@ function customGpa(subjects,{annual,primary}){
 // V46 splits, '—' for marks not yet saved), for school subjects or classes with marks still missing.
 function customLedger(subjects,rows,missingSubjects=new Set(),{students=[],school=null,schoolId='',classNo,term}={}){
  subjects=v46OrderSubjects(subjects,'grade',classNo,term);
- const e=iemisEscape,cols=v46SubjectColumns('grade',classNo,term),two=cols.some(Boolean),identity=v46LedgerIdentity('grade');
+ const e=iemisEscape,cols=v46SubjectColumns('grade',classNo,term),two=cols.some(Boolean),identity=v46LedgerIdentity();
  const rs=two?' rowspan="2"':'';
  const head='<tr>'+identity.map(x=>'<th'+rs+'>'+e(x)+'</th>').join('')+subjects.map(s=>'<th'+(two?' colspan="'+cols.length+'"':'')+'>'+e(s.name)+'</th>').join('')+'<th'+rs+'>Final GPA</th></tr>'
   +(two?'<tr>'+subjects.map(()=>cols.map(c=>'<th>'+e(c)+'</th>').join('')).join('')+'</tr>':'');
  const byId=new Map(students.map(st=>[st.id,st]));
- const schoolName=String(school?.nameEnglish??school?.name??'');
  const body=rows.map((r,i)=>{
   const st=byId.get(r.studentId)??{nameEnglish:r.studentName};
-  const ids=v46StudentIdentity(st,i,{mode:'grade',schoolName,schoolCode:schoolId});
+  const ids=v46StudentIdentity(st,i);
   const cells=subjects.map(sub=>{
    const result=r.subjects.find(x=>x.subjectId===sub.id);
    if(!result)return '<td'+(cols.length>1?' colspan="'+cols.length+'"':'')+'>N/A</td>';

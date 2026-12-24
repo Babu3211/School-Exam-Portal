@@ -14,7 +14,7 @@ function clear(){epoch++;actor=null;schoolId=null;cursor=null;records=[];busy=fa
 $('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=true;try{
  const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);
  unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){clear();status('लगइन परिवर्तन भयो। फेरि लगइन गर्नुहोस्।')}});
- $('connect').disabled=true;$('login').disabled=false;if(requestedSchool){try{$('schoolId').value=validateSchoolId(requestedSchool)}catch(e){status('विद्यालय ID अमान्य: '+neError(e));return}}status('V47 मा जडान भयो।');
+ $('connect').disabled=true;$('login').disabled=false;if(requestedSchool){try{$('schoolId').value=validateSchoolId(requestedSchool)}catch(e){status('विद्यालय ID अमान्य: '+neError(e));return}}status('जडान भयो।');
  if(connection&&auth.currentUser&&requestedSchool)queueMicrotask(()=>{if(active())$('login').click()});
 }catch(error){status('जडान असफल: '+neError(error))}finally{connecting=false}};
 $('login').onclick=async()=>{

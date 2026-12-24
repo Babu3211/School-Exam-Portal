@@ -65,7 +65,7 @@ export async function reviewStudentDelete({studentId,classId,...args}){
 }
 // Offline first: a parent must not keep opening a Grade Sheet of a deleted student.
 async function withdrawOnline(c,classId,studentId){
- if(!/^(?:[1-9]|10)$/.test(classId))return;
+ if(!/^(?:[1-9]|1[0-2])$/.test(classId))return;
  const catalog=await c.one(c.ref('released_exam_catalog','current'));
  for(const exam of (catalog?.exams??[]).filter(e=>e?.classId===classId&&catalog.versions?.[e.id])){
   await withdrawStudentsOnlineResult({db:c.db,api:c.api,auth:c.auth,actor:c.actor,schoolId:c.schoolId,year:exam.year,classId,term:exam.id.slice((exam.year+'_'+classId+'_').length),studentIds:[studentId],check:c.verify});
@@ -92,7 +92,7 @@ async function removeFromClass(c,classId,studentId,scope){
  return api.runTransaction(db,async tx=>{
   c.verify();
   const get=async r=>{const s=await tx.get(r);return s.exists()?s.data():null};
-  const [school,student,roster,codes]=await Promise.all([ref(),ref('students',studentId),ref('class_roster_manifests',classId),...(/^(?:[1-9]|10)$/.test(classId)?[resultCodesRef(api,db,c.schoolId,classId)]:[])].map(get));
+  const [school,student,roster,codes]=await Promise.all([ref(),ref('students',studentId),ref('class_roster_manifests',classId),...(/^(?:[1-9]|1[0-2])$/.test(classId)?[resultCodesRef(api,db,c.schoolId,classId)]:[])].map(get));
   if(school?.id!==c.schoolId||school.active!==true)throw Error('School is no longer active');
   if(school.academicWriteFrozen!==undefined&&school.academicWriteFrozen!==false)throw Error('Academic writes frozen');
   if(student?.schoolId!==c.schoolId||student.class!==classId)throw Error('Student details changed; reload before editing');
@@ -133,7 +133,7 @@ async function subjectAttendanceDays(c,classId,subjectId){
 async function finish(c,{studentId,classId,rosterFrom},scope,onProgress){
  const {api,db,ref,col}=c;
  const commit=async(list,size,add)=>{for(const part of chunks(list,size)){c.verify();const b=api.writeBatch(db);for(const x of part)add(b,x);await b.commit()}};
- if(['9','10'].includes(classId)){
+ if(['9','10','11','12'].includes(classId)){
   onProgress('ऐच्छिक विषयको सूची मिलाइँदैछ…');
   await restampElectiveRosters({db,api,auth:c.auth,actor:c.actor,schoolId:c.schoolId,classId,fromVersion:rosterFrom,removedId:studentId,check:c.verify});
  }

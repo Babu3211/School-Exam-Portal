@@ -1,5 +1,6 @@
 // Subject Manager — pure helpers (no Firebase). One simple place for a School Admin to
 // add, edit and delete subjects and their per-exam full-marks settings.
+import {nebParts} from './neb-subject-catalog.mjs';
 import {prepareNewSubjectExamSettings} from './create-subject-exam-settings.mjs';
 import {iemisSubjectKey} from './iemis-ledger.js';
 import {iemisEntrySchema} from './iemis-entry.js';
@@ -60,18 +61,19 @@ export function buildSettings({schoolId,classId,subjectId,examId,achievements,pa
 function subjectLevelParts(classId,name){
  const n=Number(classId),computer=/computer|कम्प्युटर/i.test(String(name));
  if(n>=9&&n<=10&&computer)return [{name:'Theory',fullMarks:50},{name:'Practical',fullMarks:50}];
- if(n>=9&&n<=12)return [{name:'Theory',fullMarks:75},{name:'Internal',fullMarks:25}];
+ if(n>=11&&n<=12)return nebParts(name);
+ if(n>=9&&n<=10)return [{name:'Theory',fullMarks:75},{name:'Internal',fullMarks:25}];
  if(n>=6&&n<=8)return [{name:'Theory',fullMarks:50},{name:'Internal',fullMarks:50}];
  return [{name:'Theory',fullMarks:100}];
 }
 const IEMIS_TERM={'1st':'first','2nd':'second','3rd':'third',final:'annual',weekly:'other',monthly:'other'};
 // Ready-made parts for one exam (editable before saving):
 // Classes 6-10 = V46 IEMIS (Participation, Practical/Project, Term Examination;
-// Final adds Total of Term + TH (Theory)); Classes 11-12 = NEB Theory 75 + Internal 25.
+// Final adds Total of Term + TH (Theory)); Classes 11-12 = NEB Theory + Internal/Practical.
 export function partTemplates(classId,name,term='1st'){
  const n=Number(classId);
  if(n>=6&&n<=10)return iemisEntrySchema(String(n),IEMIS_TERM[term]||'first',String(name)).map(c=>({name:c.name,fullMarks:c.max}));
- if(n>=11&&n<=12)return [{name:'Theory',fullMarks:75},{name:'Internal',fullMarks:25}];
+ if(n>=11&&n<=12)return nebParts(name);
  return [{name:'Theory',fullMarks:100}];
 }
 // Suggestion for a new exam's Settings from this subject's other exams.
@@ -84,6 +86,7 @@ export function suggestFromOtherTerms({schoolId,classId,subject,term,own}){
   return null;
  }
  const first=others.find(x=>x.examId==='1st');
+ if(first&&['11','12'].includes(String(classId)))return {parts:first.components.map(c=>({name:c.name,fullMarks:c.fullMarks})),from:'1st'};
  if(first&&['2nd','3rd','final'].includes(term)){
   try{return {parts:laterTermSettingsForm({schoolId,classId:String(classId),subject:{...subject,schoolId,class:String(classId),active:true},first,examId:term}).settings.components.map(c=>({name:c.name,fullMarks:c.fullMarks})),from:'1st'}}catch{}
  }

@@ -7,6 +7,7 @@ import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {validateSchoolId} from './school-paths.mjs';
+import {isUpperClass} from './class-scope.mjs';
 import {isElectiveSubject,electiveManifestRef,verifyElectiveManifest} from './elective-roster-manifest.mjs';
 
 function assertSession(auth,actor,schoolId,uid,check){
@@ -39,11 +40,14 @@ export async function saveTeacherMarksToMainLedger({db,api,auth,actor,schoolId,c
  if(roster.version!==manifest.version||roster.studentIds.length!==manifest.ids.length||roster.studentIds.some((studentId,index)=>studentId!==[...manifest.ids].sort()[index]))throw Error('Roster evidence changed; reload');
  // Classes 9/10 optional subject: the saved roster is the elective roster (V46 parity),
  // which must equal the students whose current choice names this subject.
- const elective=isElectiveSubject(classId,subject.name);
- const electiveRef=elective?electiveManifestRef(api,db,schoolId,classId,subjectId):null;
+ // Classes 11/12: a saved subject list limits the subject; without one the whole class takes it.
+ const upper=isUpperClass(classId),electiveRef=upper||isElectiveSubject(classId,subject.name)?electiveManifestRef(api,db,schoolId,classId,subjectId):null;
+ let electiveDoc=electiveRef?await read(electiveRef)??(upper?undefined:null):undefined;
+ const elective=electiveDoc!==undefined;
+ if(!elective&&loadedContext?.electiveStudentIds)throw Error('Class roster changed; reload');
  let expectedIds=roster.studentIds;
  if(elective){
-  const ids=verifyElectiveManifest({schoolId,classId,subjectId,manifest,elective:await read(electiveRef)});
+  const ids=verifyElectiveManifest({schoolId,classId,subjectId,manifest,elective:electiveDoc});
   assertSession(auth,actor,schoolId,uid,check);
   const chosen=loadedContext?.electiveStudentIds;
   if(!Array.isArray(chosen)||chosen.length!==ids.length||[...chosen].sort().some((x,i)=>x!==ids[i]))throw Object.assign(Error('ऐच्छिक विषय रोजेका विद्यार्थी र सुरक्षित ऐच्छिक सूची मिलेन। Admin ले "ऐच्छिक सूची अद्यावधिक" गर्नुपर्छ, त्यसपछि reload गर्नुहोस्।'),{code:'smss/elective-roster-stale'});
@@ -57,7 +61,7 @@ export async function saveTeacherMarksToMainLedger({db,api,auth,actor,schoolId,c
  // must pin (the ledger CAS); a changed school control, roster version or
  // elective roster makes the commit fail in Rules. This keeps the commit
  // within the Rules 1000-expression budget.
- const electiveDoc=elective?await read(electiveRef):undefined;
+ if(elective)electiveDoc=await read(electiveRef);
  assertSession(auth,actor,schoolId,uid,check);
  const result=await api.runTransaction(db,async tx=>{
   const savedSnap=await tx.get(refs.saved);
