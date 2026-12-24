@@ -3158,11 +3158,10 @@ try{
      });
      assert.deepEqual(paint,{mounted:true,hidden:true,teacherHidden:true,adminHidden:true});
      const view=page.locator('#nativePrimaryAssessment');
-     // V46-style page: entry first, other sections in collapsed "थप" boxes; open them to inspect.
-     const work=view.locator('#cdcWorkspace');
-     await work.locator('[data-f=grade] option').first().waitFor({state:'attached'});
-     await wait(page,()=>document.getElementById('nativePrimaryAssessment').shadowRoot.querySelector('.cw .msg').textContent!=='विषय खुल्दैछ…');
-     assert.equal(await work.locator('[data-tab=class]').isVisible(),role!=='viewer');
+     // V46's own page: entry first, V47's other sections in the closed box below; open it to inspect.
+     const work=view.locator('#v46Assessment'),cdc=n=>work.locator('#cdcAssessmentDialog [data-cdc="'+n+'"]');
+     await cdc('class').waitFor();
+     assert.equal(await cdc('accessNotice').isVisible(),role==='viewer');
      // Reference, local curriculum and older records load only when their box is opened.
      await view.locator('#cdcMore').evaluate(d=>{d.open=true});
      await view.locator('details[data-for="referenceArea"]').waitFor({state:'attached'});
@@ -3175,26 +3174,27 @@ try{
      assert.equal(await view.locator('#portfolioArea').isVisible(),role!=='teacher');
      assert.equal(await view.locator('#adminDraftArea').isVisible(),role==='school_admin');
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
-     const settled=()=>wait(page,()=>['','ok'].includes(document.getElementById('nativePrimaryAssessment').shadowRoot.querySelector('.cw .msg').className.replace('msg','').trim())&&!/…$/.test(document.getElementById('nativePrimaryAssessment').shadowRoot.querySelector('.cw .msg').textContent));
-     const openMath=async()=>{await work.locator('[data-f=grade]').selectOption('1');await settled();await work.locator('[data-f=subject]').selectOption('math');await settled();await work.locator('.people li').first().waitFor()};
+     const openMath=async()=>{
+      await cdc('class').selectOption('1');await cdc('subject').locator('option[value="Mathematics"]').waitFor({state:'attached'});await cdc('subject').selectOption('Mathematics');
+      await cdc('themePick').selectOption({index:1});await work.locator('[data-cdc-matrix-student]').first().waitFor()};
+     const firstRow=()=>work.locator('[data-cdc-matrix-student]').first(),rating=()=>firstRow().locator('[data-cdc-matrix-rating=regular]').first();
      if(role==='teacher'){
       await openMath();
-      const first=work.locator('.people li').first(),old=await first.locator('button').evaluateAll(b=>b.find(x=>x.getAttribute('aria-pressed')==='true')?.dataset.v??'');
-      const changed=old==='3'?'2':'3';
-      await first.locator('[data-v="'+changed+'"]').click();
+      const changed=await rating().inputValue()==='3'?'2':'3';
+      if(await rating().isEnabled())await rating().selectOption(changed);
       page.once('dialog',dialog=>dialog.dismiss());
       await page.locator('#moduleWorkspaceHome').click();
       assert.equal(await view.isVisible(),true,'Unsaved assessment must remain after declining navigation');
-      assert.equal(await first.locator('button[aria-pressed=true]').getAttribute('data-v'),changed);
+      assert.equal(await rating().inputValue(),changed);
       page.once('dialog',dialog=>dialog.accept());
      }
      if(role==='school_admin'&&school.sid===schools[0].sid){
       await openMath();
-      const first=work.locator('.people li').first(),savedStudentId=await first.getAttribute('data-row');
-      await first.locator('[data-v="3"]').click();await work.locator('[data-a=save]').click();
+      const savedStudentId=await firstRow().getAttribute('data-cdc-matrix-student');
+      await rating().selectOption('3');await work.locator('[data-cdc-matrix-save]').click();
       // Admin entry saves straight into the school's main CDC record (cdc_observations), not a private Admin Draft.
-      await wait(page,()=>document.getElementById('nativePrimaryAssessment')?.shadowRoot?.querySelector('.cw .msg').textContent.includes('सुरक्षित भयो'));
-      await openMath();assert.equal(await first.locator('button[aria-pressed=true]').getAttribute('data-v'),'3');
+      await wait(page,()=>document.getElementById('nativePrimaryAssessment')?.shadowRoot?.querySelector('[data-cdc-multi] [role=status]')?.textContent.includes('सुरक्षित भयो'));
+      assert.equal(await rating().inputValue(),'3');
       const observations=(await db.collection('schools/'+school.sid+'/cdc_observations').get()).docs.map(d=>d.data()).filter(d=>d.studentId===savedStudentId&&d.level===3);
       assert.ok(observations.length>=1,'Admin rating saved in the main CDC record');
       console.log('PASS native Admin direct assessment saves to the main CDC record and reloads');
