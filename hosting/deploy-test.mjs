@@ -7,9 +7,22 @@ async function uapi(call, params = {}, form = null) { const r = await fetch(`htt
 const save = (dir, file, content) => uapi('Fileman/save_file_content', {dir, file, content, from_charset: 'UTF-8', to_charset: 'UTF-8'});
 const step = async (name, f) => { try { const v = await f(); console.log('OK   ' + name); return v; } catch (e) { console.log(`FAIL ${name}: ${clean(e.message)}`); throw Error('stopped'); } };
 const hex = n => crypto.randomBytes(n).toString('hex');
+async function mkdir(path, name) { const r = await fetch(`https://${host}:2083/json-api/cpanel`, {method: 'POST', headers: auth, body: new URLSearchParams({cpanel_jsonapi_apiversion: '2', cpanel_jsonapi_module: 'Fileman', cpanel_jsonapi_func: 'mkdir', path, name})}), b = await r.json(); if (b.cpanelresult?.error) throw Error('mkdir: ' + b.cpanelresult.error); }
 async function main() {
-  const d = await step('read domains', () => uapi('DomainInfo/list_domains')); secrets.push(d.main_domain); const domain = 'smss-test.' + d.main_domain;
-  const old = await step('read earlier test settings', async () => JSON.parse((await uapi('Fileman/get_file_content', {dir: APP, file: 'config.json'})).content));
+  const d = await step('read domains', () => uapi('DomainInfo/list_domains')); secrets.push(d.main_domain); const domain = 'test.babukrishnakhanal.com.np';
+  if (d.main_domain !== 'babukrishnakhanal.com.np') throw Error('Unexpected main domain');
+  for (const u of await uapi('ResourceUsage/get_usages')) if (['lvememphy', 'lvecpu', 'lveep', 'lvenproc', 'addon_domains', 'subdomains', 'aliases', 'disk_usage', 'postgresql_databases'].includes(u.id)) console.log(`limit ${u.id}: ${u.maximum === null ? 'unlimited' : Number(u.maximum)}`);
+  const folders = (await step('read folders', () => uapi('Fileman/list_files', {dir: '/', types: 'dir'}))).map(x => x.file);
+  if (!folders.includes(APP)) await step('create app folder', () => mkdir('/', APP));
+  if (!(d.sub_domains ?? []).includes(domain)) await step('add test address', () => uapi('SubDomain/addsubdomain', {domain: 'test', rootdomain: d.main_domain, dir: WEB}));
+  let old = null; if ((await uapi('Fileman/list_files', {dir: APP, types: 'file'})).some(x => x.file === 'config.json')) old = await step('read earlier test settings', async () => JSON.parse((await uapi('Fileman/get_file_content', {dir: APP, file: 'config.json'})).content));
+  if (!old) {
+    const {prefix} = await step('read database rules', () => uapi('Postgresql/get_restrictions')), name = `${prefix ?? ''}smsstest`, dbUser = name + '_u', password = hex(24); secrets.push(password);
+    const dbs = JSON.stringify(await uapi('Postgresql/list_databases')), users = JSON.stringify(await uapi('Postgresql/list_users'));
+    if (!dbs.includes(`"${name}"`)) await step('create test database', () => uapi('Postgresql/create_database', {name}));
+    if (users.includes(`"${dbUser}"`)) await step('renew database password', () => uapi('Postgresql/set_password', {user: dbUser, password})); else await step('create database user', () => uapi('Postgresql/create_user', {name: dbUser, password}));
+    await step('give access to test database', () => uapi('Postgresql/grant_all_privileges', {user: dbUser, database: name})); old = {db: {host: '127.0.0.1', port: 5432, user: dbUser, password, database: name}};
+  }
   if (!/smsstest$/.test(old.db?.database ?? '')) throw Error('Not the test database');
   const config = {db: old.db, inventedData: old.inventedData ?? {super: hex(6), admin: hex(6), teacher: hex(6), viewer: hex(6)}};
   await step('upload program', async () => { const f = new FormData(); f.set('dir', APP); f.set('overwrite', '1'); f.set('file-1', new Blob([readFileSync('rel/site.json.gz')]), 'site.json.gz'); f.set('file-2', new Blob([readFileSync('rel/app.js')]), 'app.js'); const r = await uapi('Fileman/upload_files', {}, f); if (Number(r.failed)) throw Error('upload failed ' + (r.uploads ?? []).map(u => u.reason).join('; ')); });
@@ -17,7 +30,7 @@ async function main() {
   const home = (await uapi('Variables/get_user_information', {name: 'home'})).home; secrets.push(home); const build = readFileSync('rel/build.txt', 'utf8').trim();
   await step('restart', () => save(WEB, '.htaccess', `# ${build}\nPassengerAppRoot "${home}/${APP}"\nPassengerBaseURI "/"\nPassengerNodejs "/opt/alt/alt-nodejs22/root/usr/bin/node"\nPassengerAppType node\nPassengerStartupFile app.js\n`));
   const dirs = (await uapi('Fileman/list_files', {dir: APP, types: 'dir'})).map(x => x.file);
-  if (!dirs.includes('tmp')) await fetch(`https://${host}:2083/json-api/cpanel`, {method: 'POST', headers: auth, body: new URLSearchParams({cpanel_jsonapi_apiversion: '2', cpanel_jsonapi_module: 'Fileman', cpanel_jsonapi_func: 'mkdir', path: '/' + APP, name: 'tmp'})}); await save(APP + '/tmp', 'restart.txt', new Date().toISOString());
+  if (!dirs.includes('tmp')) await mkdir('/' + APP, 'tmp'); await save(APP + '/tmp', 'restart.txt', new Date().toISOString());
   // Certificate is checked against the hosting server's own name; no DNS points at the test address yet.
   const ask = (method, path, body, bearer) => new Promise(done => { const t = performance.now(), b = body === undefined ? null : JSON.stringify(body); const q = https.request({host, servername: host, path, method, agent: false, timeout: 40000, headers: {Host: domain, 'Accept-Encoding': 'gzip', ...(b ? {'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(b)} : {}), ...(bearer ? {Authorization: 'Bearer ' + bearer} : {})}}, r => { const p = []; r.on('data', x => p.push(x)); r.on('end', () => done({status: r.statusCode, text: /gzip/.test(r.headers['content-encoding'] ?? '') ? gunzipSync(Buffer.concat(p)) : Buffer.concat(p), ms: performance.now() - t})); r.on('error', () => done({status: 0, ms: performance.now() - t})); }); q.on('timeout', () => q.destroy(Error('timeout'))); q.on('error', e => done({status: 0, text: e.code ?? e.message, ms: performance.now() - t})); q.end(b); });
   const json = r => { try { return JSON.parse(r.text); } catch { return {}; } }; let h;
@@ -28,6 +41,12 @@ async function main() {
   const expect = async (name, t, sid, status) => { const r = await ask('POST', '/__smss/query', list(sid), t); console.log(`${r.status === status ? 'OK  ' : 'FAIL'} ${name}: HTTP ${r.status}${r.status === 200 ? ` ${json(r).docs?.length} students` : ''}`); if (r.status !== status) process.exitCode = 1; };
   for (const n of ['super', 'admin.a', 'teacher.a', 'viewer.a']) await expect(n + ' reads school A', tokens[n], '999990001', 200); await expect('admin.b refused in school A', tokens['admin.b'], '999990001', 403); await expect('no login refused', null, '999990001', 403);
   for (const p of ['/config.json', '/site.json.gz', '/firestore.rules']) { const r = await ask('GET', p); if (r.status !== 404) { process.exitCode = 1; console.log(`FAIL private ${p}: HTTP ${r.status}`); } }
+  // Backup and restore drill on the hosting itself, with invented data.
+  const health = async test => { for (let i = 0; i < 24; i++) { await new Promise(r => setTimeout(r, 5000)); const v = json(await ask('GET', '/health')); if (test(v)) return v; } throw Error('no answer in time'); };
+  const maintenance = async v => { await save(APP, 'maintenance-request.json', JSON.stringify(v)); await save(APP + '/tmp', 'restart.txt', new Date().toISOString()); };
+  const earlier = json(await ask('GET', '/health')).backup; await maintenance({do: 'backup'}); const file = (await step('backup made and loaded back', () => health(v => v.backup && v.backup !== earlier))).backup;
+  const drill = {email: `drill-${hex(4)}@example.invalid`, password: hex(8)}; if ((await ask('POST', '/__smss/accounts:signUp', drill)).status !== 200) throw Error('drill account'); await maintenance({do: 'restore', file}); await step('restore finished', () => health(v => v.restored?.file === file));
+  { const r = await ask('POST', '/__smss/accounts:signInWithPassword', drill), ok = json(r).error?.code === 'auth/invalid-credential'; console.log(`${ok ? 'OK  ' : 'FAIL'} change made after the backup is gone again`); if (!ok) process.exitCode = 1; tokens['teacher.a'] = await login('teacher.a'); await expect('teacher.a after restore', tokens['teacher.a'], '999990001', 200); if ((await ask('GET', '/backups/' + file)).status !== 404) { console.log('FAIL backup is public'); process.exitCode = 1; } }
   const crowd = async (name, n, one) => { const r = await Promise.all(Array.from({length: n}, one)), ms = r.map(x => x.ms).sort((a, b) => a - b), bad = r.filter(x => x.status !== 200); console.log(`crowd ${name}: ${n - bad.length}/${n} ok, middle ${(ms[n >> 1] / 1000).toFixed(2)}s, slowest ${(ms.at(-1) / 1000).toFixed(2)}s${bad.length ? ' ' + JSON.stringify([...new Set(bad.map(x => x.status))]) : ''}`); await new Promise(r => setTimeout(r, 4000)); return bad.length; };
   for (const [name, one, sizes] of [['result page opens', () => ask('GET', '/result.html'), [25, 100, 300]], ['class list of 40 (login + Rules + database)', () => ask('POST', '/__smss/query', list('999990001'), tokens['teacher.a']), [25, 100, 300]], ['teachers logging in', () => ask('POST', '/__smss/accounts:signInWithPassword', {email: 'teacher.a@example.invalid', password: config.inventedData.teacher}), [10, 30]]]) for (const n of sizes) if (await crowd(name, n, one) > n * .05) break;
 }

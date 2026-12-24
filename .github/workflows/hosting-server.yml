@@ -35,6 +35,7 @@ jobs:
           node hosting/test/test-accounts.mjs
           node hosting/test/test-storage.mjs
           SMSS_TEST_PG= node hosting/test/test-storage.mjs
+          node hosting/test/test-backup.mjs
           bash hosting/test/run-rules-tests.sh
       - name: Real browser on PostgreSQL
         if: contains(fromJSON('["run","online-result","payroll","daily-work"]'), matrix.part)

@@ -18,5 +18,10 @@ try {
   await refused(f.updateDoc(f.doc(viewer, A + '/members/trial_viewer_a'), {role: 'school_admin'})); await refused(f.updateDoc(f.doc(teacher, A + '/members/trial_teacher_a'), {role: 'school_admin'})); await refused(f.getDoc(f.doc(boss, 'smss_trial/seeded')));
   assert.equal((await f.getDocs(f.query(f.collection(boss, 'schools'), f.limit(10)))).size, 2); await refused(f.getDocs(f.query(f.collection(admin, 'schools'), f.limit(10))));
   await assert.rejects(enter('admin.x', pw.admin), e => e.code === 'auth/invalid-credential');
-  console.log('PASS packed server: pages, private files hidden, Super Admin / School Admin / Teacher / Viewer / no login, second school isolated');
+  // backup and restore drill through the running program
+  const {readdirSync} = await import('node:fs'), wait = async f => { for (let i = 0; i < 40; i++) { const v = await f(); if (v) return v; await new Promise(r => setTimeout(r, 500)); } throw Error('timed out'); };
+  const first = await wait(() => readdirSync(dir + '/backups').find(n => n.endsWith('.gz'))); assert.equal((await fetch(base() + '/backups/' + first)).status, 404); await u.createUserWithEmailAndPassword(u.getAuth(a.initializeApp({}, 'drill')), 'drill@example.invalid', 'drill-pass');
+  writeFileSync(dir + '/maintenance-request.json', JSON.stringify({do: 'restore', file: first})); apps.splice(0).forEach(x => x.kill()); apps.push(run(3201), run(3202)); await new Promise(r => setTimeout(r, 1500));
+  await wait(async () => { for (const p of [3201, 3202]) if ((await (await fetch(`http://127.0.0.1:${p}/health`)).json()).restored?.file === first) return true; }); await assert.rejects(enter('drill', 'drill-pass'), e => e.code === 'auth/invalid-credential'); assert.equal((await names(await enter('teacher.a', pw.teacher))).size, 40);
+  console.log('PASS packed server: automatic backup, restore drill; pages, pages, private files hidden, Super Admin / School Admin / Teacher / Viewer / no login, second school isolated');
 } finally { apps.forEach(x => x.kill()); }
