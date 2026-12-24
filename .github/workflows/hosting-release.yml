@@ -23,4 +23,5 @@ jobs:
           CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_SCRIPT_URL: ${{ secrets.GMAIL_SCRIPT_URL }}
         run: node hosting/release.mjs
