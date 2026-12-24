@@ -14,7 +14,11 @@ const open = () => new Promise(done => { const q = https.get({host: NAME, path: 
 try {
   const [a, b] = await Promise.all([resolve4(NAME).catch(() => []), resolve4(host)]); console.log(`DNS: ${a.length ? a.some(x => b.includes(x)) ? 'points to the hosting' : 'points elsewhere' : 'not visible yet'}`);
   const d = await uapi('DomainInfo/list_domains'); secrets.push(d.main_domain); console.log('address already on hosting:', listed(d) ? 'yes' : 'no');
-  if (!listed(d)) { await addDomain(); console.log('OK   address added'); }
+  const root = 'babukrishnakhanal.com.np', guess = [root, 'banukrishnakhanal.com.np', 'www.' + root, 'smss.' + root, 'babukrishnakhanal.com', 'babukrishnakhanal.np'].find(x => x === d.main_domain);
+  console.log('main domain:', guess ?? `another name (${d.main_domain.length} letters, ends .${d.main_domain.split('.').slice(1).join('.').replace(/[^.]{8,}/g, '…')}, contains krishna: ${/krishna/.test(d.main_domain)})`);
+  for (const u of await uapi('ResourceUsage/get_usages')) if (/domain|alias|park|addon/i.test(u.id)) console.log(`limit ${u.id}: used ${Number(u.usage)}, allowed ${u.maximum === null ? 'unlimited' : Number(u.maximum)}`);
+  if (!listed(d) && d.main_domain === root) { await uapi('SubDomain/addsubdomain', {domain: 'test', rootdomain: root, dir: WEB}); console.log('OK   address added'); }
+  else if (!listed(d)) throw Error('This account cannot take the test address yet');
   const now = await uapi('DomainInfo/domains_data', {format: 'list'}), row = [now].flat().find(x => x.domain === NAME || String(x.serveralias ?? '').split(' ').includes(NAME)); console.log('folder is the test folder:', String(row?.documentroot ?? '').endsWith('/' + WEB) ? 'yes' : 'no');
   let s = await open(); console.log('https now: ' + s);
   if (!/certificate valid/.test(s)) { try { await uapi('SSL/start_autossl_check'); console.log('OK   certificate requested'); } catch (e) { console.log('certificate request: ' + clean(e.message)); }
