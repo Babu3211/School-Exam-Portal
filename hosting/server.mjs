@@ -1,12 +1,15 @@
 // The program that runs on the hosting: V47's own pages, plus the database and login service.
 import http from 'node:http'; import {readFileSync} from 'node:fs'; import {join, dirname, basename} from 'node:path'; import {gunzipSync} from 'node:zlib'; import pg from 'pg';
 import {createBackend} from './backend.mjs'; import {createAccounts} from './accounts.mjs'; import {createService} from './service.mjs'; import {pgStorage, pgAccounts, prepareDatabase} from './pg-storage.mjs'; import {PREFIX} from './transport.mjs'; import {startBackups, listBackups} from './backup.mjs'; import {BACKUP_PAGE} from './backup-page.mjs'; import {mailer, welcomeMailer, RESET_PAGE} from './mail.mjs'; import {seedInventedSchools} from './seed-test.mjs';
-import {existsSync} from 'node:fs'; import {createSchools} from './schools.mjs'; import {REGISTER_PAGE} from './register-page.mjs'; import {createDemo, demoStorage, demoAccounts, pgDemoStore, demoSchema, demoScript, demoStyle, START_PAGE, DEMO} from './demo.mjs';
+import {existsSync} from 'node:fs'; import {gmailState} from './gmail.mjs'; import {createSchools} from './schools.mjs'; import {REGISTER_PAGE} from './register-page.mjs'; import {createDemo, demoStorage, demoAccounts, pgDemoStore, demoSchema, demoScript, demoStyle, START_PAGE, DEMO} from './demo.mjs';
 // Each release sits in releases/<build>/ next to the shared settings and backups (the packed file is CommonJS).
 const here = process.env.SMSS_HOME || __dirname, home = basename(dirname(here)) === 'releases' ? dirname(dirname(here)) : here, config = JSON.parse(readFileSync(join(home, 'config.json')));
 const site = JSON.parse(gunzipSync(readFileSync(join(here, 'site.json.gz')))); // {rules, redirects, rewrites, files: {name: {type, tag, gzip}}}
 const pool = new pg.Pool({...config.db, max: 6, connectionTimeoutMillis: 10000, idleTimeoutMillis: 60000, statement_timeout: 30000}); pool.on('error', () => {});
 const log = e => console.error(new Date().toISOString(), 'error', e?.code ?? '', e?.name ?? ''); // never request data
+// The owner's Gmail for letters, when it has been set up (user and app password; never in the repository).
+const gmailFile = join(home, 'gmail.json'); if (config.mail && existsSync(gmailFile)) config.mail.gmail = JSON.parse(readFileSync(gmailFile));
+let letters = 'checking'; if (config.mail) void gmailState(config.mail.gmail).then(v => { letters = v; });
 const backend = createBackend({rules: site.rules, storage: pgStorage(pool)}), accounts = createAccounts({store: pgAccounts(pool), firebaseHashParameters: config.firebaseHash ?? null, sendReset: config.mail ? mailer({...config.mail, log}) : null}), schools = createSchools({backend, accounts, publicUrl: config.mail?.publicUrl ?? '', sendWelcome: config.mail ? welcomeMailer({...config.mail, log}) : null}), service = createService({backend, accounts, log, more: schools.handlers, latestBackup: async uid => { // Super Admin only
   const [d] = await backend.get({unrestricted: true, auth: null}, ['v47_super_admins/' + uid]); if (d.data?.active !== true) return null; const dir = join(home, 'backups'), name = (await listBackups(dir)).at(-1); return name ? {name, body: readFileSync(join(dir, name))} : null; }});
 let ready; const start = () => ready ??= prepareDatabase(pool).then(() => config.inventedData ? seedInventedSchools({backend, accounts, passwords: config.inventedData}) : null).catch(e => { ready = null; throw e; });
@@ -45,7 +48,7 @@ function demoPage(req, res) {
 }
 http.createServer(async (req, res) => {
   try {
-    if (req.url === '/health') { await start(); await pool.query('select 1'); res.writeHead(200, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}); return res.end(JSON.stringify({ok: true, node: process.version, build: site.build, backup: backups.last, restored: backups.restored})); }
+    if (req.url === '/health') { await start(); await pool.query('select 1'); res.writeHead(200, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}); return res.end(JSON.stringify({ok: true, node: process.version, build: site.build, backup: backups.last, restored: backups.restored, gmail: letters})); }
     if (req.url.startsWith(PREFIX)) { await start(); return void await service(req, res); }
     if (req.url.startsWith('/demo/__smss/')) { const d = await openDemo(); if (!d) { res.writeHead(503, {'Content-Type': 'application/json'}); return res.end('{"error":{"code":"unavailable","message":"Demo unavailable"}}'); } return void await d(req, res); }
     page(req, res);
