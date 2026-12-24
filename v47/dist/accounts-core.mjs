@@ -40,6 +40,7 @@ export const VOUCHER_TYPES=Object.freeze({
  deposit_forfeit:{name:'धरौटी सदरस्याहा (आम्दानीमा)',form:'आम्दानी गोश्वारा भौचर (फाराम ५)'},
  cash_withdraw:{name:'बैंकबाट नगद झिकेको',form:'गोश्वारा भौचर'},
  cash_deposit:{name:'नगद बैंकमा जम्मा',form:'गोश्वारा भौचर'},
+ bank_transfer:{name:'बैंक खाताबीच रकमान्तर',form:'गोश्वारा भौचर'},
  tds_pay:{name:'कर कट्टी (TDS) दाखिला',form:'खर्च गोश्वारा भौचर (फाराम ९)'}
 });
 
@@ -84,6 +85,8 @@ export function journalLines(v){
   case 'deposit_forfeit':if(!party)throw new RangeError('धरौटीवालाको नाम चाहिन्छ');dr('dep:'+party,amt);cr('inc:'+v.headId,amt,{...src,headId:v.headId});break;
   case 'cash_withdraw':dr('cash',amt);cr('bank:'+(v.bankId||'main'),amt);break;
   case 'cash_deposit':dr('bank:'+(v.bankId||'main'),amt);cr('cash',amt);break;
+  // Money moved between the school's own accounts: neither income nor expense.
+  case 'bank_transfer':if(!v.toBankId||v.toBankId===(v.bankId||'main'))throw new RangeError('पैसा जाने बैंक खाता अर्को हुनुपर्छ');dr('bank:'+v.toBankId,amt);cr('bank:'+(v.bankId||'main'),amt);break;
   case 'tds_pay':dr('tds',amt);cr(money,amt);break;
   default:throw new RangeError('भौचरको प्रकार मिलेन');
  }
@@ -103,8 +106,11 @@ export function normaliseVoucher(input,{fyKey,heads,banks}){
  v.returned=typeof v.returned==='number'?v.returned:toPaisa(v.returned);
  v.extraPaid=typeof v.extraPaid==='number'?v.extraPaid:toPaisa(v.extraPaid);
  v.mode=v.mode==='cash'?'cash':'bank';
- if(['cash_withdraw','cash_deposit','tds_pay'].includes(v.type)&&v.type!=='tds_pay')v.mode='bank';
- if(!(banks||[]).some(b=>b.id===(v.bankId||'main')))v.bankId=(banks?.[0]?.id)||'main';
+ if(['cash_withdraw','cash_deposit','bank_transfer'].includes(v.type))v.mode='bank';
+ // Never guess the account: with several banks a wrong guess would spoil two balances.
+ const known=id=>(banks||[]).some(b=>b.id===id);
+ if(!v.bankId||!known(v.bankId)){if((banks||[]).length>1&&v.mode==='bank'&&v.type!=='deposit_forfeit')throw new RangeError('कुन बैंक खाता हो छान्नुहोस्');v.bankId=(banks?.[0]?.id)||'main'}
+ if(v.type==='bank_transfer'){if(!known(v.toBankId))throw new RangeError('पैसा जाने बैंक खाता छान्नुहोस्')}else delete v.toBankId;
  v.source=SOURCES[v.source]?v.source:'internal';
  const inc=new Set((heads?.income||[]).map(h=>h.id)),exp=new Set((heads?.expense||[]).map(h=>h.id));
  if(['income','deposit_forfeit'].includes(v.type)&&!inc.has(v.headId))throw new RangeError('आम्दानी शीर्षक छान्नुहोस्');
@@ -248,10 +254,25 @@ export function depositRegister(book,vouchers){
  return {list,total:list.reduce((a,r)=>a+r.balance,0)};
 }
 // Form 16: bank reconciliation (vouchers marked as seen in the bank statement are "cleared").
+// A transfer is seen in two statements: `cleared` for the account it left, `clearedTo` for the one it reached.
+export const seenInBank=(v,bankId)=>v.type==='bank_transfer'&&v.toBankId===bankId?v.clearedTo===true:v.cleared===true;
+export const vouchersBanks=v=>[...new Set(journalLines(v).filter(l=>l.acct.startsWith('bank:')).map(l=>l.acct.slice(5)))];
+// Every account of the school side by side; the closing column adds up to the bank balance of the balance sheet.
+export function bankSummary(book,vouchers,months=FISCAL_MONTHS){
+ const first=Math.min(...months.map(fiscalIndex)),last=Math.max(...months.map(fiscalIndex));
+ return (book.banks||[]).map(bank=>{
+  const r={bank,opening:book.opening?.banks?.[bank.id]||0,received:0,paid:0,movedIn:0,movedOut:0,count:0};
+  for(const v of active(vouchers)){const at=fiscalIndex(v.month);if(at>last)continue;
+   for(const l of journalLines(v))if(l.acct==='bank:'+bank.id){
+    if(at<first){r.opening+=l.dr-l.cr;continue}
+    r.count++;if(v.type==='bank_transfer'){r.movedIn+=l.dr;r.movedOut+=l.cr}else{r.received+=l.dr;r.paid+=l.cr}}}
+  return {...r,closing:r.opening+r.received+r.movedIn-r.paid-r.movedOut};
+ });
+}
 export function bankReconciliation(book,vouchers,{bankId,statementBalance,uptoMonth}){
  const acct='bank:'+bankId,limit=fiscalIndex(uptoMonth);
  let bookBal=book.opening?.banks?.[bankId]||0;const unclearedIn=[],unclearedOut=[];
- for(const v of sortVouchers(active(vouchers))){if(fiscalIndex(v.month)>limit)continue;for(const l of journalLines(v))if(l.acct===acct){bookBal+=l.dr-l.cr;if(!v.cleared){if(l.dr)unclearedIn.push({v,amount:l.dr});else unclearedOut.push({v,amount:l.cr})}}}
+ for(const v of sortVouchers(active(vouchers))){if(fiscalIndex(v.month)>limit)continue;for(const l of journalLines(v))if(l.acct===acct){bookBal+=l.dr-l.cr;if(!seenInBank(v,bankId)){if(l.dr)unclearedIn.push({v,amount:l.dr});else unclearedOut.push({v,amount:l.cr})}}}
  const inSum=unclearedIn.reduce((a,x)=>a+x.amount,0),outSum=unclearedOut.reduce((a,x)=>a+x.amount,0);
  const adjusted=statementBalance+inSum-outSum;
  return {bookBalance:bookBal,statementBalance,unclearedIn,unclearedOut,inSum,outSum,adjusted,difference:adjusted-bookBal};

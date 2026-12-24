@@ -9,7 +9,7 @@ const INCOME=new Set(['income','deposit_in','deposit_forfeit']),PAID=new Set(['e
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isMoney=a=>a==='cash'||a.startsWith('bank:');
 // Salary entries carry a hidden tag that stops double posting; it is not for the paper.
-const story=v=>String(v.narration||'').replace(/\s*\[तलब:[^\]]*\]/g,'').trim();
+const story=v=>String(v.narration||'').replace(/\s*\[तलब:[^\]]*\]/g,'').trim()||(v.type==='bank_transfer'?'बैंक खाताबीच रकमान्तर':'');
 const unique=list=>[...new Set(list.filter(Boolean))];
 const headOf=(book,acct)=>{const [k,id]=acct.split(':');return k==='inc'?book.heads.income.find(h=>h.id===id):k==='exp'?book.heads.expense.find(h=>h.id===id):null};
 const method=v=>v.mode==='cash'?'नगदबाट':v.chequeNo?'चेकबाट':'बैंकबाट';

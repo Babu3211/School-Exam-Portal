@@ -60,25 +60,25 @@ td button{white-space:nowrap}
 <div><label style="display:inline-block">आर्थिक वर्ष <select id="yearSelect"></select></label>
 <button id="reload" class="light">Refresh</button><button id="signOutTop" class="light">Sign out</button></div></div>
 <nav class="tabs" id="tabs">
-<button data-tab="home">गृह</button><button data-tab="entry">लेख्ने</button><button data-tab="vouchers">लेखेको हेर्ने</button><button data-tab="reports">रिपोर्ट</button><button data-tab="settings">बजेट र सेटिङ</button><button type="button" id="moreToggle" aria-expanded="false" aria-controls="moreTabs">थप ▾</button>
-<span id="moreTabs" hidden><button data-tab="payroll">तलब</button><button data-tab="stock">सामान (जिन्सी)</button><button data-tab="registers">अन्य फाराम</button><button data-tab="audit">लेखापरीक्षण</button><button data-tab="backup">Backup</button></span></nav>
+<button data-tab="home">गृह</button><button data-tab="entry">भौचर लेख्ने</button><button data-tab="vouchers">भौचर सूची</button><button data-tab="reports">रिपोर्ट र खाता</button><button data-tab="settings">बजेट र सेटिङ</button><button type="button" id="moreToggle" aria-expanded="false" aria-controls="moreTabs">थप ▾</button>
+<span id="moreTabs" hidden><button data-tab="payroll">तलब भौचर</button><button data-tab="stock">जिन्सी सामान</button><button data-tab="registers">अन्य फाराम</button><button data-tab="audit">लेखापरीक्षण</button><button data-tab="backup">Backup</button></span></nav>
 
 <div data-panel="home"><div id="homeSteps"></div>
-<div class="go" id="homeGo"><button type="button" class="in" data-start="income">➕ पैसा आयो<small>अनुदान, शुल्क, सहयोग</small></button><button type="button" class="out" data-start="expense">➖ पैसा तिरियो<small>बिल, सामान, सेवा</small></button><button type="button" data-go="payroll">👩‍🏫 तलब लेखामा राख्ने<small>एकै थिचाइमा</small></button><button type="button" data-go="reports">📄 रिपोर्ट हेर्ने<small>कति आयो, कति गयो</small></button></div>
-<div class="cards" id="homeCards"></div><p id="homeWarn"></p><details class="fold"><summary>अरू रकम हेर्ने</summary><div class="cards" id="homeMore"></div></details>
+<div class="go" id="homeGo"><button type="button" class="in" data-start="income">➕ आम्दानी लेख्ने<small>अनुदान, शुल्क, सहयोग</small></button><button type="button" class="out" data-start="expense">➖ खर्च लेख्ने<small>बिल, सामान, सेवा</small></button><button type="button" data-go="payroll">👩‍🏫 तलब भौचर<small>तलब किताबबाट आफैं बन्ने</small></button><button type="button" data-go="reports">📄 रिपोर्ट र खाता<small>आय व्यय, बैंक, बजेट</small></button></div>
+<div class="cards" id="homeCards"></div><div id="homeBanks" hidden><h3>बैंक खाताअनुसार मौज्दात</h3><div class="scroll"><table><tbody id="homeBankRows"></tbody></table></div></div><p id="homeWarn"></p><details class="fold"><summary>बजेट, पेश्की, धरौटी र कर</summary><div class="cards" id="homeMore"></div></details>
 <details class="fold" id="dutyFold"><summary>📅 कहिले के गर्ने?</summary><div id="dutyList"></div></details><details class="fold" id="wordFold"><summary>📖 लेखाका शब्दको सजिलो अर्थ</summary><table><tbody id="wordList"></tbody></table></details>
-<h3>भर्खरै लेखेको</h3><div class="scroll"><table><thead><tr><th>मिति</th><th>के भयो</th><th>रकम</th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
+<h3>पछिल्ला भौचर</h3><div class="scroll"><table><thead><tr><th>मिति</th><th>कारोबार</th><th>रकम</th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
 
-<div data-panel="entry"><div id="entryDone" class="next" hidden></div><div id="typePick"><h3>के भयो?</h3>
+<div data-panel="entry"><div id="entryDone" class="next" hidden></div><div id="typePick"><h3>कुन कारोबार लेख्ने?</h3>
 <div class="types" id="typeButtons"></div><details class="fold" id="typeMore"><summary>अरू कारोबार</summary><div class="types" id="typeButtonsMore"></div></details></div>
 <form id="entryForm" hidden><h3 id="entryTitle"></h3><div class="grid">
 <label data-f="date">मिति<input name="date" placeholder="२०८३-०४-१५" required></label>
 <label data-f="amount">रकम (रु.)<input name="amount" inputmode="decimal" placeholder="जस्तै ५०००"></label>
 <label data-f="headId"><span data-label="head">शीर्षक</span><select name="headId"></select></label>
 <label data-f="party"><span data-label="party">व्यक्ति / संस्था</span><input name="party" list="partyList" maxlength="120"></label>
-<label data-f="source">कुन पैसा?<select name="source"></select></label>
-<label data-f="mode">बैंक कि नगद?<select name="mode"><option value="bank">बैंक</option><option value="cash">नगद</option></select></label>
-<label data-f="bankId">कुन बैंक खाता?<select name="bankId"></select></label></div>
+<label data-f="source">बजेट / रकमको स्रोत<select name="source"></select></label>
+<label data-f="mode">कारोबारको माध्यम<select name="mode"><option value="bank">बैंक</option><option value="cash">नगद</option></select></label>
+<label data-f="bankId"><span data-label="bank">कुन बैंक खाता?</span><select name="bankId"></select></label><label data-f="toBankId">कुन खातामा?<select name="toBankId"></select></label></div>
 <div data-f="tax"><div class="grid"><label>तिर्दा कर काट्नुपर्छ?<select id="taxKind"></select></label><label class="pick"><input type="checkbox" id="taxVat"> VAT बिल हो (१३% जोडिएको)</label></div><p class="hint" id="taxNote" aria-live="polite"></p></div>
 <div data-f="lines"><h3>बुझाएका बिल</h3><table class="lines"><tbody id="settleLines"></tbody></table><button type="button" class="light" id="addLine">+ अर्को बिल</button>
 <div class="grid"><label>फिर्ता आएको पैसा (रु.)<input name="returned" inputmode="decimal" placeholder="0"></label><label>थप तिरेको पैसा (रु.)<input name="extraPaid" inputmode="decimal" placeholder="0"></label></div>
@@ -95,15 +95,15 @@ td button{white-space:nowrap}
 <label data-f="attachments">कति वटा बिल?<input name="attachments" type="number" min="0" max="999"></label></div>
 <label>टिपोट<textarea name="narration" rows="2" maxlength="300"></textarea></label></details>
 <p id="entryPreview" aria-live="polite"></p><details class="fold" id="entryBooks" hidden><summary>लेखापालका लागि: डेबिट / क्रेडिट</summary><p id="entryJournal" class="hint"></p></details>
-<button type="submit" class="big" id="entrySave">Save</button><button type="button" class="light" id="entryCancel">फर्कने</button>
+<button type="submit" class="big" id="entrySave">भौचर Save गर्ने</button><button type="button" class="light" id="entryCancel">फर्कने</button>
 <label id="editReasonWrap" hidden>सच्याउनुको कारण *<input id="editReason" maxlength="200"></label></form>
 <datalist id="partyList"></datalist></div>
 
-<div data-panel="vouchers"><div class="grid"><label>महिना<select id="vMonth"></select></label><label>खोज्ने<input id="vSearch" placeholder="नाम वा चेक नं."></label></div>
-<details class="fold"><summary>थप छनोट र प्रिन्ट</summary><div class="grid"><label>के भएको<select id="vType"></select></label></div><button id="printMonthVouchers" class="light" type="button">यो महिनाका सबै भौचर प्रिन्ट</button><button id="excelMonthVouchers" class="light" type="button">सबै भौचर Excel</button></details>
+<div data-panel="vouchers"><div class="grid"><label>महिना<select id="vMonth"></select></label><label>बैंक / नगद<select id="vBank"></select></label><label>खोज्ने<input id="vSearch" placeholder="नाम वा चेक नं."></label></div>
+<details class="fold"><summary>थप छनोट र प्रिन्ट</summary><div class="grid"><label>कारोबारको प्रकार<select id="vType"></select></label></div><button id="printMonthVouchers" class="light" type="button">यो महिनाका सबै भौचर प्रिन्ट</button><button id="excelMonthVouchers" class="light" type="button">सबै भौचर Excel</button></details>
 <p class="hint">धेरै कारोबार एउटै गोश्वारा भौचरमा राख्न मितिको छेउको कोठामा चिन्ह लगाउनुहोस्।</p>
 <div id="pickBar" class="next" hidden><b id="pickCount"></b><button type="button" data-pickdo="one">एउटै गोश्वारा भौचरमा प्रिन्ट</button><button type="button" class="light" data-pickdo="oneXlsx">एउटै भौचर Excel</button><button type="button" class="light" data-pickdo="each">छुट्टाछुट्टै प्रिन्ट</button><button type="button" class="light" data-pickdo="clear">छनोट हटाउने</button></div>
-<div class="scroll"><table><thead><tr><th>मिति</th><th>के भयो</th><th>रकम</th><th>कार्य</th></tr></thead><tbody id="voucherRows"></tbody></table></div></div>
+<div class="scroll"><table><thead><tr><th>मिति</th><th>कारोबार</th><th>रकम</th><th>कार्य</th></tr></thead><tbody id="voucherRows"></tbody></table></div></div>
 
 <div data-panel="reports"><div class="go" id="reportGo"></div><div class="grid"><label id="periodWrap">अवधि<select id="reportPeriod"></select></label>
 <label id="toWrap" hidden>कहिलेसम्म<select id="reportTo"></select></label><label id="headWrap" hidden>शीर्षक<select id="reportHead"></select></label>
@@ -114,7 +114,7 @@ td button{white-space:nowrap}
 <div id="reportHost" class="scroll"></div></div>
 
 <div data-panel="payroll"><p class="hint">Salary Setup मा "भुक्तानी भयो" गरेको तलब यहाँ आउँछ। बटन थिचेपछि लेखामा आफैं लेखिन्छ।</p>
-<details class="fold"><summary>मिति, बैंक र चेक नं. (बदल्नुपरे मात्र)</summary><div class="grid"><label>मिति<input id="payDate" placeholder="भुक्तानी मिति नै"></label><label>बैंक खाता<select id="payBank"></select></label><label>कुन पैसा?<select id="paySource"></select></label><label>चेक नं.<input id="payCheque" maxlength="60"></label></div></details>
+<details class="fold"><summary>मिति, बैंक र चेक नं. (बदल्नुपरे मात्र)</summary><div class="grid"><label>मिति<input id="payDate" placeholder="भुक्तानी मिति नै"></label><label>बैंक खाता<select id="payBank"></select></label><label>बजेट / रकमको स्रोत<select id="paySource"></select></label><label>चेक नं.<input id="payCheque" maxlength="60"></label></div></details>
 <div class="scroll"><table><thead><tr><th>कहिलेको तलब</th><th>लेखामा</th><th>खुद रकम</th><th>जना</th><th>तिरेको मिति</th></tr></thead><tbody id="payRows"></tbody></table></div></div>
 
 <div data-panel="stock"><p class="hint">विद्यालयमा कुन सामान आयो र कहाँ गयो यहाँ लेख्नुहोस्। सामानका सबै खाता "रिपोर्ट" मा आफैं बन्छन्।</p>
@@ -136,7 +136,7 @@ td button{white-space:nowrap}
 <h3>विद्यालय लेखाङ्कन दिग्दर्शन, २०७६ का सबै ४० फाराम — कहाँ छ</h3><div class="scroll"><table><thead><tr><th>फा. नं.</th><th>फाराम</th><th>कहाँ छ</th></tr></thead><tbody id="formMap"></tbody></table></div></div>
 
 <div data-panel="audit"><p>लेखापरीक्षक र सामाजिक परीक्षणका लागि वर्षभरका सबै मुख्य फाराम एकैपटक प्रिन्ट वा Excel मा निकाल्नुहोस्। (आय व्यय विवरण, वासलात, सन्तुलन परीक्षण, बजेट खाता, आम्दानी/खर्च खाता, बैंक नगदी किताब, पेश्की, धरौटी, बैंक मिलान, परिवर्तनको अभिलेख र भौचर किताब)</p>
-<label style="max-width:320px">बैंक स्टेटमेन्ट अनुसार असार मसान्तको मौज्दात (रु.)<input id="auditStatement" inputmode="decimal" placeholder="0.00"></label>
+<h3>बैंक स्टेटमेन्ट अनुसार असार मसान्तको मौज्दात (रु.)</h3><div class="grid" id="auditStatements"></div>
 <button id="auditPrint" class="big">सबै फाराम प्रिन्ट</button><button id="auditExcel" class="light big">सबै फाराम Excel</button>
 <p class="hint">प्रिन्टमा प्रत्येक फाराम छुट्टै पानामा आउँछ र तल तयार गर्ने, लेखा हेर्ने, प्रधानाध्यापक र वि.व्य.स. अध्यक्षको दस्तखत ठाउँ हुन्छ।</p></div>
 
@@ -159,4 +159,4 @@ td button{white-space:nowrap}
 <div data-panel="backup"><p>पूरा वर्षको लेखा (सेटिङ र सबै भौचर) JSON फाइलमा डाउनलोड गरेर सुरक्षित राख्नुहोस्।</p><button id="exportBackup" class="light">Backup (.json) डाउनलोड</button></div>
 </section>
 <p id="message" role="status" aria-live="polite">जोडिँदैछ…</p>
-</main><script type="module" src="./accounts-console.mjs?v=easy-8"></script></body></html>
+</main><script type="module" src="./accounts-console.mjs?v=easy-9"></script></body></html>

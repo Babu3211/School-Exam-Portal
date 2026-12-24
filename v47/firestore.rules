@@ -1214,6 +1214,11 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && subjectId.matches('^[A-Za-z0-9_-]{1,128}$') && subjectId != 'attendance'
             && s.schoolId == sid && s.class == classId && s.active == true;
         }
+        // Classes 11/12: without a saved subject list the whole class takes the subject.
+        function takesSubject() {
+          let list = /databases/$(database)/documents/schools/$(sid)/elective_roster_manifests/$(classId + '_' + subjectId);
+          return !exists(list) || studentId in get(list).data.ids;
+        }
         function enrolledUpper() {
           let a = get(/databases/$(database)/documents/schools/$(sid)/subject_assignments/$(studentId + ':' + subjectId)).data;
           return a.schoolId == sid && a.studentId == studentId && a.subjectId == subjectId
@@ -1229,7 +1234,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.status in ['present','absent','leave'] && d.remark is string && d.remark.size() <= 300
             && d.revision is int && d.revision >= 1 && d.updatedBy == request.auth.uid
             && validSubjectScope() && s.schoolId == sid && s.class == classId && s.get('active',true) == true
-            && (!(classId in ['9','10','11','12']) || enrolledUpper());
+            && (classId in ['11','12'] ? takesSubject() : !(classId in ['9','10']) || enrolledUpper());
         }
         allow get, list: if memberRole(sid, 'school_admin') || memberRole(sid, 'viewer') || subjectDuty();
         allow create: if (memberRole(sid, 'school_admin') || subjectDuty()) && validSubjectAttendance()

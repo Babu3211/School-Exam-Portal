@@ -72,7 +72,7 @@ $('primarySettingsShortcut').after(nebReferenceBox);
 let nebScope='';
 function refreshNebReference(){
  const classId=$('schoolClass').value,term=$('term').value,subject=$('subjectId').value;
- const enabled=actor?.role==='school_admin'&&false;
+ const enabled=actor?.role==='school_admin'&&['11','12'].includes(classId)&&term==='final';
  nebReferenceBox.hidden=!enabled;
  const scope=enabled?JSON.stringify([classId,term,subject]):'';
  if(nebScope!==scope){nebScope=scope;nebSelect.replaceChildren(new Option('Select NEB reference',''));for(const row of enabled?listNebSubjectReferences(classId):[])nebSelect.append(new Option(row.code+' — '+row.name,row.code));nebText.textContent='';}
