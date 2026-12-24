@@ -14,7 +14,7 @@ import {toNepaliDigits} from './salary-book-store.mjs';
 import {openPrintable} from './print-preview.mjs';
 import {bsToday} from './bs-today.mjs';
 import {designsFor,idCardDesign,idCardHtml,idCardCss,idCardPages,PAGE_CSS,pageRule,fitCards,nepaliDate} from './id-card-designs.mjs';
-import {ADMIT_TERMS,admitDocId,cleanExamDate,studentSubjects,examRows,admitCardHtml,admitCss,admitPages,fitAdmits} from './admit-card.mjs';
+import {ADMIT_TERMS,admitDocId,cleanExamDate,englishTime,studentSubjects,examRows,admitCardHtml,admitCss,admitPages,fitAdmits} from './admit-card.mjs';
 const NE_CLASS={ECD:'ई.सी.डी.',LKG:'एल.के.जी.',UKG:'यू.के.जी.'};
 export const className=(c,ne)=>ne?NE_CLASS[c]??toNepaliDigits(c):c;
 const text=(...v)=>v.map(x=>typeof x==='string'||typeof x==='number'?String(x).trim():'').find(Boolean)??'';
@@ -23,7 +23,8 @@ export function studentPerson(s,ne){
  const p={id:s.id,name,guardian:text(s.guardianName,s.fatherName,s.motherName),home:text(s.permanentAddress,s.temporaryAddress),dob:nepaliDate(text(s.dob),ne?'ne':'en'),contact:text(s.phone),serial:text(s.studentIemisId,s.admissionNo),symbol:text(s.symbolNo),roll:className(text(s.rollNo),ne)};
  p.klass=className(s.class,ne)+(text(s.section)?' ('+text(s.section)+')':'');
  p.grade=p.klass+(p.roll?(ne?', रोल नं. ':', Roll No. ')+p.roll:'');
- p.missing=[ne&&!nepali&&'नेपाली नाम',!p.guardian&&'अभिभावक',!p.home&&'ठेगाना',!p.dob&&'जन्म मिति',!p.contact&&'सम्पर्क नं.'].filter(Boolean);
+ p.noEnglish=!ne&&!/[A-Za-z]/.test(name);
+ p.missing=[ne&&!nepali&&'नेपाली नाम',p.noEnglish&&'English नाम',!p.guardian&&'अभिभावक',!p.home&&'ठेगाना',!p.dob&&'जन्म मिति',!p.contact&&'सम्पर्क नं.'].filter(Boolean);
  return p;
 }
 export function staffPerson(r,ne){
@@ -72,7 +73,12 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
  const lang=()=>$('language').value,ne=()=>lang()==='ne',key=id=>(tab==='teacher'?'t:':'s:')+id;
  for(const [v,n] of ADMIT_TERMS)$('term').add(new Option(n,v));
  $('classId').add(new Option('— छान्नुहोस् —',''));for(const c of SCHOOL_CLASSES)$('classId').add(new Option('कक्षा '+className(c,true),c));
- $('valid').value=year+'-12-30';$('note').value='परीक्षामा यो प्रवेशपत्र अनिवार्य ल्याउनुहोस्।';
+ $('valid').value=year+'-12-30';
+ // Exam time and notice are kept once per card language. null in English = not written yet, so a ready wording is offered.
+ let wordsLang='ne';const words={ne:{time:'',note:'परीक्षामा यो प्रवेशपत्र अनिवार्य ल्याउनुहोस्।'},en:{time:null,note:null}};
+ const offered=()=>({time:englishTime(words.ne.time),note:words.ne.note?'Please bring this admit card to every examination.':''});
+ const keepWords=()=>{for(const k of ['time','note']){const v=$(k).value.trim();words[wordsLang][k]=wordsLang==='en'&&v===offered()[k]?null:v}};
+ const showWords=()=>{wordsLang=lang();for(const k of ['time','note'])$(k).value=words[wordsLang][k]??offered()[k];$('time').placeholder=wordsLang==='en'?'11:00 AM – 2:00 PM':'बिहान ११:०० – २:००'};
  const design=()=>idCardDesign(chosen[tab]);
  const schoolText=()=>({name:ne()?school.nameNepali||school.nameEnglish:school.nameEnglish||school.nameNepali,address:ne()?school.addressNepali||school.addressEnglish:school.addressEnglish||school.addressNepali,established:ne()?school.establishedNepali&&'स्था. '+toNepaliDigits(school.establishedNepali):school.establishedEnglish&&'Estd. '+school.establishedEnglish,phone:$('phone').value.trim(),email:$('email').value.trim()});
  const people=()=>records.map(r=>tab==='teacher'?staffPerson(r,ne()):studentPerson(r,ne()));
@@ -93,7 +99,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
   const top=row('सबै','',null,true);top.classList.add('all');top.querySelector('input').id='chooseAll';
   $('list').replaceChildren(top,...all.map(p=>{
    const unsure=tab==='admit'&&studentSubjects({student:records.find(r=>r.id===p.id),subjects,classId:$('classId').value,assignments}).unsure;
-   const why=[tab!=='admit'&&p.missing.length&&'विवरण बाँकी: '+p.missing.join(', '),unsure&&(assignments?'विषय तोकिएको छैन, सबै विषय छापिन्छ':'ऐच्छिक विषय मिलेन, कार्डमा आउँदैन')].filter(Boolean).join(' · ');
+   const why=[tab!=='admit'&&p.missing.length&&'विवरण बाँकी: '+p.missing.join(', '),tab==='admit'&&p.noEnglish&&'विवरण बाँकी: English नाम',unsure&&(assignments?'विषय तोकिएको छैन, सबै विषय छापिन्छ':'ऐच्छिक विषय मिलेन, कार्डमा आउँदैन')].filter(Boolean).join(' · ');
    const r=row((p.roll?p.roll+'. ':'')+p.name,why,p.id,had?had.has(p.id):true),f=doc.createElement('label'),i=doc.createElement('input'),s=doc.createElement('span');
    f.className='file';s.textContent='फोटो';i.type='file';i.accept='image/*';i.setAttribute('aria-label',p.name+' को फोटो');i.onchange=async()=>{const file=i.files[0];i.value='';if(file&&await addPhoto(p.id,file)){f.classList.add('on');s.textContent='फोटो ✓';preview()}};
    if(photos.has(key(p.id))){f.classList.add('on');s.textContent='फोटो ✓'}f.append(s,i);r.append(f);return r}));
@@ -102,13 +108,13 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
   $('people').hidden=false;
  }
  function readRoutine(strict){
-  const out={time:$('time').value.trim(),note:$('note').value.trim(),subjects:{}};
+  keepWords();const out={time:words.ne.time,note:words.ne.note,timeEn:words.en.time,noteEn:words.en.note,subjects:{}};
   for(const l of $('routine').children){const [box,date]=l.querySelectorAll('input');let value='';try{value=cleanExamDate(date.value);date.setCustomValidity('')}catch(e){date.setCustomValidity(e.message);if(strict)throw e}out.subjects[l.dataset.id]={date:value,off:!box.checked}}
   return out;
  }
  function drawRoutine(){
   $('routine').replaceChildren(...subjects.map(s=>{const l=doc.createElement('label'),b=doc.createElement('input'),t=doc.createElement('span'),d=doc.createElement('input'),old=routine?.subjects?.[s.id];l.dataset.id=s.id;b.type='checkbox';b.checked=old?.off!==true;t.textContent=s.name;d.type='text';d.inputMode='numeric';d.maxLength=10;d.placeholder='२०८३-०९-१५';d.setAttribute('aria-label',s.name+' को परीक्षा मिति');d.value=toNepaliDigits(old?.date??'');l.append(b,t,d);return l}));
-  $('time').value=routine?.time??'';if(typeof routine?.note==='string')$('note').value=routine.note;
+  words.ne.time=routine?.time??'';words.en.time=routine?.timeEn??null;if(typeof routine?.note==='string'){words.ne.note=routine.note;words.en.note=routine.noteEn??null}showWords();
   $('routineBox').hidden=false;dirty=false;
  }
  function preview(){
@@ -119,7 +125,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
   const pages=$('pages');pages.style.zoom='1';
   if(tab==='admit'){
    const plan=readRoutine(false),klass=$('classId').value;
-   pages.innerHTML=admitPages(list.map(p=>admitCardHtml({person:p,school:schoolText(),term:$('term').value,year,time:plan.time,note:plan.note,language:lang(),hasLogo:!!logo,hasSign:!!sign,rows:examRows(studentSubjects({student:records.find(r=>r.id===p.id),subjects,classId:klass,assignments}).subjects,plan)})));
+   pages.innerHTML=admitPages(list.map(p=>admitCardHtml({person:p,school:schoolText(),term:$('term').value,year,time:$('time').value.trim(),note:$('note').value.trim(),language:lang(),hasLogo:!!logo,hasSign:!!sign,rows:examRows(studentSubjects({student:records.find(r=>r.id===p.id),subjects,classId:klass,assignments}).subjects,plan)})));
    if(list.length)fitAdmits(pages);
   }else{
    const d=design();
@@ -185,7 +191,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
  let shown={classId:'',term:'1st'};
  for(const b of root.querySelectorAll('[data-tab]'))b.onclick=()=>{if(b.dataset.tab!==tab&&leave()){tab=b.dataset.tab;void open()}};
  for(const id of ['classId','term'])$(id).onchange=()=>{if(!leave()){$(id).value=shown[id];return}shown={classId:$('classId').value,term:$('term').value};void open()};
- $('language').onchange=()=>{if(tab!=='admit')drawDesigns();if(records.length){drawPeople();preview()}};
+ $('language').onchange=()=>{if(tab==='admit'&&records.length){keepWords();showWords()}if(tab!=='admit')drawDesigns();if(records.length){drawPeople();preview()}};
  for(const id of ['valid','phone','email'])$(id).onchange=()=>{drawDesigns();if(records.length)preview()};
  $('paper').onchange=()=>preview();
  $('list').onchange=e=>{if(e.target.type!=='checkbox')return;if(e.target.id==='chooseAll')for(const b of $('list').querySelectorAll('input[value]'))b.checked=e.target.checked;preview()};

@@ -113,10 +113,19 @@ try{
  assert.match(await card(0),/प्रथम त्रैमासिक परीक्षा २०८३/);assert.match(await card(0),/१English२०८३-०९-१२आइत२Nepali२०८३-०९-१३सोम/);assert.match(await card(0),/0123456X/);
  assert.match(await card(0),/Optional I - Mathematics/);assert.doesNotMatch(await card(0),/Economics/);assert.match(await card(3),/Economics/);
  assert.deepEqual(await inside(),[]);await view.locator('#pages .admit').first().screenshot({path:shots+'/admit.png'});await view.screenshot({path:shots+'/admit-page.png'});assert.equal(await pdf(await printed(),'admit-a4'),3);
+ // English card: headings, date, day, time and notice; the Nepali wording is kept for the Nepali card.
+ await view.locator('#language').selectOption('en');assert.equal(await view.locator('#time').inputValue(),'11:00 – 2:00');
+ assert.match(await card(0),/First Terminal Examination 2083/);assert.match(await card(0),/1English2083-09-12Sun2Nepali2083-09-13Mon/);assert.match(await card(0),/Please bring this admit card/);
+ await view.locator('#time').fill('11:00 AM – 2:00 PM');await view.locator('#time').press('Tab');assert.match(await card(0),/Exam time: 11:00 AM – 2:00 PM/);
+ assert.doesNotMatch((await card(0)).replace('नमुना बुबा',''),/[\u0900-\u097F]/);assert.deepEqual(await inside(),[]);
+ await view.locator('#pages .admit').first().screenshot({path:shots+'/admit-en.png'});assert.equal(await pdf(await printed(),'admit-a4-en'),3);
+ await view.locator('#saveRoutine').click();await view.locator('#saveRoutine:enabled').waitFor();assert.match(await status.textContent(),/तालिका Save भयो/);
+ {const c=(await db.doc(base+'/school_settings/admit_2083_1st').get()).data().classes['10'];assert.deepEqual([c.time,c.timeEn,c.noteEn],['११:०० – २:००','11:00 AM – 2:00 PM',null])}
+ await view.locator('#language').selectOption('ne');assert.equal(await view.locator('#time').inputValue(),'११:०० – २:००');assert.match(await card(0),/अनिवार्य ल्याउनुहोस्/);
  await view.locator('#term').selectOption('2nd');await view.locator('#print:enabled').waitFor();assert.equal(await date('English').inputValue(),'','each exam has its own routine');
  await view.locator('#term').selectOption('1st');await view.locator('#print:enabled').waitFor();assert.equal(await date('English').inputValue(),'२०८३-०९-१२');
  await date('English').fill('');await view.locator('#saveRoutine').click();await status.filter({hasText:'तालिका Save भयो'}).waitFor();assert.equal((await db.doc(base+'/school_settings/admit_2083_1st').get()).data().classes['10'].subjects.x1.date,'');
- console.log('PASS admit cards: routine per exam, weekday, own optional subject, four on a page');
+ console.log('PASS admit cards: routine per exam, weekday, own optional subject, four on a page, Nepali or English');
  assert.deepEqual(errors,[]);
 
  // Phone: no sideways page scroll. A teacher sees no link.

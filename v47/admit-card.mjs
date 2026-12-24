@@ -14,6 +14,11 @@ export function cleanExamDate(value){
  if(!date||bsWeekday(date)===null)throw Object.assign(Error('मिति मिलेन: '+value+'। २०८३-०९-१५ जस्तो लेख्नुहोस्।'),{code:'smss/admit-date'});
  return date;
 }
+// The exam time typed in Nepali, offered for the English card; '' when it holds words that need a person to translate.
+export function englishTime(value){
+ const text=String(value??'').replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d)).replace(/बिहान|दिउँसो|बजे|सम्म/g,' ').replace(/देखि/g,' – ').replace(/\s+/g,' ').trim();
+ return /[\u0900-\u097F]/.test(text)?'':text;
+}
 const norm=v=>typeof v==='string'?v.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' '):'';
 // Which subjects one student sits. unsure=true: the student's optional subject is not recorded, so it is left off and named to the Admin.
 export function studentSubjects({student,subjects,classId,assignments=null}){
