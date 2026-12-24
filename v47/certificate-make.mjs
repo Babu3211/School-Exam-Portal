@@ -8,37 +8,30 @@ import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {schoolProfileView} from './school-settings-profile.mjs';
 import {brandingMain} from './school-branding.mjs';
 import {bsToday} from './bs-today.mjs';
-import {isNepali,nepaliName} from './nepali-name.mjs';
-import {CERTIFICATE_KINDS,CONDUCTS,CERTIFICATE_DESIGNS,CERTIFICATE_CSS,certificateDesign,designSize,certificateMarkup,certificateDocument,fitCertificate} from './certificate-designs.mjs';
+import {isNepali} from './nepali-name.mjs';
+import {CERTIFICATE_KINDS,CONDUCTS,CERTIFICATE_DESIGNS,CERTIFICATE_CSS,certificateDesign,genderKey,designSize,certificateMarkup,certificateDocument,fitCertificate} from './certificate-designs.mjs';
 
 const CLASSES=['ECD','LKG','UKG',...Array.from({length:12},(_,i)=>String(i+1))],MAX_STUDENTS=500,MM=96/25.4;
+const CONDUCT_NAMES={excellent:'अति उत्तम (excellent)',good:'राम्रो (good)',satisfactory:'सन्तोषजनक (satisfactory)'};
 const FIELDS=[ // [key, label, choices]
  ['name','विद्यार्थीको नाम'],['gender','लिङ्ग',[['','नखुलेको'],['m','छात्र'],['f','छात्रा']]],['father','बाबुको नाम'],['mother','आमाको नाम'],
  ['address','ठेगाना'],['dob','जन्ममिति (वि.सं.)'],['dobAD','जन्ममिति (ई.सं.)'],['className','कक्षा'],
  ['status','कक्षाको अवस्था',[['studied','अध्ययन गरेको'],['passed','उत्तीर्ण गरेको']]],['year','शैक्षिक सत्र'],['from','पढ्न सुरु गरेको मिति (वि.सं.)'],['to','पढेको अन्तिम मिति (वि.सं.)'],
- ['conduct','चालचलन',[...Object.entries(CONDUCTS).map(([k,v])=>[k,v.ne]),['','खाली (हातले लेख्ने)']]],['reason','विद्यालय छोड्नुको कारण'],['gpa','GPA'],
+ ['conduct','चालचलन',[...CONDUCTS.map(k=>[k,CONDUCT_NAMES[k]]),['','खाली (हातले लेख्ने)']]],['reason','विद्यालय छोड्नुको कारण'],['gpa','GPA'],
  ['iemis','विद्यार्थी IEMIS नं.'],['roll','रोल नं.'],['symbol','सिम्बोल नं.'],['admission','भर्ना नं.'],
  ['number','प्रमाणपत्र नं.'],['issueDate','जारी मिति (वि.सं.)'],['principal','प्रधानाध्यापकको नाम']];
 const first=(...values)=>{for(const v of values){const t=typeof v==='string'||typeof v==='number'?String(v).trim():'';if(t)return t}return ''};
-const nepaliFirst=(...values)=>values.find(v=>typeof v==='string'&&isNepali(v))?.trim()??'';
+const asciiDigits=t=>t.replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d));
 const englishFirst=(...values)=>values.find(v=>typeof v==='string'&&v.trim()&&!isNepali(v))?.trim()??'';
-// Names in the certificate's own language. A Nepali spelling made from English is marked so
-// that the Admin checks it; an English name is never made up from a Nepali one.
-export function studentCertificateData(student,lang){
- const names=[student.studentNameNepali,student.nameNepali,student.name,student.nameEnglish,student.studentNameEnglish,student.nameEn,student.studentName];
- let guessed=false;
- const person=values=>{
-  if(lang==='en')return englishFirst(...values);
-  const own=nepaliFirst(...values);if(own)return own;
-  const made=nepaliName(englishFirst(...values));if(made)guessed=true;return made;
- };
- const place=lang==='en'?englishFirst(student.permanentAddress,student.temporaryAddress,student.address):nepaliFirst(student.permanentAddress,student.temporaryAddress,student.address);
- const g=first(student.gender).toLowerCase();
- const data={name:person(names),father:person([student.fatherName]),mother:person([student.motherName]),
-  gender:['male','m','boy','पुरुष','छात्र','केटा'].includes(g)?'m':['female','f','girl','महिला','छात्रा','केटी','स्त्री'].includes(g)?'f':'',
-  address:place||first(student.permanentAddress,student.temporaryAddress,student.address),dob:first(student.dob),dobAD:first(student.dobAD),className:first(student.class),
-  iemis:first(student.studentIemisId,student.studentIemisNo,student.iemisStudentNo),roll:first(student.rollNo),symbol:first(student.symbolNo,student.symbolNumber),admission:first(student.admissionNo)};
- return {data,guessed};
+// The certificate is in English. Text the record has only in Nepali is left out and named in
+// `nepali`, so that the Admin types it; an English spelling is never made up.
+export function studentCertificateData(student){
+ const nepali=[],english=(label,...values)=>{const v=englishFirst(...values);if(!v&&first(...values))nepali.push(label);return v};
+ const data={name:english('नाम',student.nameEnglish,student.studentNameEnglish,student.name,student.nameEn,student.studentName,student.studentNameNepali,student.nameNepali),
+  father:english('बाबुको नाम',student.fatherName),mother:english('आमाको नाम',student.motherName),gender:genderKey(student.gender),
+  address:english('ठेगाना',student.permanentAddress,student.temporaryAddress,student.address),dob:asciiDigits(first(student.dob)),dobAD:asciiDigits(first(student.dobAD)),className:first(student.class),
+  iemis:first(student.studentIemisId,student.studentIemisNo,student.iemisStudentNo),roll:asciiDigits(first(student.rollNo)),symbol:asciiDigits(first(student.symbolNo,student.symbolNumber)),admission:asciiDigits(first(student.admissionNo))};
+ return {data,nepali};
 }
 
 export function mountCertificates({root=document,requestedSchool=schoolRouteHint(location.search)}={}){
@@ -51,7 +44,7 @@ const readDocument=async p=>{const s=await api.getDocFromServer(api.doc(db,...p.
 const css=root.createElement('style');css.textContent=CERTIFICATE_CSS;root.head.append(css);
 
 // ---------- form ----------
-for(const [k,v] of Object.entries(CERTIFICATE_KINDS))$('kind').add(new Option(v.ne,k));$('kind').value='both';
+for(const [k,v] of Object.entries(CERTIFICATE_KINDS))$('kind').add(new Option(v,k));$('kind').value='both';
 for(const c of CLASSES)$('classId').add(new Option(/^\d/.test(c)?'कक्षा '+c:c,c));
 for(const [key,label,choices] of FIELDS){
  const l=root.createElement('label'),input=root.createElement(choices?'select':'input');l.textContent=label;input.id='f-'+key;
@@ -62,10 +55,9 @@ const field=key=>$('f-'+key);
 const read=()=>Object.fromEntries(FIELDS.map(([k])=>[k,field(k).value]));
 const memoryKey=()=>'smss-v47-certificate-'+actor.schoolId;
 const remembered=()=>{try{return JSON.parse(localStorage.getItem(memoryKey())||'{}')??{}}catch{return {}}};
-const remember=()=>{try{localStorage.setItem(memoryKey(),JSON.stringify({design,principal:{...remembered().principal,[$('lang').value]:field('principal').value.trim()}}))}catch{/* convenience only */}};
-const options=(id=design)=>{const lang=$('lang').value,p=school.profile;return {design:id,kind:$('kind').value,lang,data:read(),
- school:{logo:school.logo,iemis:actor.schoolId,...(lang==='ne'?{name:p.nameNepali||p.nameEnglish,address:p.addressNepali||p.addressEnglish,established:p.establishedNepali||p.establishedEnglish}
-  :{name:p.nameEnglish||p.nameNepali,address:p.addressEnglish||p.addressNepali,established:p.establishedEnglish||p.establishedNepali})}}};
+const remember=()=>{try{localStorage.setItem(memoryKey(),JSON.stringify({design,principal:field('principal').value.trim()}))}catch{/* convenience only */}};
+const options=(id=design)=>{const p=school.profile;return {design:id,kind:$('kind').value,data:read(),
+ school:{logo:school.logo,iemis:actor.schoolId,name:p.nameEnglish||p.nameNepali,address:p.addressEnglish,established:p.establishedEnglish}}};
 function draw(host,id,width,height=Infinity){
  const [w,h]=designSize(id).map(x=>x*MM),scale=Math.min(width/w,height/h);
  host.innerHTML=certificateMarkup(options(id));const cert=host.firstElementChild;fitCertificate(cert);
@@ -88,14 +80,13 @@ $('f-principal').addEventListener('change',remember);
 let lastWidth=0;new ResizeObserver(()=>{const w=$('designs').clientWidth;if(actor&&w&&Math.abs(w-lastWidth)>1){lastWidth=w;drawAll()}}).observe($('designs'));
 
 function fillStudent(){
- const s=students.find(x=>x.id===$('student').value),lang=$('lang').value,made=s?studentCertificateData(s,lang):null;
+ const s=students.find(x=>x.id===$('student').value),made=s?studentCertificateData(s):null;
  for(const k of ['name','gender','father','mother','address','dob','dobAD','className','iemis','roll','symbol','admission'])field(k).value=made?.data[k]??'';
  // These belong to one student only.
  for(const k of ['from','to','reason','gpa','number'])field(k).value='';
  field('status').value='studied';field('conduct').value='good';
- const note=$('nameNote');note.hidden=true;
- if(made?.guessed)note.textContent='नेपाली नाम अभिलेखमा नभएकाले अङ्ग्रेजीबाट बनाइएको छ। छाप्नुअघि हिज्जे जाँच्नुहोस्।',note.hidden=false;
- else if(s&&!made.data.name)note.textContent='यो विद्यार्थीको अङ्ग्रेजी नाम अभिलेखमा छैन। तल आफैँ लेख्नुहोस्।',note.hidden=false;
+ const note=$('nameNote');note.hidden=!made?.nepali.length;
+ note.textContent=made?.nepali.length?'यो विद्यार्थीको '+made.nepali.join(', ')+' अभिलेखमा नेपालीमा मात्र छ। तल English मा लेख्नुहोस्।':'';
  drawAll();
 }
 async function openClass(){
@@ -121,15 +112,10 @@ const listName=s=>first(s.name,s.nameEnglish,s.studentNameEnglish,s.nameEn,s.stu
 $('classId').onchange=()=>void openClass();
 $('student').onchange=fillStudent;
 $('kind').onchange=drawAll;
-$('lang').onchange=()=>{ // keep what was typed; only the names and address follow the language
- const s=students.find(x=>x.id===$('student').value);field('principal').value=remembered().principal?.[$('lang').value]??'';
- if(s){const keep=Object.fromEntries(['from','to','reason','gpa','number','status','conduct'].map(k=>[k,field(k).value]));fillStudent();for(const [k,v] of Object.entries(keep))field(k).value=v}
- drawAll();
-};
 $('print').onclick=async()=>{
  if(!actor||busy)return;
  if(!field('name').value.trim()){message('पहिले विद्यार्थी छान्नुहोस् वा नाम लेख्नुहोस्।','err');$('student').focus();$('message').scrollIntoView({block:'center'});return}
- const o=options();openPrintable(certificateDocument(o),CERTIFICATE_KINDS[o.kind].ne);message('');
+ const o=options();openPrintable(certificateDocument(o),CERTIFICATE_KINDS[o.kind]);message('');
 };
 
 // ---------- login ----------
@@ -155,8 +141,8 @@ $('login').onclick=async()=>{
   if(turn!==epoch||auth.currentUser?.uid!==cred.user.uid)return;
   actor={uid:cred.user.uid,schoolId:id};school={profile:schoolProfileView(profile??{},registry?.name),logo:brandingMain(id,branding)?.logo??''};
   if(fresh)startVerifiedSchoolActivity();
-  design=certificateDesign(remembered().design).id;field('issueDate').value=bsToday();field('conduct').value='good';field('principal').value=remembered().principal?.[$('lang').value]??'';
-  const missing=[!school.logo&&'विद्यालयको लोगो',!school.profile.nameNepali&&'नेपाली नाम',!school.profile.addressNepali&&!school.profile.addressEnglish&&'ठेगाना'].filter(Boolean);
+  design=certificateDesign(remembered().design).id;field('issueDate').value=bsToday();field('conduct').value='good';field('principal').value=typeof remembered().principal==='string'?remembered().principal:'';
+  const missing=[!school.logo&&'विद्यालयको लोगो',!englishFirst(school.profile.nameEnglish)&&'विद्यालयको English नाम',!school.profile.addressEnglish&&'English ठेगाना'].filter(Boolean);
   $('logoNote').hidden=!missing.length;$('logoNote').textContent=missing.length?missing.join(', ')+' राखिएको छैन। Settings → School Settings मा राखेपछि प्रमाणपत्रमा आफैँ आउँछ।':'';
   $('certificateWork').hidden=false;$('loginArea').hidden=true;message('');drawAll();
  }catch(e){if(turn===epoch){resetWork();message('Login असफल: '+errText(e),'err')}}finally{lock(false)}

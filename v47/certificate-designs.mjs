@@ -1,18 +1,12 @@
-// Transfer and character certificates: wording, eight designs and the printable page.
+// Transfer and character certificates: English wording, nine designs and the printable page.
 // Pure text and drawing. Nothing is read or saved here, and a missing fact stays a dotted
 // blank for the school to write by hand; it is never guessed.
-import {nepaliDigits} from './school-settings-profile.mjs';
 import {safeImage,LOGO_LIMIT} from './school-branding.mjs';
 
-export const CERTIFICATE_KINDS=Object.freeze({
- transfer:{ne:'स्थानान्तरण प्रमाणपत्र',en:'Transfer Certificate'},
- character:{ne:'चारित्रिक प्रमाणपत्र',en:'Character Certificate'},
- both:{ne:'स्थानान्तरण तथा चारित्रिक प्रमाणपत्र',en:'Transfer & Character Certificate'}
-});
-export const CONDUCTS=Object.freeze({
- excellent:{ne:'अति उत्तम',en:'excellent'},good:{ne:'राम्रो',en:'good'},satisfactory:{ne:'सन्तोषजनक',en:'satisfactory'}
-});
+export const CERTIFICATE_KINDS=Object.freeze({transfer:'Transfer Certificate',character:'Character Certificate',both:'Transfer & Character Certificate'});
+export const CONDUCTS=Object.freeze(['excellent','good','satisfactory']);
 export const CERTIFICATE_DESIGNS=Object.freeze([
+ {id:'original',name:'V47 को पहिलेको ढाँचा',page:'landscape'},
  {id:'classic',name:'शास्त्रीय नीलो',page:'landscape'},
  {id:'gold',name:'राजसी सुनौलो',page:'landscape'},
  {id:'modern',name:'आधुनिक',page:'landscape'},
@@ -37,56 +31,37 @@ export function genderKey(value){
  return '';
 }
 
-export function certificateWording({kind,lang,data}){
- if(!Object.hasOwn(CERTIFICATE_KINDS,kind)||!['ne','en'].includes(lang))throw Error('Unknown certificate');
- const ne=lang==='ne',num=v=>ne?nepaliDigits(text(v)):text(v),d=data??{},g=genderKey(d.gender);
+export function certificateWording({kind,data}){
+ if(!Object.hasOwn(CERTIFICATE_KINDS,kind))throw Error('Unknown certificate');
+ const d=data??{},g=genderKey(d.gender),pick=(m,f,both)=>g==='m'?m:g==='f'?f:both;
  const fill=(v,size='m')=>v?'<b class="v">'+esc(v)+'</b>':'<b class="v blank '+size+'"></b>';
- const pick=(m,f,both)=>g==='m'?m:g==='f'?f:both;
- const name=text(d.name),father=text(d.father),mother=text(d.mother),address=num(d.address),klass=num(d.className);
- const from=num(d.from),to=num(d.to),year=num(d.year),gpa=num(d.gpa),reason=text(d.reason),passed=d.status==='passed';
- const conduct=CONDUCTS[d.conduct]?.[lang]??'';
- const dobText=[num(d.dob)&&(ne?'वि.सं. '+num(d.dob):num(d.dob)+' B.S.'),num(d.dobAD)&&(ne?'ई.सं. '+num(d.dobAD):num(d.dobAD)+' A.D.')].filter(Boolean);
+ const name=text(d.name),father=text(d.father),mother=text(d.mother),address=text(d.address),klass=text(d.className);
+ const from=text(d.from),to=text(d.to),year=text(d.year),gpa=text(d.gpa),reason=text(d.reason),passed=d.status==='passed';
+ const conduct=CONDUCTS.includes(d.conduct)?d.conduct:'';
+ const dobText=[text(d.dob)&&text(d.dob)+' B.S.',text(d.dobAD)&&text(d.dobAD)+' A.D.'].filter(Boolean);
  const dob=dobText.length===2?dobText[0]+' ('+dobText[1]+')':dobText[0]??'';
  const transfer=kind!=='character',character=kind!=='transfer';
- const paragraphs=[];
- if(ne){
-  const parents=father&&mother?'श्री '+fill(father)+' तथा श्रीमती '+fill(mother):!father&&mother?'श्रीमती '+fill(mother):'श्री '+fill(father,'l');
-  const span=from||to?' मिति '+fill(from,'s')+' देखि '+fill(to,'s')+' सम्म':'';
-  paragraphs.push(fill(address,'l')+' निवासी '+parents+pick(' का छोरा ',' की छोरी ',' का/की छोरा/छोरी ')+fill(name,'l')+' ले यस विद्यालयमा'+span+(year?' शैक्षिक सत्र '+fill(year,'s')+' मा':'')+' कक्षा '+fill(klass,'s')+(passed?' उत्तीर्ण':' मा अध्ययन')+' गरेको व्यहोरा प्रमाणित गरिन्छ।');
-  paragraphs.push('विद्यालयको अभिलेखअनुसार निजको जन्ममिति '+fill(dob,'l')+' रहेको छ।'+(gpa?' निजले '+fill(gpa)+' GPA प्राप्त गरेको छ।':''));
-  const last=[];
-  if(character)last.push('विद्यालयमा अध्ययन गर्दाको अवधिमा निजको चालचलन '+fill(conduct,'s')+' रहेको छ।');
-  if(transfer)last.push((reason?'कारण: '+fill(reason)+'। ':'')+'निजलाई अन्य विद्यालयमा अध्ययन गर्न यो स्थानान्तरण प्रमाणपत्र प्रदान गरिएको छ।');
-  last.push('निजको उज्ज्वल भविष्यको कामना गर्दछौँ।');paragraphs.push(last.join(' '));
- }else{
-  const child=pick('son','daughter','son/daughter'),he=pick('He','She','He/She'),his=pick('his','her','his/her');
-  const parents=father&&mother?'Mr. '+fill(father)+' and Mrs. '+fill(mother):!father&&mother?'Mrs. '+fill(mother):'Mr. '+fill(father,'l');
-  const span=from||to?' from '+fill(from,'s')+' to '+fill(to,'s')+' (B.S.)':'';
-  paragraphs.push('This is to certify that '+fill(name,'l')+', '+child+' of '+parents+', an inhabitant of '+fill(address,'l')+', was a bona fide student of this school'+span+' and '+(passed?'passed':'studied in')+' Class '+fill(klass,'s')+(year?' in the academic year '+fill(year,'s'):'')+'.');
-  paragraphs.push('According to the school record, '+his+' date of birth is '+fill(dob,'l')+'.'+(gpa?' '+he+' obtained a GPA of '+fill(gpa)+'.':''));
-  const last=[];
-  if(character)last.push('During '+his+' stay at this school, '+his+' conduct was '+fill(conduct,'s')+'.');
-  if(transfer)last.push((reason?'Reason for leaving: '+fill(reason)+'. ':'')+'This transfer certificate is issued for '+his+' further study at another school.');
-  last.push('We wish '+pick('him','her','him/her')+' every success in life.');paragraphs.push(last.join(' '));
- }
- const L=(a,b)=>ne?a:b;
+ const child=pick('son','daughter','son/daughter'),he=pick('He','She','He/She'),his=pick('his','her','his/her');
+ const parents=father&&mother?'Mr. '+fill(father)+' and Mrs. '+fill(mother):!father&&mother?'Mrs. '+fill(mother):'Mr. '+fill(father,'l');
+ const span=from||to?' from '+fill(from,'s')+' to '+fill(to,'s')+' (B.S.)':'';
+ const issue='This transfer certificate is issued for '+his+' further study at another school.',wish='We wish '+pick('him','her','him/her')+' every success in life.';
+ const paragraphs=[
+  'This is to certify that '+fill(name,'l')+', '+child+' of '+parents+', an inhabitant of '+fill(address,'l')+', was a bona fide student of this school'+span+' and '+(passed?'passed':'studied in')+' Class '+fill(klass,'s')+(year?' in the academic year '+fill(year,'s'):'')+'.',
+  'According to the school record, '+his+' date of birth is '+fill(dob,'l')+(dob.endsWith('.')?'':'.')+(gpa?' '+he+' obtained a GPA of '+fill(gpa)+'.':''),
+  [character&&'During '+his+' stay at this school, '+his+' conduct was '+fill(conduct,'s')+'.',transfer&&reason&&'Reason for leaving: '+fill(reason)+'.',transfer&&issue,wish].filter(Boolean).join(' ')];
  const rows=[
-  [L('विद्यार्थीको नाम','Name of student'),name],[L('बाबुको नाम',"Father's name"),father],[L('आमाको नाम',"Mother's name"),mother],
-  [L('ठेगाना','Address'),address],[L('जन्ममिति','Date of birth'),dob],[L(passed?'उत्तीर्ण कक्षा':'अध्ययन गरेको कक्षा',passed?'Class passed':'Class studied'),klass],
-  [L('शैक्षिक सत्र','Academic year'),year],[L('अध्ययन अवधि','Period of study'),from||to?(ne?(from||'……')+' देखि '+(to||'……')+' सम्म':(from||'……')+' to '+(to||'……')):''],
-  ...(gpa?[[L('प्राप्त GPA','GPA obtained'),gpa]]:[]),
-  ...(character?[[L('चालचलन','Conduct'),conduct]]:[]),...(transfer?[[L('विद्यालय छोड्नुको कारण','Reason for leaving'),reason]]:[])
+  ['Name of student',name],["Father's name",father],["Mother's name",mother],['Address',address],['Date of birth',dob],[passed?'Class passed':'Class studied',klass],
+  ['Academic year',year],['Period of study',from||to?(from||'……')+' to '+(to||'……')+' (B.S.)':''],
+  ...(gpa?[['GPA obtained',gpa]]:[]),...(character?[['Conduct',conduct]]:[]),...(transfer?[['Reason for leaving',reason]]:[])
  ];
- const ids=[[L('IEMIS नं.','IEMIS No.'),num(d.iemis)],[L('रोल नं.','Roll No.'),num(d.roll)],[L('सिम्बोल नं.','Symbol No.'),num(d.symbol)],[L('भर्ना नं.','Admission No.'),num(d.admission)]].filter(x=>x[1]);
- return {title:CERTIFICATE_KINDS[kind][lang],paragraphs,rows,ids,
-  intro:L('यस विद्यालयको अभिलेखअनुसार निम्न विवरण भएको विद्यार्थीलाई यो प्रमाणपत्र प्रदान गरिएको छ।','This certificate is issued to the student named below, according to the record of this school.'),
-  number:[L('प्रमाणपत्र नं.','Certificate No.'),num(d.number)],issued:[L('मिति','Date'),num(d.issueDate)&&num(d.issueDate)+(ne?'':' B.S.')],
-  signs:[L('तयार गर्ने','Prepared by'),L('विद्यालयको छाप','School seal'),L('प्रधानाध्यापक','Principal')],principal:text(d.principal)};
+ const ids=[['IEMIS No.',text(d.iemis)],['Roll No.',text(d.roll)],['Symbol No.',text(d.symbol)],['Admission No.',text(d.admission)]].filter(x=>x[1]);
+ return {title:CERTIFICATE_KINDS[kind],paragraphs,rows,ids,intro:'This certificate is issued to the student named below, according to the record of this school.',closing:(transfer?issue+' ':'')+wish,
+  number:['Certificate No.',text(d.number)],issued:['Date',text(d.issueDate)&&text(d.issueDate)+' B.S.'],principal:text(d.principal)};
 }
 
 // ---------- drawing ----------
 const COLORS={ // main, accent, paper
- classic:['#123f82','#c9a24b','#fbfdff'],gold:['#7a1f2b','#b98a2c','#fffaf0'],modern:['#14304f','#d6a02c','#ffffff'],wave:['#0f5d46','#6aa889','#fafffc'],
+ original:['#103c81','#d3ad52','#f8fbff'],classic:['#123f82','#c9a24b','#fbfdff'],gold:['#7a1f2b','#b98a2c','#fffaf0'],modern:['#14304f','#d6a02c','#ffffff'],wave:['#0f5d46','#6aa889','#fafffc'],
  simple:['#222222','#777777','#ffffff'],letter:['#1a4a8a','#c0272d','#ffffff'],dhaka:['#8e1b2f','#1d2a4d','#fffdfb'],table:['#0b5f6e','#d9822b','#ffffff']};
 const attrs=o=>Object.entries(o).map(([k,v])=>' '+k+'="'+v+'"').join('');
 const tag=(n,o,inner='')=>'<'+n+attrs(o)+'>'+inner+'</'+n+'>';
@@ -99,6 +74,14 @@ function wavePath(W,H,at,amp,step,phase){
 }
 function frame(id,W,H){
  const [a,b]=COLORS[id];
+ if(id==='original'){
+  // The frame of the certificate already in V47 (archive-certificate-layout.mjs), at A4 size.
+  const line='#194b92',flower='<path d="M3 73C8 34 23 13 73 3C56 18 38 19 28 35C47 21 64 27 57 42C51 53 40 42 47 37C28 39 20 53 19 71C16 55 9 57 3 73M5 42C18 15 34 7 50 6M10 20C24 23 24 36 12 37M23 10C25 22 40 23 44 11" fill="none" stroke="#17458a" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 5Q21 0 17 17Q1 21 5 5M29 9Q42 0 56 3Q47 13 29 9M9 29Q0 42 3 56Q13 47 9 29" fill="#17458a"/>';
+  let chain='';const nx=Math.round((W-62)/5.2),ny=Math.round((H-62)/5.2);
+  for(let i=0;i<nx;i++)for(const y of [11,H-11])chain+='M'+(31+i*(W-62)/nx).toFixed(2)+' '+y+'q2.4 -2.1 4.8 0q-2.4 2.1 -4.8 0';
+  for(let i=0;i<ny;i++)for(const x of [11,W-11])chain+='M'+x+' '+(31+i*(H-62)/ny).toFixed(2)+'q-2.1 2.4 0 4.8q2.1 -2.4 0 -4.8';
+  return box(5.5,W,H,{stroke:a,'stroke-width':.8})+box(7.2,W,H,{stroke:a,'stroke-width':.8})+box(9.4,W,H,{stroke:line,'stroke-width':.4})+box(12.4,W,H,{stroke:line,'stroke-width':.25})+'<path d="'+chain+'" fill="none" stroke="#245998" stroke-width=".25"/>'+corners(W,H,10,'<g transform="scale(.3)">'+flower+'</g>');
+ }
  if(id==='classic'){
   const leaf='<path d="M0 26C1 11 11 1 26 0C18 5 13 7 9 9C7 13 5 18 0 26Z" fill="'+a+'"/><path d="M4 34C5 25 8 19 14 14C19 8 25 5 34 4C27 9 24 14 18 18C14 24 9 27 4 34Z" fill="none" stroke="'+b+'" stroke-width=".7"/><circle cx="12" cy="12" r="2" fill="'+b+'"/>';
   return box(6,W,H,{stroke:a,'stroke-width':2.2})+box(8.6,W,H,{stroke:b,'stroke-width':.6})+box(10.4,W,H,{stroke:a,'stroke-width':.35})+corners(W,H,11.4,'<g transform="scale(.5)">'+leaf+'</g>');
@@ -131,8 +114,8 @@ function frame(id,W,H){
  return '<rect width="'+W+'" height="46" fill="'+a+'"/><path d="M0 46H'+W+'V49H0Z" fill="'+b+'"/><rect y="'+(H-8)+'" width="'+W+'" height="8" fill="'+a+'"/>';
 }
 
-const INNER={classic:'17mm 26mm 14mm',gold:'20mm 29mm 17mm',modern:'14mm 30mm 13mm',wave:'19mm 27mm 17mm',simple:'16mm 24mm 13mm',letter:'14mm 20mm 14mm',dhaka:'24mm 26mm 23mm',table:'7mm 17mm 14mm'};
-const FACE='Georgia,"Times New Roman","Noto Serif Devanagari","Kokila","Nirmala UI","Mangal","Noto Sans Devanagari",serif';
+const INNER={original:'17mm 26mm 15mm',classic:'17mm 26mm 14mm',gold:'20mm 29mm 17mm',modern:'14mm 30mm 13mm',wave:'19mm 27mm 17mm',simple:'16mm 24mm 13mm',letter:'14mm 20mm 14mm',dhaka:'24mm 26mm 23mm',table:'7mm 17mm 14mm'};
+const FACE='Georgia,"Times New Roman",serif';
 export const CERTIFICATE_CSS=`
 .cert{position:relative;box-sizing:border-box;overflow:hidden;color:#1c2430;font-family:${FACE};font-size:var(--fs);line-height:1.75;background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .cert *{box-sizing:border-box}.cert p,.cert h1,.cert h2{margin:0}
@@ -154,6 +137,9 @@ export const CERTIFICATE_CSS=`
 .cert .signs>div{border-top:.35mm solid #333;padding-top:1mm}.cert .signs>div.seal{border-color:transparent;color:#777}
 .cert table{width:100%;border-collapse:collapse;margin-top:3mm;text-align:left}.cert th,.cert td{border:.25mm solid #8fb3ba;padding:1.6mm 3mm;vertical-align:top;font-size:1em;line-height:1.5;background:none;color:inherit;overflow-wrap:anywhere}
 .cert th{width:38%;font-weight:400;color:var(--a);background:#0b5f6e14}.cert td{font-weight:700}
+.cert .names{position:absolute;inset:16mm;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(12,1fr);align-items:center;justify-items:center;text-align:center;font:600 9pt/1.2 Arial,sans-serif;color:#245998;opacity:.1}
+.cert-original h1{text-transform:uppercase}.cert-original h2{background:linear-gradient(180deg,#164e9b,#0b2b65);color:#fff;border:.5mm solid var(--b);border-radius:2mm 2mm .8mm .8mm;padding:.5mm 16mm;text-transform:uppercase;box-shadow:0 .5mm 0 var(--b)}
+.cert-original .body{font-style:italic}.cert-original .v{font-style:normal}
 .cert-classic h2{border-top:.4mm solid var(--b);border-bottom:.4mm solid var(--b)}
 .cert-gold h2{background:var(--a);color:#fff;border:.6mm solid var(--b);outline:.3mm solid var(--a);outline-offset:.8mm;border-radius:20mm;padding:.5mm 12mm}
 .cert-gold h1{letter-spacing:.2pt}
@@ -170,21 +156,22 @@ export const CERTIFICATE_CSS=`
 `;
 
 // school: {name, address, established, iemis, logo}
-export function certificateMarkup({design,kind,lang,school,data}){
- const d=certificateDesign(design),[W,H]=designSize(d.id),[a,b,paper]=COLORS[d.id],w=certificateWording({kind,lang,data});
- const logo=safeImage(school?.logo,LOGO_LIMIT),name=text(school?.name),ne=lang==='ne',num=v=>ne?nepaliDigits(text(v)):text(v);
- const under=[num(school?.address),school?.established&&(ne?'स्थापना: ':'Estd: ')+num(school.established),school?.iemis&&(ne?'IEMIS कोड: ':'IEMIS Code: ')+num(school.iemis)].filter(Boolean);
+export function certificateMarkup({design,kind,school,data}){
+ const d=certificateDesign(design),[W,H]=designSize(d.id),[a,b,paper]=COLORS[d.id],w=certificateWording({kind,data});
+ const logo=safeImage(school?.logo,LOGO_LIMIT),name=text(school?.name);
+ const under=[text(school?.address),school?.established&&'Estd: '+text(school.established),school?.iemis&&'IEMIS Code: '+text(school.iemis)].filter(Boolean);
  const pair=([label,value])=>'<span>'+esc(label)+': '+(value?'<b>'+esc(value)+'</b>':'<b class="v blank s"></b>')+'</span>';
  const img=logo?'<img src="'+logo+'" alt="">':'';
- const body=d.table?'<p>'+esc(w.intro)+'</p><table><tbody>'+[...w.rows,...w.ids].map(([k,v])=>'<tr><th>'+esc(k)+'</th><td>'+esc(v)+'&nbsp;</td></tr>').join('')+'</tbody></table>'+(kind==='character'?'':'<p>'+w.paragraphs[2].replace(/^.*?(?=निजलाई|This transfer)/,'')+'</p>')
+ const body=d.table?'<p>'+esc(w.intro)+'</p><table><tbody>'+[...w.rows,...w.ids].map(([k,v])=>'<tr><th>'+esc(k)+'</th><td>'+esc(v)+'&nbsp;</td></tr>').join('')+'</tbody></table><p>'+w.closing+'</p>'
   :w.paragraphs.map(p=>'<p>'+p+'</p>').join('');
- return '<article class="cert cert-'+d.id+'" lang="'+lang+'" style="width:'+W+'mm;height:'+H+'mm;--a:'+a+';--b:'+b+';--paper:'+paper+';--pad:'+INNER[d.id]+';--fs:'+(d.table?12:d.page==='portrait'?14.5:16)+'pt">'
+ return '<article class="cert cert-'+d.id+'" lang="en" style="width:'+W+'mm;height:'+H+'mm;--a:'+a+';--b:'+b+';--paper:'+paper+';--pad:'+INNER[d.id]+';--fs:'+(d.table?12:d.page==='portrait'?14.5:16)+'pt">'
   +'<svg class="art" viewBox="0 0 '+W+' '+H+'" aria-hidden="true">'+frame(d.id,W,H)+'</svg>'
-  +'<div class="mark" aria-hidden="true">'+img+'<span>'+esc(name)+'</span></div>'
+  +(d.id==='original'?'<div class="names" aria-hidden="true">'+('<span>'+esc(name)+'</span>').repeat(36)+'</div><div class="mark" aria-hidden="true">'+(img||'<span>'+esc(name)+'</span>')+'</div>'
+   :'<div class="mark" aria-hidden="true">'+img+'<span>'+esc(name)+'</span></div>')
   +'<div class="inner"><header class="head'+(logo?'':' nologo')+'">'+img+'<div><h1>'+esc(name)+'</h1><p class="sub">'+under.map(esc).join(' &nbsp;|&nbsp; ')+'</p></div></header>'
   +'<div class="meta">'+pair(w.number)+pair(w.issued)+'</div><h2>'+esc(w.title)+'</h2>'
   +'<div class="body">'+body+'</div>'+(!d.table&&w.ids.length?'<div class="ids">'+w.ids.map(pair).join('')+'</div>':'')
-  +'<div class="signs"><div>'+esc(w.signs[0])+'</div><div class="seal">'+esc(w.signs[1])+'</div><div>'+(w.principal?'<b>'+esc(w.principal)+'</b><br>':'')+esc(w.signs[2])+'</div></div></div></article>';
+  +'<div class="signs"><div>Prepared by</div><div class="seal">School seal</div><div>'+(w.principal?'<b>'+esc(w.principal)+'</b><br>':'')+'Principal</div></div></div></article>';
 }
 // Long names or addresses: make the text a little smaller until everything is inside the frame.
 export function fitCertificate(cert){
@@ -194,7 +181,7 @@ export function fitCertificate(cert){
  for(let s=start;s>8.5&&inner.scrollHeight>inner.clientHeight+1;s-=.5)cert.style.setProperty('--fs',s+'pt');
 }
 export function certificateDocument(options){
- const d=certificateDesign(options.design),title=CERTIFICATE_KINDS[options.kind][options.lang]+(options.data?.name?' - '+text(options.data.name):'');
- return '<!doctype html><html lang="'+options.lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><style>@page{size:A4 '+d.page+';margin:0}html,body{margin:0;background:#fff}'+CERTIFICATE_CSS+'@media print{.cert{break-after:avoid;break-inside:avoid}}</style></head><body>'
+ const d=certificateDesign(options.design),title=CERTIFICATE_KINDS[options.kind]+(options.data?.name?' - '+text(options.data.name):'');
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><style>@page{size:A4 '+d.page+';margin:0}html,body{margin:0;background:#fff}'+CERTIFICATE_CSS+'@media print{.cert{break-after:avoid;break-inside:avoid}}</style></head><body>'
   +certificateMarkup(options)+'<script>('+fitCertificate.toString()+')(document.querySelector(".cert"))</script></body></html>';
 }

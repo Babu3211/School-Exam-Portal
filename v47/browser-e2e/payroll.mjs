@@ -92,7 +92,7 @@ try{
   keep:(w,n)=>w.screenshot({path:shots+'/accounts-voucher-'+n+'.png',fullPage:true}),keepFile:f=>copyFile(f,shots+'/accounts-voucher.xlsx'),
   shot:n=>p.screenshot({path:shots+'/payroll-'+n+'.png',fullPage:true})});
  assert.equal((await db.doc(base+'/salary_books/2083-84').get()).data().book.settings.paid.length,1);
- await runCertificates({page:p,school:PROFILE.name,shot:w=>p.screenshot({path:shots+'/certificate-'+w+'.png',fullPage:true}),
+ await runCertificates({page:p,school:PROFILE.nameEn,shot:w=>p.screenshot({path:shots+'/certificate-'+w+'.png',fullPage:true}),
   open:async()=>{await p.goto('about:blank');await p.goto(origin+'/certificate-make.html?schoolId='+sid)},
   seed:async()=>{for(const [i,s] of [{name:'Hari Magar',rollNo:'1'},{name:'Sita Kumari Rai',rollNo:'2',gender:'Female',fatherName:'Ram Rai',motherName:'Gita Rai',permanentAddress:'धादिङ',dob:'2067/05/12'}].entries())await db.doc(base+'/students/cert'+i).set({schoolId:sid,class:'10',active:true,...s})},
   snapshot:async()=>[(await db.collection(base+'/students').get()).docs.map(d=>d.data()),(await db.collection(base+'/certificates').get()).size]});
