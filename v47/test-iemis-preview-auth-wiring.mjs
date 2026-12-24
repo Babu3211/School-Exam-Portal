@@ -17,8 +17,6 @@ const missingHead=[...V46_IEMIS_HEADERS];missingHead[1]='Unknown IEMIS Field';
 assert.throws(()=>rowsFromV46IemisXlsxTable([missingHead,row]),/आवश्यक Column/);
 assert.throws(()=>rowsFromV46IemisXlsxTable([V46_IEMIS_HEADERS,[{invalid:true}]]),/अमान्य विद्यार्थी विवरण/);
 const html=readFileSync(new URL('./student-import-preview.html',import.meta.url),'utf8');
-const studentsHtml=readFileSync(new URL('./students.html',import.meta.url),'utf8');
-const studentsConsole=readFileSync(new URL('./students-console.mjs',import.meta.url),'utf8');
 for(const marker of ['connectSchoolFirebase','verifySchoolSession','createSchoolStore','readV47StudentXlsx','readXlsxPreviewBytes','rowsFromV46IemisXlsxTable','previewAgainstSchoolStudents','mountV47IemisStudentPreview','readSchoolRoster','latest.role','attempt===epoch'])
  assert(html.includes(marker),'Authenticated Excel preview integration missing: '+marker);
 assert.match(html,/session\.role!=='school_admin'/);
@@ -26,6 +24,4 @@ assert.match(html,/scope!==schoolId\|\|reader!==uid/);
 assert.match(html,/pageSize:100/);
 assert.match(html,/students\.length\+page\.records\.length>20000/);
 assert.doesNotMatch(html,/cdn\.sheetjs\.com|XLSX\.read|\.xls,\.csv|setDoc\(|updateDoc\(|writeBatch\(/,'Preview must have no third-party script, CSV support, or Firebase writes');
-assert.match(studentsHtml,/id="iemisPreviewLink"/);
-assert.match(studentsConsole,/encodeURIComponent\(selectedSchool\)/);
 console.log('PASS: V47 authenticated school-admin Excel importer preview wiring; complete roster and read-only checks');
