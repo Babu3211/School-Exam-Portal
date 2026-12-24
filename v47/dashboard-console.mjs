@@ -11,6 +11,7 @@ import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touc
 import {validateSchoolId} from './school-paths.mjs';
 import {verifiedMemberDisplayNames} from './teacher-staff-link.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
+import {planStopReason,showPlanNotice} from './school-plan-notice.mjs';
 import {createVerifiedReads} from './verified-click-reads.mjs';
 import {schoolDashboardAccess,assignedSalaryRoute as salaryAssignmentAllows} from './dashboard-access.mjs';
 import {readTeacherDashboardDuties,teacherRouteAllowed} from './teacher-dashboard-duties.mjs';
@@ -669,7 +670,7 @@ function showSchoolMap(){
  if($('schoolMapFrame').getAttribute('src')!==map.embedUrl)$('schoolMapFrame').src=map.embedUrl;
  $('schoolMapOpen').href=map.openUrl;$('schoolMapFrame').hidden=false;$('schoolMapOpen').hidden=false;
 }
-function clear(){closeWorkspace();lastReads.clear();pageReads?.clear();resetSystemTest();pendingSessionRecovery=null;$('dashboardRetrySession').hidden=true;activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
+function clear(){$('schoolPlanNotice')?.remove();closeWorkspace();lastReads.clear();pageReads?.clear();resetSystemTest();pendingSessionRecovery=null;$('dashboardRetrySession').hidden=true;activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
 async function refreshStats(){
  if(!verified||!api||!db||!auth)return;
  const selected=verified,request=++statsRequest;
@@ -861,6 +862,7 @@ function offerSessionRecovery(error,schoolId,uid){
  message('विद्यालयको Session पुनः प्रमाणित हुन सकेन। कुनै Module खुलेको छैन। Password नहाली Recheck Session थिच्नुहोस्। कारण: '+neError(error));
  return true;
 }
+const planNotice=()=>{const v=verified;if(v)void showPlanNotice({auth,schoolId:v.schoolId,role:v.role,isCurrent:()=>verified===v})};
 async function restoreVerifiedSchool(){
  const saved=sessionStorage.getItem(SCHOOL_SELECTION_KEY)||trustedSchoolHint();
  const uid=auth?.currentUser?.uid;
@@ -878,12 +880,13 @@ async function restoreVerifiedSchool(){
  verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties,salaryDraftAssigned};
   foregroundStatsGate.seed({schoolId,uid,now:Date.now()});
   sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);lastActivity=verifiedSchoolActivity();lock();
-  message('पहिले प्रमाणित विद्यालयको Session पुनः जाँचियो।');openRequestedAcademicWorkspace();void refreshStats();
+  message('पहिले प्रमाणित विद्यालयको Session पुनः जाँचियो।');openRequestedAcademicWorkspace();void refreshStats();planNotice();
  }catch(e){
   if(offerSessionRecovery(e,saved,uid))return;
   sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();
+  const ended=await planStopReason({auth,schoolId:saved});
   if(auth?.currentUser?.uid===uid)try{await authSdk.signOut(auth)}catch{}
-  message('विद्यालय फेरि Login गर्नुहोस्: '+neError(e));
+  message(ended||'विद्यालय फेरि Login गर्नुहोस्: '+neError(e));
  }
 }
 $('dashboardRetrySession').onclick=async()=>{
@@ -1033,8 +1036,8 @@ $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||
  await useTrustedSchoolDevice(auth,authSdk,schoolId,entered.trusted);
  if(auth.currentUser?.uid!==uid)throw Error('Login changed during persistence setup');
  verified={uid,schoolId,role:session.role,name:label.label,profile:label.profile,map:label.map,duties,salaryDraftAssigned};foregroundStatsGate.seed({schoolId,uid,now:Date.now()});sessionStorage.setItem(SCHOOL_SELECTION_KEY,schoolId);rememberVerifiedSchool(schoolId);startVerifiedSchoolActivity();lastActivity=Date.now();lock();
- message('विद्यालय प्रमाणित भयो। साझा Session समर्थित Module मा पुनः Password आवश्यक पर्दैन।');openRequestedAcademicWorkspace();void refreshStats();
- }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();try{await authSdk.signOut(auth)}catch{}message('Login असफल: '+neError(e))}finally{busy=false;for(const id of fields)$(id).disabled=false;$('changeSchool').disabled=false;finishLoginProgress()}};
+ message('विद्यालय प्रमाणित भयो। साझा Session समर्थित Module मा पुनः Password आवश्यक पर्दैन।');openRequestedAcademicWorkspace();void refreshStats();planNotice();
+ }catch(e){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();clear();const ended=await planStopReason({auth,schoolId:entered.school});try{await authSdk.signOut(auth)}catch{}message(ended||'Login असफल: '+neError(e))}finally{busy=false;for(const id of fields)$(id).disabled=false;$('changeSchool').disabled=false;finishLoginProgress()}};
 $('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();$('dashboardTrustedDevice').checked=false;try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।');schoolBranding.select($('dashboardSchool').value.trim())}catch(e){message('Logout असफल: '+neError(e))}};
 $('dashboardSchool').addEventListener('change',()=>{if(!verified)schoolBranding.select($('dashboardSchool').value.trim())});
 window.addEventListener('smss-branding-changed',event=>{const id=event.detail?.schoolId;if(!verified||verified.schoolId!==id)return;schoolBranding.changed(id);resetBanner();void loadSchoolBanner(verified);});

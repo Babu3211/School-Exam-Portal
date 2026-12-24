@@ -29,12 +29,14 @@ export function installLoginLoader(doc=document,{timeoutMs=25000}={}){
  doc.body.append(loader);
  const bar=loader.querySelector('.sll-bar'),status=loader.querySelector('.sll-status');
  const win=doc.defaultView;
- let timers=[],watch=null,active=false;
+ let timers=[],watch=null,active=false,sawBusy=false;
  const set=(pct,text)=>{bar.style.width=pct+'%';if(text)status.textContent=text;};
  const clear=()=>{timers.forEach(t=>win.clearTimeout(t));timers=[];if(watch){win.clearInterval(watch);watch=null;}};
  const hide=()=>{clear();active=false;loader.classList.remove('visible');loader.setAttribute('aria-hidden','true');win.setTimeout(()=>{if(!active)loader.classList.remove('show')},360);};
  const finish=()=>{clear();set(100,'Opening dashboard...');timers.push(win.setTimeout(hide,900));};
  const verified=()=>doc.body.classList.contains('verified-school');
+ // A quick refusal can come and go between two looks of the timer below; the observer never misses it.
+ if(win?.MutationObserver)new win.MutationObserver(()=>{if(active)sawBusy=true}).observe(form,{attributes:true,attributeFilter:['aria-busy']});
  form.addEventListener('submit',()=>{
   // The existing handler ignores a submit while busy or offline; so do we.
   if(active||verified()||form.querySelector('#dashboardLogin')?.disabled)return;
@@ -42,7 +44,7 @@ export function installLoginLoader(doc=document,{timeoutMs=25000}={}){
   set(0,STEPS[0][1]);loader.classList.add('show');loader.setAttribute('aria-hidden','false');
   win.requestAnimationFrame(()=>win.requestAnimationFrame(()=>{loader.classList.add('visible');set(STEPS[0][0])}));
   STEPS.slice(1).forEach(([pct,text],i)=>timers.push(win.setTimeout(()=>{if(active)set(pct,text)},(i+1)*900)));
-  const started=Date.now();let sawBusy=false;
+  const started=Date.now();sawBusy=false;
   watch=win.setInterval(()=>{
    if(verified()){finish();return;}
    const busy=form.getAttribute('aria-busy')==='true';

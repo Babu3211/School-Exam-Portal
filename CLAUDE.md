@@ -8,3 +8,4 @@
 - The repository and its logs are public: no student data, names, emails, marks or keys in code, commits or logs.
 - `smss-exam-portal-v47.web.app` only shows the "moved" page (`hosting/moved`), needed by people with the old app or link.
 - Free demo: `/demo/` serves the same screens on its own database (`demo.json` on the hosting), one private copy per visitor, removed after 24 hours (`hosting/demo.mjs`, sample school in `hosting/build-demo.mjs`). School requests: `/school-registration`, approved on `admin.html` (`hosting/schools.mjs`).
+- Paid year: `hosting/plans.mjs` keeps each school's end date and payments in `v47_school_plans/`. When the year ends the server sets the school's `active` to false; a payment recorded by the Super Admin on `admin.html` starts it again for one year. A school with no plan (the owner's own) has no end date.
