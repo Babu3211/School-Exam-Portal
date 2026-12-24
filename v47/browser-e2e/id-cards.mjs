@@ -104,13 +104,13 @@ try{
  // Admit cards: a routine per exam and class; each student's own optional subject.
  p.on('dialog',d=>d.accept());
  await link('admit');await view.locator('#classId').selectOption('10');await view.locator('#print:enabled').waitFor();
- // The school's own Excel form is the one that opens: English, six on a landscape page, no routine to fill in.
- {const six=i=>view.locator('#pages .xadmit').nth(i).textContent();
-  assert.equal(await view.locator('#language').inputValue(),'en');assert.equal(await view.locator('#routineBox').isVisible(),false);assert.equal(await view.locator('#pages .page.six').count(),2);
-  assert.match(await six(0),/Janajagriti Secondary School.*Nepal.*First Terminal Examination - 2083ADMIT-CARDNAME:Student A SyntheticGRADE:10SYMBOL NO\.:0123456XREGISTRATION NO\.:8001234567EXAM-COORDINATORHEADTEACHER/);
-  assert.deepEqual(await inside(),[]);await view.locator('#pages .cell').first().screenshot({path:shots+'/admit-six.png'});await view.screenshot({path:shots+'/admit-six-page.png'});assert.equal(await pdf(await printed(),'admit-six-a4'),2);
-  await view.locator('#number').selectOption('roll');assert.match(await six(1),/ROLL NO\.:2REG/);
-  await view.locator('#language').selectOption('ne');assert.match(await six(0),/प्रथम त्रैमासिक परीक्षा - २०८३प्रवेश-पत्रनाम:/);assert.deepEqual(await inside(),[]);await view.locator('#pages .cell').nth(3).screenshot({path:shots+'/admit-six-ne.png'})}
+ // The school's own Excel form is the one that opens: English, four on a landscape page, no routine to fill in.
+ {const form=i=>view.locator('#pages .xadmit').nth(i).textContent();
+  assert.equal(await view.locator('#language').inputValue(),'en');assert.equal(await view.locator('#routineBox').isVisible(),false);assert.equal(await view.locator('#pages .page.quarters').count(),3);
+  assert.match(await form(0),/Janajagriti Secondary School.*Nepal.*First Terminal Examination - 2083ADMIT-CARDNAME:Student A SyntheticGRADE:10SYMBOL NO\.:0123456XREGISTRATION NO\.:8001234567EXAM-COORDINATORHEADTEACHER/);
+  assert.deepEqual(await inside(),[]);await view.locator('#pages .cell').first().screenshot({path:shots+'/admit-form.png'});await view.screenshot({path:shots+'/admit-form-page.png'});assert.equal(await pdf(await printed(),'admit-form-a4'),3);
+  await view.locator('#number').selectOption('roll');assert.match(await form(1),/ROLL NO\.:2REG/);
+  await view.locator('#language').selectOption('ne');assert.match(await form(0),/प्रथम त्रैमासिक परीक्षा - २०८३प्रवेश-पत्रनाम:/);assert.deepEqual(await inside(),[]);await view.locator('#pages .cell').nth(3).screenshot({path:shots+'/admit-form-ne.png'})}
  await view.locator('#form').selectOption('routine');await view.locator('#routineBox').waitFor();await view.locator('#print:enabled').waitFor();
  assert.match(await view.locator('#list').textContent(),/ऐच्छिक विषय मिलेन/);
  const date=n=>view.locator('#routine label').filter({hasText:n}).locator('input[type=text]');
@@ -134,7 +134,7 @@ try{
  await view.locator('#term').selectOption('2nd');await view.locator('#print:enabled').waitFor();assert.equal(await date('English').inputValue(),'','each exam has its own routine');
  await view.locator('#term').selectOption('1st');await view.locator('#print:enabled').waitFor();assert.equal(await date('English').inputValue(),'२०८३-०९-१२');
  await date('English').fill('');await view.locator('#saveRoutine').click();await status.filter({hasText:'तालिका Save भयो'}).waitFor();assert.equal((await db.doc(base+'/school_settings/admit_2083_1st').get()).data().classes['10'].subjects.x1.date,'');
- console.log('PASS admit cards: routine per exam, weekday, own optional subject, the school Excel form six on a page, or with the routine four on a page');
+ console.log('PASS admit cards: routine per exam, weekday, own optional subject, the school Excel form or with the routine, four on a page');
  assert.deepEqual(errors,[]);
 
  // Phone: no sideways page scroll. A teacher sees no link.

@@ -1,5 +1,5 @@
 // Terminal exam admit cards in two forms. The usual one is the school's own Excel form (Result Management System, sheet
-// ADMIT CARD): six on a landscape A4 page, blue border, no subjects. The other: four on an upright page with the exam routine.
+// ADMIT CARD), enlarged to four on a landscape A4 page, blue border, no subjects. The other: four on an upright page with the exam routine.
 // The routine is one small document per exam: school_settings/admit_{year}_{term} (existing Rules: School Admin only).
 import {escapeHtml as e,EMBLEM,safePicture} from './card-parts.mjs';
 import {toNepaliDigits} from './salary-book-store.mjs';
@@ -66,19 +66,19 @@ export function admitCss({logo='',sign=''}={}){
 .admit table{flex:none;width:calc(100% - 6mm);margin:0 3mm;border-collapse:collapse}.admit th,.admit td{border:.25mm solid #8fa4c4;padding:.45mm 1.4mm;text-align:left}.admit th{background:#e8eef9;color:#102d64}.admit :is(th,td):first-child{width:11mm;text-align:center}.admit :is(th,td):nth-child(3){width:23mm;white-space:nowrap}.admit :is(th,td):nth-child(4){width:15mm}
 .admit .note{flex:none;margin:1.2mm 3mm 0;font-size:.86em}.admit footer{flex:none;margin-top:auto;display:flex;justify-content:space-between;padding:0 5mm 2mm}.admit footer div{position:relative;width:32mm;border-top:.3mm solid #102d64;text-align:center;padding-top:.5mm;margin-top:9mm;font-size:8.5pt}
 .admit footer i{position:absolute;left:2mm;right:2mm;bottom:100%;height:8.5mm;background:center/contain no-repeat;mix-blend-mode:multiply}${S?'.admit footer i.signed{background-image:url('+S+')}':''}
-.page.six{width:297mm;height:209.5mm;grid-template-columns:repeat(2,148.5mm);grid-template-rows:repeat(3,69.8mm)}
-.cell{box-sizing:border-box;contain:strict;width:148.5mm;height:69.8mm;padding:4mm 5mm}.cell:nth-child(odd){border-right:.25mm dashed #555}.cell:nth-child(n+3){border-top:.25mm dashed #555}
-.xadmit,.xadmit *{box-sizing:border-box}.xadmit{position:relative;width:138mm;height:61.4mm;border:2.2mm solid #0000cc;border-radius:7mm;background:#fff;color:#0000cc;text-align:center;font:9pt/1.25 "Times New Roman",Tinos,"Liberation Serif","Noto Sans Devanagari","Kohinoor Devanagari","Nirmala UI",Mangal,serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.xadmit>*{position:absolute}.xadmit .school{left:5mm;right:5mm;top:1.2mm;font-size:14pt;line-height:6.4mm;white-space:nowrap;text-transform:uppercase}.xadmit .place{left:21mm;right:27mm;top:7.8mm;font-size:8.5pt;font-weight:700;text-transform:uppercase;white-space:nowrap}
-.xadmit .exam{left:21mm;right:27mm;top:12.2mm;font-size:11pt;line-height:5.2mm;text-transform:uppercase;white-space:nowrap}.xadmit .title{left:21mm;right:27mm;top:17.4mm;color:#f00;font-size:16pt;line-height:6.6mm;font-weight:700}
-.xadmit .logo{left:4mm;top:8.6mm;width:14.5mm;height:14.5mm;color:#0000cc;background:center/contain no-repeat}${L?'.xadmit .logo{background-image:url('+L+')}':''}
-.xadmit .photo{right:4mm;top:9.5mm;width:21mm;height:25mm;border:.4mm solid #0000cc;border-radius:3mm;object-fit:cover}
-.xadmit .rows{left:6mm;right:27mm;top:24mm;text-align:left}.xadmit .r{display:flex;align-items:baseline;gap:2.5mm;min-height:4.9mm}.xadmit .r b{flex:none;min-width:19mm;color:#002060;font-size:9pt}.xadmit .r span{min-width:0;overflow-wrap:anywhere;color:#000;text-transform:uppercase;font:700 11pt/1.15 "Courier New",Cousine,"Liberation Mono","Noto Sans Devanagari","Kohinoor Devanagari","Nirmala UI",Mangal,monospace}
-.xadmit .by{bottom:1.4mm;width:46mm;border-top:.25mm dashed #000;padding-top:.6mm;color:#002060}.xadmit .by.left{left:4mm}.xadmit .by.right{right:4mm}
-.xadmit i{position:absolute;left:3mm;right:3mm;bottom:100%;height:8.5mm;background:center/contain no-repeat;mix-blend-mode:multiply}${S?'.xadmit i.signed{background-image:url('+S+')}':''}`;
+.page.quarters{width:297mm;height:209.5mm;grid-template-columns:repeat(2,148.5mm);grid-template-rows:repeat(2,104.7mm)}
+.cell{box-sizing:border-box;contain:strict;width:148.5mm;height:104.7mm;padding:5mm}.cell:nth-child(odd){border-right:.25mm dashed #555}.cell:nth-child(n+3){border-top:.25mm dashed #555}
+.xadmit,.xadmit *{box-sizing:border-box}.xadmit{position:relative;width:138mm;height:94.4mm;border:2.4mm solid #0000cc;border-radius:8mm;background:#fff;color:#0000cc;text-align:center;font:11.5pt/1.25 "Times New Roman",Tinos,"Liberation Serif","Noto Sans Devanagari","Kohinoor Devanagari","Nirmala UI",Mangal,serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.xadmit>*{position:absolute}.xadmit .school{left:5mm;right:5mm;top:2.5mm;font-size:18pt;line-height:8.5mm;white-space:nowrap;text-transform:uppercase}.xadmit .place{left:28mm;right:33mm;top:11.5mm;font-size:11pt;line-height:5.5mm;font-weight:700;text-transform:uppercase;white-space:nowrap}
+.xadmit .exam{left:28mm;right:33mm;top:18mm;font-size:13pt;line-height:6.5mm;text-transform:uppercase;white-space:nowrap}.xadmit .title{left:28mm;right:33mm;top:25.5mm;color:#f00;font-size:21pt;line-height:9mm;font-weight:700}
+.xadmit .logo{left:5mm;top:12.5mm;width:21mm;height:21mm;color:#0000cc;background:center/contain no-repeat}${L?'.xadmit .logo{background-image:url('+L+')}':''}
+.xadmit .photo{right:5mm;top:13mm;width:26mm;height:32mm;border:.4mm solid #0000cc;border-radius:3.5mm;object-fit:cover}
+.xadmit .rows{left:7mm;right:33mm;top:38mm;text-align:left}.xadmit .r{display:flex;align-items:baseline;gap:3mm;min-height:8mm}.xadmit .r b{flex:none;min-width:24mm;color:#002060;font-size:11.5pt}.xadmit .r span{min-width:0;overflow-wrap:anywhere;color:#000;text-transform:uppercase;font:700 14pt/1.15 "Courier New",Cousine,"Liberation Mono","Noto Sans Devanagari","Kohinoor Devanagari","Nirmala UI",Mangal,monospace}
+.xadmit .by{bottom:2.5mm;width:50mm;border-top:.25mm dashed #000;padding-top:.8mm;color:#002060}.xadmit .by.left{left:5mm}.xadmit .by.right{right:5mm}
+.xadmit i{position:absolute;left:3mm;right:3mm;bottom:100%;height:10mm;background:center/contain no-repeat;mix-blend-mode:multiply}${S?'.xadmit i.signed{background-image:url('+S+')}':''}`;
 }
-export const admitPages=(cards,simple=false)=>{const n=simple?6:4;let out='';for(let i=0;i<cards.length;i+=n)out+='<div class="page '+(simple?'six':'admits')+'">'+cards.slice(i,i+n).join('')+'</div>';return out};
+export const admitPages=(cards,simple=false)=>{let out='';for(let i=0;i<cards.length;i+=4)out+='<div class="page '+(simple?'quarters':'admits')+'">'+cards.slice(i,i+4).join('')+'</div>';return out};
 export function fitAdmits(root){
- for(const line of root.querySelectorAll('.xadmit :is(.school,.place,.exam)')){let size=line.matches('.school')?14:line.matches('.exam')?11:8.5;while(line.scrollWidth>line.clientWidth+1&&size>6)line.style.fontSize=(size-=.5)+'pt'}
- for(const rows of root.querySelectorAll('.xadmit .rows')){let size=11;while(rows.offsetHeight>rows.parentElement.clientHeight*.36&&size>6){size-=.5;for(const v of rows.querySelectorAll('span'))v.style.fontSize=size+'pt'}}
+ for(const line of root.querySelectorAll('.xadmit :is(.school,.place,.exam)')){let size=line.matches('.school')?18:line.matches('.exam')?13:11;while(line.scrollWidth>line.clientWidth+1&&size>6)line.style.fontSize=(size-=.5)+'pt'}
+ for(const rows of root.querySelectorAll('.xadmit .rows')){let size=14;while(rows.offsetHeight>rows.parentElement.clientHeight*.39&&size>6){size-=.5;for(const v of rows.querySelectorAll('span'))v.style.fontSize=size+'pt'}}
  for(const card of root.querySelectorAll('.admit')){let size=9.5;while(card.scrollHeight>card.clientHeight+1&&size>5.5)card.style.setProperty('--fs',(size-=.25)+'pt')}}
