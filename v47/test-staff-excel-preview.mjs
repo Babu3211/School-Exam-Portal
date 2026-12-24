@@ -38,13 +38,13 @@ if(typeof DOMParser==='undefined'){
 }
 const page=readFileSync(new URL('./staff.html',import.meta.url),'utf8');
 const src=readFileSync(new URL('./staff-console.mjs',import.meta.url),'utf8');
-for(const key of ['staffImportArea','staffImportFile','previewStaffImport','staffImportSummary','staffImportRows'])
+for(const key of ['staffImportArea','staffImportFile','saveStaffImport','staffImportSummary','staffImportRows'])
  assert.match(page,new RegExp('id="'+key+'"'));
-assert.match(src,/previewV46StaffExcelRows\(/);
-assert(src.includes(String.raw`!/\.xlsx$/i.test(file.name)`),'Only valid .xlsx extensions must be accepted');
-assert.match(src,/readV47StudentXlsx\(file,\{columns:11,maxDataRows:1500\}\)/);
-assert.match(src,/before\.role!=='school_admin'/);
-assert.match(src,/after\.role!=='school_admin'/);
+const reader=readFileSync(new URL('./record-excel-file.mjs',import.meta.url),'utf8');
+assert.match(src,/readStaffFile\(file\)/);assert.match(src,/planStaffUpload\(/);
+assert(reader.includes(String.raw`!/\.xlsx$/i.test(file.name??'')`),'Only valid .xlsx extensions must be accepted');
+assert.match(reader,/maxDataRows:1500/);
+assert.equal(src.match(/await requireAdmin\(selectedSchool,uid,check\)/g).length,2,'School Admin is proved again for the review and for the save');
 assert.match(src,/actor\.role!=='school_admin'/);
 assert.match(src,/previewToken\+\+/);
 assert.doesNotMatch(src,/createUserWithEmailAndPassword|\.setDoc\(|\.addDoc\(|\.updateDoc\(/);

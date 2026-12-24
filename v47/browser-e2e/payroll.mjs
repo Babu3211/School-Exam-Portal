@@ -84,7 +84,7 @@ try{
    const after=(await ref.get()).data();assert.equal(after.nameNepali,'सीता राई');assert.equal(after.nameEnglish,'Sita Rai');
    assert.deepEqual([after.authUid,after.email],[before.authUid,before.email]);
    assert.deepEqual((await db.doc(base+'/members/pay-teacher').get()).data(),member);
-   await p.locator('#staffAddArea summary').click();await p.locator('#manualStaffName').pressSequentially('Ram Bahadur Thapa');
+   await p.locator('#addStaffAction').click();await p.locator('#manualStaffName').pressSequentially('Ram Bahadur Thapa');
    assert.equal(await p.locator('#manualStaffNepali').inputValue(),'राम बहादुर थापा');
    await p.locator('#manualStaffName').fill('राम');assert.equal(await p.locator('#manualStaffName').inputValue(),'');
   },

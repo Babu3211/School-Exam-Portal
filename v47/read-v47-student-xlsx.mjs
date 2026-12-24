@@ -12,7 +12,7 @@ function xml(text){
 }
 function children(node,name){return [...node.childNodes].filter(n=>n.nodeType===1&&n.localName===name);}
 function descendants(node,name){return [...node.getElementsByTagName('*')].filter(n=>n.localName===name);}
-async function unzip(buffer){
+async function unzip(buffer,MAX=MAX_XML){
  const view=new DataView(buffer),bytes=new Uint8Array(buffer);
  if(bytes.length<22||u32(view,0)!==0x04034b50)throw new Error('Invalid XLSX ZIP');
  let eocd=-1;
@@ -31,7 +31,7 @@ async function unzip(buffer){
   offset+=46+nameLength+extra+comment;
   if(!['xl/worksheets/sheet1.xml','xl/sharedStrings.xml'].includes(name))continue;
   if(files.has(name))throw new Error('Duplicate XLSX worksheet entry');
-  if((flags&0x41)||![0,8].includes(method)||uncompressed>MAX_XML)throw new Error('Unsupported or oversized Excel entry');
+  if((flags&0x41)||![0,8].includes(method)||uncompressed>MAX)throw new Error('Unsupported or oversized Excel entry');
   if(u16(view,local+8)!==method||u16(view,local+6)!==flags||(!(flags&8)&&(u32(view,local+14)!==checksum||u32(view,local+18)!==compressed||u32(view,local+22)!==uncompressed)))throw new Error('Mismatched XLSX ZIP entry');
   const localNameLength=u16(view,local+26),localExtraLength=u16(view,local+28);
   if(local+30+localNameLength+localExtraLength>directory)throw new Error('Invalid ZIP local entry');
@@ -45,7 +45,7 @@ async function unzip(buffer){
    if(typeof DecompressionStream==='undefined')throw new Error('Compressed XLSX requires browser decompression support');
    const stream=new Blob([bytes.slice(start,start+compressed)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
    const reader=stream.getReader(),parts=[];let size=0;
-   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_XML){await reader.cancel();throw new RangeError('Excel worksheet too large');}parts.push(value);}}
+   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX){await reader.cancel();throw new RangeError('Excel worksheet too large');}parts.push(value);}}
    finally{reader.releaseLock();}
    output=new Uint8Array(size);let pos=0;for(const part of parts){output.set(part,pos);pos+=part.length;}
   }
@@ -58,27 +58,32 @@ async function unzip(buffer){
 }
 // Shared, bounded single-worksheet XLSX parser: the V46 Staff preview uses 11
 // columns while the existing Student preview retains its 26-column default.
-export async function readV47StudentXlsx(file,{columns=26,maxDataRows=1500,textColumns=[],formulaValues=false}={}){
+// everyday: a person's own list, as Excel saves it: empty styled cells and rows are skipped,
+// more columns are read, and a whole school fits.
+export async function readV47StudentXlsx(file,{columns=26,maxDataRows=1500,textColumns=[],formulaValues=false,everyday=false}={}){
  if(!Array.isArray(textColumns)||textColumns.some(i=>!Number.isSafeInteger(i)||i<1||i>columns))throw new RangeError('Invalid text column');
  const strictText=new Set(textColumns);
- if(!Number.isSafeInteger(columns)||columns<1||columns>26||
+ if(!Number.isSafeInteger(columns)||columns<1||columns>(everyday?60:26)||
     !Number.isSafeInteger(maxDataRows)||maxDataRows<1||maxDataRows>1500)
   throw new RangeError('Invalid XLSX preview dimensions');
- if(!file||typeof file.arrayBuffer!=='function'||!Number.isSafeInteger(file.size)||file.size<22||file.size>MAX_FILE)throw new RangeError('Excel file must be 2 MB or smaller');
+ if(!file||typeof file.arrayBuffer!=='function'||!Number.isSafeInteger(file.size)||file.size<22||file.size>(everyday?8_000_000:MAX_FILE))throw new RangeError('Excel file must be 2 MB or smaller');
  const buffer=await file.arrayBuffer();
  if(!(buffer instanceof ArrayBuffer)||buffer.byteLength!==file.size)throw new Error('Excel file size mismatch');
- const files=await unzip(buffer),sheet=files.get('xl/worksheets/sheet1.xml');
+ const files=await unzip(buffer,everyday?16_000_000:MAX_XML),sheet=files.get('xl/worksheets/sheet1.xml');
  if(!sheet)throw new Error('Missing worksheet');
  const shared=files.get('xl/sharedStrings.xml');
  const strings=shared?descendants(xml(shared),'si').map(si=>descendants(si,'t').map(t=>t.textContent??'').join('')):[];
  const rows=[];let previousRow=0;
+ const filled=c=>children(c,'v').some(v=>v.textContent!=='')||children(c,'is').some(v=>v.textContent!=='');
  for(const row of descendants(xml(sheet),'row')){
+  const rowCells=children(row,'c').filter(c=>!everyday||filled(c));
+  if(everyday&&!rowCells.length)continue;
   const rowNumber=Number(row.getAttribute('r'));
   if(!Number.isSafeInteger(rowNumber)||rowNumber<=previousRow||rowNumber>maxDataRows+1)throw new Error('Invalid Excel row reference');
   previousRow=rowNumber;
   if(rows.length>=maxDataRows+1)throw new RangeError('Maximum '+maxDataRows+' data rows per preview');
   const cells=[];let previous=0;
-  for(const cell of children(row,'c')){
+  for(const cell of rowCells){
    const ref=cell.getAttribute('r')??'',letters=/^[A-Z]+/.exec(ref)?.[0];
    if(!letters||ref!==letters+rowNumber)throw new Error('Invalid Excel cell reference');
    let index=0;for(const ch of letters)index=index*26+ch.charCodeAt(0)-64;

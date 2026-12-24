@@ -3,7 +3,7 @@
 import {studentExcelRow} from './v46-student-excel-schema.mjs';
 export const MAX_SCHOOL_STUDENT_EXPORT=5000;
 export async function collectCompleteSchoolStudentExport({
- store,assertSession,onProgress=()=>{},pageSize=100,maxRecords=MAX_SCHOOL_STUDENT_EXPORT
+ store,assertSession,onProgress=()=>{},pageSize=100,maxRecords=MAX_SCHOOL_STUDENT_EXPORT,toRow=studentExcelRow
 }={}){
  if(!store||typeof store.listPage!=='function'||typeof store.schoolId!=='string')
   throw new TypeError('School-scoped student store required');
@@ -30,7 +30,7 @@ export async function collectCompleteSchoolStudentExport({
       seen.has(student.id))
     throw new Error('Duplicate, malformed, or cross-school student record');
    seen.add(student.id);
-   rows.push(studentExcelRow(student));
+   rows.push(toRow(student));
    if(rows.length>maxRecords)throw new RangeError('More than 5000 students; export aborted without a partial Excel file');
   }
   pages++;
