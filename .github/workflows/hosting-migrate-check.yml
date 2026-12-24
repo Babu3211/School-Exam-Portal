@@ -1,0 +1,18 @@
+name: Moving V47 data - count only (nothing is copied)
+on:
+  push:
+    branches: [ops/hosting-migrate-check]
+permissions:
+  contents: read
+jobs:
+  count:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Count
+        env: {FIREBASE_KEY: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMSS_EXAM_PORTAL_V47 }}'}
+        run: node hosting/migrate/inventory.mjs

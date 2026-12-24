@@ -1,0 +1,6 @@
+// Counts only. Nothing is copied or changed, and no name, email, mark or ID is printed (logs are public).
+import {connect} from './firebase.mjs';
+const f = await connect(process.env.FIREBASE_KEY), tell = async (n, g) => { try { console.log(n + ':', await g()); } catch (e) { console.log(`${n}: could not read (${e.message})`); } };
+await tell('all records', () => f.count()); await tell('top groups', async () => (await f.collections()).length); await tell('school records (all levels)', () => f.count('schools')); await tell('students', () => f.count('students')); await tell('members', () => f.count('members'));
+await tell('accounts', async () => { let n = 0, pass = 0, off = 0, other = 0, noMail = 0; for await (const u of f.accounts()) { n++; if (u.passwordHash && u.salt) pass++; if (u.disabled) off++; if (!u.email) noMail++; if ((u.providerUserInfo ?? []).some(p => p.providerId !== 'password')) other++; } return `${n}; with a movable password ${pass}; disabled ${off}; without email ${noMail}; other login kinds ${other}`; });
+await tell('password settings readable', async () => { const h = await f.hash(); return h?.signerKey && h.algorithm === 'SCRYPT' ? 'yes' : `no (${h?.algorithm ?? 'absent'})`; });
