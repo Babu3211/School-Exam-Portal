@@ -349,7 +349,7 @@ try{
   await db.doc(base+'/staff/st1').set({schoolId:sid,name:'सीता राई',nameEn:'Sita Synthetic Rai'});
   await db.doc(base+'/user_roles/or-teacher').set({uid:'or-teacher',schoolId:sid,staffDocId:'st1',displayName:'Old Spelling',active:true});
   await admin.createUser({uid:'or-second',email:email('or-second'),password});await db.doc(base+'/members/or-second').set({uid:'or-second',schoolId:sid,role:'teacher',active:true});
-  await goto('school-admin.html');const users=p.locator('#nativeSchoolAdmin'),card=uid=>users.locator('.member-card[data-uid="'+uid+'"]');
+  await goto('school-admin.html');const users=p.locator('#nativeSchoolAdmin'),card=uid=>users.locator('.member-row[data-uid="'+uid+'"]');
   await card('or-teacher').waitFor();assert.equal(await card('or-teacher').locator('.member-name').textContent(),'Sita Synthetic Rai');assert.equal(await card('or-teacher').locator('.member-uid').count(),0);
   assert.equal(await card('or-admin').locator('.member-name').textContent(),'तपाईंको खाता ('+email('or-admin')+')');
   assert.match(await card('or-second').textContent(),/नाम नजोडिएको खाता.*UID: or-second/,'an account without any record keeps its UID');
