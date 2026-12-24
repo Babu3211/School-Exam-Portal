@@ -19,6 +19,7 @@ export function createService({backend, accounts, log = () => {}}) {
       else if (name === 'accounts:lookup') { const a = await accounts.user(token); if (!a) throw fail('unauthenticated', 'Login required'); out = accounts.view(a); }
       else if (name === 'accounts:signOut') { if (token) await accounts.signOut(token); out = {}; }
       else if (name === 'accounts:sendOobCode') { await accounts.reset(b.email, from); out = {}; }
+      else if (name === 'accounts:resetPassword') { await accounts.finishReset(b.code, b.password, from); out = {}; }
       else throw fail('not-found', 'Unknown request');
       reply(200, out);
     } catch (e) { const known = e?.name === 'FirebaseError'; if (!known) log(e); reply(known ? STATUS[e.code] ?? 400 : 503, {error: known ? {code: e.code, message: e.message} : {code: 'unavailable', message: 'Server unavailable'}}); }

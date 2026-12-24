@@ -39,10 +39,16 @@ export function createAccounts({store, firebaseHashParameters = null, now = Date
       if (!a || a.disabled) throw fail('unauthenticated', 'Login ended'); return a;
     },
     async signOut(token) { await store.endSession(hash(token)); },
-    async reset(e, from) { const who = email(e); if (limit('reset|' + from, 9, true) || limit('reset|' + who, 2, true)) throw fail('auth/too-many-requests', 'Too many attempts'); if (!sendReset) throw fail('auth/operation-not-allowed', 'Password reset email is not set up'); const a = await store.byEmail(who); if (a && !a.disabled) await sendReset(a); },
+    async reset(e, from) { const who = email(e); if (limit('reset|' + from, 9, true) || limit('reset|' + who, 2, true)) throw fail('auth/too-many-requests', 'Too many attempts'); if (!sendReset) throw fail('auth/operation-not-allowed', 'Password reset email is not set up'); const a = await store.byEmail(who); if (!a || a.disabled) return; // the caller is never told whether the account exists
+      const code = crypto.randomBytes(32).toString('base64url'); await store.addSession({id: 'reset:' + hash(code), uid: a.uid, expires: now() + 3600000}); await sendReset(a.email, code); },
+    async finishReset(code, password, from) {
+      if (limit('finish|' + from, 29, true)) throw fail('auth/too-many-requests', 'Too many attempts'); if (typeof password !== 'string' || password.length < 6 || password.length > 4096) throw fail('auth/weak-password', 'Password should be at least 6 characters');
+      const id = 'reset:' + hash(String(code)), s = /^[\w-]{43}$/.test(String(code)) ? await store.session(id) : null, a = s && s.expires > now() ? await store.byUid(s.uid) : null; if (!a || a.disabled) throw fail('auth/invalid-action-code', 'Link expired or already used');
+      if (!await store.takeSession(id)) throw fail('auth/invalid-action-code', 'Link expired or already used'); await store.setPassword(a.uid, await makeHash(password)); await store.endAll(a.uid); // every old login and link ends
+    },
   };
 }
 export function memoryAccounts() {
   const all = new Map(), sessions = new Map(); const find = e => [...all.values()].find(a => a.email === e) ?? null;
-  return {async addAccount(a) { if (all.has(a.uid) || find(a.email)) return false; all.set(a.uid, a); return true; }, async byEmail(e) { return find(e); }, async byUid(u) { return all.get(u) ?? null; }, async addSession(s) { sessions.set(s.id, s); }, async session(id) { return sessions.get(id) ?? null; }, async endSession(id) { sessions.delete(id); }};
+  return {async addAccount(a) { if (all.has(a.uid) || find(a.email)) return false; all.set(a.uid, a); return true; }, async byEmail(e) { return find(e); }, async byUid(u) { return all.get(u) ?? null; }, async addSession(s) { sessions.set(s.id, s); }, async session(id) { return sessions.get(id) ?? null; }, async endSession(id) { sessions.delete(id); }, async takeSession(id) { return sessions.delete(id); }, async setPassword(u, p) { all.set(u, {...all.get(u), password: p}); }, async endAll(u) { for (const [k, x] of sessions) if (x.uid === u) sessions.delete(k); }};
 }

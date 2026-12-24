@@ -42,5 +42,6 @@ export function pgAccounts(pool) {
     byEmail: e => one('select account from smss_accounts where email = $1', [e]), byUid: u => one('select account from smss_accounts where uid = $1', [u]),
     async addSession(s) { await pool.query('delete from smss_sessions where expires < $1', [Date.now()]); await pool.query('insert into smss_sessions values($1, $2, $3)', [s.id, s.uid, s.expires]); },
     async session(id) { const r = (await pool.query('select uid, expires from smss_sessions where id = $1', [id])).rows[0]; return r ? {uid: r.uid, expires: Number(r.expires)} : null; }, async endSession(id) { await pool.query('delete from smss_sessions where id = $1', [id]); },
+    async takeSession(id) { return (await pool.query('delete from smss_sessions where id = $1', [id])).rowCount === 1; }, async setPassword(u, p) { await pool.query(`update smss_accounts set account = jsonb_set(account, '{password}', $2::jsonb) where uid = $1`, [u, JSON.stringify(p)]); }, async endAll(u) { await pool.query('delete from smss_sessions where uid = $1', [u]); },
   };
 }

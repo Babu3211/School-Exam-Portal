@@ -24,7 +24,7 @@ async function main() {
     await step('give access to test database', () => uapi('Postgresql/grant_all_privileges', {user: dbUser, database: name})); old = {db: {host: '127.0.0.1', port: 5432, user: dbUser, password, database: name}};
   }
   if (!/smsstest$/.test(old.db?.database ?? '')) throw Error('Not the test database');
-  const config = {db: old.db, inventedData: old.inventedData ?? {super: hex(6), admin: hex(6), teacher: hex(6), viewer: hex(6)}};
+  const config = {mail: {from: 'noreply@babukrishnakhanal.com.np', publicUrl: 'https://test.babukrishnakhanal.com.np', sendmail: '/usr/sbin/sendmail'}, db: old.db, inventedData: old.inventedData ?? {super: hex(6), admin: hex(6), teacher: hex(6), viewer: hex(6)}};
   await step('upload program', async () => { const f = new FormData(); f.set('dir', APP); f.set('overwrite', '1'); f.set('file-1', new Blob([readFileSync('rel/site.json.gz')]), 'site.json.gz'); f.set('file-2', new Blob([readFileSync('rel/app.js')]), 'app.js'); const r = await uapi('Fileman/upload_files', {}, f); if (Number(r.failed)) throw Error('upload failed ' + (r.uploads ?? []).map(u => u.reason).join('; ')); });
   await step('save test settings', () => save(APP, 'config.json', JSON.stringify(config, null, 1)));
   const home = (await uapi('Variables/get_user_information', {name: 'home'})).home; secrets.push(home); const build = readFileSync('rel/build.txt', 'utf8').trim();
