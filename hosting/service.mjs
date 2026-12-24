@@ -2,7 +2,7 @@
 import {fail} from './values.mjs'; import {PREFIX} from './transport.mjs';
 const STATUS = {'permission-denied': 403, unauthenticated: 401, 'not-found': 404, aborted: 409, 'resource-exhausted': 429, 'auth/too-many-requests': 429};
 async function read(req) { let n = 0; const parts = []; for await (const p of req) { n += p.length; if (n > 12000000) throw fail('invalid-argument', 'Request too large'); parts.push(p); } let v; try { v = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch {} if (!v || typeof v !== 'object' || Array.isArray(v)) throw fail('invalid-argument', 'JSON expected'); return v; }
-export function createService({backend, accounts, log = () => {}, latestBackup = null}) {
+export function createService({backend, accounts, log = () => {}, latestBackup = null, more = {}}) {
   return async function handle(req, res) { // true when the request was ours
     const path = req.url.split('?')[0]; if (!path.startsWith(PREFIX)) return false;
     const reply = (status, v) => { if (res.headersSent) return; const b = JSON.stringify(v); res.writeHead(status, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}); res.end(b); };
@@ -21,6 +21,7 @@ export function createService({backend, accounts, log = () => {}, latestBackup =
       else if (name === 'accounts:sendOobCode') { await accounts.reset(b.email, from); out = {}; }
       else if (name === 'backup:latest') { const a = await accounts.user(token), f = a && latestBackup ? await latestBackup(a.uid) : null; if (!f) throw fail('permission-denied', 'Super Admin only'); res.writeHead(200, {'Content-Type': 'application/octet-stream', 'Content-Length': f.body.length, 'Content-Disposition': `attachment; filename="${f.name}"`, 'X-File-Name': f.name, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}); res.end(f.body); return true; }
       else if (name === 'accounts:resetPassword') { await accounts.finishReset(b.code, b.password, from); out = {}; }
+      else if (Object.hasOwn(more, name)) out = await more[name]({body: b, from, user: () => accounts.user(token)});
       else throw fail('not-found', 'Unknown request');
       reply(200, out);
     } catch (e) { const known = e?.name === 'FirebaseError'; if (!known) log(e); reply(known ? STATUS[e.code] ?? 400 : 503, {error: known ? {code: e.code, message: e.message} : {code: 'unavailable', message: 'Server unavailable'}}); }

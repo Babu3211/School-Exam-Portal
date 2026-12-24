@@ -2,8 +2,9 @@
 
 - Live portal: https://smss.babukrishnakhanal.com.np, on the owner's HedzTech hosting (Node + PostgreSQL). **Firebase is retired since 2026-12-24.** Never deploy the portal, rules or data to Firebase, and never switch the disabled Firebase workflows back on.
 - V47 source branch: `smss-v47-multischool-work`. `main` is the old V46 line; do not merge the two.
-- Release: push to `smss-v47-multischool-work`, wait for `hosting-server.yml` (all 6 parts) to pass, then push the same commit to `ops/hosting-release`. That replaces the program only; data stays, and it goes back by itself if the new version does not start.
+- Release: push to `smss-v47-multischool-work`, wait for `hosting-server.yml` (all parts) to pass, then push the same commit to `ops/hosting-release`. That replaces the program only; data stays, and it goes back by itself if the new version does not start.
 - `v47/firestore.rules` is still the live access control: the hosting server runs that file as it is. `hosting/` holds the server and the replacement for the Firebase SDK.
 - Old Firebase data is a frozen copy. Delete it only when the owner says so.
 - The repository and its logs are public: no student data, names, emails, marks or keys in code, commits or logs.
 - `smss-exam-portal-v47.web.app` only shows the "moved" page (`hosting/moved`), needed by people with the old app or link.
+- Free demo: `/demo/` serves the same screens on its own database (`demo.json` on the hosting), one private copy per visitor, removed after 24 hours (`hosting/demo.mjs`, sample school in `hosting/build-demo.mjs`). School requests: `/school-registration`, approved on `admin.html` (`hosting/schools.mjs`).

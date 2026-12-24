@@ -1,21 +1,33 @@
 // The program that runs on the hosting: V47's own pages, plus the database and login service.
 import http from 'node:http'; import {readFileSync} from 'node:fs'; import {join, dirname, basename} from 'node:path'; import {gunzipSync} from 'node:zlib'; import pg from 'pg';
-import {createBackend} from './backend.mjs'; import {createAccounts} from './accounts.mjs'; import {createService} from './service.mjs'; import {pgStorage, pgAccounts, prepareDatabase} from './pg-storage.mjs'; import {PREFIX} from './transport.mjs'; import {startBackups, listBackups} from './backup.mjs'; import {BACKUP_PAGE} from './backup-page.mjs'; import {mailer, RESET_PAGE} from './mail.mjs'; import {seedInventedSchools} from './seed-test.mjs';
+import {createBackend} from './backend.mjs'; import {createAccounts} from './accounts.mjs'; import {createService} from './service.mjs'; import {pgStorage, pgAccounts, prepareDatabase} from './pg-storage.mjs'; import {PREFIX} from './transport.mjs'; import {startBackups, listBackups} from './backup.mjs'; import {BACKUP_PAGE} from './backup-page.mjs'; import {mailer, welcomeMailer, RESET_PAGE} from './mail.mjs'; import {seedInventedSchools} from './seed-test.mjs';
+import {existsSync} from 'node:fs'; import {createSchools} from './schools.mjs'; import {REGISTER_PAGE} from './register-page.mjs'; import {createDemo, demoStorage, demoAccounts, pgDemoStore, demoSchema, demoScript, demoStyle, START_PAGE, DEMO} from './demo.mjs';
 // Each release sits in releases/<build>/ next to the shared settings and backups (the packed file is CommonJS).
 const here = process.env.SMSS_HOME || __dirname, home = basename(dirname(here)) === 'releases' ? dirname(dirname(here)) : here, config = JSON.parse(readFileSync(join(home, 'config.json')));
 const site = JSON.parse(gunzipSync(readFileSync(join(here, 'site.json.gz')))); // {rules, redirects, rewrites, files: {name: {type, tag, gzip}}}
 const pool = new pg.Pool({...config.db, max: 6, connectionTimeoutMillis: 10000, idleTimeoutMillis: 60000, statement_timeout: 30000}); pool.on('error', () => {});
 const log = e => console.error(new Date().toISOString(), 'error', e?.code ?? '', e?.name ?? ''); // never request data
-const backend = createBackend({rules: site.rules, storage: pgStorage(pool)}), accounts = createAccounts({store: pgAccounts(pool), firebaseHashParameters: config.firebaseHash ?? null, sendReset: config.mail ? mailer({...config.mail, log}) : null}), service = createService({backend, accounts, log, latestBackup: async uid => { // Super Admin only
+const backend = createBackend({rules: site.rules, storage: pgStorage(pool)}), accounts = createAccounts({store: pgAccounts(pool), firebaseHashParameters: config.firebaseHash ?? null, sendReset: config.mail ? mailer({...config.mail, log}) : null}), schools = createSchools({backend, accounts, publicUrl: config.mail?.publicUrl ?? '', sendWelcome: config.mail ? welcomeMailer({...config.mail, log}) : null}), service = createService({backend, accounts, log, more: schools, latestBackup: async uid => { // Super Admin only
   const [d] = await backend.get({unrestricted: true, auth: null}, ['v47_super_admins/' + uid]); if (d.data?.active !== true) return null; const dir = join(home, 'backups'), name = (await listBackups(dir)).at(-1); return name ? {name, body: readFileSync(join(dir, name))} : null; }});
 let ready; const start = () => ready ??= prepareDatabase(pool).then(() => config.inventedData ? seedInventedSchools({backend, accounts, passwords: config.inventedData}) : null).catch(e => { ready = null; throw e; });
 let backups = {last: null, restored: null}; start().then(() => { backups = startBackups({pool, dir: join(home, 'backups'), home, log}); }).catch(log);
+// The free demo has its own database and connections; without it, or if it fails, the real portal is unaffected.
+let demo = null; const openDemo = () => demo ??= (async () => {
+  const file = join(home, 'demo.json'); if (!existsSync(file) || !site.demo) return null; const db = JSON.parse(readFileSync(file)).db; if (db.database === config.db.database) throw Error('The demo needs its own database');
+  const p = new pg.Pool({...db, max: 3, connectionTimeoutMillis: 10000, idleTimeoutMillis: 60000, statement_timeout: 30000}); p.on('error', () => {}); await prepareDatabase(p); await p.query(demoSchema).catch(e => { if (e.code !== '23505') throw e; });
+  const store = pgDemoStore(p), b = createBackend({rules: site.rules, storage: demoStorage(pgStorage(p), store.size)}), a = createAccounts({store: demoAccounts(pgAccounts(p))}), tidy = () => store.clean().catch(log); void tidy(); setInterval(tidy, 600000).unref();
+  return createDemo({store, template: site.demo, backend: b, accounts: a, service: createService({backend: b, accounts: a, log})});
+})().catch(e => { demo = null; throw e; });
 const SAFE = {'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Strict-Transport-Security': 'max-age=31536000', ...(config.inventedData ? {'X-Robots-Tag': 'noindex'} : {})};
 function page(req, res) {
+  if (req.url.startsWith(DEMO) && !/^\/demo\/start(\?|$)/.test(req.url)) return demoPage(req, res);
   const path = req.url.split('?')[0], to = site.redirects[path]; if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, SAFE); return res.end(); }
   if (to) { res.writeHead(302, {...SAFE, Location: to}); return res.end(); }
   let name = path === '/' ? 'index.html' : path.slice(1); if (path === '/result' || path.startsWith('/result/')) name = 'result.html';
   if (path === '/backup-download') { res.writeHead(200, {...SAFE, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex'}); return res.end(BACKUP_PAGE); }
+  if (path === '/school-registration') { res.writeHead(200, {...SAFE, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}); return res.end(REGISTER_PAGE); }
+  if (path === '/demo') { res.writeHead(302, {...SAFE, Location: DEMO}); return res.end(); }
+  if (path === '/demo/start') { res.writeHead(200, {...SAFE, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}); return res.end(START_PAGE); }
   if (path === '/reset-password') { res.writeHead(200, {...SAFE, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}); return res.end(RESET_PAGE); }
   const versioned = /^v\/([\w-]{1,40})\/(.+)$/.exec(name); if (versioned) name = versioned[2]; const keep = versioned?.[1] === site.build;
   const f = Object.hasOwn(site.files, name) ? site.files[name] : null; if (!f) { res.writeHead(404, {...SAFE, 'Content-Type': 'text/plain'}); return res.end('Not found'); }
@@ -24,10 +36,17 @@ function page(req, res) {
   f.body ??= Buffer.from(f.gzip, 'base64'); const zip = /\bgzip\b/.test(req.headers['accept-encoding'] ?? ''), body = zip ? f.body : gunzipSync(f.body); if (zip) h['Content-Encoding'] = 'gzip';
   res.writeHead(200, {...h, 'Content-Length': body.length}); res.end(req.method === 'HEAD' ? undefined : body);
 }
+// The same pages for the demo, each with the demo's own first script. (Request headers cannot tell an opened page from a fetched one: the service worker hides it.)
+function demoPage(req, res) {
+  const path = req.url.split('?')[0].slice(DEMO.length), name = path === '' ? 'index.html' : path === 'result' || path.startsWith('result/') ? 'result.html' : path, f = ['GET', 'HEAD'].includes(req.method) && Object.hasOwn(site.files, name) ? site.files[name] : null; if (!f) { res.writeHead(404, {...SAFE, 'Content-Type': 'text/plain'}); return res.end('Not found'); }
+  let body = gunzipSync(f.body ??= Buffer.from(f.gzip, 'base64')); if (name.endsWith('.html')) body = Buffer.from(body.toString('utf8').replace(/<head>/i, () => `<head><meta name="robots" content="noindex"><script>${demoScript}</script><style>${demoStyle}</style>`));
+  res.writeHead(200, {...SAFE, 'X-Robots-Tag': 'noindex', 'Content-Type': f.type, 'Cache-Control': 'no-store', 'Content-Length': body.length}); res.end(req.method === 'HEAD' ? undefined : body);
+}
 http.createServer(async (req, res) => {
   try {
     if (req.url === '/health') { await start(); await pool.query('select 1'); res.writeHead(200, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}); return res.end(JSON.stringify({ok: true, node: process.version, build: site.build, backup: backups.last, restored: backups.restored})); }
     if (req.url.startsWith(PREFIX)) { await start(); return void await service(req, res); }
+    if (req.url.startsWith('/demo/__smss/')) { const d = await openDemo(); if (!d) { res.writeHead(503, {'Content-Type': 'application/json'}); return res.end('{"error":{"code":"unavailable","message":"Demo unavailable"}}'); } return void await d(req, res); }
     page(req, res);
   } catch (e) { log(e); if (!res.headersSent) { res.writeHead(503, {'Content-Type': 'application/json'}); res.end('{"error":{"code":"unavailable","message":"Server unavailable"}}'); } }
 }).listen(process.env.PORT || 3000);

@@ -7,12 +7,14 @@ import {onboardSchool} from './school-onboarding.mjs';
 import {V47_FIREBASE_CONFIG} from './v47-firebase-config.mjs';
 import {listSchools} from './school-list-service.mjs';
 import {setSchoolActive} from './school-status-service.mjs';
+import {mountSchoolApplications} from './school-applications.mjs';
 const $=id=>document.getElementById(id);let auth,db,api,actor=null,cursor=null,mutating=false,connecting=false,signingIn=false,signingOut=false,sessionEpoch=0,refreshEpoch=0;
 const status=message=>{$('message').textContent=message};
 const cleanAuthError=error=>{const message=error?.message;if(typeof message==='string'&&['विद्यालयको IEMIS Code ५–२० अङ्कको हुनुपर्छ।','School ID र IEMIS Code एउटै हुनुपर्छ।','विद्यालयको नाम ३–१६० अक्षरको हुनुपर्छ।','Admin UID मान्य छैन।'].includes(message))return message;const code=String(error?.code??'');if(code==='auth/invalid-credential'||code==='auth/wrong-password'||code==='auth/user-not-found')return 'V47 Email वा Password मिलेन। V47 Authentication मा खाता दर्ता भएको जाँच्नुहोस्।';if(code==='auth/operation-not-allowed')return 'V47 Firebase Authentication मा Email/Password sign-in सक्षम गर्नुपर्छ।';if(code==='auth/user-disabled')return 'यो V47 खाता निष्क्रिय छ। Firebase project owner लाई सम्पर्क गर्नुहोस्।';if(code==='auth/network-request-failed')return 'Internet वा Firebase जडान असफल भयो। पुनः प्रयास गर्नुहोस्।';if(code.startsWith('auth/'))return 'प्रमाणीकरण असफल भयो। Email, Password वा अनुमति जाँच्नुहोस्।';if(code==='permission-denied'||code==='firestore/permission-denied')return 'अनुमति छैन। Super Admin अधिकार जाँच्नुहोस्।';if(code==='unavailable'||code==='firestore/unavailable')return 'सेवा अहिले उपलब्ध छैन। पुनः प्रयास गर्नुहोस्।';return 'अनुरोध पूरा भएन। विवरण जाँचेर पुनः प्रयास गर्नुहोस्।';};
 const showError=error=>status(cleanAuthError(error));
+const applications=mountSchoolApplications({token:()=>auth.currentUser.getIdToken(),isCurrent:()=>!!actor&&auth?.currentUser?.uid===actor.uid,onApproved:()=>{cursor=null;void refresh();void refreshCounts()}});
 let countsEpoch=0,stopIdle=null,signOutForIdle=null;
-function clearAdmin(){stopIdle?.();stopIdle=null;$('newAdminPassword').value='';$('newAdminEmail').value='';$('adminUid').value='';$('accountStatus').textContent='';$('newAdminAccount').open=false;countsEpoch++;$('platformCounts').textContent='विद्यालयको संख्या लोड भएको छैन।';$('quotaResult').textContent='';sessionEpoch++;refreshEpoch++;actor=null;cursor=null;document.body.classList.remove('super-verified');$('superLoginFields').hidden=false;$('logout').hidden=true;$('adminArea').hidden=true;$('logout').disabled=true;$('identity').textContent='साइन इन भएको छैन';$('schools').replaceChildren();$('next').disabled=true;$('next').onclick=null;}
+function clearAdmin(){applications.clear();stopIdle?.();stopIdle=null;$('newAdminPassword').value='';$('newAdminEmail').value='';$('adminUid').value='';$('accountStatus').textContent='';$('newAdminAccount').open=false;countsEpoch++;$('platformCounts').textContent='विद्यालयको संख्या लोड भएको छैन।';$('quotaResult').textContent='';sessionEpoch++;refreshEpoch++;actor=null;cursor=null;document.body.classList.remove('super-verified');$('superLoginFields').hidden=false;$('logout').hidden=true;$('adminArea').hidden=true;$('logout').disabled=true;$('identity').textContent='साइन इन भएको छैन';$('schools').replaceChildren();$('next').disabled=true;$('next').onclick=null;}
 const firebaseBase='https://www.gstatic.com/firebasejs/11.10.0/';
 $('connect').onclick=async()=>{if(connecting||db)return;connecting=true;$('connect').disabled=true;$('connect').hidden=true;try{
  const config=V47_FIREBASE_CONFIG;
@@ -60,7 +62,7 @@ async function verifyAdmin(){clearAdmin();const uid=auth.currentUser?.uid,verifi
   status('१ घण्टा निष्क्रिय भएकाले सत्र बन्द भयो। फेरि Login गर्नुहोस्।');
   void Promise.resolve().then(()=>signOutForIdle()).catch(()=>status('सत्रको UI बन्द भयो; Firebase sign-out पुष्टि हुन सकेन। पेज पुनः खोल्नुहोस्।')).finally(()=>{signingOut=false;$('login').disabled=false});
  }});
- await refresh();void refreshCounts();}
+ void applications.load();await refresh();void refreshCounts();}
 async function refreshCounts(){
  const selected=actor,request=++countsEpoch;
  if(!selected)return;
