@@ -7,9 +7,22 @@ async function uapi(call, params = {}, form = null) { const r = await fetch(`htt
 const save = (dir, file, content) => uapi('Fileman/save_file_content', {dir, file, content, from_charset: 'UTF-8', to_charset: 'UTF-8'});
 const step = async (name, f) => { try { const v = await f(); console.log('OK   ' + name); return v; } catch (e) { console.log(`FAIL ${name}: ${clean(e.message)}`); throw Error('stopped'); } };
 const hex = n => crypto.randomBytes(n).toString('hex');
+async function mkdir(path, name) { const r = await fetch(`https://${host}:2083/json-api/cpanel`, {method: 'POST', headers: auth, body: new URLSearchParams({cpanel_jsonapi_apiversion: '2', cpanel_jsonapi_module: 'Fileman', cpanel_jsonapi_func: 'mkdir', path, name})}), b = await r.json(); if (b.cpanelresult?.error) throw Error('mkdir: ' + b.cpanelresult.error); }
 async function main() {
-  const d = await step('read domains', () => uapi('DomainInfo/list_domains')); secrets.push(d.main_domain); const domain = 'smss-test.' + d.main_domain;
-  const old = await step('read earlier test settings', async () => JSON.parse((await uapi('Fileman/get_file_content', {dir: APP, file: 'config.json'})).content));
+  const d = await step('read domains', () => uapi('DomainInfo/list_domains')); secrets.push(d.main_domain); const domain = 'test.babukrishnakhanal.com.np';
+  if (d.main_domain !== 'babukrishnakhanal.com.np') throw Error('Unexpected main domain');
+  for (const u of await uapi('ResourceUsage/get_usages')) if (['lvememphy', 'lvecpu', 'lveep', 'lvenproc', 'addon_domains', 'subdomains', 'aliases', 'disk_usage', 'postgresql_databases'].includes(u.id)) console.log(`limit ${u.id}: ${u.maximum === null ? 'unlimited' : Number(u.maximum)}`);
+  const folders = (await step('read folders', () => uapi('Fileman/list_files', {dir: '/', types: 'dir'}))).map(x => x.file);
+  if (!folders.includes(APP)) await step('create app folder', () => mkdir('/', APP));
+  if (!(d.sub_domains ?? []).includes(domain)) await step('add test address', () => uapi('SubDomain/addsubdomain', {domain: 'test', rootdomain: d.main_domain, dir: WEB}));
+  let old = null; if ((await uapi('Fileman/list_files', {dir: APP, types: 'file'})).some(x => x.file === 'config.json')) old = await step('read earlier test settings', async () => JSON.parse((await uapi('Fileman/get_file_content', {dir: APP, file: 'config.json'})).content));
+  if (!old) {
+    const {prefix} = await step('read database rules', () => uapi('Postgresql/get_restrictions')), name = `${prefix ?? ''}smsstest`, dbUser = name + '_u', password = hex(24); secrets.push(password);
+    const dbs = JSON.stringify(await uapi('Postgresql/list_databases')), users = JSON.stringify(await uapi('Postgresql/list_users'));
+    if (!dbs.includes(`"${name}"`)) await step('create test database', () => uapi('Postgresql/create_database', {name}));
+    if (users.includes(`"${dbUser}"`)) await step('renew database password', () => uapi('Postgresql/set_password', {user: dbUser, password})); else await step('create database user', () => uapi('Postgresql/create_user', {name: dbUser, password}));
+    await step('give access to test database', () => uapi('Postgresql/grant_all_privileges', {user: dbUser, database: name})); old = {db: {host: '127.0.0.1', port: 5432, user: dbUser, password, database: name}};
+  }
   if (!/smsstest$/.test(old.db?.database ?? '')) throw Error('Not the test database');
   const config = {db: old.db, inventedData: old.inventedData ?? {super: hex(6), admin: hex(6), teacher: hex(6), viewer: hex(6)}};
   await step('upload program', async () => { const f = new FormData(); f.set('dir', APP); f.set('overwrite', '1'); f.set('file-1', new Blob([readFileSync('rel/site.json.gz')]), 'site.json.gz'); f.set('file-2', new Blob([readFileSync('rel/app.js')]), 'app.js'); const r = await uapi('Fileman/upload_files', {}, f); if (Number(r.failed)) throw Error('upload failed ' + (r.uploads ?? []).map(u => u.reason).join('; ')); });
@@ -17,7 +30,7 @@ async function main() {
   const home = (await uapi('Variables/get_user_information', {name: 'home'})).home; secrets.push(home); const build = readFileSync('rel/build.txt', 'utf8').trim();
   await step('restart', () => save(WEB, '.htaccess', `# ${build}\nPassengerAppRoot "${home}/${APP}"\nPassengerBaseURI "/"\nPassengerNodejs "/opt/alt/alt-nodejs22/root/usr/bin/node"\nPassengerAppType node\nPassengerStartupFile app.js\n`));
   const dirs = (await uapi('Fileman/list_files', {dir: APP, types: 'dir'})).map(x => x.file);
-  if (!dirs.includes('tmp')) await fetch(`https://${host}:2083/json-api/cpanel`, {method: 'POST', headers: auth, body: new URLSearchParams({cpanel_jsonapi_apiversion: '2', cpanel_jsonapi_module: 'Fileman', cpanel_jsonapi_func: 'mkdir', path: '/' + APP, name: 'tmp'})}); await save(APP + '/tmp', 'restart.txt', new Date().toISOString());
+  if (!dirs.includes('tmp')) await mkdir('/' + APP, 'tmp'); await save(APP + '/tmp', 'restart.txt', new Date().toISOString());
   // Certificate is checked against the hosting server's own name; no DNS points at the test address yet.
   const ask = (method, path, body, bearer) => new Promise(done => { const t = performance.now(), b = body === undefined ? null : JSON.stringify(body); const q = https.request({host, servername: host, path, method, agent: false, timeout: 40000, headers: {Host: domain, 'Accept-Encoding': 'gzip', ...(b ? {'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(b)} : {}), ...(bearer ? {Authorization: 'Bearer ' + bearer} : {})}}, r => { const p = []; r.on('data', x => p.push(x)); r.on('end', () => done({status: r.statusCode, text: /gzip/.test(r.headers['content-encoding'] ?? '') ? gunzipSync(Buffer.concat(p)) : Buffer.concat(p), ms: performance.now() - t})); r.on('error', () => done({status: 0, ms: performance.now() - t})); }); q.on('timeout', () => q.destroy(Error('timeout'))); q.on('error', e => done({status: 0, text: e.code ?? e.message, ms: performance.now() - t})); q.end(b); });
   const json = r => { try { return JSON.parse(r.text); } catch { return {}; } }; let h;
