@@ -102,3 +102,12 @@ console.log('PASS dashboard progress supports First, Second, optional Third and 
  assert.equal(auto.result.resultSummary,null);
  console.log('PASS automatic Home load: same progress rows, old marks read only for subjects outside the Main Ledger');
 }
+
+{
+ const html=(await import('node:fs')).readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const picker=html.match(/<select id="progressClass">.*?<\/select>/s)[0];
+ assert.deepEqual([...picker.matchAll(/value="(\d+)"/g)].map(m=>m[1]),Array.from({length:12},(_,i)=>String(i+1)));
+ const upper=summarizeDashboardWork({...base,classId:'12',manifests:[{schoolId,classId:'12',ids:['p1']}],subjects:[{schoolId,id:'phy',class:'12',name:'Physics',active:true}],ledgerEvidence:{phy:{saved:true}}});
+ assert.equal(upper.markRows[0].state,'complete');
+ console.log('PASS Home progress offers Classes 1 to 12');
+}
