@@ -9,6 +9,7 @@ import {build} from 'esbuild';
 import {chromium} from 'playwright';
 import {recordWorkbook} from '../record-excel-file.mjs';
 import {STUDENT_FILE_HEADERS} from '../v46-student-excel-schema.mjs';
+import {nepaliName} from '../nepali-name.mjs';
 import {V46_STAFF_EXCEL_HEADERS} from '../v46-staff-excel-schema.mjs';
 import {createV47ApiServer} from '../../src/v47/node-api-server.mjs';
 import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
@@ -89,23 +90,23 @@ try{
   {'S.N':'77'}];
  const upload=await file('students.xlsx',STUDENT_FILE_HEADERS,rows.map(kid));
  await (await chooser).setFiles(upload);
- const button=s.locator('#saveStudentImport');await button.waitFor();assert.equal(await button.textContent(),'3 विद्यार्थी थप्नुहोस्');
- assert.match(await s.locator('.upload-counts').textContent(),/सच्याउनुपर्ने: 3 जना.*नयाँ, थपिन्छ: 3 जना.*पहिले नै छ, छोडिन्छ: 2 जना/);
- assert.match(await s.locator('#importResults').textContent(),/रोल 2 मा "Binod Thapa" छ.*कक्षा "13" मिलेन.*"Astronomy" मिलेन/s);
+ const button=s.locator('#saveStudentImport');await button.waitFor();assert.equal(await button.textContent(),'4 विद्यार्थी थप्नुहोस्');
+ assert.match(await s.locator('.upload-counts').textContent(),/सच्याउनुपर्ने: 2 जना.*नयाँ, थपिन्छ: 4 जना.*पहिले नै छ, छोडिन्छ: 2 जना/);
+ assert.match(await s.locator('#importResults').textContent(),/कक्षा "13" मिलेन.*"Astronomy" मिलेन/s);
  await wide();await p.screenshot({path:shots+'/excel-students-upload-phone.png',fullPage:true});
  await save(p,button,false);assert.equal((await list('students')).length,2,'cancel saves nothing');
  assert.deepEqual(await save(p,button),['confirm','confirm','alert']);
- await s.locator('#message').filter({hasText:'3 नयाँ विद्यार्थी थपिए। सच्याउनुपर्ने 3'}).waitFor();
- const now=await list('students'),by=n=>now.find(x=>x.name===n);assert.equal(now.length,5);
- {const {id,...x}=by('Chandra Magar');assert.deepEqual(x,{schoolId:sid,active:true,name:'Chandra Magar',class:'1',rollNo:'3',phone:'098000000',dob:'2070-01-05',studentNameNepali:'चन्द्र मगर'})}
+ await s.locator('#message').filter({hasText:'4 नयाँ विद्यार्थी थपिए। सच्याउनुपर्ने 2'}).waitFor();
+ const now=await list('students'),by=n=>now.find(x=>x.name===n);assert.equal(now.length,6);
+ {const {id,...x}=by('Chandra Magar');assert.deepEqual(x,{schoolId:sid,active:true,name:'Chandra Magar',class:'1',phone:'098000000',dob:'2070-01-05',studentNameNepali:'चन्द्र मगर'})}
  assert.deepEqual([by('Gopal Khadka').optionalSubject1,by('Gopal Khadka').optionalSubject2],['Optional I Mathematics','Optional II Computer']);
  assert.deepEqual((await db.doc(base+'/students/old1').get()).data(),old);assert.deepEqual((await db.doc(base+'/students/old2').get()).data(),old2);
- const roster=(await db.doc(base+'/class_roster_manifests/1').get()).data();assert.equal(roster.version,3);assert.deepEqual(Object.values(roster.names).sort(),['Asha Rai','Binod Thapa','Chandra Magar','Dawa Sherpa']);
+ const roster=(await db.doc(base+'/class_roster_manifests/1').get()).data();assert.equal(roster.version,4);assert.equal(by('Dawa Sherpa').studentNameNepali,nepaliName('Dawa Sherpa'));assert.deepEqual(Object.values(roster.names).sort(),['Asha Rai','Binod Thapa','Chandra Magar','Dawa Sherpa','Eka Rai']);
  const nine=(await db.doc(base+'/class_roster_manifests/9').get()).data();
  for(const id of ['opt1','opt2']){const e=(await db.doc(base+'/elective_roster_manifests/9_'+id).get()).data();assert.deepEqual([e.ids,e.classVersion],[nine.ids,nine.version],'optional subject list follows')}
  // The same file again adds nobody.
  const choose=async f=>{if(await s.locator('#importArea').isHidden())await s.locator('#studentExcelAction').click();await s.locator('#importXlsx').setInputFiles(f);await s.locator('.upload-counts span').first().waitFor()};
- await choose(upload);assert.match(await s.locator('.upload-counts').textContent(),/छोडिन्छ: 5 जना/);assert.equal(await button.isVisible(),false);
+ await choose(upload);assert.match(await s.locator('.upload-counts').textContent(),/छोडिन्छ: 6 जना/);assert.equal(await button.isVisible(),false);
  // A stop midway keeps what was saved; the same file then adds only the rest.
  const more=await file('more.xlsx',STUDENT_FILE_HEADERS,['Indra Lama','Jyoti Karki','Kiran Oli'].map((n,i)=>kid({'S.N':String(i+1),'Student Name':n,Class:'2'})));
  await choose(more);let commits=0;const stop=r=>++commits>=2?r.abort():r.continue();
@@ -122,10 +123,31 @@ try{
  // Export: the chosen class, or everyone; what comes out can go back in.
  await s.locator('#studentClassFilter').selectOption('1');await s.locator('#students tr').nth(3).waitFor();
  const one=await download(p,s.locator('#exportExcel'));assert.equal(one.name,'Students-Class-1-'+sid+'.xlsx');
- const oneTable=await table(p,one.bytes);assert.deepEqual(oneTable.slice(1).map(r=>[r[0],r[4],r[9]]),[['1','Asha Rai','1'],['2','Binod Thapa','1'],['3','Chandra Magar','1'],['4','Dawa Sherpa','1']]);
+ const oneTable=await table(p,one.bytes);assert.deepEqual(oneTable.slice(1).map(r=>[r[0],r[4],r[9]]),[['1','Asha Rai','1'],['2','Binod Thapa','1'],['3','Chandra Magar','1'],['4','Dawa Sherpa','1'],['5','Eka Rai','1']]);
  await s.locator('#studentClassFilter').selectOption('all');await s.locator('#exportAllExcel:enabled').waitFor();
- const all=await download(p,s.locator('#exportAllExcel'));assert.equal((await table(p,all.bytes)).length,9);
- await choose({name:all.name,mimeType:upload.mimeType,buffer:Buffer.from(all.bytes)});assert.equal(await s.locator('.upload-counts').textContent(),'पहिले नै छ, छोडिन्छ: 8 जना');
+ const all=await download(p,s.locator('#exportAllExcel'));assert.equal((await table(p,all.bytes)).length,10);
+ await choose({name:all.name,mimeType:upload.mimeType,buffer:Buffer.from(all.bytes)});assert.equal(await s.locator('.upload-counts').textContent(),'पहिले नै छ, छोडिन्छ: 9 जना');
+ // The list is A to Z and the roll number is the place in it; the Nepali name is written from the English one.
+ await s.locator('#importArea .student-back').click();await s.locator('#studentClassFilter').selectOption('1');await s.locator('#students tr').nth(4).waitFor();
+ const seen=()=>s.locator('#students tr').evaluateAll(l=>l.map(r=>[...r.cells].slice(0,3).map(c=>c.textContent).join(' ')));
+ await s.locator('#addStudentAction').click();assert.equal(await s.locator('#newRoll').count(),0);
+ await s.locator('#newName').pressSequentially('Bikash Lama');const nepali=s.locator('[data-student-field="studentNameNepali"]');assert.equal(await nepali.inputValue(),nepaliName('Bikash Lama'));assert.ok(await nepali.isVisible());
+ await wide();await p.screenshot({path:shots+'/student-add-phone.png'});await save(p,s.locator('#createStudent'));
+ await s.locator('#students tr').nth(5).waitFor();assert.deepEqual(await seen(),['1 1 Asha Rai','2 2 Bikash Lama','3 3 Binod Thapa','4 4 Chandra Magar','5 5 Dawa Sherpa','6 6 Eka Rai']);
+ // Corrected English spelling: a made Nepali name follows, one typed by hand stays.
+ const edit=n=>s.locator('#students tr').filter({hasText:n}).getByRole('button',{name:'Edit',exact:true}).click(),box=s.locator('[data-edit-student-profile="studentNameNepali"]');
+ await edit('Bikash Lama');await s.locator('#editName').fill('Yam Lama');assert.equal(await box.inputValue(),nepaliName('Yam Lama'));await save(p,s.locator('#saveStudentEdit'));
+ await s.locator('#students tr').filter({hasText:'Yam Lama'}).waitFor();assert.deepEqual(await seen(),['1 1 Asha Rai','2 2 Binod Thapa','3 3 Chandra Magar','4 4 Dawa Sherpa','5 5 Eka Rai','6 6 Yam Lama']);
+ await edit('Yam Lama');await box.fill('हातले लेखेको');await s.locator('#editName').fill('Yam Lamaa');assert.equal(await box.inputValue(),'हातले लेखेको');await s.locator('#cancelStudentEdit').click();
+ // Students registered earlier without a Nepali name: all at once, after a look.
+ const names=s.locator('#nepaliNamesAction');assert.equal(await names.textContent(),'नेपाली नाम बनाउने (२)');await names.click();
+ const made=s.locator('.nepali-names input');assert.deepEqual(await made.evaluateAll(l=>l.map(i=>i.value)),[nepaliName('Asha Rai'),nepaliName('Binod Thapa')]);
+ await made.nth(1).fill('विनोद थापा');await wide();await p.screenshot({path:shots+'/nepali-names-phone.png'});await s.locator('.save-names').click();
+ await s.locator('#message').filter({hasText:'2 विद्यार्थीको नेपाली नाम सुरक्षित भयो।'}).waitFor();assert.equal(await names.isVisible(),false);
+ assert.deepEqual((await db.doc(base+'/students/old1').get()).data(),{...old,studentNameNepali:nepaliName('Asha Rai')});assert.deepEqual((await db.doc(base+'/students/old2').get()).data(),{...old2,studentNameNepali:'विनोद थापा'});
+ await s.locator('.student-table-scroll').evaluate(e=>{e.scrollLeft=0});await p.waitForTimeout(300);await p.screenshot({path:shots+'/student-list-phone.png'});
+ await s.locator('#studentClassFilter').selectOption('all');await s.locator('#students tr').nth(9).waitFor();assert.deepEqual((await seen()).slice(5,8),['6 6 Yam Lama','7 1 Indra Lama','8 2 Jyoti Karki']);await s.locator('#studentExcelAction').click();
+ console.log('PASS Students: A to Z, automatic roll numbers, Nepali name from the English one, missing Nepali names for a whole class');
  console.log('PASS Students Excel: sample, reviewed upload, only new students, roster and optional lists, stop and resume, export of a class and of all');
  // Teacher / Staff
  await s.locator('#importArea .student-back').click();await a.open('./staff.html');const t=p.locator('#nativeStaff');await t.locator('#staffRows tr').first().waitFor();

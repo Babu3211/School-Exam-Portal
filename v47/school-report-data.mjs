@@ -2,6 +2,7 @@
 // Each part is read on its own: when one cannot be read, the rest of the report is still shown.
 import {boundedReadBatch} from './bounded-read-batch.mjs';
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
+import {withClassRolls} from './class-roll.mjs';
 import {MAIN_TERMS} from './subject-manager-core.mjs';
 import {isLedgerClass,isUpperClass} from './class-scope.mjs';
 import {isElectiveSubject,electiveManifestRef} from './elective-roster-manifest.mjs';
@@ -27,7 +28,7 @@ export async function loadSchoolReportData({db,api,schoolId,assertCurrent,onProg
  const ready=data.school?.rosterManifestMode==='ready';
  onProgress('विद्यार्थी, शिक्षक र विषय पढिँदैछ…');
  await Promise.all([
-  part('students',()=>list('students')),part('staff',()=>list('staff')),part('subjects',()=>list('subjects')),part('settings',()=>list('mark_settings')),
+  part('students',async()=>withClassRolls(await list('students'))),part('staff',()=>list('staff')),part('subjects',()=>list('subjects')),part('settings',()=>list('mark_settings')),
   part('members',()=>list('members')),part('assignments',()=>list('teacher_assignments')),
   part('manifests',async()=>ready?new Map((await boundedReadBatch(SCHOOL_CLASSES,8,async k=>[k,await get(at('class_roster_manifests',k))],assertCurrent)).filter(([,m])=>m?.schoolId===schoolId&&Array.isArray(m.ids))):null),
   part('profile',async()=>schoolProfileView(await get(at('school_settings','profile'))??{},data.school?.name)),
