@@ -1,5 +1,6 @@
 // V46-style student list and explicit workspaces. Presentation only; no mutation APIs.
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
+import {UPLOAD_STYLE} from './excel-upload-panel.mjs';
 const LABELS={studentNameNepali:'Student Name (Nepali)',dob:'Date of Birth (B.S.)',dobAD:'Date of Birth (A.D.)',studentIemisId:'Student IEMIS No.',nebRegNo:'NEB Registration No.',symbolNo:'Symbol No.'};
 const GROUPS=[['Basic Information',['studentNameNepali','gender','section','studentIemisId','admissionNo','dob','dobAD']],['Family & Contact',['fatherName','motherName','guardianName','phone']],['Address & Other Details',['permanentAddress','temporaryAddress','motherTongue','disabilityType','birthRegistrationNo','nebRegNo','symbolNo']]];
 export function installStudentWorkspace(root){
@@ -12,18 +13,12 @@ export function installStudentWorkspace(root){
  const filterLabel=make('label','Class');const classFilter=make('select');classFilter.id='studentClassFilter';
  for(const cls of SCHOOL_CLASSES){const option=make('option',/^[0-9]+$/.test(cls)?'Class '+cls:cls);option.value=cls;classFilter.append(option)}
  const all=make('option','All classes');all.value='all';classFilter.append(all);classFilter.value='1';filterLabel.append(classFilter);toolbar.append(filterLabel);
- const add=$('addStudentAction')??button('+ Add Student','addStudentAction');add.textContent='+ Add Student';const excel=button('Excel Tools','studentExcelAction');toolbar.append(add,$('refresh'),excel);
+ const add=$('addStudentAction')??button('+ Add Student','addStudentAction');add.textContent='+ Add Student';const exportClass=$('exportExcel'),exportSchool=$('exportAllExcel'),excel=$('studentExcelAction'),sample=$('sampleExcel');toolbar.append(add,exportClass,exportSchool,excel,sample,$('refresh'));
+ const syncExport=()=>{const every=classFilter.value==='all',cls=classFilter.selectedOptions[0]?.textContent??'';exportClass.hidden=every;exportSchool.hidden=!every;exportClass.textContent='Excel Export – '+cls;exportSchool.textContent='Excel Export – All'};classFilter.addEventListener('change',syncExport);
  const heads=list.querySelectorAll('thead th');['Roll','Student Name','Class','IEMIS No.','Action'].forEach((v,i)=>{if(heads[i])heads[i].textContent=v});const sn=make('th','S.N.');sn.scope='col';heads[0].before(sn);const actionHead=heads[4];for(const head of list.querySelectorAll('thead th'))head.scope='col';
  const table=$('students').closest('table');table.classList.add('student-list-table');table.setAttribute('aria-label','Class-wise student records');const scroll=table.parentElement;scroll.classList.add('student-table-scroll');list.insertBefore($('count'),scroll);list.append($('next'));$('next').hidden=true;
- const note=[...list.children].find(e=>e.tagName==='P'&&e.id!=='count');if(note)note.hidden=true;
- const excelButtons=make('div');excelButtons.className='student-list-actions';const sample=$('sampleExcel'),exportClass=$('exportExcel'),exportSchool=$('exportAllExcel');sample.textContent='Sample Excel';exportClass.textContent='Export Selected Class (.xlsx)';exportSchool.textContent='Export Entire School (.xlsx)';excelButtons.append(sample,exportClass,exportSchool);
- const excelHeader=excelArea.querySelector('h2');excelHeader.textContent='Student Excel Tools';
- const upload=make('div');upload.id='studentExcelImportPanel';for(const node of [...excelArea.children])if(node!==excelHeader)upload.append(node);
- excelArea.append(excelButtons,upload);$('iemisPreviewLink').textContent='IEMIS Excel Preview';$('previewImport').textContent='Validate Excel';$('importPaste').rows=4;
- for(const p of upload.querySelectorAll('p:not([id])')){if(p.contains($('iemisPreviewLink')))continue;p.textContent=p.textContent.includes('सङ्कुचित')?'पुरानो Excel का लागि Copy/Paste प्रयोग गर्नुहोस्।':'Preview मात्र — डाटा Save हुँदैन।'}
  const backButtons=[];for(const area of [addArea,editArea,excelArea]){const back=button('← Student List');back.className='student-back';area.prepend(back);backButtons.push(back);}
  addArea.querySelector('h2').textContent='Add Student';editArea.querySelector('h2').textContent='Edit Student';
- const warning=root.querySelector('main > p.warn');if(warning){warning.textContent='विद्यार्थी विवरण कक्षा अनुसार हेर्नुहोस्।';warning.hidden=true;}
  function group(panel,attribute){
   const labels=[...panel.querySelectorAll('label')],used=new Set();
   const field=(label)=>label.querySelector('input')?.dataset[attribute];
@@ -34,12 +29,13 @@ export function installStudentWorkspace(root){
   }
   const other=labels.filter(l=>!used.has(l));if(other.length){const group=make('div');group.className='student-profile-group';const toggle=button('Additional Details');toggle.className='student-group-button';toggle.setAttribute('aria-expanded','false');const grid=make('div');grid.className='student-form-grid';grid.hidden=true;toggle.onclick=()=>{grid.hidden=!grid.hidden;toggle.setAttribute('aria-expanded',String(!grid.hidden));};grid.append(...other);group.append(toggle,grid);panel.append(group);}
  }
- const show=(mode,role)=>{const admin=role==='school_admin';list.hidden=mode!=='list';addArea.hidden=mode!=='add'||!admin;editArea.hidden=mode!=='edit'||!admin;excelArea.hidden=mode!=='excel';upload.hidden=!admin;add.hidden=!admin;actionHead.hidden=!admin;for(const area of [addArea,editArea])for(const toggle of area.querySelectorAll('.student-group-button')){const grid=toggle.nextElementSibling;grid.hidden=true;toggle.setAttribute('aria-expanded','false');}};
- const reset=()=>{for(const area of [list,addArea,editArea,excelArea])area.hidden=true;classFilter.value='1';};
+ const show=(mode,role)=>{const admin=role==='school_admin';list.hidden=mode!=='list';addArea.hidden=mode!=='add'||!admin;editArea.hidden=mode!=='edit'||!admin;excelArea.hidden=mode!=='excel'||!admin;add.hidden=excel.hidden=sample.hidden=!admin;syncExport();actionHead.hidden=!admin;for(const area of [addArea,editArea])for(const toggle of area.querySelectorAll('.student-group-button')){const grid=toggle.nextElementSibling;grid.hidden=true;toggle.setAttribute('aria-expanded','false');}};
+ const reset=()=>{for(const area of [list,addArea,editArea,excelArea])area.hidden=true;classFilter.value='1';syncExport();};
  const style=make('style');style.textContent=`
  [hidden]{display:none!important} .student-list-actions{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:8px 0} .student-list-actions label{margin:0;min-width:130px}
  .student-list-actions select{display:block;width:100%;margin-top:4px} .student-list-actions button,.student-back{min-height:44px;margin:0}
  .student-back{background:white;color:#175e9e;border-color:#a7bed6;margin-bottom:12px}
+ ${UPLOAD_STYLE}
  #createArea label,#editArea label,#importArea label{display:block;min-width:0;font-weight:600}
  #createArea label>input,#editArea label>input,#createArea label>select,#editArea label>select,#importArea label>input{display:block;width:100%;margin-top:4px;min-height:44px;font-size:16px}
  .student-profile-group{border:1px solid #dbe5ef;border-radius:8px;padding:10px;margin:8px 0}

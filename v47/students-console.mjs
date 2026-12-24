@@ -17,13 +17,9 @@ import {studentDisplayName} from './student-display-name.mjs';
 import {STUDENT_OPTIONAL_FIELDS} from './student-validation.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {nextPageState} from './pagination.mjs';
-import {excelWorkbook} from './excel-workbook.mjs';
-import {STUDENT_EXCEL_HEADERS,studentExcelRow} from './v46-student-excel-schema.mjs';
-import {mapV46StudentExcelRows} from './v46-student-import-mapping.mjs';
-import {parsePastedStudentTable} from './pasted-student-table.mjs';
-import {checkExistingStudentIemisIds} from './student-import-duplicate-preflight.mjs';
-import {readV47StudentXlsx} from './read-v47-student-xlsx.mjs';
-import {requestStudentImport,studentImportAvailable} from './student-import-client.mjs';
+import {readStudentFile,planStudentUpload,studentClassFromExcel,studentSample,studentWorkbook} from './student-excel-upload.mjs';
+import {downloadFile} from './record-excel-file.mjs';
+import {uploadPanel,uploadError} from './excel-upload-panel.mjs';
 import {collectCompleteSchoolStudentExport} from './complete-school-student-excel.mjs';
 export function mountStudents({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
 let disposed=false,unsubscribe=null;
@@ -32,10 +28,9 @@ const optionalFields=Object.keys(STUDENT_OPTIONAL_FIELDS).filter(key=>!['rollNo'
 for(const key of optionalFields){const label=document.createElement('label');label.textContent=key.replace(/([A-Z])/g,' $1').replace(/^./,x=>x.toUpperCase());const input=document.createElement('input');input.dataset.studentField=key;input.maxLength=STUDENT_OPTIONAL_FIELDS[key];label.append(input);root.getElementById('additionalStudentFields').append(label)}
 const $=id=>root.getElementById(id);const status=msg=>{if(active())$('message').textContent=msg};let auth,authSdk,db,api,store,cursor=null,records=[],schoolId=null,loadEpoch=0,actor=null,loading=false,savingStudent=false,hasMore=false,previewRequest=0,exportingAllStudents=false;
 const workspace=installStudentWorkspace(root);
-const importSave=document.createElement('button');importSave.type='button';importSave.textContent='Save reviewed students';importSave.hidden=true;importSave.disabled=true;$('previewImport').after(importSave);
+const importSave=$('saveStudentImport'),upload=uploadPanel({rows:$('importResults'),counts:$('importArea').querySelector('.upload-counts'),save:importSave,noun:'विद्यार्थी'});
 let reviewedImport=null;
-function resetImportReview(){reviewedImport=null;importSave.hidden=true;importSave.disabled=true;}
-for(const field of [$('importXlsx'),$('importPaste')])field.addEventListener('input',()=>{previewRequest++;resetImportReview();$('previewImport').disabled=false;$('importSummary').textContent='Excel changed. Validate again.'});
+function resetImportReview(){reviewedImport=null;upload.clear();}
 
 const electiveSlots=['optionalSubject1','optionalSubject2'];
 const electivePanel=document.createElement('div'),electiveMessage=document.createElement('p'),electiveInputs=new Map();
@@ -66,17 +61,17 @@ const profileInputs=new Map(),profilePanel=document.createElement('div');
  let editStudent=null,connecting=false;
  const existingElective=document.createElement('div');existingElective.className='student-elective-summary';existingElective.hidden=true;profilePanel.before(existingElective);
 function cancelStudentEdit(){if(actor)workspace.show('list',actor.role);existingElective.hidden=true;existingElective.textContent='';editStudent=null;$('editArea').hidden=true;$('editName').value='';$('editRoll').value='';$('editIdentity').textContent='';for(const input of profileInputs.values())input.value='';}
-function clear(){workspace.reset();$('unfinishedDeletes')?.remove();resetElectives();clearProtectedRecordReview(root);cancelStudentEdit();previewRequest++;resetImportReview();$('previewImport').disabled=false;loadEpoch++;hasMore=false;$('exportExcel').disabled=true;$('exportAllExcel').disabled=true;loading=false;actor=null;$('createArea').hidden=true;$('importArea').hidden=true;$('iemisPreviewLink').href='./student-import-preview.html';$('importResults').replaceChildren();$('importSummary').textContent='';store=null;cursor=null;records=[];schoolId=null;$('students').replaceChildren();$('recordsArea').hidden=true;$('next').disabled=true;$('count').textContent='';}
+function clear(){workspace.reset();$('unfinishedDeletes')?.remove();resetElectives();clearProtectedRecordReview(root);cancelStudentEdit();previewRequest++;resetImportReview();$('importXlsx').value='';loadEpoch++;hasMore=false;$('exportExcel').disabled=true;$('exportAllExcel').disabled=true;loading=false;actor=null;$('createArea').hidden=true;$('importArea').hidden=true;$('importSummary').textContent='';store=null;cursor=null;records=[];schoolId=null;$('students').replaceChildren();$('recordsArea').hidden=true;$('next').disabled=true;$('count').textContent='';}
 $('connect').onclick=async()=>{if(!active()||connecting||auth)return;connecting=true;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){clear();$('logout').disabled=true;status('प्रयोगकर्ता सत्र परिवर्तन भयो। विद्यार्थी विवरण हटाइएको छ। पुनः लगइन गर्नुहोस्।')}});$('connect').disabled=true;$('login').disabled=false;if(requestedSchool){try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}catch(e){status('विद्यालय छनोट अमान्य: '+neError(e))}}status(auth.currentUser?'Loading…':'Login गर्नुहोस्।');}catch(e){status(neError(e))}finally{connecting=false}};
-$('login').onclick=async()=>{if(!active()||!auth||savingStudent)return;clear();const attempt=loadEpoch;try{schoolId=validateSchoolId($('schoolId').value.trim());if(connection&&schoolId!==requestedSchool)throw Error('Dashboard school changed');const freshSignIn=!auth.currentUser;if(connection&&freshSignIn)throw Error('Dashboard login required');const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};$('password').value='';const uid=credential.user.uid;const selectedSchool=schoolId;if((!freshSignIn&&!await enforceSchoolIdle(auth,authSdk))||!active()||attempt!==loadEpoch)return;const session=await verifySchoolSession({schoolId:selectedSchool,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});if(!active()||attempt!==loadEpoch||auth.currentUser?.uid!==uid||schoolId!==selectedSchool||(expectedRole&&session.role!==expectedRole))throw new Error('Authentication changed during verification');const school=await api.getDocFromServer(api.doc(db,'schools',selectedSchool));if(!active()||attempt!==loadEpoch||!school.exists()||school.data().active!==true||auth.currentUser?.uid!==uid)throw new Error('School inactive or unavailable');const member={uid,role:session.role,active:true,schoolId:selectedSchool};actor=member;if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}workspace.show('list',member.role);$('iemisPreviewLink').href='./student-import-preview.html?schoolId='+encodeURIComponent(selectedSchool);store=createSchoolStore({db,api,member,schoolId,assertSession:()=>{if(!active()||auth?.currentUser?.uid!==uid||actor!==member||schoolId!==selectedSchool)throw new Error('School session changed; sign in again');}});$('heading').textContent='Students — '+String(school.data().name??schoolId);$('logout').disabled=false;$('exportAllExcel').disabled=false;await load(true);void checkUnfinished();}catch(e){if(active()&&attempt===loadEpoch){clear();try{if(!connection&&auth?.currentUser)await authSdk.signOut(auth)}catch{}status(neError(e))}}};
+$('login').onclick=async()=>{if(!active()||!auth||savingStudent)return;clear();const attempt=loadEpoch;try{schoolId=validateSchoolId($('schoolId').value.trim());if(connection&&schoolId!==requestedSchool)throw Error('Dashboard school changed');const freshSignIn=!auth.currentUser;if(connection&&freshSignIn)throw Error('Dashboard login required');const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};$('password').value='';const uid=credential.user.uid;const selectedSchool=schoolId;if((!freshSignIn&&!await enforceSchoolIdle(auth,authSdk))||!active()||attempt!==loadEpoch)return;const session=await verifySchoolSession({schoolId:selectedSchool,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});if(!active()||attempt!==loadEpoch||auth.currentUser?.uid!==uid||schoolId!==selectedSchool||(expectedRole&&session.role!==expectedRole))throw new Error('Authentication changed during verification');const school=await api.getDocFromServer(api.doc(db,'schools',selectedSchool));if(!active()||attempt!==loadEpoch||!school.exists()||school.data().active!==true||auth.currentUser?.uid!==uid)throw new Error('School inactive or unavailable');const member={uid,role:session.role,active:true,schoolId:selectedSchool};actor=member;if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>active()&&actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}workspace.show('list',member.role);store=createSchoolStore({db,api,member,schoolId,assertSession:()=>{if(!active()||auth?.currentUser?.uid!==uid||actor!==member||schoolId!==selectedSchool)throw new Error('School session changed; sign in again');}});$('heading').textContent='Students — '+String(school.data().name??schoolId);$('logout').disabled=false;$('exportAllExcel').disabled=false;await load(true);void checkUnfinished();}catch(e){if(active()&&attempt===loadEpoch){clear();try{if(!connection&&auth?.currentUser)await authSdk.signOut(auth)}catch{}status(neError(e))}}};
 $('logout').onclick=async()=>{if(!active()||connection)return;if(savingStudent){status('विद्यार्थी विवरण सुरक्षित गर्ने प्रक्रिया पूरा भएपछि लगआउट गर्नुहोस्।');return}clear();try{await authSdk.signOut(auth);$('logout').disabled=true;status('सफलतापूर्वक लगआउट भयो।')}catch(e){status(neError(e))}};
-async function load(reset=false){if(!store||loading)return;const epoch=loadEpoch;loading=true;$('next').disabled=true;$('exportExcel').disabled=true;try{const klass=workspace.classFilter.value;const pageCursor=reset?null:cursor;const member=actor,sid=schoolId;const check=()=>{if(!active()||epoch!==loadEpoch||actor!==member||schoolId!==sid||auth?.currentUser?.uid!==member.uid||workspace.classFilter.value!==klass)throw Error('School or class changed')};const verify=async()=>{check();const session=await verifySchoolSession({schoolId:sid,uid:member.uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null}});check();if(session.role!==member.role)throw Error('School permission changed')};let result;if(klass==='all'){result=await store.listPage('students',{pageSize:50,cursor:pageCursor});check()}else{await verify();const roster=await loadCompleteClassRoster({db,api:{...api,getDocs:async q=>{check();const snap=await api.getDocsFromServer(q);check();return snap}},actor:member,schoolId:sid,classId:klass,allowEmpty:true,maxStudents:1500/* viewing never blocks: the 100-student cap applies when adding */});await verify();result={records:roster.students,hasMore:false,cursor:null}}if(epoch!==loadEpoch||!actor||auth?.currentUser?.uid!==actor.uid)return;const state=nextPageState(reset||klass!=='all'?[]:records,result.records,result.hasMore);records=state.records;cursor=result.cursor;hasMore=state.hasMore;$('exportExcel').disabled=hasMore||records.length===0;const tbody=$('students');clearProtectedRecordReview(root);tbody.replaceChildren();for(const [index,student] of records.entries()){const tr=document.createElement('tr');tr.dataset.studentId=student.id;for(const value of [index+1,student.rollNo||student.roll||'—',studentDisplayName(student),student.class??student.className??'',student.studentIemisId??'—']){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}const action=document.createElement('td');action.hidden=actor.role!=='school_admin';if(actor.role==='school_admin'){const button=document.createElement('button');button.type='button';button.textContent='Edit';button.className='record-edit';button.onclick=()=>{if(savingStudent||loading||actor?.role!=='school_admin'||auth?.currentUser?.uid!==actor.uid)return;editStudent={id:student.id,classId:student.class,name:student.name,rollNo:student.rollNo??'',profile:Object.fromEntries(EDITABLE_STUDENT_PROFILE_FIELDS.map(k=>[k,student[k]??'']))};for(const [key,input] of profileInputs){input.value=editStudent.profile[key];input.disabled=typeof editStudent.profile[key]!=='string';}existingElective.hidden=!['9','10'].includes(student.class);existingElective.replaceChildren();if(!existingElective.hidden){for(const [label,value] of [['Optional Subject I',student.optionalSubject1],['Optional Subject II',student.optionalSubject2]]){const row=document.createElement('p');row.textContent=label+': '+(value||'—');existingElective.append(row);}const note=document.createElement('small');note.textContent='पुरानो छनोट बदल्न अङ्क र नामावलीको सुरक्षित समीक्षा आवश्यक छ।';existingElective.append(note);}$('editIdentity').textContent=studentDisplayName(student)+' · Class '+student.class;$('editName').value=student.name??'';$('editRoll').value=student.rollNo??'';workspace.show('edit',actor.role);$('editArea').scrollIntoView({block:'start'});$('editName').focus({preventScroll:true});};action.append(button);const remove=document.createElement('button');remove.type='button';remove.textContent='Delete';remove.className='record-delete-review';remove.onclick=()=>void openStudentDelete(student);action.append(remove)}tr.append(action);tbody.append(tr)}$('count').textContent=(klass==='all'?'All classes':'Class '+klass)+' · '+records.length+' students'+(state.hasMore?' (more available)':'');$('next').disabled=!state.hasMore;$('next').hidden=!state.hasMore;status('विद्यार्थी विवरण लोड भयो: '+schoolId);return true;}catch(e){if(epoch===loadEpoch&&active()){ $('next').disabled=true;$('next').hidden=true;$('exportExcel').disabled=true;records=[];cursor=null;hasMore=false;$('students').replaceChildren();$('count').textContent='पूर्ण सूची उपलब्ध भएन। Refresh गर्नुहोस्।';status('विद्यार्थी विवरण लोड भएन: '+neError(e))}}finally{if(epoch===loadEpoch)loading=false}}
+async function load(reset=false){if(!store||loading)return;const epoch=loadEpoch;loading=true;$('next').disabled=true;$('exportExcel').disabled=true;try{const klass=workspace.classFilter.value;const pageCursor=reset?null:cursor;const member=actor,sid=schoolId;const check=()=>{if(!active()||epoch!==loadEpoch||actor!==member||schoolId!==sid||auth?.currentUser?.uid!==member.uid||workspace.classFilter.value!==klass)throw Error('School or class changed')};const verify=async()=>{check();const session=await verifySchoolSession({schoolId:sid,uid:member.uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null}});check();if(session.role!==member.role)throw Error('School permission changed')};let result;if(klass==='all'){result=await store.listPage('students',{pageSize:50,cursor:pageCursor});check()}else{await verify();const roster=await loadCompleteClassRoster({db,api:{...api,getDocs:async q=>{check();const snap=await api.getDocsFromServer(q);check();return snap}},actor:member,schoolId:sid,classId:klass,allowEmpty:true,maxStudents:1500/* viewing never blocks: the 100-student cap applies when adding */});await verify();result={records:roster.students,hasMore:false,cursor:null}}if(epoch!==loadEpoch||!actor||auth?.currentUser?.uid!==actor.uid)return;const state=nextPageState(reset||klass!=='all'?[]:records,result.records,result.hasMore);records=state.records;cursor=result.cursor;hasMore=state.hasMore;$('exportExcel').disabled=hasMore||records.length===0;const tbody=$('students');clearProtectedRecordReview(root);tbody.replaceChildren();for(const [index,student] of records.entries()){const tr=document.createElement('tr');tr.dataset.studentId=student.id;for(const value of [index+1,student.rollNo||student.roll||'—',studentDisplayName(student),student.class??student.className??'',student.studentIemisId??'—']){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}const action=document.createElement('td');action.hidden=actor.role!=='school_admin';if(actor.role==='school_admin'){const button=document.createElement('button');button.type='button';button.textContent='Edit';button.className='record-edit';button.onclick=()=>{if(savingStudent||loading||actor?.role!=='school_admin'||auth?.currentUser?.uid!==actor.uid)return;editStudent={id:student.id,classId:student.class,name:student.name,rollNo:student.rollNo??'',profile:Object.fromEntries(EDITABLE_STUDENT_PROFILE_FIELDS.map(k=>[k,student[k]??'']))};for(const [key,input] of profileInputs){input.value=editStudent.profile[key];input.disabled=typeof editStudent.profile[key]!=='string';}existingElective.hidden=!['9','10'].includes(student.class);existingElective.replaceChildren();if(!existingElective.hidden){for(const [label,value] of [['Optional Subject I',student.optionalSubject1],['Optional Subject II',student.optionalSubject2]]){const row=document.createElement('p');row.textContent=label+': '+(value||'—');existingElective.append(row);}const note=document.createElement('small');note.textContent='पुरानो छनोट बदल्न अङ्क र नामावलीको सुरक्षित समीक्षा आवश्यक छ।';existingElective.append(note);}$('editIdentity').textContent=studentDisplayName(student)+' · Class '+student.class;$('editName').value=student.name??'';$('editRoll').value=student.rollNo??'';workspace.show('edit',actor.role);$('editArea').scrollIntoView({block:'start'});$('editName').focus({preventScroll:true});};action.append(button);const remove=document.createElement('button');remove.type='button';remove.textContent='Delete';remove.className='record-delete-review';remove.onclick=()=>void openStudentDelete(student);action.append(remove)}tr.append(action);tbody.append(tr)}$('count').textContent=(klass==='all'?'All classes':'Class '+klass)+' · '+records.length+' students'+(state.hasMore?' (more available)':'');$('next').disabled=!state.hasMore;$('next').hidden=!state.hasMore;status('');return true;}catch(e){if(epoch===loadEpoch&&active()){ $('next').disabled=true;$('next').hidden=true;$('exportExcel').disabled=true;records=[];cursor=null;hasMore=false;$('students').replaceChildren();$('count').textContent='पूर्ण सूची उपलब्ध भएन। Refresh गर्नुहोस्।';status('विद्यार्थी विवरण लोड भएन: '+neError(e))}}finally{if(epoch===loadEpoch)loading=false}}
 function refreshList(){if(savingStudent||!actor)return;cancelStudentEdit();loadEpoch++;loading=false;cursor=null;records=[];hasMore=false;$('students').replaceChildren();$('count').textContent='Loading…';$('exportExcel').disabled=true;$('next').disabled=true;return load(true)}
 $('refresh').onclick=refreshList;
 workspace.classFilter.onchange=refreshList;
-workspace.add.onclick=()=>{if(savingStudent||actor?.role!=='school_admin')return;cancelStudentEdit();$('newName').value='';$('newRoll').value='';for(const input of root.querySelectorAll('[data-student-field]'))input.value='';const klass=workspace.classFilter.value;if(klass!=='all')$('newClass').value=klass;workspace.show('add',actor.role);void loadElectives();$('newName').focus();};
-workspace.excel.onclick=()=>{if(!savingStudent&&actor){cancelStudentEdit();workspace.show('excel',actor.role);}};
-for(const button of workspace.backButtons)button.onclick=()=>{if(!savingStudent&&actor){previewRequest++;resetImportReview();$('previewImport').disabled=false;resetElectives();cancelStudentEdit();workspace.show('list',actor.role);}};
+workspace.add.onclick=()=>{if(savingStudent||actor?.role!=='school_admin')return;cancelStudentEdit();$('newName').value='';$('newRoll').value='';for(const input of root.querySelectorAll('[data-student-field]'))input.value='';const klass=workspace.classFilter.value;if(klass!=='all')$('newClass').value=klass;status('');workspace.show('add',actor.role);void loadElectives();$('newName').focus();};
+workspace.excel.onclick=()=>{if(savingStudent||actor?.role!=='school_admin')return;cancelStudentEdit();previewRequest++;resetImportReview();$('importXlsx').value='';$('importSummary').textContent='';status('');workspace.show('excel',actor.role);$('importXlsx').click();};
+for(const button of workspace.backButtons)button.onclick=()=>{if(!savingStudent&&actor){previewRequest++;resetImportReview();resetElectives();cancelStudentEdit();workspace.show('list',actor.role);}};
 $('next').onclick=()=>load(false);
 // One student at a time; the list stays locked until the delete has ended.
 function deleteSession(){
@@ -186,68 +181,70 @@ $('createStudent').onclick=async()=>{
  }
 };
 
-$('previewImport').onclick=async()=>{
- if(savingStudent||!active()||actor?.role!=='school_admin'||auth?.currentUser?.uid!==actor.uid||actor.schoolId!==schoolId)return;
- const request=++previewRequest;resetImportReview();
- const epoch=loadEpoch,selectedActor=actor,selectedSchool=schoolId,uid=auth.currentUser.uid;
- const check=()=>{if(!active()||request!==previewRequest||epoch!==loadEpoch||actor!==selectedActor||schoolId!==selectedSchool||auth?.currentUser?.uid!==uid)throw Error('School or Excel changed')};
- $('previewImport').disabled=true;$('importResults').replaceChildren();$('importSummary').textContent='';
- try{
-  const file=$('importXlsx').files?.[0];
-  const cells=file?await readV47StudentXlsx(file):parsePastedStudentTable($('importPaste').value);
-  check();
-  const report=mapV46StudentExcelRows({headers:cells[0],rows:cells.slice(1),schoolId:selectedSchool});
-  let existing={duplicates:[],scanned:0};
-  try{
-   const freshSession=await verifySchoolSession({schoolId:selectedSchool,uid,readDocument:async path=>{
-    const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;
-   }});
-   if(freshSession.role!=='school_admin')throw new Error('School Admin permission changed');
-   existing=await checkExistingStudentIemisIds({store,accepted:report.accepted,assertSession:()=>{
-    if(epoch!==loadEpoch||actor!==selectedActor||schoolId!==selectedSchool||auth?.currentUser?.uid!==uid)throw new Error('School session changed during preview');
-   }});
-  }finally{if(request===previewRequest)$('previewImport').disabled=false}
-  if(request!==previewRequest||epoch!==loadEpoch||actor!==selectedActor||schoolId!==selectedSchool||auth?.currentUser?.uid!==uid)return;
-  for(const duplicate of existing.duplicates){report.errors.push({row:duplicate.row,error:duplicate.kind+' already exists in this school'});}
-  report.ready=report.errors.length===0;
-  $('importSummary').textContent=report.accepted.length+' valid spreadsheet rows; '+report.errors.length+' errors; '+existing.scanned+' existing students checked. Preview only — no students saved.';
-  for(const item of report.errors.slice(0,100)){
-   const tr=document.createElement('tr'),row=document.createElement('td'),detail=document.createElement('td');
-   row.textContent=String(item.row);detail.textContent=item.error;tr.append(row,detail);$('importResults').append(tr);
-  }
-  if(report.errors.length>100)status('पहिला १०० वटा त्रुटि मात्र देखाइएका छन्।');
-  else status(report.ready?'पूर्वावलोकन मान्य छ। आयात गरी सुरक्षित गर्ने सुविधा अझै बन्द छ।':'आयात गर्नुअघि Excel का त्रुटि सच्याउनुहोस्।');
-  if(report.ready&&report.accepted.length&&cells.length<=101&&await studentImportAvailable(fetch)){
-   check();
-   const review=await requestStudentImport({schoolId:selectedSchool,cells,getIdToken:()=>auth.currentUser.getIdToken(),fetchImpl:fetch,assertCurrent:check});
-   check();if(review.count!==report.accepted.length)throw Error('Import row count changed');
-   reviewedImport={cells,review,check,member:selectedActor,schoolId:selectedSchool};importSave.hidden=false;importSave.disabled=false;
-   $('importSummary').textContent=review.count+' new students reviewed; no records saved.';
-   status('नयाँ विद्यार्थी आयात गर्न तयार छ। सुरक्षित गर्नुअघि पुष्टि गर्नुहोस्।');
-  }
- }catch(e){if(request===previewRequest&&active()){$('importSummary').textContent='पूर्वावलोकन अस्वीकृत: '+neError(e);status('पूर्वावलोकन असफल: '+neError(e))}}
- finally{if(request===previewRequest&&active())$('previewImport').disabled=false}
-};
-
-importSave.onclick=async()=>{
- const plan=reviewedImport;if(!plan||savingStudent||actor?.role!=='school_admin')return;
- try{plan.check()}catch{resetImportReview();return}
- if(!confirmSaveReview(plan.review.count+' नयाँ विद्यार्थी चयन गरिएको विद्यालयमा थप्ने? पुराना अभिलेख परिवर्तन हुँदैनन्।'))return;
- savingStudent=true;resetImportReview();const locked=[$('importXlsx'),$('importPaste'),$('previewImport'),...workspace.backButtons,workspace.classFilter,$('refresh'),$('next'),$('logout')],states=locked.map(el=>[el,el.disabled]);
- for(const field of locked)field.disabled=true;
- try{
-  const result=await requestStudentImport({schoolId:plan.schoolId,cells:plan.cells,reviewDigest:plan.review.reviewDigest,getIdToken:()=>auth.currentUser.getIdToken(),fetchImpl:fetch,assertCurrent:plan.check});
-  plan.check();$('importSummary').textContent=result.count+' new students saved.';status('विद्यार्थी आयात सफल भयो। सूची Refresh गर्नुहोस्।');window.alert('Saved successfully.');$('importPaste').value='';$('importXlsx').value='';
- }catch(e){if(active()&&actor===plan.member&&schoolId===plan.schoolId)status('आयातको परिणाम पुष्टि भएन। पुनः Validate गरी सूची जाँच्नुहोस्। '+neError(e))}
- finally{savingStudent=false;if(active()&&actor===plan.member&&schoolId===plan.schoolId)for(const [el,disabled] of states)el.disabled=disabled}
-};
-function downloadExcel(blob,name){
- const url=URL.createObjectURL(blob),link=document.createElement('a');
- try{link.href=url;link.download=name;document.body.append(link);link.click()}finally{link.remove();URL.revokeObjectURL(url)}
+// Every student of this school, read fresh from the server.
+async function allStudents(check,toRow=x=>x){
+ const live=createSchoolStore({db,api:{...api,getDocs:api.getDocsFromServer},member:actor,schoolId,assertSession:check});
+ return (await collectCompleteSchoolStudentExport({store:live,assertSession:check,toRow})).rows;
 }
+async function requireAdmin(selectedSchool,uid,check){
+ check();if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login समय समाप्त भयो');check();
+ const freshSession=await verifySchoolSession({schoolId:selectedSchool,uid,readDocument:async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return snap.exists()?snap.data():null;}});
+ check();if(freshSession.role!=='school_admin')throw Error('School Admin permission changed');
+}
+async function planUpload(rows,member,sid,check){
+ const electives={};
+ for(const klass of ['9','10'])if(rows.some(r=>studentClassFromExcel(r.values.class)===klass&&(r.values.optionalSubject1||r.values.optionalSubject2)))
+  electives[klass]=electiveOptionsForClass(klass,await readSchoolSubjectCatalog({db,api,actor:member,schoolId:sid,schoolClass:klass,assertCurrent:check}));
+ return planStudentUpload({rows,schoolId:sid,existing:await allStudents(check),electives});
+}
+// Choosing the file only shows what it would do; nothing is saved yet.
+$('importXlsx').onchange=async()=>{
+ const request=++previewRequest,file=$('importXlsx').files?.[0];resetImportReview();
+ if(!file||savingStudent||!active()||actor?.role!=='school_admin'||auth?.currentUser?.uid!==actor.uid||actor.schoolId!==schoolId){$('importSummary').textContent='';return}
+ const epoch=loadEpoch,member=actor,sid=schoolId,uid=member.uid;
+ const check=()=>{if(!active()||request!==previewRequest||epoch!==loadEpoch||actor!==member||schoolId!==sid||auth?.currentUser?.uid!==uid)throw Error('School or Excel changed')};
+ $('importSummary').textContent='Excel जाँच हुँदैछ…';
+ try{
+  await requireAdmin(sid,uid,check);
+  const rows=await readStudentFile(file);check();
+  const plan=await planUpload(rows,member,sid,check);check();
+  upload.show(plan);if(plan.add.length)reviewedImport={rows,check,member,sid,uid};
+  $('importSummary').textContent=plan.add.length?'तल हेरेर ठीक भए थप्नुहोस्। अहिलेसम्म केही सुरक्षित भएको छैन।':plan.errors.length?'थप्न मिल्ने नयाँ विद्यार्थी छैन। Excel मा सच्याएर फेरि छान्नुहोस्।':plan.skip.length?'यो Excel का सबै विद्यार्थी पहिले नै दर्ता छन्।':'Excel मा विद्यार्थीको विवरण भेटिएन।';
+ }catch(e){if(request===previewRequest&&active()){resetImportReview();$('importSummary').textContent=uploadError(e)}}
+};
+importSave.onclick=async()=>{
+ const reviewed=reviewedImport;if(!reviewed||savingStudent||actor?.role!=='school_admin')return;
+ const {rows,check,member,sid,uid}=reviewed;
+ try{check()}catch{resetImportReview();return}
+ if(!confirmSaveReview(importSave.textContent+'?\nपुराना विद्यार्थीको विवरण र अङ्क बदलिँदैनन्।'))return;
+ const locked=[$('importXlsx'),importSave,...workspace.backButtons,workspace.classFilter,$('refresh'),$('next'),$('login'),$('logout')],before=locked.map(el=>[el,el.disabled]);
+ savingStudent=true;for(const el of locked)el.disabled=true;
+ let saved=0,total=0,electivesReady=true,failed=null,plan=null;const classes=new Set();
+ try{
+  await requireAdmin(sid,uid,check);$('importSummary').textContent='सुरक्षित हुँदैछ…';
+  // Someone may have added students since the review: look again, and add only who is still new.
+  plan=await planUpload(rows,member,sid,check);total=plan.add.length;
+  if(!total)throw Error('नयाँ विद्यार्थी बाँकी छैन');
+  // Each student is saved whole, together with the class list. If the network stops midway,
+  // uploading the same file again adds only the ones that are left.
+  for(const {student} of plan.add){
+   check();const result=await createSchoolStudent({db,api,auth,actor:member,schoolId:sid,input:student});
+   saved++;classes.add(student.class);
+   if(result.manifestUpdated)try{await followNewStudentElectives({db,api,auth,actor:member,schoolId:sid,classId:student.class,fromVersion:result.rosterVersion-1})}catch(e){electivesReady=false;console.error('V47 elective list update after an Excel student failed',e)}
+   check();$('importSummary').textContent=saved+' / '+total+' विद्यार्थी थपिए…';
+  }
+ }catch(e){failed=e;console.error('Student Excel upload stopped',e)}
+ finally{savingStudent=false;if(active()&&actor===member&&schoolId===sid)for(const [el,disabled] of before)el.disabled=disabled}
+ if(!active()||actor!==member||schoolId!==sid||auth?.currentUser?.uid!==uid)return;
+ resetImportReview();$('importXlsx').value='';
+ if(failed){$('importSummary').textContent=(saved?total+' मध्ये '+saved+' विद्यार्थी थपिए, त्यसपछि रोकियो: ':'विद्यार्थी थपिएनन्: ')+uploadError(failed)+(saved?'। बाँकी थप्न यही फाइल फेरि छान्नुहोस्; थपिइसकेका दोहोरिँदैनन्।':'। फाइल फेरि छान्नुहोस्।');return}
+ workspace.classFilter.value=classes.size===1?[...classes][0]:'all';workspace.show('list',member.role);await refreshList();
+ if(!active()||actor!==member||schoolId!==sid)return;
+ status(saved+' नयाँ विद्यार्थी थपिए।'+(plan.errors.length?' सच्याउनुपर्ने '+plan.errors.length+' पङ्क्ति थपिएनन्।':'')+(electivesReady?'':' Marks Entry मा "ऐच्छिक सूची अद्यावधिक" थिच्नुहोस्।'));window.alert('Saved successfully.');
+};
 $('sampleExcel').onclick=()=>{
- try{downloadExcel(excelWorkbook(STUDENT_EXCEL_HEADERS,[STUDENT_EXCEL_HEADERS.map(()=> '')],{sheetName:'Students_Template'}),'smss-v47-students-sample.xlsx');status('Excel नमुना डाउनलोड भयो। V47 मा आयात सुविधा अझै सक्षम छैन।')}
- catch(e){status('Excel नमुना बनाउन सकिएन: '+neError(e))}
+ if(actor?.role!=='school_admin')return;
+ downloadFile(studentSample(),'Students-Sample.xlsx');status('Excel Sample डाउनलोड भयो। भरेर "Excel Upload" थिच्नुहोस्।');
 };
 $('exportExcel').onclick=async()=>{
  if(!actor||!store||loading||savingStudent||hasMore||!records.length)return;
@@ -259,9 +256,9 @@ $('exportExcel').onclick=async()=>{
    const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;
   }});
   if(epoch!==loadEpoch||auth?.currentUser?.uid!==uid||schoolId!==selectedSchool||!actor||hasMore||loading||savingStudent)throw new Error('School access or loaded records changed');
-  const rows=records.map(studentExcelRow);
-  downloadExcel(excelWorkbook(STUDENT_EXCEL_HEADERS,rows,{sheetName:'Students'}),'smss-v47-students-'+selectedSchool+'-'+workspace.classFilter.value+'.xlsx');
-  status(rows.length+' विद्यार्थी ('+workspace.classFilter.value+') Excel मा Export भए।');
+  const count=records.length,klass=workspace.classFilter.value;
+  downloadFile(studentWorkbook(records),'Students-Class-'+klass+'-'+selectedSchool+'.xlsx');
+  status('कक्षा '+klass+' का '+count+' विद्यार्थीको विवरण Excel मा निस्कियो।');
  }catch(e){status('Excel निर्यात रोकियो: '+neError(e))}
  finally{$('exportExcel').disabled=!actor||hasMore||loading||savingStudent||!records.length}
 };
@@ -288,7 +285,7 @@ $('exportAllExcel').onclick=async()=>{
   assertSession();
   if(before.role!==selectedActor.role)throw new Error('विद्यालय अनुमति परिवर्तन भयो।');
   const result=await collectCompleteSchoolStudentExport({
-   store:selectedStore,assertSession,
+   store:selectedStore,assertSession,toRow:x=>x,
    onProgress:count=>{assertSession();status('विद्यालयका '+count+' विद्यार्थी Excel Export का लागि जाँचिँदैछन्।');}
   });
   assertSession();
@@ -296,10 +293,8 @@ $('exportAllExcel').onclick=async()=>{
   const after=await verifySchoolSession({schoolId:selectedSchool,uid,readDocument});
   assertSession();
   if(after.role!==before.role)throw new Error('विद्यालय अनुमति परिवर्तन भयो।');
-  const file=excelWorkbook(STUDENT_EXCEL_HEADERS,result.rows,{sheetName:'Students'});
-  assertSession();
-  downloadExcel(file,'smss-v47-all-students-'+selectedSchool+'.xlsx');
-  status(result.count+' विद्यार्थी Excel (.xlsx) मा Export भए। यो दैनिक परिवर्तनशील सूची हो, आधिकारिक Database Backup होइन।');
+  downloadFile(studentWorkbook(result.rows),'Students-All-'+selectedSchool+'.xlsx');
+  status('सबै '+result.count+' विद्यार्थीको विवरण Excel मा निस्कियो।');
  }catch(e){
   if(epoch===loadEpoch&&actor===selectedActor&&schoolId===selectedSchool)
    status('सम्पूर्ण विद्यार्थी Excel Export रोकियो: '+neError(e));

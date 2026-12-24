@@ -35,9 +35,7 @@ await assert.rejects(checkExistingStaffEmployeeIds({store:storeFor([]),preview,a
 let changed=false;
 await assert.rejects(checkExistingStaffEmployeeIds({store:storeFor(['0007']),preview,assertSession:()=>{if(changed)throw Error('School changed')},onProgress:()=>{changed=true}}),/School changed/);
 const ui=readFileSync(new URL('./staff-console.mjs',import.meta.url),'utf8');
-assert.match(ui,/checkExistingStaffEmployeeIds\(/);
-assert.match(ui,/existing\.duplicates/);
-assert.match(ui,/before\.role!=='school_admin'/);
-assert.match(ui,/after\.role!=='school_admin'/);
+assert.match(ui,/planStaffUpload\(\{rows,existing:await allStaff\(check\)\}\)/,'Every registered staff member is read before the review');
+assert.equal(ui.match(/await requireAdmin\(selectedSchool,uid,check\)/g).length,2,'School Admin is proved again for the review and for the save');
 assert.doesNotMatch(ui,/\.setDoc\(|\.addDoc\(|\.updateDoc\(/);
 console.log('PASS V47 live Staff Employee ID duplicate preflight: bounded tenant scan and zero writes');

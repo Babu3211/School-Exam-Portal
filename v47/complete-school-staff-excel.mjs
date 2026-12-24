@@ -2,7 +2,7 @@
 // Does not silently produce a truncated roster or provision user accounts.
 import {V46_STAFF_EXCEL_HEADERS,v46StaffExcelRow} from './v46-staff-excel-schema.mjs';
 export const MAX_SCHOOL_STAFF_EXPORT=5000;
-export async function collectCompleteSchoolStaffExport({store,assertSession,onProgress=()=>{},pageSize=100,maxRecords=MAX_SCHOOL_STAFF_EXPORT}={}){
+export async function collectCompleteSchoolStaffExport({store,assertSession,onProgress=()=>{},pageSize=100,maxRecords=MAX_SCHOOL_STAFF_EXPORT,toRow=v46StaffExcelRow}={}){
  if(!store||typeof store.listPage!=='function'||typeof store.schoolId!=='string')throw new TypeError('School-scoped staff store required');
  if(typeof assertSession!=='function'||typeof onProgress!=='function')throw new TypeError('Export session and progress callbacks required');
  if(!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>100||!Number.isSafeInteger(maxRecords)||maxRecords<1||maxRecords>MAX_SCHOOL_STAFF_EXPORT)throw new RangeError('Unsafe staff export limit');
@@ -20,7 +20,7 @@ export async function collectCompleteSchoolStaffExport({store,assertSession,onPr
    if(!item||typeof item!=='object'||Array.isArray(item)||item.schoolId!==schoolId||
       typeof item.id!=='string'||!item.id||seen.has(item.id)||previousId!==null&&item.id<=previousId)
     throw new Error('Duplicate, out-of-order or cross-school staff record');
-   previousId=item.id;seen.add(item.id);rows.push(v46StaffExcelRow(item));
+   previousId=item.id;seen.add(item.id);rows.push(toRow(item));
    if(rows.length>maxRecords)throw new RangeError('Staff limit exceeded; no partial Excel file created');
   }
   pages++;
