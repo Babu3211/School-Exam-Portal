@@ -20,4 +20,4 @@ jobs:
           CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
           CPANEL_USER: ${{ secrets.CPANEL_USER }}
           CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
-        run: node hosting/deploy-test.mjs && node hosting/connect-test-address.mjs
+        run: node hosting/token-shape.mjs && node hosting/deploy-test.mjs && node hosting/connect-test-address.mjs
