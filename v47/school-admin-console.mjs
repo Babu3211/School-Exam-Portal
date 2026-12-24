@@ -62,30 +62,33 @@ function renderMemberChoices(){
  renderAccountChoices();
 }
 function menuButton(label,action,className=''){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=className;b.onclick=action;return b}
-function memberCard(member){
- const label=memberLabel(member.uid),card=document.createElement('article'),info=document.createElement('div'),name=document.createElement('span'),tags=document.createElement('div');
- card.className='member-card';card.dataset.uid=member.uid;card.dataset.active=String(member.active);
- name.className='member-name';name.textContent=label;info.append(name);
- if(!memberNames.has(member.uid)){const uid=document.createElement('span');uid.className='member-uid';uid.textContent='UID: '+member.uid;info.append(uid)}
- tags.className='member-tags';
- for(const [text,css] of [[ROLE_LABELS[member.role],'tag'],[member.active?'सक्रिय':'निष्क्रिय',member.active?'tag on':'tag off']]){const tag=document.createElement('span');tag.className=css;tag.textContent=text;tags.append(tag)}
- const menu=document.createElement('div'),toggle=menuButton('कार्य ▾',()=>{
-  const open=menu.hidden;
-  for(const other of $('members').querySelectorAll('.member-menu'))other.hidden=true;
+// One table line per person; "कार्य" opens that person's actions on the line below.
+function memberRows(member,index){
+ const label=memberLabel(member.uid),row=document.createElement('tr'),cell=(css,...content)=>{const td=document.createElement('td');td.className=css;td.append(...content);row.append(td)};
+ const span=(css,text)=>{const el=document.createElement('span');el.className=css;el.textContent=text;return el};
+ row.className='member-row';row.dataset.uid=member.uid;row.dataset.active=String(member.active);
+ const menuRow=document.createElement('tr'),menuCell=document.createElement('td'),menu=document.createElement('div'),toggle=menuButton('कार्य ▾',()=>{
+  const open=menuRow.hidden;
+  for(const other of $('members').querySelectorAll('.member-menu-row'))other.hidden=true;
   for(const other of $('members').querySelectorAll('.member-menu-button'))other.setAttribute('aria-expanded','false');
-  menu.hidden=!open;toggle.setAttribute('aria-expanded',String(open));
+  menuRow.hidden=!open;toggle.setAttribute('aria-expanded',String(open));
  },'member-menu-button');
  toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label',label+' — कार्य');
- menu.className='member-menu';menu.hidden=true;
+ cell('num',String(index+1));
+ cell('who',span('member-name',label),...(memberNames.has(member.uid)?[]:[span('member-uid','UID: '+member.uid)]));
+ cell('role',ROLE_LABELS[member.role]);
+ cell('state',span(member.active?'tag on':'tag off',member.active?'सक्रिय':'निष्क्रिय'));
+ cell('act',toggle);
+ menuRow.className='member-menu-row';menuRow.dataset.for=member.uid;menuRow.hidden=true;menuCell.colSpan=5;menu.className='member-menu';
  const managed=['teacher','viewer'].includes(member.role);
  if(managed)menu.append(menuButton(member.active?'निष्क्रिय गर्नुहोस्':'सक्रिय गर्नुहोस्',()=>void toggleMember(member,label)));
  menu.append(menuButton('वित्तीय जिम्मेवारी',()=>void selectFinanceRole(member,label)));
  if(managed)menu.append(menuButton('हटाउने',()=>reviewMemberDelete(member,label,menu),'danger'));
- info.append(tags);card.append(info,toggle,menu);return card;
+ menuCell.append(menu);menuRow.append(menuCell);return [row,menuRow];
 }
 function renderMembers(){
  clearProtectedRecordReview(root);const only=$('findMemberUid').value;
- $('members').replaceChildren(...members.filter(m=>!only||m.uid===only).map(memberCard));
+ $('members').replaceChildren(...members.filter(m=>!only||m.uid===only).flatMap(memberRows));
 }
 async function toggleMember(member,label){
  if(busy||loggingIn||signingOut)return;

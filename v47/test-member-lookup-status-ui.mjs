@@ -5,8 +5,8 @@ const js=readFileSync(new URL('./school-admin-console.mjs',import.meta.url),'utf
 const view=readFileSync(new URL('./native-school-admin-view.mjs',import.meta.url),'utf8');
 const toggle=js.slice(js.indexOf('async function toggleMember('),js.indexOf('function reviewMemberDelete('));
 assert.ok(toggle.length>200);
-assert.match(js,/const managed=\['teacher','viewer'\]\.includes\(member\.role\);\s*if\(managed\)menu\.append\([^\n]*toggleMember/,'Only Teacher/Viewer cards may change status');
-assert.match(js,/if\(managed\)menu\.append\([^\n]*reviewMemberDelete/,'Only Teacher/Viewer cards may be removed');
+assert.match(js,/const managed=\['teacher','viewer'\]\.includes\(member\.role\);\s*if\(managed\)menu\.append\([^\n]*toggleMember/,'Only Teacher/Viewer rows may change status');
+assert.match(js,/if\(managed\)menu\.append\([^\n]*reviewMemberDelete/,'Only Teacher/Viewer rows may be removed');
 assert.match(toggle,/if\(busy\|\|loggingIn\|\|signingOut\)return/);
 const order=['session=requireCurrentAdmin()','const latest=await findSchoolMember({db,api,actor:session.actor,schoolId:session.schoolId,uid:member.uid})','latest.role!==member.role||latest.active!==member.active','if(!confirm(','assertSameAdmin(session);\n  await setSchoolMemberActive({db,api,actor:session.actor,schoolId:session.schoolId,uid:member.uid,active:!member.active,expectedActive:member.active})'].map(x=>toggle.indexOf(x));
 assert.ok(order.every((x,i)=>x>=0&&(!i||x>order[i-1])),'Session, fresh server status, confirmation, then expected-value update');
@@ -25,4 +25,4 @@ assert.equal(area(html),area(markup));
 const duty=js.slice(js.indexOf('async function changeDuty('),js.indexOf("$('assignTeacher').onclick"));
 assert.ok(duty.indexOf('confirm(')<duty.indexOf('createTeacherAssignment(')&&duty.indexOf('createTeacherAssignment(')<duty.indexOf('setTeacherAssignmentActive('));
 assert.match(duty,/e\?\.message!=='Assignment already exists'\)throw e/);
-console.log('PASS Users & Roles cards, fresh status check, dropdown-only inputs, one-step duty and Advanced tools');
+console.log('PASS Users & Roles table, fresh status check, dropdown-only inputs, one-step duty and Advanced tools');

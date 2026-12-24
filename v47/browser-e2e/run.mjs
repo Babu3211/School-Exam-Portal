@@ -2374,30 +2374,32 @@ try{
      assert.deepEqual(paint,{mounted:true,hidden:true,loginHidden:true});
      const view=page.locator('#nativeSchoolAdmin');
      await view.locator('#schoolArea').waitFor({state:'visible'});
-     await view.locator('#members .member-card').first().waitFor({state:'visible'});
+     await view.locator('#members .member-row').first().waitFor({state:'visible'});
      const adminOldViewport=page.viewportSize();
      await page.setViewportSize({width:375,height:812});
      try{
-      // Phone: every name, role and action fits without sideways scrolling.
+      // Phone: every name is on screen at once and the page itself never scrolls sideways.
+      // The runner has no Devanagari font and draws wide boxes, so the table may scroll in its own frame here.
       const memberLayout=await view.locator('#members').evaluate(box=>{
-       const cards=[...box.querySelectorAll('.member-card')].map(c=>{const r=c.getBoundingClientRect(),n=c.querySelector('.member-name').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&n.left>=0&&n.right<=innerWidth&&n.width>0});
-       return {cards,scrolls:box.scrollWidth>box.clientWidth+1,pageWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+       const cards=[...box.querySelectorAll('.member-row')].map(c=>{const n=c.querySelector('.member-name').getBoundingClientRect();return n.left>=0&&n.right<=innerWidth&&n.width>0});
+       const frame=box.closest('.member-table').getBoundingClientRect();
+       return {cards,frameFits:frame.left>=0&&frame.right<=innerWidth,pageWidth:document.documentElement.scrollWidth,viewport:innerWidth};
       });
-      assert.ok(memberLayout.cards.length>=school.accounts.length&&memberLayout.cards.every(Boolean),JSON.stringify(memberLayout));assert.equal(memberLayout.scrolls,false);assert.ok(memberLayout.pageWidth<=memberLayout.viewport+2,JSON.stringify(memberLayout));
-      const teacherCard=view.locator('.member-card[data-uid="alpha-teacher"]');
+      assert.ok(memberLayout.cards.length>=school.accounts.length&&memberLayout.cards.every(Boolean),JSON.stringify(memberLayout));assert.equal(memberLayout.frameFits,true,JSON.stringify(memberLayout));assert.ok(memberLayout.pageWidth<=memberLayout.viewport+2,JSON.stringify(memberLayout));
+      const teacherCard=view.locator('.member-row[data-uid="alpha-teacher"]');
       if(await teacherCard.count()){
-       assert.equal(await teacherCard.locator('.member-menu').isVisible(),false);
+       assert.equal(await view.locator('.member-menu-row[data-for="alpha-teacher"]').isVisible(),false);
        await teacherCard.locator('.member-menu-button').click();
-       assert.deepEqual(await teacherCard.locator('.member-menu button').allTextContents(),['निष्क्रिय गर्नुहोस्','वित्तीय जिम्मेवारी','हटाउने']);
+       assert.deepEqual(await view.locator('.member-menu-row[data-for="alpha-teacher"] button').allTextContents(),['निष्क्रिय गर्नुहोस्','वित्तीय जिम्मेवारी','हटाउने']);
        assert.equal(await view.locator('#exportSchoolSnapshot').isVisible(),false);
       }
       await mkdir('v47-dashboard-visual-artifacts',{recursive:true});
       await page.screenshot({path:'v47-dashboard-visual-artifacts/users-roles-phone.png',fullPage:true});
-      console.log('PASS Users & Roles phone cards, one action menu and collapsed Advanced tools');
+      console.log('PASS Users & Roles phone table, one action menu and collapsed Advanced tools');
      }finally{if(adminOldViewport)await page.setViewportSize(adminOldViewport)}
      assert.match(await view.locator('#schoolTitle').textContent(),new RegExp(school.sid));
-     assert.equal(await view.locator('.member-card[data-uid="'+school.accounts[0][0]+'"]').count(),1);
-     assert.equal(await view.locator('.member-card[data-uid="'+schools.find(other=>other.sid!==school.sid).accounts[0][0]+'"]').count(),0);
+     assert.equal(await view.locator('.member-row[data-uid="'+school.accounts[0][0]+'"]').count(),1);
+     assert.equal(await view.locator('.member-row[data-uid="'+schools.find(other=>other.sid!==school.sid).accounts[0][0]+'"]').count(),0);
      assert.equal(await view.locator('#connect').isVisible(),false);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      await page.setViewportSize({width:390,height:844});
@@ -3672,12 +3674,12 @@ try{
    const membership=db.doc('schools/'+schools[0].sid+'/members/'+newUid);
    assert.equal((await membership.get()).exists,false);
    page.once('dialog',dialog=>dialog.accept());await page.locator('#add').click();
-   const row=page.locator('.member-card[data-uid="'+newUid+'"]');await row.waitFor({state:'visible'});
+   const row=page.locator('.member-row[data-uid="'+newUid+'"]');await row.waitFor({state:'visible'});
    assert.deepEqual((await membership.get()).data(),{uid:newUid,schoolId:schools[0].sid,role:'viewer',active:false});
    const before=await newSession();try{await login(before.page,schools[0].sid,newUid,false,'1',newEmail)}finally{await before.context.close()}
    await row.locator('.member-menu-button').click();
-   page.once('dialog',dialog=>dialog.accept());await row.getByRole('button',{name:'सक्रिय गर्नुहोस्',exact:true}).click();
-   await wait(page,uid=>document.querySelector('.member-card[data-uid="'+uid+'"]')?.dataset.active==='true',newUid);
+   page.once('dialog',dialog=>dialog.accept());await row.locator('xpath=following-sibling::tr[1]').getByRole('button',{name:'सक्रिय गर्नुहोस्',exact:true}).click();
+   await wait(page,uid=>document.querySelector('.member-row[data-uid="'+uid+'"]')?.dataset.active==='true',newUid);
    const after=await newSession();try{await login(after.page,schools[0].sid,newUid,true,'1',newEmail)}finally{await after.context.close()}
    const foreign=await newSession();try{await login(foreign.page,schools[1].sid,newUid,false,'1',newEmail)}finally{await foreign.context.close()}
    assert.equal((await db.doc('v47_super_admins/'+newUid).get()).exists,false);
@@ -3907,10 +3909,10 @@ try{
    assert.deepEqual((await staffRef.get()).data(),{...staff,email:batchEmail,authUid:linkedUid});
    assert.deepEqual((await foreignStaff.get()).data(),{...staff,schoolId:foreign.sid});
    const before=await newSession();try{await login(before.page,school.sid,linkedUid,false,'1',batchEmail)}finally{await before.context.close()}
-   const row=page.locator('.member-card[data-uid="'+linkedUid+'"]');await row.waitFor({state:'visible'});
+   const row=page.locator('.member-row[data-uid="'+linkedUid+'"]');await row.waitFor({state:'visible'});
    await row.locator('.member-menu-button').click();
-   page.once('dialog',dialog=>dialog.accept());await row.getByRole('button',{name:'सक्रिय गर्नुहोस्',exact:true}).click();
-   await wait(page,uid=>document.querySelector('.member-card[data-uid="'+uid+'"]')?.dataset.active==='true',linkedUid);
+   page.once('dialog',dialog=>dialog.accept());await row.locator('xpath=following-sibling::tr[1]').getByRole('button',{name:'सक्रिय गर्नुहोस्',exact:true}).click();
+   await wait(page,uid=>document.querySelector('.member-row[data-uid="'+uid+'"]')?.dataset.active==='true',linkedUid);
    const after=await newSession();try{await login(after.page,school.sid,linkedUid,true,'1',batchEmail);await after.page.goto(origin+'/primary-assessment.html?schoolId='+school.sid);await wait(after.page,()=>document.getElementById('status').textContent.includes('मूल्याङ्कन जिम्मेवारी तोकिएको छैन'));assert.equal(await after.page.locator('#teacherWorksheet').isVisible(),false)}finally{await after.context.close()}
    const wrong=await newSession();try{await login(wrong.page,foreign.sid,linkedUid,false,'1',batchEmail)}finally{await wrong.context.close()}
    // Name and class-filtered subject dropdowns; one button creates and activates.

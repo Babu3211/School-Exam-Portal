@@ -94,11 +94,12 @@ function v46Record(d){
  const grade=classNoFromName(d.className),student=studentOf(grade,d.studentId),subject=env.classes.get(grade)?.subjects.find(s=>s.id===subjectId);
  return {...rest,className:grade,academicYear:YEAR,...(student?{section:student.section}:{}),...(subject?{subject:subject.name}:{})};
 }
+const markKey=({data:d})=>[d.studentId,plain(d.subject),plain(d.unit),d.outcomeId??plain(d.topic),d.stage??''].join('\u0001');
 /** A mark entered later but dated earlier is a correction: the replaced one no longer counts. */
 export function withoutReplaced(list){
- const newest=new Map(),of=({data:d})=>[d.studentId,plain(d.subject),plain(d.unit),d.outcomeId??plain(d.topic),d.stage??''].join('\u0001');
+ const newest=new Map();
  for(const x of [...list].sort((a,b)=>time(b.data)-time(a.data))){
-  const k=of(x),seen=newest.get(k)??[];
+  const k=markKey(x),seen=newest.get(k)??[];
   if(!seen.some(y=>y.data.date<x.data.date))seen.push(x);
   newest.set(k,seen);
  }
@@ -125,6 +126,10 @@ async function readRecords(name,scope,confirmLarge=false){
 }
 async function cdcRecords(name,filters){
  const {studentId,subject,unit}=filters;
+ if(!studentId&&Array.isArray(filters.className)){ // Everything of one class, to delete it.
+  const grade=classNoFromName(filters.className[0]);await env.ensureClass(grade);
+  return readRecords(name,{className:grade},true);
+ }
  if(!studentId){ // School-wide coverage: Admin and Viewer only.
   await Promise.all(env.grades.map(g=>env.ensureClass(g)));
   return readRecords(name,{},true);
@@ -191,7 +196,7 @@ const blank=v=>v===undefined||v===''||Array.isArray(v)&&v.every(x=>x==='');
 const same=(a,b)=>{const text=o=>JSON.stringify(Object.entries(o??{}).filter(([k,v])=>!blank(v)&&!['createdAt','createdBy','period'].includes(k)).sort(([x],[y])=>x.localeCompare(y)));return text(a)===text(b)};
 /** V46 changes a saved mark in place. Here the changed mark is added and takes over the same reference. */
 export async function runTransaction(_,work){
- const changes=[];
+ const changes=[],removed=[];
  await work({
   async get(ref){
    const shown=written.get(ref.id)??await shownRecord(ref);
@@ -200,13 +205,27 @@ export async function runTransaction(_,work){
    return {exists:()=>!!live,data:()=>live&&same(live,shown)?shown:live};
   },
   update(ref,patch){changes.push([ref,patch])},
-  delete(){throw Error('सुरक्षित मूल्याङ्कन मेटाउन मिल्दैन। सच्याउन Edit थिच्नुहोस्।')}
+  delete(ref){removed.push(ref)}
  });
+ if(removed.length)await removeRecords(removed);
  for(const [ref,patch] of changes){
   const old=written.get(ref.id)??await shownRecord(ref),next=doc({name:ref.name});
   await add(next,{...old,...patch});
   ref.id=next.id;written.set(next.id,{...old,...patch});
  }
+}
+/** Removes marks for good, together with the older marks they had replaced; those would otherwise show again. */
+async function removeRecords(refs){
+ const ids=new Map(refs.map(r=>[r.name+'/'+r.id,r]));
+ for(const r of reads.values()){
+  const all=await r.list.catch(()=>[]),shown=new Set(withoutReplaced(all)),keys=new Set(all.filter(x=>ids.has(r.name+'/'+x.id)).map(markKey));
+  for(const x of all)if(!shown.has(x)&&keys.has(markKey(x)))ids.set(r.name+'/'+x.id,x.ref);
+ }
+ env.check();
+ const batch=env.api.writeBatch(env.db);for(const ref of ids.values())batch.delete(pathOf(ref));
+ await batch.commit();env.check();
+ for(const ref of ids.values())written.delete(ref.id);
+ for(const [id,r] of reads){const list=r.list.then(l=>l.filter(x=>!ids.has(r.name+'/'+x.id)));reads.set(id,{...r,list});list.catch(()=>{})}
 }
 async function shownRecord(ref){
  for(const r of reads.values())if(r.name===ref.name){const x=(await r.list.catch(()=>[])).find(y=>y.id===ref.id);if(x)return x.data}
