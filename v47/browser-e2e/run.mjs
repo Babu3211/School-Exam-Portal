@@ -1950,30 +1950,30 @@ try{
      console.log('PASS native School Profile immediately mounted with verified school data and admin controls');
     }finally{await page.unroute(profilePattern,rejectProfile)}
     await page.setViewportSize({width:390,height:844});
-    assert.equal(await page.locator('#moduleWorkspaceMenu').isVisible(),true);
+    await page.locator('#moduleWorkspaceMenu').waitFor({state:'hidden'});
     assert.equal(new URL(page.url()).pathname,'/');
     assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
-    await page.locator('#moduleWorkspaceMenu').click();
+    await page.locator('#mobileMenuToggle').click();
     assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
     assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),true);
     assert.equal(await page.locator('#mobileMenuToggle').getAttribute('aria-expanded'),'true');
     assert.equal(await page.locator('#moduleWorkspaceMenu').getAttribute('aria-expanded'),'true');
     // Simulate pointerdown and click on the same logical disclosure control;
     // a dropdown overlay can cover the secondary toggle on short screens.
-    await page.locator('#moduleWorkspaceMenu').evaluate(el=>{el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));el.click()});
+    await page.locator('#mobileMenuToggle').evaluate(el=>{el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));el.click()});
     assert.equal(await page.locator('#mobileMenuToggle').getAttribute('aria-expanded'),'false');
     assert.equal(await page.locator('#moduleWorkspaceMenu').getAttribute('aria-expanded'),'false');
     assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),false);
     for(const width of [320,375,390,430]){
      await page.setViewportSize({width,height:844});
      const geometry=await page.locator('.module-workspace-heading').evaluate(el=>{
-      const h=el.getBoundingClientRect(),title=el.querySelector('h2').getBoundingClientRect(),buttons=[...el.querySelectorAll('button')].map(b=>b.getBoundingClientRect());
+      const h=el.getBoundingClientRect(),title=el.querySelector('h2').getBoundingClientRect(),buttons=[...el.querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect());
       return {left:h.left,right:h.right,titleRight:title.right,buttons:buttons.map(b=>({left:b.left,right:b.right,height:b.height})),viewport:innerWidth};
      });
      assert.ok(geometry.right<=width+2&&geometry.titleRight<=geometry.right+2&&geometry.buttons.every(b=>b.left>=geometry.left-2&&b.right<=geometry.right+2&&b.height>=44),JSON.stringify(geometry));
     }
     await page.setViewportSize({width:390,height:844});
-    await page.locator('#moduleWorkspaceMenu').click();
+    await page.locator('#mobileMenuToggle').click();
     assert.equal(await page.locator('#mobileMenuToggle').getAttribute('aria-expanded'),'true');
     console.log('PASS mobile workspace menu re-toggle, synchronized ARIA, and narrow header geometry');
     await page.setViewportSize({width:844,height:390});
@@ -1982,7 +1982,7 @@ try{
     assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),true);
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),false);
-    await page.locator('#moduleWorkspaceMenu').click();
+    await page.locator('#mobileMenuToggle').click();
     assert.equal(await page.locator('#schoolModuleNavigation').isVisible(),true);
     console.log('PASS portrait/landscape menu reset and reopen');
 
@@ -2216,6 +2216,8 @@ try{
      assert.deepEqual(paint,{mounted:true,hidden:true,printDisabled:true});
      const question=page.locator('#nativeQuestionPaper');
      await question.locator('#resourceArea').waitFor({state:'visible'});
+     assert.equal(await question.locator('#sourceList').isVisible(),false,'Long CDC list stays closed until asked for');
+     await question.locator('#tidyGrade9Grid > summary').click();
      await question.locator('#grade9GridLibrary details').first().waitFor({state:'visible'});
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      assert.equal(await question.locator('#password').isVisible(),false);
@@ -3672,6 +3674,8 @@ try{
    assert.equal(await q.locator('#computerGenerateArea').isVisible(),false);
    assert.equal(await q.locator('#preview8').isDisabled(),true);
    assert.equal(await q.locator('#preview10').isDisabled(),true);
+   assert.equal(await q.locator('#tidyMathPractice').isVisible(),false,'No empty heading for work this teacher does not have');
+   await q.locator('#tidyCurriculum > summary').click();
    await q.locator('#grade9CurriculumTopics input:not([disabled])').first().check();
    await q.locator('#grade9CurriculumMarks').fill('1');
    await q.locator('#generateGrade9Curriculum').click();
@@ -4398,7 +4402,7 @@ try{
    assert.equal(await page.locator('#connect').isVisible(),false);
    await page.locator('#email').fill(email('platform-admin'));await page.locator('#password').fill(password);
    await page.locator('#login').click();await wait(page,()=>!document.getElementById('adminArea').hidden);
-   await page.locator('#newAdminAccount summary').click();await page.locator('#newAdminEmail').fill(newEmail);await page.locator('#newAdminPassword').fill(password);
+   assert.equal(await page.locator('#schoolDirectory').isVisible(),true,'The school list is the first thing shown');await page.locator('.admin-nav [data-pane=add]').click();assert.equal(await page.locator('#schoolDirectory').isVisible(),false);await page.locator('#newAdminEmail').fill(newEmail);await page.locator('#newAdminPassword').fill(password);
    page.once('dialog',dialog=>dialog.accept());await page.locator('#createAdminAccount').click();
    try{await wait(page,()=>document.getElementById('adminUid').value.length>=6&&!document.getElementById('register').disabled)}catch(error){throw Error('Synthetic account creation failed: '+await page.locator('#accountStatus').textContent(),{cause:error})}
    assert.equal(await page.locator('#superLoginFields').isVisible(),false);
@@ -4410,6 +4414,7 @@ try{
    await page.locator('#schoolId').fill(newSchoolId);assert.equal(await page.locator('#iemis').inputValue(),newSchoolId);assert.equal(await page.locator('#iemis').isVisible(),false);await page.locator('#schoolName').fill('Gamma Synthetic School');
    page.once('dialog',dialog=>dialog.accept());await page.locator('#register').click();
    const row=page.locator('#schools tr').filter({hasText:newSchoolId});
+   await row.waitFor({state:'visible'});assert.equal(await page.locator('#adminUid').inputValue(),'','A finished registration leaves an empty form');
    await wait(page,id=>Array.from(document.querySelectorAll('#schools tr')).some(tr=>tr.textContent.includes(id)&&tr.textContent.includes('Inactive')),newSchoolId);
    assert.equal((await db.doc('schools/'+newSchoolId).get()).data().active,false);
    assert.equal((await db.doc('schools/'+newSchoolId+'/members/'+newUid).get()).data().role,'school_admin');
@@ -4426,9 +4431,9 @@ try{
    assert.equal(await legacy.getByRole('button').count(),0);
    assert.equal(await page.locator('#capacityPanel').evaluate(el=>el.open),false);
    assert.equal(await legacy.locator('td').first().getAttribute('data-label'),'School ID');
-   assert.equal(await legacy.evaluate(el=>getComputedStyle(el).display),'block');
+   assert.equal(await legacy.evaluate(el=>getComputedStyle(el).display),'table-row','One line per school, on a phone too');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'Super Admin page must fit 375px viewport');
-   assert.equal(await page.locator('.school-table-wrap').evaluate(el=>el.scrollWidth<=el.clientWidth),true,'School cards must fit mobile viewport');
+   assert.equal(await page.locator('.school-table-wrap').evaluate(el=>el.scrollWidth<=el.clientWidth),true,'School table must fit mobile viewport');
    assert.equal(await page.locator('#schools tr').filter({hasText:newSchoolId}).getByRole('button',{name:'Deactivate'}).count(),1);
    assert.equal((await db.doc('schools/legacy-browser-fixture').get()).data().active,true);
    // Simulate returning after a suspended one-hour browser tab.

@@ -1096,7 +1096,7 @@ $('forgotPasswordForm').onsubmit=async event=>{
 // Automatically connect, without authenticating or opening any school data.
 queueMicrotask(()=>$('dashboardConnect').click());
 
-function clearResultSummary(){$('dashboardResultSummary').hidden=true;$('dashboardResultBars').replaceChildren();$('dashboardResultStatus').textContent='Work Progress मा Class र Term छान्नुहोस्।';for(const node of document.querySelectorAll('[data-result-total]'))node.textContent='—';}
+function clearResultSummary(){$('dashboardResultSummary').hidden=true;$('dashboardResultBars').replaceChildren();$('dashboardResultStatus').textContent='Work Progress मा Class र Term छान्नुहोस्।';$('dashboardResultPanel').dataset.waiting='';for(const node of document.querySelectorAll('[data-result-total]'))node.textContent='—';}
 function clearAttendanceSummary(){clearResultSummary();$('dashboardAttendanceDate').textContent='';$('attendanceDailySummary').hidden=true;$('attendanceSummaryStatus').textContent='';for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent='—';}
 function resetWorkProgress(){workRequest++;clearAttendanceSummary();$('markProgressRows').replaceChildren();$('attendanceProgressRows').replaceChildren();$('progressStatus').textContent='कक्षा र परीक्षा छानेर प्रगति हेर्नुहोस्।';$('progressLoad').disabled=false;}
 $('sidebarLogout').onclick=()=>$('dashboardLogout').click();
@@ -1131,6 +1131,8 @@ $('progressLoad').onclick=async()=>{
    $('dashboardResultSummary').hidden=false;
    $('dashboardResultStatus').textContent=s.included===0?'जोड्न मिल्ने अङ्क भेटिएन। कक्षा १–५ का लागि Assessment (1–5) हेर्नुहोस्।':s.included+' अङ्क जोडियो'+(s.excluded?', '+s.excluded+' जोडिएन':'')+'।';
   }else $('dashboardResultStatus').textContent=automatic?'नतिजा सारांश हेर्न तल "View Progress" थिच्नुहोस्।':'यो कक्षा र परीक्षाको नतिजा सारांश अझै बनेको छैन।';
+  // Without totals the panel only repeated an instruction, so it waits until there is something to show.
+  if(!automatic||result.resultSummary)delete $('dashboardResultPanel').dataset.waiting;
   $('dashboardAttendanceDate').textContent=date;
   if(result.attendanceSummary){
    for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent=String(result.attendanceSummary[node.dataset.attendanceTotal]);

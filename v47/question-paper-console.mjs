@@ -98,6 +98,8 @@ const fetchJson=async name=>{
  if(!response.ok)throw Error('Resource unavailable: '+name);
  return response.json();
 };
+// Register codes such as specification_grid are shown as plain words.
+const readableSource=code=>{const words=String(code??'').replaceAll('_',' ').trim();return words.charAt(0).toUpperCase()+words.slice(1)};
 function renderSources(){
  if(!register||!actor)return;
  const selected=$('grade').value;
@@ -108,7 +110,7 @@ function renderSources(){
   const link=document.createElement('a');link.href=entry.url;link.target='_blank';link.rel='noopener noreferrer';
   link.textContent=entry.subject;
   const detail=document.createElement('small');
-  detail.textContent='Class '+entry.grades.join(', ')+' · '+entry.version+' · '+entry.kind+' · '+entry.status;
+  detail.textContent='Class '+entry.grades.join(', ')+' · '+entry.version+' · '+readableSource(entry.kind)+' · '+readableSource(entry.status);
   div.append(link,detail);root.append(div);
  }
  $('sourceStatus').textContent=catalog.sources.length+' CDC स्रोत। पछिल्लो जाँच: '+String(catalog.checkedOn??'unknown')+'. Not a complete official blueprint.';

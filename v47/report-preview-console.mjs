@@ -153,7 +153,7 @@ function resetReportSelection(){
   $(id).closest('label').hidden=upper;
  }
  $('coverageRun').hidden=$('coverageResult').hidden=upper;
- $('summaryRun').textContent=upper?'Open NEB Grade Ledger':'Inspect mark grades';
+ $('summaryRun').textContent=upper?'Open NEB Grade Ledger':'ग्रेड हेर्नुहोस्';
  if(upper){
   $('summaryAnnual').checked=false;
   $('coverageRun').disabled=true;
@@ -163,7 +163,7 @@ function resetReportSelection(){
  }
  const valid=!!reportRows&&!!$('summaryExam').value&&classReportExamOptions(reportRows,Number($('summaryClass').value)).some(item=>item.id===$('summaryExam').value);
  $('summaryRun').disabled=$('coverageRun').disabled=!valid;
- $('summaryResult').textContent=valid?'Choose Inspect mark grades or Check class-wide marks.':'कक्षा र त्यस कक्षाको मूल परीक्षा छान्नुहोस्।';
+ $('summaryResult').textContent=valid?'“ग्रेड हेर्नुहोस्” थिच्नुहोस्।':'कक्षा र त्यस कक्षाको मूल परीक्षा छान्नुहोस्।';
 }
 function updateReportExamOptions(){
  const classNo=Number($('summaryClass').value);
