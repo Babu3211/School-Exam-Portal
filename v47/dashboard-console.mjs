@@ -11,6 +11,7 @@ import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touc
 import {validateSchoolId} from './school-paths.mjs';
 import {verifiedMemberDisplayNames} from './teacher-staff-link.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
+import {createVerifiedReads} from './verified-click-reads.mjs';
 import {schoolDashboardAccess,assignedSalaryRoute as salaryAssignmentAllows} from './dashboard-access.mjs';
 import {readTeacherDashboardDuties,teacherRouteAllowed} from './teacher-dashboard-duties.mjs';
 import {schoolProfileView,schoolBannerPhoto} from './school-settings-profile.mjs';
@@ -40,6 +41,7 @@ function deferredNativeMount(load){
   });
   const close=()=>{disposed=true;closePresentation?.();closeView?.();pending.remove();};
   close.mayLeave=()=>closeView?.mayLeave?.()!==false;
+  close.openHash=hash=>closeView?.openHash?.(hash)===true;
   return close;
  };
 }
@@ -54,6 +56,7 @@ const mountNativeSubjectWorkspace=lazyNativeMount(()=>import('./native-subject-w
 const mountNativeStaff=lazyNativeMount(()=>import('./native-staff-view.mjs').then(m=>m.mountNativeStaff));
 const mountNativeReviewWorkspace=lazyNativeMount(()=>import('./native-review-workspace.mjs').then(m=>m.mountNativeReviewWorkspace));
 const mountNativePrimaryAssessment=lazyNativeMount(()=>import('./native-primary-assessment-view.mjs').then(m=>m.mountNativePrimaryAssessment));
+const mountNativePage=lazyNativeMount(()=>import('./native-page-view.mjs').then(m=>m.mountNativePage));
 const mountNativeSchoolAdmin=lazyNativeMount(()=>import('./native-school-admin-view.mjs').then(m=>m.mountNativeSchoolAdmin));
 // Login and Home download little; each workspace module loads in the background
 // right after sign-in. Once loaded it mounts synchronously exactly as before;
@@ -73,10 +76,24 @@ function warmNativeViews(){
  // Daily work first (Mark Entry, Teacher entry, reports); readiness is observable for acceptance tests.
  globalThis.__v47NativeViewsReady=Promise.allSettled([mountNativeMarksEntry,mountNativeTeacherAssignedClass,mountNativeGradeReport,mountNativeAttendance,mountNativePrimaryAssessment,mountNativeStudents,mountNativeReportView,mountNativeExams,mountNativeSubjectWorkspace,mountNativeStaff,mountNativeReviewWorkspace,mountNativeSchoolAdmin].map(mount=>mount.warm()));
 }
+// After sign-in: the files behind those views too, so that a first click does not wait for them.
+let dailyModulesAsked=false;
+function warmDailyWork(){
+ warmNativeViews();
+ if(verified?.role==='school_admin')void import('./native-page-view.mjs').then(m=>Promise.allSettled(['subject-manager.html','salary.html','accounts.html'].map(name=>m.preparePage(name)))).catch(()=>{});
+ if(dailyModulesAsked)return;dailyModulesAsked=true;
+ void globalThis.__v47NativeViewsReady.then(()=>{
+  let urls=[];try{urls=JSON.parse($('dailyModules')?.textContent??'[]')}catch{}
+  for(const href of urls){const link=document.createElement('link');link.rel='modulepreload';link.href=href;document.head.append(link)}
+ });
+}
 const mountNativeRawDiagnostics=deferredNativeMount(()=>import('./native-raw-diagnostics-view.mjs').then(m=>m.mountNativeRawDiagnostics));
 const mountNativeSchoolArchive=deferredNativeMount(()=>import('./native-school-archive-view.mjs').then(m=>m.mountNativeSchoolArchive));
 const mountNativeOnlineResult=deferredNativeMount(()=>import('./native-online-result-view.mjs?v=6').then(m=>m.mountNativeOnlineResult));
 const NATIVE_ROUTES=new Map([['./online-result-publish.html',mountNativeOnlineResult],['./school-admin.html',mountNativeSchoolAdmin],['./school-archive.html',mountNativeSchoolArchive],['./marks-preview.html',mountNativeRawDiagnostics],['./ledger-exceptions.html',mountNativeRawDiagnostics],['./computer-marks.html',mountNativeRawDiagnostics],['./primary-assessment.html',mountNativePrimaryAssessment],['./records.html',mountNativeReviewWorkspace],['./question-paper.html',mountNativeReviewWorkspace],['./teacher-draft-review.html',mountNativeReviewWorkspace],['./staff.html',mountNativeStaff],['./subjects.html',mountNativeSubjectWorkspace],['./assignments.html',mountNativeSubjectWorkspace],['./mark-ledger.html',mountNativeGradeReport],['./mark-entry-ledger.html',mountNativeGradeReport],['./grade-ledger.html',mountNativeGradeReport],['./grade-sheet.html',mountNativeGradeReport],['./attendance.html',mountNativeAttendance],['./exams.html',mountNativeExams],['./report-preview.html',mountNativeReportView],['./school-settings.html',mountNativeSchoolProfile],['./students.html',mountNativeStudents],['./marks-entry.html',mountNativeMarksEntry],['./teacher-assigned-class.html',mountNativeTeacherAssignedClass]].map(([path,mount])=>[new URL(path,location.href).pathname,mount]));
+// Salary, Accounts and Subject Settings: their own page files, on this page's login.
+const PAGE_FILES=new Set(['./salary.html','./accounts.html','./subject-manager.html'].map(page=>new URL(page,location.href).pathname));
+for(const path of PAGE_FILES)NATIVE_ROUTES.set(path,mountNativePage);
 const $=id=>document.getElementById(id);
 if(location.hash==='#diagnostics')document.body.classList.add('show-diagnostics');
 function setMobileMenu(open){
@@ -280,7 +297,11 @@ function showWorkspace(destination,link,member,{authorization}={}){
  const previous=workspaceDestination;workspaceDestination=destination;workspaceMember=member;
  // V46-style native render: this reviewed route swaps the main work area
  // synchronously and reuses the established Firebase connection. No iframe.
- workspaceNativeDispose?.();workspaceNativeDispose=null;
+ // Another menu entry of the page already open keeps that page, its data and anything typed.
+ if(previous?.pathname===destination.pathname&&previous.search===destination.search&&workspaceNativeDispose?.openHash?.(destination.hash)===true){
+  workspaceDestination=previous;$('moduleWorkspaceStatus').textContent='';window.scrollTo(0,0);return;
+ }
+ workspaceNativeDispose?.();workspaceNativeDispose=null;pageReads??=createVerifiedReads({api});pageReads.clear();
  const nativeMount=NATIVE_ROUTES.get(destination.pathname);
  if(nativeMount){
   clearTimeout(workspaceTimer);workspaceTimer=null;
@@ -288,7 +309,7 @@ function showWorkspace(destination,link,member,{authorization}={}){
   workspaceFrame?.remove();workspaceFrame=null;
   const host=$('moduleWorkspaceFrameHost');
   const isCurrent=()=>verified===member&&auth?.currentUser?.uid===member.uid&&workspaceDestination===destination&&!workspace.hidden;
-  workspaceNativeDispose=nativeMount({host,connection:{auth,authSdk,db,api},member,isCurrent,authorization,destination,navigate:next=>{
+  workspaceNativeDispose=nativeMount({host,connection:{auth,authSdk,db,api:pageReads.api},member,isCurrent,authorization,destination,navigate:next=>{
    if(!isCurrent())return;
    const selected=workspaceLinkForURL(next,member);
    if(!selected){$('moduleWorkspaceStatus').textContent='यो कार्यक्षेत्र खोल्ने अनुमति छैन।';return;}
@@ -305,7 +326,7 @@ function showWorkspace(destination,link,member,{authorization}={}){
   }});
   const disposeNative=workspaceNativeDispose,disposePresentation=installNativeAcademicPresentation({host,pathname:destination.pathname});
   const close=()=>{disposePresentation();disposeNative?.()};
-  close.mayLeave=()=>disposeNative?.mayLeave?.()!==false;workspaceNativeDispose=close;
+  close.mayLeave=()=>disposeNative?.mayLeave?.()!==false;close.openHash=disposeNative?.openHash;workspaceNativeDispose=close;
   $('moduleWorkspaceStatus').textContent='';
   window.scrollTo(0,0);return;
  }
@@ -456,15 +477,26 @@ $('changeSchool').onclick=()=>{
 const earlySchool=$('dashboardSchool').value.trim();
 if(earlySchool){showRememberedSchool(null);$('dashboardSchool').value=earlySchool;}else showRememberedSchool(readRememberedSchool());
 const moduleAccess=link=>link.dataset.requiredRole==='school_admin'?'school-admin':link.dataset.requiredRole==='teacher'?'teacher':link.dataset.requiredRole===undefined?'module':'unsupported';
+// The newest server answer for the school and member records; a menu click hands them on to the page it opens.
+const lastReads=new Map();
+let pageReads=null;
 const readDocument=async path=>{
  const uid=auth?.currentUser?.uid;
  const isCurrent=()=>!!uid&&auth?.currentUser?.uid===uid;
  const snap=await retrySchoolRead(()=>api.getDocFromServer(api.doc(db,...path.split('/'))),{isCurrent});
  if(!isCurrent())throw Error('School session changed');
+ if(/^schools\/[^/]+(?:\/members\/[^/]+)?$/.test(path))lastReads.set(path,snap);
  return snap.exists()?snap.data():null;
 };
-async function verifiedSchoolLabel(schoolId,registryName){
- const settings=await readDocument('schools/'+schoolId+'/school_settings/profile');
+// After sign-in: school, membership and School Profile are asked for together, each once.
+async function openVerifiedSchool(schoolId,uid){
+ const settings=readDocument('schools/'+schoolId+'/school_settings/profile');settings.catch(()=>{});
+ let school=null;const home='schools/'+schoolId;
+ const session=await verifySchoolSession({schoolId,uid,readDocument:async path=>{const data=await readDocument(path);if(path===home)school=data;return data}});
+ if(auth.currentUser?.uid!==uid||school?.active!==true)throw Error('School session changed');
+ return {session,label:verifiedSchoolLabel(schoolId,String(school.name??schoolId),await settings)};
+}
+function verifiedSchoolLabel(schoolId,registryName,settings){
  if(settings&&settings.schoolId!==schoolId)throw new Error('Cross-school profile rejected');
  const profile=schoolProfileView(settings,registryName);
  return {profile,label:[profile.nameEnglish,profile.nameNepali,profile.addressEnglish,profile.addressNepali].filter(Boolean).join(' · '),map:schoolSatelliteMapLinks({schoolId,profile})};
@@ -532,7 +564,7 @@ function teacherLinkAllowed(member,link){
 function lock(){
  const signedIn=!!verified;
  if(!signedIn){setMobileMenu(false);resetBanner()}else void loadSchoolBanner(verified);
- if(signedIn)warmNativeViews();
+ if(signedIn)warmDailyWork();
  for(const id of ['verifiedSidebar','verifiedOverview','verifiedDashboard','dashboardLogout'])$(id).hidden=!signedIn;
  $('dashboardLoginFields').hidden=signedIn;
  if(signedIn){publicResult?.reset();$('onlineResultPanel').hidden=true;$('onlineResultToggle').setAttribute('aria-expanded','false');}
@@ -636,7 +668,7 @@ function showSchoolMap(){
  if($('schoolMapFrame').getAttribute('src')!==map.embedUrl)$('schoolMapFrame').src=map.embedUrl;
  $('schoolMapOpen').href=map.openUrl;$('schoolMapFrame').hidden=false;$('schoolMapOpen').hidden=false;
 }
-function clear(){closeWorkspace();resetSystemTest();pendingSessionRecovery=null;$('dashboardRetrySession').hidden=true;activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
+function clear(){closeWorkspace();lastReads.clear();pageReads?.clear();resetSystemTest();pendingSessionRecovery=null;$('dashboardRetrySession').hidden=true;activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
 async function refreshStats(){
  if(!verified||!api||!db||!auth)return;
  const selected=verified,request=++statsRequest;
@@ -835,10 +867,7 @@ async function restoreVerifiedSchool(){
  try{
   const schoolId=validateSchoolId(saved);
   if(!await enforceSchoolIdle(auth,authSdk)){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('एक घण्टा निष्क्रिय भएपछि Login समाप्त भयो। फेरि Login गर्नुहोस्।');return;}
-  const session=await verifySchoolSession({schoolId,uid,readDocument});
-  const school=await readDocument('schools/'+schoolId);
-  if(auth.currentUser?.uid!==uid||school?.active!==true)throw Error('School unavailable');
-  const label=await verifiedSchoolLabel(schoolId,String(school.name??schoolId));
+  const {session,label}=await openVerifiedSchool(schoolId,uid);
   if(auth.currentUser?.uid!==uid)throw Error('Login changed during profile load');
   const duties=await currentTeacherDuties({uid,schoolId,role:session.role});
  if(auth?.currentUser?.uid!==uid)throw Error('Login changed during assignment load');
@@ -910,7 +939,8 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
  if(link.hasAttribute('data-post-release'))return;
  if(!verified){message('पहिले विद्यालयको Login प्रमाणित गर्नुहोस्।');return}
  if(!modulePermitted(verified,link)){message(link.dataset.requiredRole==='teacher'?'यो सुविधा तोकिएको शिक्षकको खाताबाट मात्र खोल्न मिल्छ।':'यो Module खोल्न School Admin अनुमति आवश्यक छ।');return}
- if(!mayLeaveWorkspace())return;
+ const staying=!!workspaceNativeDispose&&PAGE_FILES.has(workspaceDestination?.pathname)&&new URL(link.getAttribute('href'),location.href).pathname===workspaceDestination.pathname;
+ if(!staying&&!mayLeaveWorkspace())return;
  const request=++navigationRequest;
  const current=verified;
  const superseded=()=>request!==navigationRequest||current!==verified;
@@ -961,7 +991,11 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
   if(session.role==='teacher'&&destination.origin===location.origin&&destination.pathname.endsWith('/marks-entry.html')&&!destination.hash)destination.pathname=destination.pathname.replace(/marks-entry\.html$/,'teacher-assigned-class.html');
   if(destination.origin!==location.origin)throw Error('External navigation blocked');
   destination.searchParams.set('schoolId',current.schoolId);
-  if(finishNative)finishNative(true);
+  if(finishNative){
+   const home='schools/'+current.schoolId;
+   pageReads?.grant([[lastReads.get(home),2],[lastReads.get(home+'/members/'+current.uid),1]]);
+   finishNative(true);
+  }
   else showWorkspace(destination,link,current);
  }catch(e){if(superseded())return;if(offerSessionRecovery(e,current.schoolId,current.uid))return;sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('विद्यालय अनुमति फेरि जाँच्न आवश्यक छ: '+neError(e))}
  finally{finishNative?.(false)}
@@ -989,10 +1023,7 @@ $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||
  $('dashboardPassword').value='';
  const uid=credential.user.uid;
  loginProgress('Please wait…','खाता प्रमाणित भयो। विद्यालयको अनुमति जाँच हुँदैछ…');
- const session=await verifySchoolSession({schoolId,uid,readDocument});
- const school=await readDocument('schools/'+schoolId);
- if(auth.currentUser?.uid!==uid||school?.active!==true)throw Error('School session changed');
- const label=await verifiedSchoolLabel(schoolId,String(school.name??schoolId));
+ const {session,label}=await openVerifiedSchool(schoolId,uid);
  if(auth.currentUser?.uid!==uid)throw Error('Login changed during profile load');
  const duties=await currentTeacherDuties({uid,schoolId,role:session.role});
  if(auth?.currentUser?.uid!==uid)throw Error('Login changed during assignment load');

@@ -95,6 +95,30 @@ try{
  const t=await session({viewport:{width:390,height:800}});await login(t.page,'pay-teacher');
  await t.page.locator('#message').filter({hasText:'School Admin ले मात्र'}).waitFor();assert.equal(await t.page.locator('#salaryWork').isHidden(),true);await t.context.close();
  console.log('PASS paid history is stored under the live Rules; a teacher cannot open salaries');
+ // The same two pages from the portal menu: one login, nothing to sign out of twice, no second round of reads.
+ const portal=await session({viewport:{width:1280,height:900}}),q=portal.page,said=[];let keepOpen=false;
+ q.on('dialog',d=>{said.push(d.message());return keepOpen?d.dismiss():d.accept()});
+ await q.goto(origin+'/');await q.waitForFunction(()=>!document.getElementById('dashboardLogin').disabled);
+ await q.locator('#dashboardSchool').fill(sid);await q.locator('#dashboardEmail').fill(email('pay-admin'));await q.locator('#dashboardPassword').fill(password);await q.locator('#dashboardLogin').click();
+ await q.waitForFunction(()=>!document.getElementById('verifiedSidebar').hidden);
+ const menu=href=>q.evaluate(h=>document.querySelector('#verifiedSidebar a[href="'+h+'"]').click(),href),address=q.url();
+ for(const [href,work,panel] of [['./salary.html#staff','salaryWork','staff'],['./accounts.html#home','accountsWork','home']]){
+  await menu(href);const page=q.locator('#nativePage');await page.locator('#'+work).waitFor();await page.locator('[data-panel='+panel+']').waitFor();
+  assert.equal(await q.locator('#moduleWorkspaceFrame').count(),0);
+  for(const id of ['signOutTop','logout','login','password','schoolTitle'])assert.equal(await page.locator('#'+id).isVisible(),false,href+' '+id);
+  assert.equal(await q.locator('#sidebarLogout').count(),1);assert.equal(q.url(),address,'the portal address stays');
+  await q.screenshot({path:shots+'/portal-'+work+'.png'});
+ }
+ // Another menu entry of the open page keeps what was typed; leaving it asks first.
+ await menu('./salary.html#staff');await q.locator('#staffRows tr').first().waitFor();await menu('./salary.html#bank-letter');await q.locator('#nativePage [data-panel=bank-letter]').waitFor();
+ await menu('./salary.html#reference-backup');await q.locator('#nativePage [data-panel=import]').waitFor();
+ await q.locator('#tabs [data-tab=school]').click();const typed=q.locator('#nativePage [data-bank]').first();await typed.fill('Typed Bank');await typed.blur();
+ await menu('./salary.html#scale');await q.locator('#nativePage [data-panel=scale]').waitFor();await q.locator('#tabs [data-tab=school]').click();assert.equal(await typed.inputValue(),'Typed Bank');assert.deepEqual(said,[]);
+ keepOpen=true;await menu('./students.html');assert.equal(said.length,1);assert.equal(await typed.inputValue(),'Typed Bank');
+ keepOpen=false;await menu('./students.html');await q.locator('#nativeStudents #recordsArea').waitFor();assert.equal(await q.locator('#nativePage').count(),0);
+ await q.locator('#sidebarLogout').evaluate(b=>b.click());await q.waitForFunction(()=>document.getElementById('verifiedSidebar').hidden);
+ assert.deepEqual(portal.errors,[]);await portal.context.close();
+ console.log('PASS Salary and Accounts open inside the portal with its one login; typed work is kept');
 }finally{
  await browser?.close();server?.close();await rm(temp,{recursive:true,force:true});await deleteApp(app);
 }
