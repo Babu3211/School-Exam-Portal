@@ -106,3 +106,16 @@ const cs=buildReport('cash_summary',{book,vouchers:all});assert.equal(cs.rows.at
 assert.deepEqual(buildReport('ie_range',{book,vouchers:all,period:'range',value:'4-3'}).foot[4],buildReport('ie_year',{book,vouchers:all}).foot[4]);
 assert.equal(buildReport('head_month',{book,vouchers:all,headId:'e_stationery'}).foot[2].money,1750050);
 console.log('PASS गोश्वारा भौचर in the school Excel layout, combined entries, due dates, official heads, daily and monthly summaries');
+// Plain-language help covers every report and register; tax suggestions follow the listed rates
+{
+ const {REPORT_HELP,REGISTER_HELP,YEAR_DUTIES,BLANK_FORMS,taxToHold}=await import('./accounts-guide.mjs'),{REPORTS:all40}=await import('./accounts-reports.mjs');
+ assert.deepEqual(Object.keys(REPORT_HELP).sort(),all40.map(r=>r.id).sort());
+ assert.deepEqual(Object.keys(REGISTER_HELP).sort(),['f1','f2',...Object.keys(REGISTER_FORMS)].sort());
+ assert.ok(Object.keys(YEAR_DUTIES).every(m=>+m>=1&&+m<=12));assert.ok(Object.values(BLANK_FORMS).every(f=>f.headers.length>8));
+ const tds=(...a)=>taxToHold(...a).tds;
+ assert.equal(tds('none',1e6,false),0);assert.equal(tds('service',1130000,true),15000);assert.equal(tds('service',1000000,false),150000);
+ assert.equal(tds('goods',5000000,false),0);assert.equal(tds('goods',5650000,true),0);assert.equal(tds('goods',6000000,false),90000);
+ assert.equal(tds('rent',1000000,false),100000);assert.equal(tds('vehicle',1000000,false),25000);assert.equal(tds('allowance',1000000,false),150000);
+ assert.throws(()=>taxToHold('x',1,false),/प्रकार/);
+ console.log('PASS accounts guide: every report and register explained, duties, tax held back');
+}

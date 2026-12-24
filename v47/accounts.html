@@ -66,6 +66,7 @@ td button{white-space:nowrap}
 <div data-panel="home"><div id="homeSteps"></div>
 <div class="go" id="homeGo"><button type="button" class="in" data-start="income">➕ पैसा आयो<small>अनुदान, शुल्क, सहयोग</small></button><button type="button" class="out" data-start="expense">➖ पैसा तिरियो<small>बिल, सामान, सेवा</small></button><button type="button" data-go="payroll">👩‍🏫 तलब लेखामा राख्ने<small>एकै थिचाइमा</small></button><button type="button" data-go="reports">📄 रिपोर्ट हेर्ने<small>कति आयो, कति गयो</small></button></div>
 <div class="cards" id="homeCards"></div><p id="homeWarn"></p><details class="fold"><summary>अरू रकम हेर्ने</summary><div class="cards" id="homeMore"></div></details>
+<details class="fold" id="dutyFold"><summary>📅 कहिले के गर्ने?</summary><div id="dutyList"></div></details><details class="fold" id="wordFold"><summary>📖 लेखाका शब्दको सजिलो अर्थ</summary><table><tbody id="wordList"></tbody></table></details>
 <h3>भर्खरै लेखेको</h3><div class="scroll"><table><thead><tr><th>मिति</th><th>के भयो</th><th>रकम</th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
 
 <div data-panel="entry"><div id="entryDone" class="next" hidden></div><div id="typePick"><h3>के भयो?</h3>
@@ -78,6 +79,7 @@ td button{white-space:nowrap}
 <label data-f="source">कुन पैसा?<select name="source"></select></label>
 <label data-f="mode">बैंक कि नगद?<select name="mode"><option value="bank">बैंक</option><option value="cash">नगद</option></select></label>
 <label data-f="bankId">कुन बैंक खाता?<select name="bankId"></select></label></div>
+<div data-f="tax"><div class="grid"><label>तिर्दा कर काट्नुपर्छ?<select id="taxKind"></select></label><label class="pick"><input type="checkbox" id="taxVat"> VAT बिल हो (१३% जोडिएको)</label></div><p class="hint" id="taxNote" aria-live="polite"></p></div>
 <div data-f="lines"><h3>बुझाएका बिल</h3><table class="lines"><tbody id="settleLines"></tbody></table><button type="button" class="light" id="addLine">+ अर्को बिल</button>
 <div class="grid"><label>फिर्ता आएको पैसा (रु.)<input name="returned" inputmode="decimal" placeholder="0"></label><label>थप तिरेको पैसा (रु.)<input name="extraPaid" inputmode="decimal" placeholder="0"></label></div>
 <p class="hint" id="advanceInfo"></p></div>
@@ -115,21 +117,22 @@ td button{white-space:nowrap}
 <details class="fold"><summary>मिति, बैंक र चेक नं. (बदल्नुपरे मात्र)</summary><div class="grid"><label>मिति<input id="payDate" placeholder="भुक्तानी मिति नै"></label><label>बैंक खाता<select id="payBank"></select></label><label>कुन पैसा?<select id="paySource"></select></label><label>चेक नं.<input id="payCheque" maxlength="60"></label></div></details>
 <div class="scroll"><table><thead><tr><th>कहिलेको तलब</th><th>लेखामा</th><th>खुद रकम</th><th>जना</th><th>तिरेको मिति</th></tr></thead><tbody id="payRows"></tbody></table></div></div>
 
-<div data-panel="stock"><p class="hint">जिन्सी सामानको दाखिला, निकासा, हस्तान्तरण र मिन्हा यहाँ राख्नुहोस्। खप्ने/नखप्ने जिन्सी खाता, दाखिला प्रतिवेदन, वार्षिक मौज्दात र निरीक्षण फाराम "रिपोर्ट / फाराम" मा आउँछन्।</p>
-<h3>नयाँ जिन्सी कारोबार</h3><form id="moveForm"><div class="grid">
-<label>प्रकार<select name="type"></select></label><label>सामान<select name="itemId"></select></label><label>मिति (वि.सं.)<input name="date" placeholder="२०८३-०४-१५"></label>
-<label>परिमाण<input name="qty" inputmode="decimal"></label><label data-in>दर (प्रति एकाइ रु.)<input name="rate" inputmode="decimal"></label>
+<div data-panel="stock"><p class="hint">विद्यालयमा कुन सामान आयो र कहाँ गयो यहाँ लेख्नुहोस्। सामानका सबै खाता "रिपोर्ट" मा आफैं बन्छन्।</p>
+<h3>सामान आयो वा गयो</h3><form id="moveForm"><div class="grid">
+<label>के भयो?<select name="type"></select></label><label>सामान<select name="itemId"></select></label><label>मिति (वि.सं.)<input name="date" placeholder="२०८३-०४-१५"></label>
+<label>कति?<input name="qty" inputmode="decimal"></label><label data-in>एउटाको मूल्य (रु.)<input name="rate" inputmode="decimal"></label>
 <label><span id="movePartyLabel">आपूर्तिकर्ता / बुझ्ने</span><input name="party" maxlength="120"></label>
 <label data-in>माग फाराम नं.<input name="demandNo" maxlength="40"></label><label data-in>खरिद आदेश नं.<input name="orderNo" maxlength="40"></label><label>खर्च भौचर नं.<input name="voucherNo" maxlength="40"></label>
 </div><label>कैफियत<input name="note" maxlength="200"></label><p id="moveInfo" class="hint"></p><button type="submit" id="moveSave">Save</button></form>
 <h3>सामानको सूची</h3><div class="scroll"><table><thead><tr><th>संकेत</th><th>सामानको नाम</th><th>एकाइ</th><th>प्रकार</th><th>स्थान</th><th>शुरु परिमाण</th><th>शुरु दर</th><th>हालको मौज्दात</th><th>निरीक्षणमा भेटिएको</th><th></th></tr></thead><tbody id="itemRows"></tbody></table></div>
 <button id="addItem" class="light">+ नयाँ सामान</button> <button id="saveItems">सामान सूची Save</button> <span id="itemState"></span>
-<h3>जिन्सी कारोबार</h3><div class="scroll"><table><thead><tr><th>नं.</th><th>मिति</th><th>प्रकार</th><th>सामान</th><th>परिमाण</th><th>दर</th><th>व्यक्ति / संस्था</th><th>सन्दर्भ</th><th></th></tr></thead><tbody id="moveRows"></tbody></table></div></div>
+<h3>आएको र गएको सामान</h3><div class="scroll"><table><thead><tr><th>नं.</th><th>मिति</th><th>प्रकार</th><th>सामान</th><th>परिमाण</th><th>दर</th><th>व्यक्ति / संस्था</th><th>सन्दर्भ</th><th></th></tr></thead><tbody id="moveRows"></tbody></table></div></div>
 
 <div data-panel="registers"><div class="grid"><label>फाराम<select id="regSelect"></select></label></div>
-<p class="hint" id="regNote"></p>
+<p id="regHelp"></p><p class="hint" id="regNote"></p>
 <div><button id="regAdd" class="light">+ नयाँ पङ्क्ति</button><button id="regSave">Save</button><button id="regPrint" class="light">प्रिन्ट</button><button id="regExcel" class="light">Excel</button> <span id="regState"></span></div>
 <div class="scroll" id="regHost"></div>
+<h3>खाली फाराम (हातले वा Excel मा भर्ने)</h3><p class="hint">यी तीनवटा यहाँ Save हुँदैनन्। प्रिन्ट गरेर वा Excel मा भरेर राख्नुहोस्।</p><div class="cards" id="blankForms"></div>
 <h3>विद्यालय लेखाङ्कन दिग्दर्शन, २०७६ का सबै ४० फाराम — कहाँ छ</h3><div class="scroll"><table><thead><tr><th>फा. नं.</th><th>फाराम</th><th>कहाँ छ</th></tr></thead><tbody id="formMap"></tbody></table></div></div>
 
 <div data-panel="audit"><p>लेखापरीक्षक र सामाजिक परीक्षणका लागि वर्षभरका सबै मुख्य फाराम एकैपटक प्रिन्ट वा Excel मा निकाल्नुहोस्। (आय व्यय विवरण, वासलात, सन्तुलन परीक्षण, बजेट खाता, आम्दानी/खर्च खाता, बैंक नगदी किताब, पेश्की, धरौटी, बैंक मिलान, परिवर्तनको अभिलेख र भौचर किताब)</p>
@@ -146,7 +149,7 @@ td button{white-space:nowrap}
 <p class="hint">हिसाब बुझाउन बाँकी पेश्की र फिर्ता गर्न बाँकी धरौटी:</p>
 <div class="scroll"><table class="stack"><thead><tr><th>प्रकार</th><th>व्यक्ति / संस्था</th><th>रकम (रु.)</th><th>कैफियत</th><th></th></tr></thead><tbody id="openRows"></tbody></table></div>
 <button id="addOpenAdv" class="light">+ गत वर्षको पेश्की</button><button id="addOpenDep" class="light">+ बाँकी धरौटी</button>
-</details><details class="fold" id="set-budget"><summary>४. खर्चको बजेट</summary><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="budgetFull" style="width:auto;margin:0"> सबै स्रोत, संकेत नं. र प्रकार देखाउने</label><p class="hint">वि.व्य.स. ले पास गरेको बजेट राख्नुहोस्।</p><div class="scroll"><table class="stack"><thead id="expHead"></thead><tbody id="expRows"></tbody></table></div><button id="addExp" class="light">+ खर्च शीर्षक</button>
+</details><details class="fold" id="set-budget"><summary>४. खर्चको बजेट</summary><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="budgetFull" style="width:auto;margin:0"> सबै स्रोत, संकेत नं. र प्रकार देखाउने</label><p class="hint">वि.व्य.स. ले पास गरेको बजेट राख्नुहोस्।</p><p class="hint" id="transferRule"></p><div class="scroll"><table class="stack"><thead id="expHead"></thead><tbody id="expRows"></tbody></table></div><button id="addExp" class="light">+ खर्च शीर्षक</button>
 <button id="addOfficial" class="light">+ सबै सरकारी शीर्षक थप्ने</button>
 <p class="hint">"सबै सरकारी शीर्षक थप्ने" ले छुटेका आम्दानी र खर्च शीर्षक मात्र थप्छ; भएका शीर्षक र बजेट बदलिँदैन।</p><p class="hint">संकेत नम्बर (आर्थिक संकेत) आफ्नो पालिकाको निर्देशनअनुसार मिलाउनुहोस्।</p>
 </details><details class="fold" id="set-income"><summary>५. कति आम्दानी हुने अनुमान</summary><div class="scroll"><table class="stack"><thead id="incHead"></thead><tbody id="incRows"></tbody></table></div><button id="addInc" class="light">+ आम्दानी शीर्षक</button>
@@ -156,4 +159,4 @@ td button{white-space:nowrap}
 <div data-panel="backup"><p>पूरा वर्षको लेखा (सेटिङ र सबै भौचर) JSON फाइलमा डाउनलोड गरेर सुरक्षित राख्नुहोस्।</p><button id="exportBackup" class="light">Backup (.json) डाउनलोड</button></div>
 </section>
 <p id="message" role="status" aria-live="polite">जोडिँदैछ…</p>
-</main><script type="module" src="./accounts-console.mjs?v=easy-7"></script></body></html>
+</main><script type="module" src="./accounts-console.mjs?v=easy-8"></script></body></html>

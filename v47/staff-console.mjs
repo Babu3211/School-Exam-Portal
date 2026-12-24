@@ -16,6 +16,7 @@ import {importNewStaff,MAX_STAFF_IMPORT} from './staff-import-save.mjs';
 import {checkExistingStaffEmployeeIds} from './staff-import-duplicate-preflight.mjs';
 import {APPOINTMENT_TYPES} from './staff-appointment-types.mjs';
 import {manualStaffImportCells} from './manual-staff-registration.mjs';
+import {narrowNamesOnScroll} from './narrow-names.mjs';
 import {pairNameFields,isEnglishName} from './nepali-name.mjs';
 export function mountStaff({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
 let disposed=false,unsubscribe=null,connecting=false;
@@ -34,7 +35,7 @@ const clearImport=()=>{reviewedCells=null;$('saveStaffImport').disabled=true;};
 // The Admin's list shows every detail of a person on one line, and what is still to fill in.
 const DETAIL_COLUMNS=[['स्थिति'],['Appointment Type',6,true],['Appointment Date (BS)',5,true],['Qualification',7,true],['Subject',8],['Phone',9,true],['Permanent Address',3],['Status',10]];
 const staffTable=$('staffRows').closest('table');
-{const style=document.createElement('style');style.textContent='.staff-lines{width:auto;min-width:100%;border-collapse:separate;border-spacing:0}.staff-lines th,.staff-lines td{white-space:nowrap;vertical-align:middle;padding:6px 10px}.staff-lines .who{position:sticky;left:0;z-index:1;background:#fff;font-weight:600;box-shadow:inset -2px 0 #b8c8d8}.staff-lines button{min-height:36px;margin:0 4px 0 0;padding:5px 10px;font-size:13px;white-space:nowrap}.staff-lines .ok{color:#15803d;font-weight:600}.staff-lines .todo{color:#b45309;font-weight:600}@media(max-width:700px){.staff-lines td.who{max-width:42vw;overflow:hidden;text-overflow:ellipsis}}';staffTable.before(style);staffTable.classList.add('staff-lines');staffTable.querySelectorAll('thead th')[1].classList.add('who');}
+{const style=document.createElement('style');style.textContent='.staff-lines{width:auto;min-width:100%;border-collapse:separate;border-spacing:0}.staff-lines th,.staff-lines td{white-space:nowrap;vertical-align:middle;padding:6px 10px}.staff-lines .who{position:sticky;left:0;z-index:1;background:#fff;font-weight:600;box-shadow:inset -2px 0 #b8c8d8}.staff-lines button{min-height:36px;margin:0 4px 0 0;padding:5px 10px;font-size:13px;white-space:nowrap}.staff-lines .ok{color:#15803d;font-weight:600}.staff-lines .todo{color:#b45309;font-weight:600}@media(max-width:700px){.staff-lines td.who{max-width:42vw;overflow:hidden;text-overflow:ellipsis}}';staffTable.before(style);staffTable.classList.add('staff-lines');narrowNamesOnScroll(staffTable.parentElement,'.who');staffTable.querySelectorAll('thead th')[1].classList.add('who');}
 function showDetailColumns(on){
  for(const th of staffTable.querySelectorAll('th[data-detail]'))th.remove();
  if(on)for(const [label] of DETAIL_COLUMNS){const th=document.createElement('th');th.dataset.detail='';th.textContent=label;$('staffActionHeader').before(th)}

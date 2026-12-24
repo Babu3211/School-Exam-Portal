@@ -15,6 +15,7 @@ import {NEPALI_MONTHS,APPOINTMENT_TYPES,GENDERS,POSTS,calculateBook,calculateSal
 import {emptyBook,cleanBook,cleanStaff,newStaffId,fiscalYearKey,fiscalYearLabel,toNepaliDigits,toAsciiDigits,cleanScale,bookFromBackup,backupJson,
  SALARY_EXCEL_HEADERS,staffFromExcelRows,staffExcelRow,listSalaryYears,loadSalaryBook,saveSalaryBook} from './salary-book-store.mjs?v=payroll-7';
 import {followEnglishName} from './nepali-name.mjs?v=payroll-7';
+import {narrowNamesOnScroll} from './narrow-names.mjs';
 import {syncStaff,salaryGaps,paidConflicts,paidRecord,nextPeriod,splitText,changeInPaidPeriod,withStandardScales,scaleGroups,scaleSource,staffFromType,incentivePct} from './salary-extras.mjs?v=payroll-7';
 
 const TAB_ALIASES={'reference-import':'import','reference-backup':'import','monthly-advance':'monthly','paid-period':'paid','reference-cit':'cit','reference-tds':'tds','reference-epf':'epf','reference-insurance':'insurance','restricted-epfFatwari':'epf','restricted-insuranceFatwari':'insurance'};
@@ -26,6 +27,7 @@ const ownPage={get:()=>location.hash,set:hash=>history.replaceState(null,'',hash
 export function mountSalaryBook({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),isCurrent=()=>true,route=ownPage}={}){
 const ending=new AbortController(),{signal}=ending;let unsubscribe=null;
 const active=()=>!signal.aborted&&isCurrent();
+narrowNamesOnScroll(root,'.lines .who');
 const $=id=>root.getElementById(id);
 let auth,authSdk,api,db,actor=null,busy=false,epoch=0;
 let book=null,version=0,newestYear=true,fyKey='',dirty=false,typed=false,autosaveTimer=null,schoolInfo={},profileInfo={},schoolLogo='',pendingImport=null,editingId=null;
