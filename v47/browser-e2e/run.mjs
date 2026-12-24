@@ -1950,7 +1950,7 @@ try{
      console.log('PASS native School Profile immediately mounted with verified school data and admin controls');
     }finally{await page.unroute(profilePattern,rejectProfile)}
     await page.setViewportSize({width:390,height:844});
-    assert.equal(await page.locator('#moduleWorkspaceMenu').isVisible(),false);
+    await page.locator('#moduleWorkspaceMenu').waitFor({state:'hidden'});
     assert.equal(new URL(page.url()).pathname,'/');
     assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
     await page.locator('#mobileMenuToggle').click();
