@@ -20,8 +20,9 @@ class Auth {
   async restore() {
     for (const p of [browserLocalPersistence, browserSessionPersistence]) {
       const user = this.parse(area(p)?.getItem(this.key) ?? null); if (!user) continue; this.persistence = p;
-      try { const r = await call('accounts:lookup', {}, user.token_); if (r.uid !== user.uid) throw error('auth/user-token-expired'); this.currentUser = new User(this, {...r, token: user.token_}); }
-      catch (e) { if (e.code === 'auth/network-request-failed') this.currentUser = user; else area(p)?.removeItem(this.key); }
+      // Start with the saved login at once; the server checks it on every request, and here in the background.
+      this.currentUser = user;
+      call('accounts:lookup', {}, user.token_).then(r => { if (r.uid !== user.uid) throw error('auth/user-token-expired'); }).catch(e => { if (e.code !== 'auth/network-request-failed' && this.currentUser === user) this.change(null); });
       if (this.currentUser) return;
     }
   }

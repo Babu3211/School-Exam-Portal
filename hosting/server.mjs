@@ -14,8 +14,9 @@ function page(req, res) {
   if (to) { res.writeHead(302, {...SAFE, Location: to}); return res.end(); }
   let name = path === '/' ? 'index.html' : path.slice(1); if (path === '/result' || path.startsWith('/result/')) name = 'result.html';
   if (path === '/reset-password') { res.writeHead(200, {...SAFE, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}); return res.end(RESET_PAGE); }
+  const versioned = /^v\/([\w-]{1,40})\/(.+)$/.exec(name); if (versioned) name = versioned[2]; const keep = versioned?.[1] === site.build;
   const f = Object.hasOwn(site.files, name) ? site.files[name] : null; if (!f) { res.writeHead(404, {...SAFE, 'Content-Type': 'text/plain'}); return res.end('Not found'); }
-  const h = {...SAFE, 'Content-Type': f.type, 'Cache-Control': 'no-cache', ETag: f.tag, Vary: 'Accept-Encoding'};
+  const h = {...SAFE, 'Content-Type': f.type, 'Cache-Control': keep ? 'public, max-age=31536000, immutable' : versioned ? 'no-store' : 'no-cache', ETag: f.tag, Vary: 'Accept-Encoding'};
   if (req.headers['if-none-match'] === f.tag) { res.writeHead(304, h); return res.end(); }
   f.body ??= Buffer.from(f.gzip, 'base64'); const zip = /\bgzip\b/.test(req.headers['accept-encoding'] ?? ''), body = zip ? f.body : gunzipSync(f.body); if (zip) h['Content-Encoding'] = 'gzip';
   res.writeHead(200, {...h, 'Content-Length': body.length}); res.end(req.method === 'HEAD' ? undefined : body);

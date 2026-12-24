@@ -111,7 +111,7 @@ class Transaction {
   constructor(db) { this.db = db; this.seen = new Map(); this.writes = []; this.written = new Set(); }
   async get(ref) {
     if (this.writes.length) throw fail('invalid-argument', 'Firestore transactions require all reads to be executed before all writes.');
-    const [r] = await this.db.send('get', {paths: [ref.path]}); if (this.seen.has(ref.path) && this.seen.get(ref.path) !== r.version) throw fail('aborted', 'Document version changed between two reads.');
+    const [r] = await this.db.send('get', {paths: [ref.path]}, true); if (this.seen.has(ref.path) && this.seen.get(ref.path) !== r.version) throw fail('aborted', 'Document version changed between two reads.');
     this.seen.set(ref.path, r.version); return new DocumentSnapshot(ref, r);
   }
   add(ref, w, mustExist) { const v = this.written.has(ref.path) ? undefined : this.seen.get(ref.path); if (mustExist && v === '0') throw fail('invalid-argument', "Document doesn't exist"); this.writes.push(v === undefined ? w : {...w, expect: v}); this.written.add(ref.path); return this; }
