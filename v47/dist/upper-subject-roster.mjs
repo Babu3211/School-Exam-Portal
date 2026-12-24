@@ -14,6 +14,8 @@ export async function readUpperSubjectRoster({db,api,schoolId,classId,subjectId,
  const snap=await get(upperRosterRef(api,db,schoolId,classId,subjectId));
  return upperRosterIds(snap.exists()?snap.data():null,{schoolId,classId,subjectId});
 }
+// Does this student take the subject? (whole class without a list)
+export const takesSubject=(ids,studentId)=>!ids||ids.includes(studentId);
 // What to write when the school saves the choices. chosen: subject id -> student ids.
 // A subject taken by all goes back to "whole class", so later students are included by themselves.
 export function planUpperRosters({classId,manifest,subjects,chosen,existing=new Map()}){

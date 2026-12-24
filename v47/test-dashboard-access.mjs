@@ -129,7 +129,7 @@ assert.equal((html.match(/class="module-icon icon-/g)??[]).length,16);
 // two mutually exclusive native disclosures instead of two single links.
 const financeGroups=[
  {id:'salaryMenu',title:'Salary Setup',dir:'./',file:'salary.html',hashes:["#staff","#scale","#reference-import","#monthly","#salary-sheet","#monthly-advance","#paid-period","#restricted-epfFatwari","#restricted-insuranceFatwari","#reference-cit","#reference-tds","#bank-letter","#reference-backup"]},
- {id:'accountingMenu',title:'Accounting',dir:'./',file:'accounts.html',hashes:["#home","#entry-income","#entry-expense","#review","#payroll","#reports","#audit","#settings"]}
+ {id:'accountingMenu',title:'Accounting',dir:'./',file:'accounts.html',hashes:["#home","#entry-income","#entry-expense","#review","#payroll","#reports","#bank","#audit","#settings"]}
 ];
 let academicHtml=html,lastGroup=-1;
 for(const g of financeGroups){
@@ -203,9 +203,9 @@ assert.match(v46css,/#schoolModuleNavigation \.portal-submenu>a,/);
 assert.match(v46css,/color:#2866a6/);
 console.log('PASS matching native finance icons and scoped medium-blue submenu topics');
 
-assert.equal((sidebar.match(/class="finance-menu-icon"/g)??[]).length,21);
+assert.equal((sidebar.match(/class="finance-menu-icon"/g)??[]).length,22);
 assert.equal([...sidebar.matchAll(/href="\.\/salary\.html#[^"]+"/g)].length,13);
-assert.equal([...sidebar.matchAll(/href="\.\/accounts\.html#[^"]+"/g)].length,8);
+assert.equal([...sidebar.matchAll(/href="\.\/accounts\.html#[^"]+"/g)].length,9);
 assert.doesNotMatch(sidebar,/href="\.\/accounting\/salary-setup-preview\.html#(?:dashboard|school-information)"/);
 for(const link of sidebar.matchAll(/<a\b[^>]*href="\.\/accounting\/[^"]+"[^>]*>[\s\S]*?<\/a>/g))assert.equal((link[0].match(/class="finance-menu-icon"/g)??[]).length,1);
 assert.match(v46css,/#schoolModuleNavigation #salaryMenu \.portal-submenu>a::before,/);

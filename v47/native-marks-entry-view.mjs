@@ -61,7 +61,7 @@ export function arrangeNativeMarksWorkspace(root,{settingsMode=false,admin=false
  if(settingsMode)entry.prepend($('loadClassMarks'));
  const message=$('message');message.parentElement.classList.add('marks-status-panel');work.before(message.parentElement);
  const topWarning=work.parentElement.querySelector(':scope > p.warn');
- if(topWarning){topWarning.classList.add('marks-publication-notice');topWarning.textContent=admin&&!settingsMode?'यहाँ Save गरेको अङ्क विद्यालयभित्र मात्र रहन्छ। नतिजा Online Result Publish बाट प्रकाशन हुन्छ।':admin?'पूरा विषयका अङ्क सुरक्षित गर्न मिल्छ। नतिजा Online Result Publish बाट प्रकाशन हुन्छ।':'हेर्न मात्र मिल्ने खाता। अङ्क परिवर्तन वा प्रकाशन गर्न मिल्दैन।';}
+ if(topWarning){topWarning.classList.add('marks-publication-notice');topWarning.textContent=admin&&!settingsMode?'Save गरेको अङ्क विद्यालयभित्र मात्र रहन्छ।':admin?'पूरा विषयका अङ्क सुरक्षित गर्न मिल्छ। नतिजा Online Result Publish बाट प्रकाशन हुन्छ।':'हेर्न मात्र मिल्ने खाता। अङ्क परिवर्तन वा प्रकाशन गर्न मिल्दैन।';}
  const intro=entry.querySelector('h3 + p');if(intro)intro.textContent='Examination Settings अनुसार सबै विद्यार्थीको अङ्क राख्नुहोस्। अपूर्ण विषय सुरक्षित हुँदैन।';
  if(admin){
   if(settingsMode){hint.after(settings);inactive.append(entry,raw,$('loadSubjects'));}

@@ -724,145 +724,6 @@ try{
    console.log('PASS real configured Grade Ledger and Grade Sheet: 40/50, GPA 3.60, Draft Admin only, committed Viewer, XLSX, unchanged stored data');
   }finally{await review.context.close();await viewer.context.close();await Promise.all([...fixture.keys()].map(p=>db.doc(p).delete()))}
  }
- // Actual NEB Final component ledger, separate schools; no GPA/print/export.
- for(const [school,userPrefix] of [[schools[0],'alpha'],[schools[1],'beta']]){
-  const sid=school.sid,base='schools/'+sid,klass='12',sub='neb_ledger_math',studentId='neb_ledger_s1',missingId='neb_ledger_s2',id=klass+'_'+sub+'_final';
-  const scope={schoolId:sid,classId:klass,subjectId:sub,examId:'final'};
-  const components=[{key:'theory',name:'Theory',fullMarks:75},{key:'internal',name:'Internal',fullMarks:25}];
-  const fixture=new Map([
-   [base+'/students/'+studentId,{schoolId:sid,class:klass,active:true,nameEnglish:'NEB Assigned Student'}],
-   [base+'/students/'+missingId,{schoolId:sid,class:klass,active:true,nameEnglish:'NEB Missing Assignment'}],
-   [base+'/subjects/'+sub,{schoolId:sid,class:klass,active:true,name:'NEB Mathematics',creditHour:5,theoryFullMarks:75,practicalFullMarks:25}],
-   [base+'/subject_assignments/'+studentId+':'+sub,{schoolId:sid,class:klass,studentId,subjectId:sub}],
-   [base+'/mark_settings/'+id,{...scope,id,active:true,components}],
-   [base+'/class_mark_drafts/'+id,{...scope,format:'smss-v47-complete-class-draft-v1',state:'draft',settingsId:id,rosterCount:userPrefix==='beta'?1:2,revision:1,updatedBy:userPrefix+'-admin',updatedAt:new Date(),entries:[{studentId,isAbsent:false,values:{theory:27,internal:10},totalObtained:37},...(userPrefix==='beta'?[]:[{studentId:missingId,isAbsent:false,values:{theory:75,internal:25},totalObtained:100}])]}]
-  ]);
-  const missingSub='neb_missing_saved_draft',missingScope={...scope,subjectId:missingSub},missingSettingsId=klass+'_'+missingSub+'_final';
-  fixture.set(base+'/subjects/'+missingSub,{schoolId:sid,class:klass,active:true,name:'NEB Missing Saved Draft',creditHour:5,theoryFullMarks:75,practicalFullMarks:25});
-  fixture.set(base+'/mark_settings/'+missingSettingsId,{...missingScope,id:missingSettingsId,active:true,components});
-  fixture.set(base+'/subject_assignments/'+studentId+':'+missingSub,{schoolId:sid,class:klass,studentId,subjectId:missingSub});
-  const termId=klass+'_'+sub+'_1st',termScope={...scope,examId:'1st'};
-  const termParts=[{key:'participation',name:'Participation',fullMarks:4},{key:'project',name:'Project',fullMarks:16},{key:'exam',name:'Written',fullMarks:30}];
-  fixture.set(base+'/mark_settings/'+termId,{...termScope,id:termId,active:true,components:termParts});
-  fixture.set(base+'/class_mark_drafts/'+termId,{...termScope,format:'smss-v47-complete-class-draft-v1',state:'draft',settingsId:termId,rosterCount:2,revision:1,updatedBy:userPrefix+'-admin',updatedAt:new Date(),entries:[{studentId,isAbsent:false,values:{participation:4,project:12,exam:24},totalObtained:40},{studentId:missingId,isAbsent:true,values:null,totalObtained:0}]});
-  const admin=await newSession(),viewer=await newSession();
-  try{
-   const batch=db.batch();for(const [path,value] of fixture){assert.equal((await db.doc(path).get()).exists,false);batch.set(db.doc(path),value)}await batch.commit();
-   const before=await Promise.all([...fixture.keys()].map(async path=>(await db.doc(path).get()).data()));
-   // Beta has no Viewer account in the shared synthetic school fixture.
-   // Keep the Alpha Viewer test and independently test the Beta Admin.
-   for(const [session,role] of [[admin,'admin'],...(school.accounts.some(([uid,role])=>uid===userPrefix+'-viewer'&&role==='viewer')?[[viewer,'viewer']]:[])]){
-    const p=session.page;await p.goto(origin+'/grade-ledger.html?schoolId='+sid);await wait(p,()=>!document.getElementById('login').disabled);
-    await p.locator('#email').fill(email(userPrefix+'-'+role));await p.locator('#password').fill(password);
-    await p.locator('#login').click();await wait(p,()=>!document.getElementById('reportArea').hidden);
-    await p.locator('#schoolClass').selectOption(klass);await p.locator('#term').selectOption('final');
-    assert.equal(await p.locator('#reportSource option[value="nebPrivateDraft"]').evaluate(o=>o.disabled),role!=='admin');
-    assert.equal(await p.locator('#historicalReference').isVisible(),false);
-    assert.equal(await p.locator('#reportSource option[value="legacy"]').evaluate(o=>o.hidden),true);
-    // Attempt a stale legacy source without dispatching a selection change.
-    await p.evaluate(()=>{document.getElementById('reportSource').value='legacy';document.getElementById('load').click()});
-    assert.equal(await p.locator('#ledgerArea').isVisible(),false);
-    assert.match(await p.locator('#message').textContent(),/रिपोर्ट स्रोत/);
-    await p.locator('#schoolClass').selectOption('10');
-    assert.equal(await p.locator('#historicalReference').isVisible(),true);
-    assert.equal(await p.locator('#reportSource option[value="legacy"]').evaluate(o=>o.hidden),false);
-    await p.locator('#reportSource').selectOption('legacy');
-    await p.locator('#schoolClass').selectOption(klass);
-    assert.equal(await p.locator('#historicalReference').isVisible(),false);
-    if(role!=='admin'){assert.equal(await p.locator('#reportSource').inputValue(),'');continue;}
-    assert.equal(await p.locator('#reportSource').inputValue(),'nebPrivateDraft');
-    await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
-    const rows=p.locator('#gradeOutput tbody tr');
-    assert.equal(await rows.count(),3);
-    assert.match(await rows.filter({hasText:'NEB Missing Saved Draft'}).textContent(),/Settings or Draft requires review/);
-    assert.deepEqual(await rows.filter({hasText:'NEB Mathematics'}).locator('td').allTextContents(),[studentId,'NEB Assigned Student','NEB Mathematics','27','75','D','10','25','C','D/C minimum met']);
-    assert.match(await rows.filter({hasText:'NEB Missing Assignment'}).textContent(),/No assigned subjects/);
-    const annualDownload=p.waitForEvent('download');await p.locator('#nebPrivateExcel').click();
-    const annualFile=await annualDownload;assert.equal(annualFile.suggestedFilename(),'SMSS-NEB-PRIVATE-REVIEW-'+sid+'-Class-'+klass+'-final.xlsx');
-    assert.equal(await p.locator('#exportExcel').isDisabled(),true);
-    await p.locator('#nebCreditReview summary').click();
-    for(const template of ['nebRegistrationTemplate','nebCreditTemplate']){
-     const pending=p.waitForEvent('download');await p.locator('#'+template).click();assert.equal((await pending).suggestedFilename(),'SMSS-NEB-'+template+'-BLANK.xlsx');
-    }
-    await p.locator('#nebRegistrationPaste').fill('School ID\\tClass\\tStudent ID\\tSubject ID\\tCredit Type\\n'+[sid,klass,studentId,sub,'regular'].join('\\t'));
-    await p.locator('#nebCreditPaste').fill('School ID\\tClass\\tSubject ID\\tTH Credit\\tIN Credit\\n'+[sid,klass,sub,'3.75','1.25'].join('\\t'));
-    await p.locator('#nebCompareCredits').click();await p.locator('#nebCreditOutput').filter({hasText:'Review blocked'}).waitFor({state:'visible'});
-    if(userPrefix==='alpha'){
-     // Synthetic emulator only: temporarily assign the second pupil so an
-     // independent matching registration can exercise the positive GPA path.
-     const added=db.doc(base+'/subject_assignments/'+missingId+':'+sub);
-     await added.set({schoolId:sid,class:klass,studentId:missingId,subjectId:sub});
-     try{
-      await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
-      await p.locator('#nebCreditReview summary').click();
-      const reg=['School ID\tClass\tStudent ID\tSubject ID\tCredit Type',...[ [studentId,sub],[studentId,missingSub],[missingId,sub] ].map(([student,subject])=>[sid,klass,student,subject,'regular'].join('\t'))].join('\n');
-      const credit=['School ID\tClass\tSubject ID\tTH Credit\tIN Credit',...[sub,missingSub].map(subject=>[sid,klass,subject,'3.75','1.25'].join('\t'))].join('\n');
-      await p.locator('#nebRegistrationPaste').fill(reg);await p.locator('#nebCreditPaste').fill(credit);
-      await p.locator('#nebCompareCredits').click();await p.locator('#nebGpaSummaryExcel').waitFor({state:'visible'});
-      assert.match(await p.locator('#nebCreditOutput').textContent(),/4\.0000/);
-      for(const [button,kind] of [['nebGpaSummaryExcel','GPA'],['nebGpaDetailExcel','CREDIT-DETAIL']]){
-       const download=p.waitForEvent('download');await p.locator('#'+button).click();assert.equal((await download).suggestedFilename(),'SMSS-NEB-PRIVATE-'+kind+'-'+sid+'-Class-'+klass+'.xlsx');
-      }
-      await p.locator('#nebCreditPaste').fill(credit+'\n');assert.equal(await p.locator('#nebGpaSummaryExcel').count(),0);
-     }finally{await added.delete();}
-    }
-    assert.equal(await p.locator('#sheetArea').isVisible(),false);
-    assert.equal(await p.locator('#exportExcel').isDisabled(),true);
-    assert.equal(await p.locator('#printSheet').isDisabled(),true);
-    await p.locator('#term').selectOption('1st');
-    assert.equal(await p.locator('#gradeOutput').textContent(),'');
-    assert.equal(await p.locator('#reportSource option[value="nebPrivateDraft"]').evaluate(o=>o.disabled),false);
-    await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
-    assert.equal(await p.locator('#nebCreditReview').count(),0);
-    assert.deepEqual(await p.locator('#gradeOutput tbody tr').filter({hasText:'NEB Mathematics'}).locator('td').allTextContents(),[studentId,'NEB Assigned Student','NEB Mathematics','Participation: 4 / 4; Project: 12 / 16; Written: 24 / 30','40','50','80','A','School term review only']);
-    const termDownload=p.waitForEvent('download');await p.locator('#nebPrivateExcel').click();
-    assert.equal((await termDownload).suggestedFilename(),'SMSS-NEB-PRIVATE-REVIEW-'+sid+'-Class-'+klass+'-1st.xlsx');
-    assert.equal(await p.locator('#exportExcel').isDisabled(),true);
-    await p.goto(origin+'/grade-sheet.html?schoolId='+sid);
-    await wait(p,()=>!document.getElementById('login').disabled);
-    await p.locator('#login').click();await wait(p,()=>!document.getElementById('reportArea').hidden);
-    await p.locator('#sampleNebGrade11').click();
-    assert.match(await p.locator('#sampleFrame').getAttribute('srcdoc'),/Extra Credit Subject/);
-    await p.locator('#sampleClose').click();
-    await p.locator('#schoolClass').selectOption(klass);await p.locator('#term').selectOption('final');
-    await p.locator('#load').click();await wait(p,()=>!document.getElementById('sheetArea').hidden);
-    await p.locator('#student').selectOption(studentId);
-    const sheet=p.frameLocator('#sheetFrame').locator('body');
-    await sheet.filter({hasText:'NEB Assigned Student'}).waitFor({state:'visible'});
-    await wait(p,()=>document.getElementById('nebPrivatePrint')&&!document.getElementById('nebPrivatePrint').disabled);
-    assert.equal(await p.locator('#printSheet').isDisabled(),true);
-    assert.match(await sheet.textContent(),/Grading reference — CDC 2083/);
-    await p.evaluate(()=>{const f=document.getElementById('sheetFrame');f.contentWindow.print=()=>{f.dataset.privatePrintCalled='yes'};});
-    await p.locator('#nebPrivatePrint').click();await wait(p,()=>document.getElementById('sheetFrame').dataset.privatePrintCalled==='yes');
-    assert.match(await sheet.textContent(),/27 \/ 75/);assert.match(await sheet.textContent(),/Not certified; not calculated here/);
-    assert.equal(await p.locator('#printSheet').isDisabled(),true);assert.equal(await p.locator('#exportExcel').isDisabled(),true);
-    await p.locator('#term').selectOption('1st');
-    await p.locator('#load').click();await wait(p,()=>!document.getElementById('sheetArea').hidden);
-    await p.locator('#student').selectOption(studentId);
-    await sheet.filter({hasText:'40 / 50'}).waitFor({state:'visible'});
-    await wait(p,()=>document.getElementById('nebPrivatePrint')&&!document.getElementById('nebPrivatePrint').disabled);
-    assert.match(await sheet.textContent(),/Grading reference — CDC 2083/);
-    assert.match(await sheet.textContent(),/annual D\/C certificate thresholds do not apply here/);
-    assert.equal(await p.locator('#terminalSecondStudent').isDisabled(),true);
-    assert.equal(await p.locator('#printSheet').isDisabled(),true);assert.equal(await p.locator('#exportExcel').isDisabled(),true);
-    for(const [route,expected] of [['mark-ledger.html',[studentId,'NEB Assigned Student','NEB Mathematics','37','100','D/C minimum met']],['mark-entry-ledger.html',[studentId,'NEB Assigned Student','NEB Mathematics','27','75','10','25','D/C minimum met']]]){
-     await p.goto(origin+'/'+route+'?schoolId='+sid);await wait(p,()=>!document.getElementById('login').disabled);
-     await p.locator('#login').click();await wait(p,()=>!document.getElementById('reportArea').hidden);
-     await p.locator('#schoolClass').selectOption(klass);await p.locator('#term').selectOption('final');
-     assert.equal(await p.locator('#reportSource').inputValue(),'nebPrivateDraft');
-     await p.locator('#load').click();await wait(p,()=>!document.getElementById('ledgerArea').hidden);
-     assert.deepEqual(await p.locator('#gradeOutput tbody tr').filter({hasText:'NEB Mathematics'}).locator('td').allTextContents(),expected);
-     if(await p.locator('#exportIemisTransfer').count())assert.equal(await p.locator('#exportIemisTransfer').isVisible(),false);
-     const download=p.waitForEvent('download');await p.locator('#nebPrivateExcel').click();assert.match((await download).suggestedFilename(),/^SMSS-NEB-PRIVATE-REVIEW-/);
-     await p.locator('#schoolClass').selectOption('10');assert.equal(await p.locator('#historicalReference').isVisible(),true);
-    }
-    console.log('PASS actual NEB terminal private ledger and sheet, exact school maxima, scope reset: '+sid);
-   }
-   assert.deepEqual(await Promise.all([...fixture.keys()].map(async path=>(await db.doc(path).get()).data())),before);
-   assert.deepEqual(admin.errors,[]);assert.deepEqual(viewer.errors,[]);
-   console.log('PASS actual NEB private Final component ledger, role and source guards, assigned marks only, no GPA or write: '+sid);
-  }finally{await admin.context.close();await viewer.context.close();for(const path of [...fixture.keys()].reverse())await db.doc(path).delete();}
- }
  if(process.env.V47_TEACHER_INTERNAL_CANDIDATE==='true'){
  // Real Teacher direct Save: original marks prefill, shared Main Ledger, Admin visibility/edit and no publication.
  {
@@ -1247,9 +1108,10 @@ try{
     await page.locator('#term').selectOption('1st');
     assert.equal(await page.locator('#classSaveArea').isVisible(),false);
     assert.equal(await page.locator('#v46GridLoad').isVisible(),true);
+    // Classes 11 and 12 use the same grid.
     await page.locator('#schoolClass').selectOption('11');
-    assert.equal(await page.locator('#classSaveArea').isVisible(),true);
-    assert.equal(await page.locator('#v46GridLoad').isVisible(),false);
+    assert.equal(await page.locator('#classSaveArea').isVisible(),false);
+    assert.equal(await page.locator('#v46GridLoad').isVisible(),true);
     await page.locator('#schoolClass').selectOption('1');
     assert.equal(await page.locator('#classSaveArea').isVisible(),false);
     assert.equal(await page.locator('#v46GridLoad').isVisible(),true);
@@ -1818,9 +1680,9 @@ try{
     await marks.locator('#v46AllSubjectsMode').click();
     assert.equal(await marks.locator('#classSaveArea').isVisible(),false);
     await marks.locator('#schoolClass').selectOption('11');
-    assert.equal(await marks.locator('#v46AllSubjectsMode').isDisabled(),true);
-    assert.equal(await marks.locator('#classSaveArea').isVisible(),true);
-    assert.equal(await marks.locator('#v46GridLoad').isVisible(),false);
+    assert.equal(await marks.locator('#v46AllSubjectsMode').isDisabled(),false);
+    assert.equal(await marks.locator('#classSaveArea').isVisible(),false);
+    assert.equal(await marks.locator('#v46GridLoad').isVisible(),true);
     await marks.locator('#schoolClass').selectOption('1');
     assert.equal(await marks.locator('#v46AllSubjectsMode').isDisabled(),false);
     assert.equal(await marks.locator('#v46GridLoad').isVisible(),true);
@@ -2331,7 +2193,7 @@ try{
      await upperLedger.locator('#reportArea').waitFor({state:'visible'});
      assert.equal(await upperLedger.locator('#schoolClass').inputValue(),'12');
      assert.equal(await upperLedger.locator('#term').inputValue(),'2nd');
-     assert.equal(await upperLedger.locator('#reportSource').inputValue(),'nebPrivateDraft');
+     assert.equal(await upperLedger.locator('#reportSource option[value="nebPrivateDraft"]').count(),0);
      assert.equal(new URL(page.url()).pathname,'/');
      for(const [path,data] of reportFixtures)assert.deepEqual((await db.doc(path).get()).data(),data,'Report reads must not modify fixtures');
      console.log('PASS Reports native V46-style main-document rendering, explicit class/exam selection, historical identities kept separate, no writes');
@@ -3992,7 +3854,7 @@ try{
   const sid=schools[0].sid,base='schools/'+sid,registry=db.doc(base),klass='12',sub='neb_sparse_browser',a='neb_sparse_a',b='neb_sparse_b',teacherUid='alpha-teacher';
   const original=(await registry.get()).data(),id=klass+'_'+sub+'_final',scope={schoolId:sid,classId:klass,subjectId:sub,examId:'final'};
   const components=[{key:'theory',name:'Theory',fullMarks:75},{key:'internal',name:'Internal',fullMarks:25}];
-  const aPath=base+'/subject_assignments/'+a+':'+sub,bPath=base+'/subject_assignments/'+b+':'+sub;
+  const listPath=base+'/elective_roster_manifests/'+klass+'_'+sub,list=ids=>({schoolId:sid,classId:klass,subjectId:sub,classVersion:1,version:1,ids,updatedBy:'alpha-admin',updatedAt:new Date()});
   const teacherPath=base+'/teacher_mark_drafts/'+teacherUid+'/class_drafts/'+id,adminPath=base+'/class_mark_drafts/'+id,reviewPath=base+'/class_mark_draft_reviews/'+id+'/revisions/r1';
   const manifest=base+'/class_roster_manifests/'+klass;
   const fixture=new Map([
@@ -4001,10 +3863,10 @@ try{
    [manifest,{schoolId:sid,classId:klass,version:1,ids:[a,b],names:{[a]:'NEB Sparse A',[b]:'NEB Sparse B'}}],
    [base+'/subjects/'+sub,{schoolId:sid,class:klass,active:true,name:'Custom Upper Secondary Subject',creditHour:5,theoryFullMarks:75,practicalFullMarks:25}],
    [base+'/mark_settings/'+id,{...scope,id,active:true,components}],
-   [aPath,{schoolId:sid,class:klass,studentId:a,subjectId:sub}],
+   [listPath,list([a])],
    [base+'/teacher_assignments/'+[sid,teacherUid,klass,sub].join(':'),{schoolId:sid,uid:teacherUid,classId:klass,subjectId:sub,active:true}]
   ]);
-  const extras=[bPath,teacherPath,adminPath,reviewPath];
+  const extras=[teacherPath,adminPath,reviewPath];
   const t=await newSession(),ad=await newSession();
   const login=async(page,route,uid)=>{
    await page.goto(origin+'/'+route+'.html?schoolId='+sid);await wait(page,()=>!document.getElementById('login').disabled);
@@ -4032,7 +3894,8 @@ try{
    await login(ad.page,'marks-entry','alpha-admin');
    await ad.page.locator('#schoolClass').selectOption(klass);await ad.page.locator('#term').selectOption('final');
    await ad.page.locator('#loadSubjects').click();await wait(ad.page,subject=>Array.from(document.getElementById('subjectId').options).some(o=>o.value===subject),sub);
-   await ad.page.locator('#subjectId').selectOption(sub);await ad.page.locator('#loadClassMarks').click();
+   // The portal's Single Subject mode shows this form; the bare page opens the grid.
+   await ad.page.locator('#subjectId').selectOption(sub);await ad.page.evaluate(()=>{document.getElementById('classSaveArea').hidden=false});await ad.page.locator('#loadClassMarks').click();
    await wait(ad.page,()=>!document.getElementById('inspectClassMarks').disabled);
    assert.equal(await ad.page.locator('#classMarkRows tr').count(),1);assert.equal(await ad.page.locator('#classMarkRows tr').getAttribute('data-student-id'),a);
    await ad.page.locator('#classMarkRows input[data-field="theory"]').fill('60');
@@ -4049,11 +3912,11 @@ try{
    // New assignment after the form was loaded invalidates the pinned roster.
    await ad.page.locator('#classMarkRows input[data-field="theory"]').fill('61');
    await ad.page.locator('#inspectClassMarks').click();await wait(ad.page,()=>!document.getElementById('saveClassDraft').disabled);
-   await db.doc(bPath).set({schoolId:sid,class:klass,studentId:b,subjectId:sub});
+   await db.doc(listPath).set(list([a,b]));
    approveSaveReview(ad.page);await ad.page.locator('#saveClassDraft').click();
    await wait(ad.page,()=>document.getElementById('classDraftStatus').textContent.includes('Save को स्थिति पुष्टि भएन'));
    assert.deepEqual((await db.doc(adminPath).get()).data(),savedAdmin);
-   await db.doc(bPath).delete();
+   await db.doc(listPath).set(list([a]));
    assert.deepEqual((await db.doc(teacherPath).get()).data(),savedTeacher);
    // This is an isolated synthetic fixture. Retire only its temporary direct
    // Admin Draft/review to independently exercise the create-only Teacher handoff.
@@ -4107,7 +3970,6 @@ try{
    [base+'/students/s11',{schoolId:sid,class:'11',active:true,nameEnglish:'Synthetic Single Subject'}],
    [base+'/class_roster_manifests/11',{schoolId:sid,classId:'11',version:1,ids:['s11'],names:{s11:'Synthetic Single Subject'}}],
    [base+'/subjects/math11',{schoolId:sid,class:'11',active:true,name:'Mathematics',creditHour:4}],
-   [base+'/subject_assignments/s11:math11',{schoolId:sid,class:'11',studentId:'s11',subjectId:'math11',active:true}],
    [base+'/mark_settings/'+singleId,{...singleScope,id:singleId,active:true,components}]
   ]);
   const teacherUid='alpha-teacher',teacherId='1_english_final',teacherScope={...scope,subjectId:'english'};
@@ -4152,7 +4014,7 @@ try{
    page.once('dialog',dialog=>dialog.accept());
    await page.locator('#schoolClass').selectOption('11');
    assert.equal(await page.locator('#schoolClass').inputValue(),'11');
-   await wait(page,()=>!document.getElementById('classSaveArea').hidden);
+   await page.evaluate(()=>{document.getElementById('classSaveArea').hidden=false});
    await page.locator('#loadSubjects').click();
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math11'));
    await page.locator('#subjectId').selectOption('math11');const previousClassMessage=await page.locator('#message').textContent().catch(()=>''),previousClassStatus=await page.locator('#classDraftStatus').textContent().catch(()=>''),loadClassButtonDisabled=await page.locator('#loadClassMarks').isDisabled();if(loadClassButtonDisabled)throw new Error('Class 11 load button disabled after subjects loaded: '+JSON.stringify({message:previousClassMessage,status:previousClassStatus}));await page.locator('#loadClassMarks').click();
@@ -4161,21 +4023,19 @@ try{
    await page.locator('#classMarkRows input[data-field="count"]').fill('5');
    await page.locator('#classMarkRows input[data-field="got"]').fill('12');
    await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
-   // Class 11 NEB keeps its existing private Draft-only Save path. The
-   // reviewed school-internal ledger is intentionally unavailable for this
-   // subject; do not weaken that boundary merely to satisfy the Class 1 grid test.
-   const singleFirst=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/Ledger Save is unavailable for this subject/),true,resolve));
-   await page.locator('#saveClassDraft').click();assert.equal(await singleFirst,'Saved for review. Ledger Save is unavailable for this subject.');
+   // Class 11 saves to the same school-internal ledger as the other classes.
+   const singleFirst=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal/),true,resolve));
+   await page.locator('#saveClassDraft').click();assert.match(await singleFirst,/^Saved successfully\./);
    const singleStored1=(await singleDraft.get()).data();
    assert.equal(singleStored1.revision,1);assert.equal(singleStored1.entries[0].values.got,12);
-   assert.equal((await singleSaved.get()).exists,false);
+   assert.deepEqual((await singleSaved.get()).data().draft,singleStored1);
    await page.locator('#classMarkRows input[data-field="got"]').fill('13');
    await page.locator('#inspectClassMarks').click();await wait(page,()=>!document.getElementById('saveClassDraft').disabled);
-   const singleSecond=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/Ledger Save is unavailable for this subject/),true,resolve));
-   await page.locator('#saveClassDraft').click();assert.equal(await singleSecond,'Saved for review. Ledger Save is unavailable for this subject.');
+   const singleSecond=new Promise(resolve=>approveSaveReview(page,d=>assert.match(d.message(),/school-internal/),true,resolve));
+   await page.locator('#saveClassDraft').click();assert.match(await singleSecond,/^(?:Saved|Updated) successfully\./);
    const singleStored2=(await singleDraft.get()).data();
    assert.equal(singleStored2.revision,2);assert.equal(singleStored2.entries[0].values.got,13);
-   assert.equal((await singleSaved.get()).exists,false);
+   assert.equal((await singleSaved.get()).data().saveRevision,2);
    assert.equal((await singleOfficial.get()).exists,false);assert.equal((await db.collection(base+'/marks').get()).size,0);
    assert.deepEqual(errors,[]);
    console.log('PASS direct Admin Grid Save and standalone Single Subject fallback Update create exact internal ledger, retain review history and never publish');

@@ -29,7 +29,11 @@ export const classes1112Edits=Object.freeze([
 ["      && current(d,get(classRosterPath(d.classId)).data.version==d.rosterVersion);\n",
 "      && current(d,r.version==d.rosterVersion) && adminRosterOk(d,rosterFor(d,r,sub));\n"],
 ["      && c.classId in ['1','2','3','4','5','6','7','8','9','10']\n      && c.examId in ['1st','2nd','final'] && id==c.classId+'_'+c.subjectId+'_'+c.examId\n",
-"      && c.classId in ['1','2','3','4','5','6','7','8','9','10','11','12']\n      && c.examId in ['1st','2nd','3rd','final'] && id==c.classId+'_'+c.subjectId+'_'+c.examId\n"]
+"      && c.classId in ['1','2','3','4','5','6','7','8','9','10','11','12']\n      && c.examId in ['1st','2nd','3rd','final'] && id==c.classId+'_'+c.subjectId+'_'+c.examId\n"],
+["            && s.schoolId == sid && s.class == classId && s.active == true;\n        }\n",
+"            && s.schoolId == sid && s.class == classId && s.active == true;\n        }\n        // Classes 11/12: without a saved subject list the whole class takes the subject.\n        function takesSubject() {\n          let list = /databases/$(database)/documents/schools/$(sid)/elective_roster_manifests/$(classId + '_' + subjectId);\n          return !exists(list) || studentId in get(list).data.ids;\n        }\n"],
+["            && (!(classId in ['9','10','11','12']) || enrolledUpper());\n",
+"            && (classId in ['11','12'] ? takesSubject() : !(classId in ['9','10']) || enrolledUpper());\n"]
 ]);
 export function classes1112CandidateRules(){
  let rules=assessmentDeleteCandidateRules();

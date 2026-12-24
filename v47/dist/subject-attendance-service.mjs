@@ -1,3 +1,5 @@
+import {isUpperClass} from './class-scope.mjs';
+import {readUpperSubjectRoster,takesSubject} from './upper-subject-roster.mjs';
 import {validateAttendance} from './attendance-service.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
@@ -29,7 +31,9 @@ export async function saveSubjectAttendance({db,api,actor,schoolId,input,assertC
    const d=duty.data();
    if(!duty.exists()||d.schoolId!==schoolId||d.uid!==actor.uid||d.classId!==entry.classId||d.subjectId!==entry.subjectId||d.active!==true)throw Error('Active subject duty required');
   }
-  if(['9','10','11','12'].includes(entry.classId)){
+  if(isUpperClass(entry.classId)){
+   if(!takesSubject(await readUpperSubjectRoster({db,api,schoolId,classId:entry.classId,subjectId:entry.subjectId,get:r=>tx.get(r)}),entry.studentId))throw Error('यो विद्यार्थीले यो विषय पढ्दैन।');
+  }else if(['9','10'].includes(entry.classId)){
    const enrollment=await tx.get(ref('subject_assignments',entry.studentId+':'+entry.subjectId));
    const e=enrollment.data();
    if(!enrollment.exists()||e.schoolId!==schoolId||e.studentId!==entry.studentId||e.subjectId!==entry.subjectId||e.class!==entry.classId||!isActiveEnrolledStudent(e))throw Error('Explicit subject enrollment required');
