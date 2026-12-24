@@ -1,5 +1,5 @@
 // The packed program itself, two copies at once, on PostgreSQL. Invented data only.
-import assert from 'node:assert/strict'; import {spawn} from 'node:child_process'; import {writeFileSync} from 'node:fs';
+import './test-gmail.mjs'; import assert from 'node:assert/strict'; import {spawn} from 'node:child_process'; import {writeFileSync} from 'node:fs';
 import {FirebaseError} from '../values.mjs'; import {setTransport} from '../transport.mjs'; import * as a from '../app-client.mjs'; import * as u from '../auth-client.mjs'; import * as f from '../firestore-client.mjs';
 const dir = process.argv[2], pw = {super: 'super-pass-1', admin: 'admin-pass-1', teacher: 'teacher-pass-1', viewer: 'viewer-pass-1'};
 writeFileSync(dir + '/fake-sendmail', `#!/bin/sh\n{ echo "ARGS $*"; cat; } > "${process.cwd()}/${dir}/mail.txt"\n`, {mode: 0o755});
