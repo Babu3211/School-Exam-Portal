@@ -112,6 +112,8 @@ const listName=s=>first(s.name,s.nameEnglish,s.studentNameEnglish,s.nameEn,s.stu
 $('classId').onchange=()=>void openClass();
 $('student').onchange=fillStudent;
 $('kind').onchange=drawAll;
+// Inside the portal, open the older issued certificates the way a menu click does, on the same login.
+if(connection)$('issued').onclick=event=>{event.preventDefault();document.querySelector('#schoolModuleNavigation a[href="./school-archive.html"]')?.click()};
 $('print').onclick=async()=>{
  if(!actor||busy||!active())return;
  if(!field('name').value.trim()){message('पहिले विद्यार्थी छान्नुहोस् वा नाम लेख्नुहोस्।','err');$('student').focus();$('message').scrollIntoView({block:'center'});return}
