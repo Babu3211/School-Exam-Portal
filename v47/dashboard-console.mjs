@@ -600,7 +600,7 @@ function lock(){
  document.querySelector('.dashboard-bell').hidden=verified?.role!=='school_admin';
  if(!signedIn){resetWorkProgress();$('progressDate').value='';}
  if(signedIn&&!$('progressDate').value)$('progressDate').value=nepalGregorianDate();
- if(signedIn){$('dashboardPassword').value='';$('dashboardPassword').type='password';$('dashboardPasswordToggle').textContent='Show';$('dashboardPasswordToggle').setAttribute('aria-pressed','false');}
+ if(signedIn){$('dashboardPassword').value='';showPassword(false);}
  // Re-evaluate permissions on every refresh, but only mutate changed menu states.
  // This avoids unnecessary layout/accessibility updates during teacher navigation.
  for(const link of document.querySelectorAll('[data-school-module]')){
@@ -1044,10 +1044,11 @@ $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||
 $('dashboardLogout').onclick=async()=>{if(busy)return;clear();sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clearTrustedSchoolSession();$('dashboardTrustedDevice').checked=false;try{if(auth)await authSdk.signOut(auth);message('Logout सफल भयो।');schoolBranding.select($('dashboardSchool').value.trim())}catch(e){message('Logout असफल: '+neError(e))}};
 $('dashboardSchool').addEventListener('change',()=>{if(!verified)schoolBranding.select($('dashboardSchool').value.trim())});
 window.addEventListener('smss-branding-changed',event=>{const id=event.detail?.schoolId;if(!verified||verified.schoolId!==id)return;schoolBranding.changed(id);resetBanner();void loadSchoolBanner(verified);});
-$('dashboardPasswordToggle').onclick=()=>{
- const field=$('dashboardPassword'),show=field.type==='password';
- field.type=show?'text':'password';$('dashboardPasswordToggle').textContent=show?'Hide':'Show';$('dashboardPasswordToggle').setAttribute('aria-pressed',String(show));$('dashboardPasswordToggle').setAttribute('aria-label',show?'Hide password':'Show password');
-};
+function showPassword(show){
+ const button=$('dashboardPasswordToggle'),name=show?'Hide password':'Show password';
+ $('dashboardPassword').type=show?'text':'password';button.setAttribute('aria-pressed',String(show));button.setAttribute('aria-label',name);button.title=name;
+}
+$('dashboardPasswordToggle').onclick=()=>showPassword($('dashboardPassword').type==='password');
 lock();
 publicResult=installResult(document,async(sid,collection,id)=>{
  validateSchoolId(sid);
