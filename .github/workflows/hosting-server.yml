@@ -1,5 +1,5 @@
 name: V47 on own hosting - all checks (invented data)
-# Never touches Firebase or the live portal. Only after every check passes, the TEST hosting gets the new build.
+# Never touches Firebase or the live portal. Checks only: placing on the hosting is separate.
 on:
   push:
     branches: [ops/hosting-server]
@@ -46,21 +46,3 @@ jobs:
         run: |
           node hosting/build-release.mjs rel && npx esbuild hosting/server.mjs --bundle --platform=node --format=cjs --target=node20 --external:pg-native --outfile=rel/app.js && echo '{"type":"commonjs"}' > rel/package.json
           node hosting/test/test-server.mjs rel
-  test-hosting:
-    needs: checks
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    concurrency: {group: hosting-test-app}
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/setup-node@v4
-        with: {node-version: '22'}
-      - run: npm install --no-package-lock --no-audit --no-fund --no-save --ignore-scripts pg@8 esbuild@0.25.5 && node node_modules/esbuild/install.js && node v47/build-hosting.mjs
-      - run: node hosting/build-release.mjs rel && npx esbuild hosting/server.mjs --bundle --platform=node --format=cjs --target=node20 --external:pg-native --outfile=rel/app.js
-      - name: Put on test hosting
-        env:
-          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
-          CPANEL_USER: ${{ secrets.CPANEL_USER }}
-          CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
-        run: node hosting/deploy-test.mjs
