@@ -32,11 +32,11 @@ export async function createBackup(pool, dir, now = new Date(), keepAlso = null)
     const put = async s => { if (!zip.write(s + '\n')) await once(zip, 'drain'); };
     await put(JSON.stringify({smssBackup: 1, at: now.toISOString()})); for await (const l of rows(c)) { sum.add(l); await put(l); } const s = sum.end(); await put(JSON.stringify(s)); zip.end(); await done; return s;
   });
-  await verifyBackup(pool, part); await rename(part, join(dir, name)); await prune(dir, keepAlso); return {name, ...made};
+  await verifyBackup(pool, part); await rename(part, join(dir, name)); await prune(dir, [name, keepAlso]); return {name, ...made};
 }
 export async function listBackups(dir) { return (await readdir(dir).catch(() => [])).filter(n => NAME.test(n)).sort(); }
-async function prune(dir, keepAlso) { // newest 3 always, one a day for 14 days, one a month for 12 months
-  const all = (await listBackups(dir)).reverse(), days = new Set(), months = new Set(), keep = new Set([...all.slice(0, 3), keepAlso]);
+async function prune(dir, always) { // newest 3 always, one a day for 14 days, one a month for 12 months
+  const all = (await listBackups(dir)).reverse(), days = new Set(), months = new Set(), keep = new Set([...all.slice(0, 3), ...always]);
   for (const n of all) { const [, y, m, d] = NAME.exec(n); if (days.size < 14 && !days.has(y + m + d)) { days.add(y + m + d); keep.add(n); } if (months.size < 12 && !months.has(y + m)) { months.add(y + m); keep.add(n); } }
   for (const n of all) if (!keep.has(n)) await unlink(join(dir, n)); for (const n of await readdir(dir)) if (n.endsWith('.part') && Date.now() - (await stat(join(dir, n))).mtimeMs > 86400000) await unlink(join(dir, n));
 }
