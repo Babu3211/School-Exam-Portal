@@ -144,7 +144,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   if(dirty()&&!window.confirm('असुरक्षित अङ्क हटाउने?'))return;
   clearTimeout(prepareTimer);if(grid)clear();
   previous=filters.map(f=>f.value);const n=seq,classId=filters[0].value,examId=filters[1].value,ids=selected(),check=preparationCheck(n,classId,examId,ids);
-  setBusy(true);status.textContent='Mark Entry लोड हुँदैछ…';status.dataset.loadPhase='prepare-grid';
+  setBusy(true);status.textContent='Loading…';status.dataset.loadPhase='prepare-grid';
   try{
    const {roster,scopes,skipped,reviewCount}=await ready.take(gridKey(classId,examId,ids),()=>prepareGrid(classId,examId,ids,check));check();
    await verify(check);

@@ -70,9 +70,9 @@ $('login').onclick=()=>{
   verifiedReportUid=credential.user.uid;
   $('school').textContent='IEMIS School ID: '+bridge.schoolId;
   $('audit').textContent='अभिलेख जाँच हुँदैछ…';
-  $('summaryResult').textContent='अभिलेख लोड हुँदैछन्…';
+  $('summaryResult').textContent='Loading…';
   $('report').hidden=false;
-  status('विद्यालय प्रमाणित भयो। प्रतिवेदनका अभिलेख लोड हुँदैछन्…');
+  status('Loading…');
   const rows=await bridge.loadExamReportRows();
   if(!currentSession(current,credential.user.uid))return;
   if(rows.publicationAllowed!==false||rows.complete!==false)throw new Error('Preview-only report protection missing');

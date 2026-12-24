@@ -10,7 +10,7 @@ export function mountNativeReportView({host,connection,member,isCurrent,navigate
  const main=document.createElement('main');main.innerHTML=REPORT_VIEW_MARKUP;
  root.append(style,main);host.replaceChildren(element);
  let disposed=false,dispose=null;
- root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
+ root.getElementById('message').textContent='Loading…';
  // The static screen is rendered before network verification; no report
  // read or enabled control exists until the parent authorization succeeds.
  void authorization.then(allowed=>{

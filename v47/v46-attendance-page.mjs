@@ -173,12 +173,12 @@ export function mountV46Attendance({host,connection=null,schoolId,expectedRole=n
   if(!actor||saving)return;
   const mine=++request;rows=[];shown=null;dirty=false;history=[];loading=true;
   previous={date:$('Date').value,class:$('Class').value,type:$('Type').value,subject:$('Subject').value};
-  paint('लोड हुँदैछ…');paintHistory();
+  paint('Loading…');paintHistory();
   const want=scope(),current=()=>mine===request&&active();
   try{
    if(!want.date){paint();say('मिति २०८३ सालको वर्ष-महिना-दिन (जस्तै 2083-09-08) मा लेख्नुहोस्।',true);return}
    if(want.type==='subject'&&!want.subjectId){paint('विषय छानेपछि विद्यार्थी देखिन्छन्।');say($('Subject').options.length>1?'विषय छान्नुहोस्।':'यो कक्षामा विषय भेटिएन।');return}
-   say('विद्यार्थी लोड हुँदैछ…');
+   say('Loading…');
    const [roster,saved,enrolled]=await Promise.all([
     loadCompleteClassRoster({db,api:serverApi(),actor,schoolId,classId:want.classId,activeOnly:true,allowEmpty:true}),readSaved(want),want.type==='subject'?takes(want):null]);
    check();if(!current())return;
@@ -197,7 +197,7 @@ export function mountV46Attendance({host,connection=null,schoolId,expectedRole=n
  async function fillSubjects(){
   const classId=$('Class').value,mine=++request,select=$('Subject');rows=[];shown=null;history=[];select.replaceChildren();option(select,'','Select Subject');
   if(daily())return true;
-  loading=true;paint('विषय लोड हुँदैछ…');
+  loading=true;paint('Loading…');
   try{const list=await subjects(classId);if(mine!==request||!active())return false;for(const [id,name] of list)option(select,id,name);return true}
   catch(e){if(mine===request&&active()){paint();say('विषय लोड भएन: '+neError(e),true)}return false}
   finally{if(mine===request){loading=false;controls()}}
@@ -249,7 +249,7 @@ export function mountV46Attendance({host,connection=null,schoolId,expectedRole=n
  async function openHistory(){
   if(!actor||saving||loading)return;
   const want=scope();if(!want.date){say('सही मिति लेख्नुहोस्।',true);return}
-  const mine=++request;loading=true;history=[];paintHistory('लोड हुँदैछ…');
+  const mine=++request;loading=true;history=[];paintHistory('Loading…');
   try{
    const bs=assessmentAdToBs2083(want.date),line=(type,subject,list)=>{const c=countStatuses(list);return [bs,classLabel(want.classId),type,subject||'—',c.total,c.present,c.absent,c.leave]},found=[];
    if(actor.role!=='teacher'||duties.some(d=>d.classId===want.classId&&d.subjectId==='attendance')){const list=[...(await readDaily(want)).values()];if(list.length)found.push(line('दैनिक','',list.map(r=>r.status)))}

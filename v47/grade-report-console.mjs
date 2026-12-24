@@ -233,7 +233,7 @@ $('connect').onclick=async()=>{
   if(auth.currentUser&&initialSchool&&(connection?initialSchool===requestedSchool:initialSchool===dashboardSchoolHint())){
    await verifyReportLogin({restore:true});return;
   }
-  status('जडान भयो। School Login प्रमाणित गर्नुहोस्।');
+  status(auth.currentUser?'Loading…':'School Login प्रमाणित गर्नुहोस्।');
  }catch(e){status('जडान असफल: '+neError(e))}finally{connecting=false}
 };
 async function verifyReportLogin({restore=false}={}){
@@ -296,7 +296,7 @@ $('historicalReference').onclick=()=>{
  // Grade Sheet historical action is an individual sheet, not a full-class
  // ledger. Enable the read-only per-student path so partial marks can render.
  if(simpleSheet&&$('individualReview'))$('individualReview').checked=true;
- status('छानिएको कक्षा र Term का पहिले राखिएको अङ्क खुल्दैछ…');
+ status('Loading…');
  void $('load').onclick();
 };
 $('loadLegacyExams').onclick=async()=>{
@@ -323,7 +323,7 @@ function showSheet(){
  try{
   const doc=selectedSheet();
   if(!doc.ready){frame.removeAttribute('srcdoc');$('sheetStatus').textContent=doc.reason;return}
-  $('sheetStatus').textContent='Grade Sheet खुल्दैछ…';
+  $('sheetStatus').textContent='Loading…';
   frame.onload=()=>{
    if(sheetSeq!==seq||!report||sheetKey()!==selection)return;
    frame.dataset.loadedStudent=studentId;frame.dataset.loadedSelection=selection;

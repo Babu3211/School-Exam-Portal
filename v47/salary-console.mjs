@@ -42,20 +42,22 @@ function lock(v){
  if(!v){$('login').disabled=!auth||!!actor;$('logout').disabled=!auth?.currentUser;for(const id of ['schoolId','email','password'])$(id).disabled=!!actor}
  for(const id of ['saveBook','reloadBook','yearSelect'])$(id).disabled=v||!actor;
 }
-function resetWork(){epoch++;actor=null;book=null;version=0;dirty=false;clearTimeout(autosaveTimer);$('salaryWork').hidden=true;$('loginArea').hidden=false}
+function resetWork(){epoch++;actor=null;book=null;version=0;dirty=false;clearTimeout(autosaveTimer);$('salaryWork').hidden=true;$('salaryWork').inert=false;$('loginArea').hidden=false}
+// Inside the portal the page itself shows at once; it cannot be used until this year's book has arrived.
+function showFrame(){$('yearSelect').replaceChildren(new Option(fiscalYearLabel(defaultYearKey()),defaultYearKey()));$('salaryWork').hidden=false;$('salaryWork').inert=true;$('loginArea').hidden=true;showTab(currentHashTab())}
 $('connect').onclick=async()=>{
  if(auth)return;
  try{
   const connected=connection??await connectSchoolFirebase();if(!active())return;
   ({auth,authSdk,db,api}=connected);
   unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){resetWork();message('प्रयोगकर्ता परिवर्तन भयो। पुनः Login गर्नुहोस्।','err')}if(!busy)lock(false)});
-  $('connect').disabled=true;lock(false);message('जडान भयो।');
+  $('connect').disabled=true;lock(false);message(auth.currentUser?'Loading…':'Login गर्नुहोस्।');
   if(requestedSchool){try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}catch(e){message(errText(e),'err')}}
  }catch(e){message('जडान असफल: '+errText(e),'err')}
 };
 $('login').onclick=async()=>{
  if(busy||!auth)return;
- resetWork();const request=epoch;lock(true);
+ resetWork();const request=epoch;if(connection&&auth.currentUser)showFrame();lock(true);
  try{
   const id=validateSchoolId($('schoolId').value.trim());
   const fresh=!auth.currentUser;if(connection&&fresh)throw new Error('मुख्य पोर्टलमा फेरि Login गर्नुहोस्।');
@@ -65,6 +67,8 @@ $('login').onclick=async()=>{
   const uid=cred.user.uid;
   const session=await verifySchoolSession({schoolId:id,uid,readDocument});
   if(session.role!=='school_admin')throw new Error('तलब विवरण School Admin ले मात्र खोल्न पाउनुहुन्छ।');
+  // The usual year and the staff list are read together with the list of years, not after it.
+  const ahead={key:defaultYearKey(),book:loadSalaryBook({db,api,schoolId:id,fyKey:defaultYearKey()}),staff:readStaff(id)};for(const p of [ahead.book,ahead.staff])p.catch(()=>{});
   const [school,profile,branding,years]=await Promise.all([readDocument('schools/'+id),readDocument('schools/'+id+'/school_settings/profile').catch(()=>null),readDocument('schools/'+id+'/login_branding/main').catch(()=>null),listSalaryYears({db,api,schoolId:id})]);
   if(request!==epoch||auth.currentUser?.uid!==uid)return;
   actor={uid,schoolId:id,role:session.role};
@@ -74,8 +78,8 @@ $('login').onclick=async()=>{
   $('schoolTitle').textContent=schoolInfo.name||school?.name||'';$('schoolMeta').textContent='EMIS: '+id;
   fillYearSelect(years);
   if(fresh)startVerifiedSchoolActivity();
-  await openYear($('yearSelect').value,years);
-  $('salaryWork').hidden=false;$('loginArea').hidden=true;
+  await openYear($('yearSelect').value,years,ahead);if(request!==epoch)return;
+  $('salaryWork').inert=false;$('salaryWork').hidden=false;$('loginArea').hidden=true;
   showTab(currentHashTab());
  }catch(e){if(request===epoch){resetWork();message('Login असफल: '+errText(e),'err')}}
  finally{lock(false)}
@@ -92,11 +96,11 @@ function fillYearSelect(years){
  for(const k of [...keys].sort().reverse()){const o=new Option(fiscalYearLabel(k)+(years.includes(k)?'':' (नयाँ)'),k);sel.add(o)}
  sel.value=years[0]||defaultYearKey();
 }
-async function openYear(key,years){
+async function openYear(key,years,ahead=null){
  newestYear=!(years??[]).some(y=>y>key);
  // The staff list is read together with the book, not after it.
- const staff=newestYear?readStaff():null;staff?.catch(()=>{});
- const r=await loadSalaryBook({db,api,schoolId:actor.schoolId,fyKey:key});
+ const staff=newestYear?ahead?.staff??readStaff():null;staff?.catch(()=>{});
+ const r=await (ahead?.key===key?ahead.book:loadSalaryBook({db,api,schoolId:actor.schoolId,fyKey:key}));
  fyKey=key;version=r.version;
  if(r.exists)book=r.book;
  else{
@@ -346,7 +350,7 @@ root.addEventListener('click',e=>{
  if(b.dataset.scaleRemove){const used=book.staff.filter(t=>t.rank===b.dataset.scaleRemove).length;if(confirm(b.dataset.scaleRemove+' तालिकाबाट हटाउने?'+(used?'\n'+toNepaliDigits(used)+' जना कर्मचारीमा यही प्रकार छ; उनीहरूको अहिलेको रकम भने बदलिँदैन।':''))){delete book.scales[b.dataset.scaleRemove];changed()}}
 });
 // Teacher/Staff → salary list, each time the newest fiscal year is opened (one read per person).
-const readStaff=()=>api.getDocsFromServer(api.query(api.collection(db,'schools',actor.schoolId,'staff'),api.limit(201)));
+const readStaff=(schoolId=actor.schoolId)=>api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'staff'),api.limit(201)));
 async function bringStaff(reading=readStaff()){
  const snap=await reading;
  if(snap.docs.length>200)throw new Error('Staff सूचीमा २०० भन्दा बढी छन्। Excel बाट ल्याउनुहोस्।');

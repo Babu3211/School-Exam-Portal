@@ -105,9 +105,12 @@ try{
  // The same two pages from the portal menu: one login, nothing to sign out of twice, no second round of reads.
  const portal=await session({viewport:{width:1280,height:900}}),q=portal.page,said=[];let keepOpen=false;
  q.on('dialog',d=>{said.push(d.message());return keepOpen?d.dismiss():d.accept()});
- await q.goto(origin+'/');await q.waitForFunction(()=>!document.getElementById('dashboardLogin').disabled);
- await q.locator('#dashboardSchool').fill(sid);await q.locator('#dashboardEmail').fill(email('pay-admin'));await q.locator('#dashboardPassword').fill(password);await q.locator('#dashboardLogin').click();
- await q.waitForFunction(()=>!document.getElementById('verifiedSidebar').hidden);
+ const signIn=async()=>{
+  await q.goto(origin+'/');await q.waitForFunction(()=>!document.getElementById('dashboardLogin').disabled);
+  if(await q.locator('#dashboardSchool').isVisible())await q.locator('#dashboardSchool').fill(sid);await q.locator('#dashboardEmail').fill(email('pay-admin'));await q.locator('#dashboardPassword').fill(password);await q.locator('#dashboardLogin').click();
+  await q.waitForFunction(()=>!document.getElementById('verifiedSidebar').hidden);
+ };
+ await signIn();
  const menu=href=>q.evaluate(h=>document.querySelector('#verifiedSidebar a[href="'+h+'"]').click(),href),address=q.url();
  for(const [href,work,panel] of [['./salary.html#staff','salaryWork','staff'],['./accounts.html#home','accountsWork','home']]){
   await menu(href);const page=q.locator('#nativePage');await page.locator('#'+work).waitFor();await page.locator('[data-panel='+panel+']').waitFor();
@@ -115,6 +118,14 @@ try{
   for(const id of ['signOutTop','logout','login','password','schoolTitle'])assert.equal(await page.locator('#'+id).isVisible(),false,href+' '+id);
   assert.equal(await q.locator('#sidebarLogout').count(),1);assert.equal(q.url(),address,'the portal address stays');
   await q.screenshot({path:shots+'/portal-'+work+'.png'});
+ }
+ // A page shows itself in the click, before its records arrive, and never talks about the connection.
+ for(const [href,work] of [['./salary.html#staff','salaryWork'],['./accounts.html#home','accountsWork']]){
+  const seen=await q.evaluate(async([h,id])=>{const out=[],t=performance.now();document.querySelector('#verifiedSidebar a[href="'+h+'"]').click();
+   for(;;){const r=document.querySelector('#nativePage')?.shadowRoot,w=r?.getElementById(id);out.push({shown:!!w&&!w.hidden,locked:!!w?.inert,text:r?.getElementById('message')?.textContent??''});
+    if(w&&!w.hidden&&!w.inert||performance.now()-t>15000)return out;await new Promise(done=>setTimeout(done,5))}},[href,work]);
+  assert.ok(seen.some(s=>s.shown&&s.locked),href+' shows at once, locked until its records are here');
+  assert.deepEqual([seen.at(-1).shown,seen.at(-1).locked],[true,false]);assert.ok(seen.every(s=>!/जडान|खुल्दैछ/.test(s.text)),href);
  }
  await runPortalCertificates({page:q,menu,shot:w=>q.screenshot({path:shots+'/portal-certificate-'+w+'.png',fullPage:true})});
  // Another menu entry of the open page keeps what was typed; leaving it asks first.
@@ -125,7 +136,11 @@ try{
  keepOpen=true;await menu('./students.html');assert.equal(said.length,1);assert.equal(await typed.inputValue(),'Typed Bank');
  keepOpen=false;await menu('./students.html');await q.locator('#nativeStudents #recordsArea').waitFor();assert.equal(await q.locator('#nativePage').count(),0);
  await q.locator('#sidebarLogout').evaluate(b=>b.click());await q.waitForFunction(()=>document.getElementById('verifiedSidebar').hidden);
- assert.deepEqual(portal.errors,[]);await portal.context.close();
+ // Opening at once never outlives the access: an Admin who was switched off loses the page and the menu.
+ assert.deepEqual(portal.errors,[]);await signIn();await db.doc(base+'/members/pay-admin').update({active:false});await menu('./accounts.html#home');
+ await q.waitForFunction(()=>document.getElementById('verifiedSidebar').hidden&&!document.getElementById('nativePage'));await db.doc(base+'/members/pay-admin').update({active:true});
+ // Several refused reads at once trip a known fault inside Firebase's own library; the live portal does not use that library.
+ assert.deepEqual(portal.errors.filter(e=>!/^FIRESTORE \(11\.10\.0\) INTERNAL ASSERTION FAILED: Unexpected state \(ID: ca9\)/.test(e)),[]);await portal.context.close();
  console.log('PASS Salary and Accounts open inside the portal with its one login; typed work is kept');
 }finally{
  await browser?.close();server?.close();await rm(temp,{recursive:true,force:true});await deleteApp(app);

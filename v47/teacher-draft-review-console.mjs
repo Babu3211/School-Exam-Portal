@@ -61,7 +61,7 @@ $('connect').onclick=async()=>{
    if(actor&&user?.uid!==actor.uid){clearSession();status('Login परिवर्तन भयो। फेरि लगइन गर्नुहोस्।')}
   });
   $('login').disabled=false;
-  status('जडान भयो।');
+  status(auth.currentUser?'Loading…':'Login गर्नुहोस्।');
   if(requestedSchool){
    $('schoolId').value=validateSchoolId(requestedSchool);
    $('adminBack').href='./school-admin.html?schoolId='+encodeURIComponent(requestedSchool);

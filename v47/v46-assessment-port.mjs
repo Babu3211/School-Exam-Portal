@@ -24,6 +24,8 @@ export const CHANGES=Object.freeze([
  {from:'await Promise.all(Array.from({length:Math.min(4,roster.length)},readWorker));',to:"try{await Promise.all(Array.from({length:Math.min(4,roster.length)},readWorker));}finally{setReadUnit('');}"},
  {from:"batchPrinting=true;dialog.inert=true;field('printAll').disabled=true;",to:"setReadUnit(unit);batchPrinting=true;dialog.inert=true;field('printAll').disabled=true;"},
  {from:"finally{\n      if(current()){\n        choose(original);",to:"finally{\n      setReadUnit('');\n      if(current()){\n        choose(original);"},
+ // The owner wants one short word while something opens.
+ {from:'विद्यार्थीको प्रतिवेदन लोड हुँदैछ…',to:'Loading…'},{from:'फाराम लोड हुँदै…',to:'Loading…',times:2},
  // V47 asks before the page is left with unsaved marks.
  {from:'  function matrixSource(){\n',to:'  if(!embedded)setLeaveGuard(allowMatrixChange);\n  function matrixSource(){\n'}
 ]);

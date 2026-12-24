@@ -223,10 +223,10 @@ async function start(){
  const hint=new URLSearchParams(search).get('classId');
  if(hint&&[...$('cls').options].some(o=>o.value===hint))$('cls').value=hint;
  $('app').hidden=false;
- $('cls').onchange=()=>{closeEditor();run('लोड गर्दै',load)};
- $('reload').onclick=()=>run('लोड गर्दै',load);
+ $('cls').onchange=()=>{closeEditor();run('Loading',load)};
+ $('reload').onclick=()=>run('Loading',load);
  $('addSubject').onclick=()=>openSubject(null);
- await run('लोड गर्दै',load);
+ await run('Loading',load);
 }
 start().catch(e=>{if(!active())return;status('खोल्न सकिएन: '+neError(e));$('signin').hidden=false});
 return {dispose(){disposed=true}};

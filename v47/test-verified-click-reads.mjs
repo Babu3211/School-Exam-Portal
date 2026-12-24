@@ -13,4 +13,5 @@ for(const write of ['setDoc','runTransaction']){const n=server;reads.grant([[sch
 assert.deepEqual(wrote,['set','tx']);
 reads.grant([[school,2]]);reads.clear();const before=server;await get('schools/1');assert.equal(server,before+1);
 reads.grant([[undefined,2]]);assert.equal(reads.api.doc,api.doc);
+let writes=0;const told=createVerifiedReads({api,onWrite:()=>{writes++}});await told.api.getDocFromServer({path:'schools/1'});assert.equal(writes,0);await told.api.setDoc();assert.equal(writes,1,'a write is reported');
 console.log('PASS a verified menu click shares its two reads with the opened page only');

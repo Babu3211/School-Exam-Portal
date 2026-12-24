@@ -41,7 +41,7 @@ export function mountBrandingEditor({root,host,connection,schoolId,uid,isCurrent
 <div class="branding-row"><label>Photo थप्नुहोस् (बढीमा ५)<input id="brandingPhotoFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple disabled></label></div>
 <div id="brandingPhotos" class="branding-photos"></div>
 <button id="brandingSave" type="button" disabled>Logo र Photo Save गर्नुहोस्</button>
-<p id="brandingStatus" role="status" aria-live="polite">Logo र Photo खुल्दैछ…</p>`;
+<p id="brandingStatus" role="status" aria-live="polite">Loading…</p>`;
  host.append(style,area);
  const $=id=>root.getElementById(id);
  let disposed=false,busy=false,dirty=false,logo='',photos=[];

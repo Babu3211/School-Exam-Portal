@@ -19,7 +19,7 @@ import {FORM_CSS,assessmentForm,subjectSummaryPage,annualProgressPage,printableH
 
 const LARGE_READ=3000,LOCAL='hamrodhunibeshi';
 const MARKUP=`<div class="top"><h2>सबै विद्यार्थीको प्रतिवेदन</h2><p class="who"></p></div>
-<p class="msg" role="status" aria-live="polite">खुल्दैछ…</p>
+<p class="msg" role="status" aria-live="polite">Loading…</p>
 <div class="body" hidden>
 <div class="pick"><label>कक्षा<select data-f="grade"></select></label><label>विषय<select data-f="subject"></select></label></div>
 <div><div class="pick"><label>प्रतिवेदन<select data-f="kind"></select></label><label>विद्यार्थी<select data-f="who"></select></label><label data-only="form">विषयक्षेत्र / थिम<select data-f="rtheme"></select></label><label data-only="annual">विद्यालय सञ्चालन भएको दिन (ऐच्छिक)<input data-f="days" inputmode="numeric" maxlength="3"></label></div>
@@ -75,7 +75,7 @@ export function mountPrimaryAssessmentWorkspace({host,connection=null,schoolId,e
 
  // ── Loading the chosen subject and theme ─────────────────────────────────
  async function chooseGrade(){
-  const no=++loadNo;say('कक्षा खुल्दैछ…');work=null;clearReport();
+  const no=++loadNo;say('Loading…');work=null;clearReport();
   try{
    const data=await loadClass(f('grade').value);if(no!==loadNo)return;
    const list=data.subjects;
@@ -88,7 +88,7 @@ export function mountPrimaryAssessmentWorkspace({host,connection=null,schoolId,e
   }catch(e){if(active()&&no===loadNo)say('कक्षा खोल्न सकिएन: '+neError(e),'bad')}
  }
  async function chooseSubject(){
-  const no=++loadNo;work=null;clearReport();options(f('rtheme'),[]);say('विषय खुल्दैछ…');
+  const no=++loadNo;work=null;clearReport();options(f('rtheme'),[]);say('Loading…');
   try{
    const data=classes.get(f('grade').value),subject=data?.subjects.find(s=>s.id===f('subject').value);if(!subject)return;
    const model=await modelOf(data,subject);if(no!==loadNo)return;

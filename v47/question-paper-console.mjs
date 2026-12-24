@@ -136,7 +136,7 @@ $('connect').onclick=async()=>{
   unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){reset();status('विद्यालय Login परिवर्तन भयो। पुनः प्रमाणित गर्नुहोस्।')}});
   $('connect').disabled=true;$('login').disabled=false;
   if(requestedSchool)try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>{if(active())$('login').click()})}catch(e){status('विद्यालय ID अमान्य: '+neError(e))}
-  status('जडान भयो। School Login प्रमाणित गर्नुहोस्।');
+  status(auth.currentUser?'Loading…':'School Login प्रमाणित गर्नुहोस्।');
  }catch(e){status('जडान असफल: '+neError(e))}finally{connecting=false}
 };
 $('login').onclick=async()=>{
@@ -158,9 +158,8 @@ $('login').onclick=async()=>{
   if(fresh)startVerifiedSchoolActivity();
   $('identity').textContent=String(school.name??sid)+' · '+sid+' · '+access.role;
   $('logout').disabled=false;
-  register=await fetchJson('cdc-source-register-2083.json');
-  assertSame(request,actor);await verifyAgain(request,actor);
-  grants=await loadPracticeGrants(request,actor);assertSame(request,actor);applyPracticePermissions();$('resourceArea').hidden=false;renderSources();renderComputerGrid();renderGrade9CurriculumTopics();await loadGrade9GridLibrary(request,actor);
+  const [sources,,practice]=await Promise.all([fetchJson('cdc-source-register-2083.json'),verifyAgain(request,actor),loadPracticeGrants(request,actor)]);
+  assertSame(request,actor);register=sources;grants=practice;applyPracticePermissions();$('resourceArea').hidden=false;renderSources();renderComputerGrid();renderGrade9CurriculumTopics();await loadGrade9GridLibrary(request,actor);
   status('स्रोत सूची खुल्यो। प्रश्नपत्र प्रकाशन वा Firestore Write हुँदैन।');
  }catch(e){
   if(active()&&request===epoch){reset();try{if(!connection)await authSdk.signOut(auth)}catch{}status('स्रोत खोल्न सकिएन: '+neError(e))}
@@ -328,7 +327,7 @@ $('generatePractice').onclick=async()=>{
 };
 async function loadGrade9GridLibrary(request,member){
  const root=$('grade9GridLibrary'),status=$('grade9GridLibraryStatus');
- root.replaceChildren();status.textContent='Grid स्रोत लोड हुँदैछ…';
+ root.replaceChildren();status.textContent='Loading…';
  try{
   const data=await fetchJson('cdc-grade9-source-register-pinned.json');
   assertSame(request,member);

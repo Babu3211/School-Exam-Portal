@@ -461,7 +461,7 @@ $('portfolioRoster').onclick=async()=>{
  try{
   await verify();check();
   if(!['school_admin','viewer'].includes(member.role))throw Error('Admin or Viewer required');
-  $('portfolioStatus').textContent='विद्यार्थी सूची लोड हुँदैछ…';
+  $('portfolioStatus').textContent='Loading…';
   const roster=await loadCompleteClassRoster({db,api,actor:member,schoolId:member.schoolId,classId:grade,activeOnly:true});check();await verify();check();
   $('portfolioStudent').replaceChildren(...roster.students.map(s=>new Option(String(s.nameEnglish??s.name??s.id),s.id)));
   $('portfolioStudent').disabled=false;resetAnnualReview();$('adminDraftLoad').disabled=!$('portfolioStudent').value;$('portfolioRead').disabled=!$('portfolioStudent').value;$('portfolioExport').disabled=$('portfolioWordOrdinary').disabled=$('portfolioPrintOrdinary').disabled=!$('portfolioStudent').value;$('indicatorRead').disabled=$('indicatorExport').disabled=$('portfolioWordIndicators').disabled=$('portfolioPrintIndicators').disabled=!$('portfolioStudent').value||!['1','2','3'].includes($('portfolioGrade').value);$('portfolioStatus').textContent=roster.count+' विद्यार्थी उपलब्ध छन्।';

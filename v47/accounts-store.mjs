@@ -45,10 +45,11 @@ export async function listAccountYears({db,api,schoolId}){
  return s.docs.map(d=>d.id).filter(x=>/^20\d{2}-\d{2}$/.test(x)).sort().reverse();
 }
 export async function loadAccountYear({db,api,schoolId,fy}){
+ const reading=api.getDocsFromServer(api.collection(db,'schools',schoolId,'account_books',fiscalKey(fy),'months'));reading.catch(()=>{});
  const snap=await api.getDocFromServer(bookRef({db,api,schoolId,fy}));
  if(!snap.exists())return {exists:false,version:0,book:null,months:{},vouchers:[]};
  const d=snap.data();if(d.schoolId!==schoolId||d.fiscalYear!==fy)throw new Error('अर्को विद्यालयको लेखा अस्वीकृत');
- const ms=await api.getDocsFromServer(api.collection(db,'schools',schoolId,'account_books',fy,'months'));
+ const ms=await reading;
  const months={};for(const m of ms.docs){const x=m.data();if(x.schoolId===schoolId&&x.fiscalYear===fy)months[Number(m.id)]={version:x.version,vouchers:x.vouchers??[]}}
  return {exists:true,version:d.version,book:cleanAccountBook(d.book),months,vouchers:Object.values(months).flatMap(m=>m.vouchers)};
 }
