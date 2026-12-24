@@ -35,10 +35,11 @@ export function mountV46Assessment({root,host,connection=null,schoolId,expectedR
  narrowNamesOnScroll(host,'[data-cdc-matrix-name],[data-cdc-matrix-table] thead tr:first-child th:first-child');
  const box=document.createElement('section');box.className='v46';box.id='v46Assessment';
  const make=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
- const head=make('div','','head'),line=make('p','खुल्दैछ…','say'),page=make('div','','panel');line.setAttribute('role','status');page.hidden=true;
+ const head=make('div','','head'),line=make('p','Loading…','say'),page=make('div','','panel');line.setAttribute('role','status');page.hidden=true;
  box.append(head,line,page);host.append(box);
  let disposed=false,actor=null,auth=null,db=null,api=null,unsubscribe=null;
  const classes=new Map(),loading=new Map(),students=[];
+ let schoolReady;const schoolGiven=new Promise(resolve=>{schoolReady=resolve});
  const active=()=>!disposed&&isCurrent();
  const check=()=>{if(!active()||!actor||auth?.currentUser?.uid!==actor.uid)throw Error('School session changed')};
  const say=text=>{line.textContent=text};
@@ -52,6 +53,7 @@ export function mountV46Assessment({root,host,connection=null,schoolId,expectedR
    .sort((a,b)=>(Number(a.rollNo)||1e9)-(Number(b.rollNo)||1e9)||a.studentNameEnglish.localeCompare(b.studentNameEnglish));
   const mine=actor.role==='teacher'?new Set(actor.duties.filter(d=>d.classId===grade).map(d=>d.subjectId)):null;
   classes.set(grade,{students:list,subjects:subjects.filter(s=>s.active===true&&(!mine||mine.has(s.id))).map(s=>({id:s.id,name:s.name,active:true}))});
+  await schoolGiven;check();
   students.push(...list);refreshAssessmentRole();
  }
  const ensureClass=grade=>{
@@ -66,7 +68,7 @@ export function mountV46Assessment({root,host,connection=null,schoolId,expectedR
   select.onchange=async()=>{
    const grade=select.value;
    if(!classes.has(grade)){
-    select.disabled=true;say('कक्षा खुल्दैछ…');
+    select.disabled=true;say('Loading…');
     try{await ensureClass(grade);say('')}catch(e){if(active())say('कक्षा खोल्न सकिएन: '+neError(e));return}finally{select.disabled=false}
    }
    if(active())changed();
@@ -92,11 +94,12 @@ export function mountV46Assessment({root,host,connection=null,schoolId,expectedR
     grades=grades.filter(g=>actor.duties.some(d=>d.classId===g));
     if(!grades.length){say('यस खातामा कक्षा १–५ को मूल्याङ्कन जिम्मेवारी तोकिएको छैन। School Admin लाई विषय तोक्न भन्नुहोस्।');return}
    }
-   const [registry,profile]=await Promise.all([read('schools/'+schoolId),read('schools/'+schoolId+'/school_settings/profile').catch(()=>null)]);check();
-   bindVerifiedModuleActivity(actor,()=>active()&&!!actor);
-   useAssessmentSchool({root,auth,db,api,schoolId,actor,school:{...schoolProfileView(profile??{},registry?.name),code:registry?.iemisCode||schoolId},check,verify,ensureClass,classes,grades,say});
    const showReports=reports&&actor.role!=='teacher',[title,about]=showReports?REPORT_HEAD:ENTRY_HEAD;
    head.append(make('h2',title),make('p',about));
+   if(!showReports)ensureClass(grades[0]); // read together with the school's details, not after them
+   const [registry,profile]=await Promise.all([read('schools/'+schoolId),read('schools/'+schoolId+'/school_settings/profile').catch(()=>null)]);check();
+   bindVerifiedModuleActivity(actor,()=>active()&&!!actor);
+   useAssessmentSchool({root,auth,db,api,schoolId,actor,school:{...schoolProfileView(profile??{},registry?.name),code:registry?.iemisCode||schoolId},check,verify,ensureClass,classes,grades,say});schoolReady();
    if(showReports)await openReports();else await openEntry(grades);
    check();page.hidden=false;say('');
   }catch(e){if(active()){page.hidden=true;say('मूल्याङ्कन खोल्न सकिएन। Dashboard बाट लगइन गरी फेरि खोल्नुहोस्: '+neError(e))}}

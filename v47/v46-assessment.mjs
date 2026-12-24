@@ -9253,10 +9253,10 @@ function openCdcAssessment(context = null) {
         const title=document.createElement('summary');title.style.cssText='font-weight:700;color:#17466e;cursor:pointer;overflow-wrap:anywhere';
         const name=student.studentNameEnglish||student.nameEnglish||student.studentName||student.name||student.id;
         title.textContent=(i+1)+'. '+(mode==='class'?name+(student.rollNo?' — Roll '+student.rollNo:'')+(student.section?' — Section '+student.section:''):unitDisplayTitle(localized(...theme)));
-        const host=document.createElement('div');host.textContent='फाराम लोड हुँदै…';card.append(title,host);panel.append(card);return host;
+        const host=document.createElement('div');host.textContent='Loading…';card.append(title,host);panel.append(card);return host;
       });
       let cursor=0,finished=0,failed=0;
-      status.textContent='फाराम लोड हुँदै… 0 / '+work.length;
+      status.textContent='Loading… 0 / '+work.length;
       // Small bounded parallelism; reads retain the original per-student rule scope.
       async function worker(){
         while(current()&&cursor<work.length){
@@ -9461,7 +9461,7 @@ async function loadCdcReportHub(){
   field('student').onchange=()=>{clearDetail();field('view').disabled=!field('student').value;};
   field('view').onclick=async()=>{
     if(!current()||!field('grade').value||!field('student').value)return;
-    clearDetail();const token=detailSequence;detail.hidden=false;detail.textContent='विद्यार्थीको प्रतिवेदन लोड हुँदैछ…';
+    clearDetail();const token=detailSequence;detail.hidden=false;detail.textContent='Loading…';
     await loadCdcAssessmentPage({host:detail,reportOnly:true,grade:field('grade').value,studentId:field('student').value,isCurrent:()=>current()&&token===detailSequence});
     if(current()&&token===detailSequence)detail.scrollIntoView?.({block:'start',behavior:'smooth'});
   };

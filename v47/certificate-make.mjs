@@ -91,7 +91,7 @@ function fillStudent(){
 }
 async function openClass(){
  const c=$('classId').value,request=++classRequest,turn=epoch,sel=$('student');
- students=[];sel.disabled=true;sel.replaceChildren(new Option(c?'विद्यार्थी खुल्दैछन्…':'पहिले कक्षा छान्नुहोस्',''));fillStudent();
+ students=[];sel.disabled=true;sel.replaceChildren(new Option(c?'Loading…':'पहिले कक्षा छान्नुहोस्',''));fillStudent();
  if(!c||!actor)return;
  try{
   if(!classes.has(c)){
@@ -123,13 +123,15 @@ function lock(v){busy=v;for(const id of ['login','logout','schoolId','email','pa
  if(!v){$('login').disabled=!auth||!!actor;$('logout').disabled=!auth?.currentUser;for(const id of ['schoolId','email','password'])$(id).disabled=!!actor}}
 function resetWork(){epoch++;classRequest++;clearTimeout(timer);actor=null;school=null;students=[];classes.clear();lastWidth=0;$('classId').value='';$('student').replaceChildren(new Option('पहिले कक्षा छान्नुहोस्',''));$('student').disabled=true;
  for(const [k,,c] of FIELDS)if(!c)field(k).value='';$('preview').replaceChildren();for(const s of $('designs').querySelectorAll('.sheet'))s.replaceChildren();
- $('certificateWork').hidden=true;$('loginArea').hidden=false}
+ $('certificateWork').hidden=true;$('certificateWork').inert=false;$('loginArea').hidden=false}
 $('connect').onclick=async()=>{if(auth)return;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);
  unsubscribe=authSdk.onAuthStateChanged(auth,u=>{if(actor&&u?.uid!==actor.uid){resetWork();message('प्रयोगकर्ता परिवर्तन भयो।','err')}if(!busy)lock(false)});
- $('connect').disabled=true;lock(false);message('जडान भयो।');
+ $('connect').disabled=true;lock(false);message(auth.currentUser?'Loading…':'Login गर्नुहोस्।');
  if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}}catch(e){message('जडान असफल: '+errText(e),'err')}};
 $('login').onclick=async()=>{
  if(busy||!auth)return;resetWork();const turn=epoch;lock(true);
+ // Inside the portal the page itself shows at once; it cannot be used until the school's details have arrived.
+ if(connection&&auth.currentUser){$('certificateWork').hidden=false;$('certificateWork').inert=true;$('loginArea').hidden=true}
  try{
   const id=validateSchoolId($('schoolId').value.trim()),fresh=!auth.currentUser;if(connection&&fresh)throw Error('मुख्य पोर्टलमा फेरि Login गर्नुहोस्।');
   const cred=fresh?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};$('password').value='';
@@ -144,7 +146,7 @@ $('login').onclick=async()=>{
   design=certificateDesign(remembered().design).id;field('issueDate').value=bsToday();for(const k of ['principal','preparedBy']){const v=remembered()[k];field(k).value=typeof v==='string'?v:''}
   const missing=[!school.logo&&'विद्यालयको लोगो',!englishFirst(school.profile.nameEnglish)&&'विद्यालयको English नाम',!school.profile.addressEnglish&&'English ठेगाना'].filter(Boolean);
   $('logoNote').hidden=!missing.length;$('logoNote').textContent=missing.length?missing.join(', ')+' राखिएको छैन। Settings → School Settings मा राखेपछि प्रमाणपत्रमा आफैँ आउँछ।':'';
-  $('certificateWork').hidden=false;$('loginArea').hidden=true;message('');drawAll();
+  $('certificateWork').inert=false;$('certificateWork').hidden=false;$('loginArea').hidden=true;message('');drawAll();if($('classId').value)void openClass();
  }catch(e){if(turn===epoch){resetWork();message('Login असफल: '+errText(e),'err')}}finally{lock(false)}
 };
 $('logout').onclick=async()=>{resetWork();await authSdk.signOut(auth);message('Sign out भयो।')};

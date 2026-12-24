@@ -132,7 +132,7 @@ export function mountNativeGradeReport({host,connection,member,isCurrent,navigat
   }`;
  if(wall){main.classList.add('wall-only');style.textContent+=' main.v46-exam.wall-only #reportArea :is(.report-tabs,.report-actions,#ledgerArea,#sheetArea){display:none!important} main.wall-only #wallResult{border:0;padding:0;margin:14px 0 0}';}
  let disposed=false,dispose=null;
- root.getElementById('message').textContent='विद्यालयको अनुमति जाँचिँदैछ…';
+ root.getElementById('message').textContent='Loading…';
  root.addEventListener('click',event=>{
   const link=event.target.closest?.('a[href]');
   if(!link||disposed||!isCurrent())return;

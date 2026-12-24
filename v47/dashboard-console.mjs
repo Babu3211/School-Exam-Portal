@@ -29,8 +29,8 @@ function deferredNativeMount(load){
  return options=>{
   const {host,isCurrent,authorization=Promise.resolve(true),destination}=options;
   const pending=host.ownerDocument.createElement('p');
-  pending.setAttribute('role','status');pending.textContent='कार्य क्षेत्र खुल्दैछ…';
-  host.replaceChildren(pending);
+  pending.setAttribute('role','status');pending.textContent='Loading…';
+  host.replaceChildren(pending);pending.animate?.([{opacity:0},{opacity:0}],{duration:250});
   let disposed=false,closeView=null,closePresentation=null;
   const active=()=>!disposed&&isCurrent()&&host.contains(pending);
   void Promise.all([authorization,load()]).then(([allowed,mount])=>{
@@ -191,7 +191,7 @@ function openRequestedAcademicWorkspace(){
 function waitForWorkspace(frame){
  clearTimeout(workspaceTimer);
  frame.style.visibility='hidden';frame.inert=true;frame.setAttribute('aria-hidden','true');
- $('moduleWorkspaceStatus').textContent='खुल्दैछ…';
+ $('moduleWorkspaceStatus').textContent='Loading…';
  workspaceTimer=setTimeout(()=>{
   if(workspaceFrame!==frame)return;
   frame.remove();workspaceFrame=null;workspaceDestination=null;workspaceMember=null;
@@ -295,7 +295,7 @@ function workspaceActiveLink(link){
 function showWorkspace(destination,link,member,{authorization}={}){
  if(verified!==member||!workspaceRouteAllowed(destination,member))throw Error('Invalid school workspace route');
  workspaceActiveLink(link);stopWorkObserver();workspace.hidden=false;document.body.classList.add('module-workspace-open');setMobileMenu(false);
- $('moduleWorkspaceStatus').textContent='सम्बन्धित कार्यक्षेत्र खुल्दैछ…';
+ $('moduleWorkspaceStatus').textContent='Loading…';
  const previous=workspaceDestination;workspaceDestination=destination;workspaceMember=member;
  // V46-style native render: this reviewed route swaps the main work area
  // synchronously and reuses the established Firebase connection. No iframe.
@@ -303,7 +303,7 @@ function showWorkspace(destination,link,member,{authorization}={}){
  if(previous?.pathname===destination.pathname&&previous.search===destination.search&&workspaceNativeDispose?.openHash?.(destination.hash)===true){
   workspaceDestination=previous;$('moduleWorkspaceStatus').textContent='';window.scrollTo(0,0);return;
  }
- workspaceNativeDispose?.();workspaceNativeDispose=null;pageReads??=createVerifiedReads({api});pageReads.clear();
+ workspaceNativeDispose?.();workspaceNativeDispose=null;pageReads??=createVerifiedReads({api,onWrite:()=>{verifiedAt=0}});pageReads.clear();
  const nativeMount=NATIVE_ROUTES.get(destination.pathname);
  if(nativeMount){
   clearTimeout(workspaceTimer);workspaceTimer=null;
@@ -482,6 +482,11 @@ const moduleAccess=link=>link.dataset.requiredRole==='school_admin'?'school-admi
 // The newest server answer for the school and member records; a menu click hands them on to the page it opens.
 const lastReads=new Map();
 let pageReads=null;
+// When the School Admin's own membership was last confirmed by the server. A menu click soon after that
+// opens the page at once and confirms again at the same time: a refusal closes the page, and Firestore
+// Rules decide every read and write in between. Any write ends it.
+const RECENT_CHECK_MS=5*60*1000;
+let verifiedAt=0;
 const readDocument=async path=>{
  const uid=auth?.currentUser?.uid;
  const isCurrent=()=>!!uid&&auth?.currentUser?.uid===uid;
@@ -496,6 +501,7 @@ async function openVerifiedSchool(schoolId,uid){
  let school=null;const home='schools/'+schoolId;
  const session=await verifySchoolSession({schoolId,uid,readDocument:async path=>{const data=await readDocument(path);if(path===home)school=data;return data}});
  if(auth.currentUser?.uid!==uid||school?.active!==true)throw Error('School session changed');
+ verifiedAt=Date.now();
  return {session,label:verifiedSchoolLabel(schoolId,String(school.name??schoolId),await settings)};
 }
 function verifiedSchoolLabel(schoolId,registryName,settings){
@@ -670,7 +676,7 @@ function showSchoolMap(){
  if($('schoolMapFrame').getAttribute('src')!==map.embedUrl)$('schoolMapFrame').src=map.embedUrl;
  $('schoolMapOpen').href=map.openUrl;$('schoolMapFrame').hidden=false;$('schoolMapOpen').hidden=false;
 }
-function clear(){closeWorkspace();$('schoolPlanNotice')?.remove();lastReads.clear();pageReads?.clear();resetSystemTest();pendingSessionRecovery=null;$('dashboardRetrySession').hidden=true;activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
+function clear(){closeWorkspace();$('schoolPlanNotice')?.remove();lastReads.clear();verifiedAt=0;pageReads?.clear();resetSystemTest();pendingSessionRecovery=null;$('dashboardRetrySession').hidden=true;activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
 async function refreshStats(){
  if(!verified||!api||!db||!auth)return;
  const selected=verified,request=++statsRequest;
@@ -964,10 +970,14 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
   }
   if(await expireIdle()||superseded())return;
   if(verified!==current||auth?.currentUser?.uid!==current.uid)throw Error('Login session changed');
+  const home='schools/'+current.schoolId,open=()=>{pageReads?.grant([[lastReads.get(home),2],[lastReads.get(home+'/members/'+current.uid),1]]);finishNative(true)};
+  const early=!!finishNative&&current.role==='school_admin'&&Date.now()-verifiedAt<RECENT_CHECK_MS;
+  if(early)open();
   const session=await verifySchoolSession({schoolId:current.schoolId,uid:current.uid,readDocument});
   if(superseded())return;
   if(verified!==current||auth.currentUser?.uid!==current.uid||session.role!==current.role)throw Error('School membership changed');
   if(!modulePermitted(current,link))throw Error('School membership changed');
+  verifiedAt=Date.now();
   if(session.role==='teacher'){
    const duties=await currentTeacherDuties(current);
    if(superseded())return;
@@ -995,11 +1005,7 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
   if(session.role==='teacher'&&destination.origin===location.origin&&destination.pathname.endsWith('/marks-entry.html')&&!destination.hash)destination.pathname=destination.pathname.replace(/marks-entry\.html$/,'teacher-assigned-class.html');
   if(destination.origin!==location.origin)throw Error('External navigation blocked');
   destination.searchParams.set('schoolId',current.schoolId);
-  if(finishNative){
-   const home='schools/'+current.schoolId;
-   pageReads?.grant([[lastReads.get(home),2],[lastReads.get(home+'/members/'+current.uid),1]]);
-   finishNative(true);
-  }
+  if(finishNative){if(!early)open()}
   else showWorkspace(destination,link,current);
  }catch(e){if(superseded())return;if(offerSessionRecovery(e,current.schoolId,current.uid))return;sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('विद्यालय अनुमति फेरि जाँच्न आवश्यक छ: '+neError(e))}
  finally{finishNative?.(false)}

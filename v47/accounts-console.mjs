@@ -51,6 +51,7 @@ const EASY_PARTY={income:'कसबाट आयो?',expense:'कसलाई �
 const MAIN_TYPES=['income','expense','advance_issue','advance_settle'];
 const EASY_REPORTS=[['ie_month','यो महिना कति आयो, कति गयो'],['cashbook','नगद र बैंकको हिसाब'],['budget','बजेट कति बाँकी छ'],['advance_pending','कसको पेश्की बाँकी छ'],['ie_year','वर्षभरको आम्दानी र खर्च']];
 const easyName=t=>(EASY[t]?.[0]??VOUCHER_TYPES[t]?.name??t).replace(/^[➕➖] /u,'');
+const DEFAULT_YEAR='2083-84';
 const ownPage={get:()=>location.hash,set:hash=>history.replaceState(null,'',hash)};
 export function mountAccounts({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),isCurrent=()=>true,route=ownPage}={}){
 const ending=new AbortController(),{signal}=ending;let unsubscribe=null;
@@ -69,27 +70,33 @@ const fyLabel=k=>nepaliDigits(k.replace('-','/0'));
 function lock(v){busy=v;for(const id of ['login','logout','schoolId','email','password'])$(id).disabled=v;
  if(!v){$('login').disabled=!auth||!!actor;$('logout').disabled=!auth?.currentUser;for(const id of ['schoolId','email','password'])$(id).disabled=!!actor}
  for(const id of ['reload','yearSelect','entrySave','saveSettings'])$(id).disabled=v||!actor}
-function resetWork(){epoch++;actor=null;book=null;vouchers=[];$('accountsWork').hidden=true;$('loginArea').hidden=false}
+function resetWork(){epoch++;actor=null;book=null;vouchers=[];$('accountsWork').hidden=true;$('accountsWork').inert=false;$('loginArea').hidden=false}
+// Inside the portal the page itself shows at once; it cannot be used until this year's book has arrived.
+function showFrame(){$('yearSelect').replaceChildren(new Option(fyLabel(DEFAULT_YEAR),DEFAULT_YEAR));$('accountsWork').hidden=false;$('accountsWork').inert=true;$('loginArea').hidden=true;
+ const [tab]=HASH[route.get().slice(1)]??[route.get().slice(1)];showTab(root.querySelector('[data-panel="'+CSS.escape(tab)+'"]')?tab:'home')}
+
 $('connect').onclick=async()=>{if(auth)return;try{const connected=connection??await connectSchoolFirebase();if(!active())return;({auth,authSdk,db,api}=connected);
  unsubscribe=authSdk.onAuthStateChanged(auth,u=>{if(actor&&u?.uid!==actor.uid){resetWork();message('प्रयोगकर्ता परिवर्तन भयो।','err')}if(!busy)lock(false)});
- $('connect').disabled=true;lock(false);message('जडान भयो।');
+ $('connect').disabled=true;lock(false);message(auth.currentUser?'Loading…':'Login गर्नुहोस्।');
  if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}}catch(e){message('जडान असफल: '+errText(e),'err')}};
 $('login').onclick=async()=>{
- if(busy||!auth)return;resetWork();const req=epoch;lock(true);
+ if(busy||!auth)return;resetWork();const req=epoch;if(connection&&auth.currentUser)showFrame();lock(true);
  try{
   const id=validateSchoolId($('schoolId').value.trim()),fresh=!auth.currentUser;if(connection&&fresh)throw new Error('मुख्य पोर्टलमा फेरि Login गर्नुहोस्।');
   const cred=fresh?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};$('password').value='';
   if((!fresh&&!await enforceSchoolIdle(auth,authSdk))||req!==epoch)return;
   const s=await verifySchoolSession({schoolId:id,uid:cred.user.uid,readDocument});
   if(s.role!=='school_admin')throw new Error('लेखा School Admin ले मात्र खोल्न पाउनुहुन्छ।');
+  // The usual year is read together with the list of years, not after it.
+  const ahead=readYear({db,api,schoolId:id,fy:DEFAULT_YEAR}),salary=loadSalaryBook({db,api,schoolId:id,fyKey:DEFAULT_YEAR});for(const p of [ahead,salary])p.catch(()=>{});
   const [school,profile,saved]=await Promise.all([readDocument('schools/'+id),readDocument('schools/'+id+'/school_settings/profile').catch(()=>null),listAccountYears({db,api,schoolId:id})]);if(req!==epoch)return;
   actor={uid:cred.user.uid,schoolId:id};
   schoolInfo={name:profile?.nameNepali||school?.name||'',address:profile?.addressNepali||profile?.addressEnglish||'',code:id};
   $('schoolTitle').textContent=schoolInfo.name;$('schoolMeta').textContent='EMIS: '+id;
   years=saved;fillYears();
   if(fresh)startVerifiedSchoolActivity();
-  await openYear($('yearSelect').value);
-  $('accountsWork').hidden=false;$('loginArea').hidden=true;applyHash();
+  await openYear($('yearSelect').value,ahead,salary);if(req!==epoch)return;
+  $('accountsWork').inert=false;$('accountsWork').hidden=false;$('loginArea').hidden=true;applyHash();
  }catch(e){if(req===epoch){resetWork();message('Login असफल: '+errText(e),'err')}}finally{lock(false)}
 };
 $('logout').onclick=async()=>{if(settingsDirty&&!confirm('Save नगरिएका सेटिङ हराउँछन्। Sign out गर्ने?'))return;resetWork();await authSdk.signOut(auth);message('Sign out भयो।')};
@@ -99,11 +106,12 @@ $('signOutTop').onclick=()=>$('logout').click();
 function fillYears(){
  const keys=new Set(years);keys.add('2083-84');const last=[...keys].sort().at(-1),y=+last.slice(0,4);keys.add((y+1)+'-'+String((y+2)%100).padStart(2,'0'));
  const sel=$('yearSelect');sel.innerHTML='';for(const k of [...keys].sort().reverse())sel.add(new Option(fyLabel(k)+(years.includes(k)?'':' (नयाँ)'),k));
- sel.value=years[0]||'2083-84';
+ sel.value=years[0]||DEFAULT_YEAR;
 }
-async function openYear(key){
+const readYear=async place=>({key:place.fy,parts:await Promise.all([loadAccountYear(place),loadStock(place),loadRegisters(place)])});
+async function openYear(key,ahead=null,salary=null){
  const place={db,api,schoolId:actor.schoolId,fy:key};
- const [r,st,forms]=await Promise.all([loadAccountYear(place),loadStock(place),loadRegisters(place)]);
+ const [r,st,forms]=(ahead&&key===DEFAULT_YEAR?await ahead:await readYear(place)).parts;
  fy=key;salaryBook=undefined;version=r.version;exists=r.exists;vouchers=r.vouchers;
  if(r.exists)book=r.book;
  else{
@@ -123,7 +131,7 @@ async function openYear(key){
  for(const k of ['name','address','code'])if(!book.school[k])book.school[k]=schoolInfo[k]||'';
  if(!r.exists){
   // First opening: reuse names and bank already typed in the Salary Book.
-  try{await readSalary()}catch{salaryBook=undefined}
+  try{await readSalary(key===DEFAULT_YEAR?salary:null)}catch{salaryBook=undefined}
   const sb=salaryBook;if(sb){book.school.headTeacher||=sb.school.principal;book.school.accountant||=sb.school.accountOfficer;const b=book.banks[0];if(b&&!b.name){b.name=sb.bank.bankName;b.branch=sb.bank.bankBranch}}
  }
  stock=st.stock;stockVersion=st.version;itemsDirty=false;
@@ -140,7 +148,7 @@ $('reload').onclick=async()=>{lock(true);try{years=await listAccountYears({db,ap
 function applyMonth(month,list,bumped){vouchers=[...vouchers.filter(v=>v.month!==month),...list];if(bumped){book.nextNo+=1;version+=1}renderAll()}
 async function refreshVouchers(){const r=await loadAccountYear({db,api,schoolId:actor.schoolId,fy});version=r.version;book=r.book;vouchers=r.vouchers;exists=r.exists;renderAll()}
 
-async function readSalary(){if(salaryBook===undefined){const r=await loadSalaryBook({db,api,schoolId:actor.schoolId,fyKey:fy});salaryBook=r.exists?r.book:null}return salaryBook}
+async function readSalary(reading=null){if(salaryBook===undefined){const r=await (reading??loadSalaryBook({db,api,schoolId:actor.schoolId,fyKey:fy}));salaryBook=r.exists?r.book:null}return salaryBook}
 // ---------- tabs ----------
 function showTab(t){if(t==='payroll')void openPayroll();for(const p of root.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==t;for(const b of root.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',String(b.dataset.tab===t));if($('moreTabs').querySelector('[data-tab="'+t+'"]'))showMore(true)}
 function showMore(v){$('moreTabs').hidden=!v;$('moreToggle').setAttribute('aria-expanded',String(v));$('moreToggle').textContent=v?'थप ▴':'थप ▾'}
@@ -277,7 +285,7 @@ form.onsubmit=async e=>{
 // ---------- salary payments → vouchers ----------
 let payrollLoading=false;
 async function openPayroll(){
- if(!actor||payrollLoading)return;payrollLoading=true;$('payRows').innerHTML='<tr><td colspan="5" class="hint">तलब किताब खुल्दैछ…</td></tr>';
+ if(!actor||payrollLoading)return;payrollLoading=true;$('payRows').innerHTML='<tr><td colspan="5" class="hint">Loading…</td></tr>';
  try{salaryBook=undefined;await readSalary();renderPayroll()}catch(e){$('payRows').innerHTML='<tr><td colspan="5" class="err">'+esc(errText(e))+'</td></tr>'}finally{payrollLoading=false}
 }
 const payPlan=(rec,date)=>salaryVoucherPlan(rec,{date,bankId:$('payBank').value,source:$('paySource').value,chequeNo:$('payCheque').value,heads:book.heads,advances:advanceRegister(book,vouchers).list});
@@ -483,7 +491,7 @@ const infoTable=(text)=>({id:'f2',form:'फा. २',title:'शिक्षक �
 function regTable(){
  const id=$('regSelect').value;
  if(id==='f1')return budgetForm(book);
- if(id==='f2')return salaryForm??infoTable('तलब किताब लोड हुँदैछ…');
+ if(id==='f2')return salaryForm??infoTable('Loading…');
  return registerTable(id,registers[id]?.rows??[]);
 }
 let salaryLoading=false;

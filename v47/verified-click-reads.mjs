@@ -4,7 +4,7 @@
 // Only for a few seconds, only a set number of times, and never after the page starts to write.
 // Firestore Rules still decide every read and write.
 const WRITES=['setDoc','updateDoc','deleteDoc','addDoc','runTransaction','writeBatch'];
-export function createVerifiedReads({api,now=Date.now,lifeMs=5000}){
+export function createVerifiedReads({api,now=Date.now,lifeMs=5000,onWrite=()=>{}}){
  let granted=new Map();
  const clear=()=>{granted=new Map()};
  const read=ref=>{
@@ -14,7 +14,7 @@ export function createVerifiedReads({api,now=Date.now,lifeMs=5000}){
   entry.uses-=1;return Promise.resolve(entry.snapshot);
  };
  const shared={...api,getDocFromServer:read};
- for(const name of WRITES)if(typeof api[name]==='function')shared[name]=(...args)=>{clear();return api[name](...args)};
+ for(const name of WRITES)if(typeof api[name]==='function')shared[name]=(...args)=>{clear();onWrite();return api[name](...args)};
  return {api:shared,clear,
   // snapshots: [snapshot,uses] pairs read by the click that was just verified.
   grant(snapshots){clear();const until=now()+lifeMs;for(const [snapshot,uses] of snapshots)if(snapshot?.ref?.path)granted.set(snapshot.ref.path,{snapshot,uses,until})}};

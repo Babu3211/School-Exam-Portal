@@ -231,7 +231,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   clearTimeout(prepareTimer);if(grid)clear();
   previous=filters.map(f=>f.value);const n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);setBusy(true);
   try{
-   status.textContent='Mark Entry लोड हुँदैछ…';
+   status.textContent='Loading…';
    const {inventory,roster,scopes,skipped,historicalCount,historyReview,school}=await ready.take(gridKey(classId,examId),()=>prepareGrid(classId,examId,check));check();
    await verify(check);reviewedSchool=school;
    // Only configured subjects are selectable. Keep an actionable Settings notice separate from the picker.
