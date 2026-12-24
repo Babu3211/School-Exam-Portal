@@ -93,12 +93,16 @@ try {
    await assertFails(getDocs(collection(db(uid),'schools/12345678/cdc_serofero_indicators')));
    await assertFails(setDoc(doc(db(uid),'schools/12345678/cdc_serofero_indicators/new'),indicatorRecord));
    await assertFails(updateDoc(doc(db(uid),indicatorPath),{indicators:[true,true,true,true]}));
-   await assertFails(deleteDoc(doc(db(uid),indicatorPath)));
   }
   for(const uid of ['teacherA','adminB','unknownA'])await assertFails(getDoc(doc(db(uid),indicatorPath)));
   // Super Admin has cross-school read oversight; teacher assignment limits do not apply to this role.
   await assertSucceeds(getDoc(doc(db('root'),indicatorPath)));
   await assertFails(getDoc(doc(anon,indicatorPath)));
+  // Deleting a saved assessment: only the School Admin of that school, and only that school's record.
+  for(const uid of ['viewerA','teacherA','adminB','unknownA'])await assertFails(deleteDoc(doc(db(uid),indicatorPath)));
+  await assertFails(deleteDoc(doc(anon,indicatorPath)));
+  await assertFails(deleteDoc(doc(db('adminA'),'schools/12345678/cdc_serofero_indicators/foreign')));
+  await assertSucceeds(deleteDoc(doc(db('adminA'),indicatorPath)));
   // Ten production-critical isolation and lifecycle assertions.
   await assertFails(getDoc(doc(anon,school('12345678')))); // 1
   await assertFails(getDoc(doc(db('viewerA'),school('87654321')))); // 2

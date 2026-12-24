@@ -193,8 +193,8 @@ try{
  await assertFails(getDocs(collection(viewer,'schools','87654321','students')));
  // 18 Own-school query allowed
  await assertSucceeds(getDocs(collection(viewer,'schools','12345678','students')));
- // CDC observations must remain private to their school and fully read-only
- // even to School Admin until the assessment-write contract is reviewed.
+ // CDC observations stay private to their school. Saved ones never change; only the School Admin
+ // of that school may delete one (asked by the owner 2026-12-24).
  const ownCdc=doc(viewer,'schools','12345678','cdc_observations','obs_1');
  await assertSucceeds(getDoc(ownCdc));
  // Teachers read CDC only for their assigned class/subject: an unfiltered Teacher list is denied.
@@ -204,7 +204,9 @@ try{
  await assertFails(getDoc(doc(anon,'schools','12345678','cdc_observations','obs_1')));
  await assertFails(setDoc(doc(admin,'schools','12345678','cdc_observations','new_observation'),{schoolId:'12345678',studentId:'student_1'}));
  await assertFails(updateDoc(doc(admin,'schools','12345678','cdc_observations','obs_1'),{level:'Changed'}));
- await assertFails(deleteDoc(doc(admin,'schools','12345678','cdc_observations','obs_1')));
+ for(const other of [viewer,teacher,anon])await assertFails(deleteDoc(doc(other,'schools','12345678','cdc_observations','obs_1')));
+ await assertFails(deleteDoc(doc(admin,'schools','87654321','cdc_observations','obs_1')));
+ await assertSucceeds(deleteDoc(doc(admin,'schools','12345678','cdc_observations','obs_1')));
  await assertFails(setDoc(doc(viewer,'schools','12345678','cdc_observations','new_observation'),{schoolId:'12345678'}));
  // Real SDK source-bound assessment Draft: existing reportmath and report_s1
  // fixtures are Class 1. Only synthetic teacher data is written.
