@@ -26,7 +26,7 @@ assert(source.includes("const showError=error=>status(cleanAuthError(error))"),"
 assert(source.includes("'अनुमति छैन। Super Admin अधिकार जाँच्नुहोस्।'"),"Permission denial feedback is Nepali");
 assert(source.includes("'प्रमाणीकरण असफल भयो। Email, Password वा अनुमति जाँच्नुहोस्।'"),"Authentication error feedback is Nepali");
 assert(source.includes("'सेवा अहिले उपलब्ध छैन। पुनः प्रयास गर्नुहोस्।'"),"Service unavailable feedback is Nepali");
-assert(source.includes("'विद्यालय निष्क्रिय अवस्थामा दर्ता भयो। पुष्टि गरेपछि मात्र सक्रिय गर्नुहोस्।'"),"Registration confirmation is Nepali");
+assert(source.includes("'विद्यालय दर्ता भयो, अहिले बन्द छ। चलाउन “Activate” थिचेर भुक्तानी राख्नुहोस्।'"),"Registration confirmation is Nepali");
 assert(source.includes("'सफलतापूर्वक साइन आउट भयो।'"),"Logout feedback is Nepali");
 assert(source.includes("if(requestedRefresh!==refreshEpoch||requestedSession!==sessionEpoch)return;"),"Ignore stale refresh errors");
 assert(source.includes("$('refresh').onclick=()=>{if(mutating||signingIn||signingOut)return;"),"Block refresh during school mutations");
@@ -68,7 +68,7 @@ assert(source.includes("if(mutating||signingIn||signingOut)return;if(!actor"),"S
 assert(source.includes("if(sessionEpoch===mutationSession&&actor===mutationActor&&auth?.currentUser?.uid===mutationActor.uid)showError(e)"),"Reject stale mutation error feedback");
 assert(source.includes("if(sessionEpoch===mutationSession&&actor===mutationActor&&auth?.currentUser?.uid===mutationActor.uid){button.disabled=false;"),"Do not re-enable stale activation button");
 assert(source.includes("if(sessionEpoch===mutationSession&&actor===mutationActor&&auth?.currentUser?.uid===mutationActor.uid){$('register').disabled=false;"),"Do not re-enable controls after logout");
-assert(source.includes("if(actor&&auth?.currentUser?.uid===actor.uid)showError(e)"),"Only show registration errors for current session");
+assert(source.includes("if(actor&&auth?.currentUser?.uid===actor.uid){showError(e);"),"Only show registration errors for current session");
 assert(source.includes("installIdleLogout({timeoutMs:60*60*1000"),"Super Admin idle timeout must be one hour");
 assert(source.includes("stopIdle?.();stopIdle=null;"),"Logout stops the idle guard");
 assert(source.includes("signingOut=true;$('login').disabled=true;clearAdmin();"),"Idle expiry immediately clears admin UI");

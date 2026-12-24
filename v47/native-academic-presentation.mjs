@@ -1,6 +1,7 @@
 // Presentation only for authenticated native academic workspaces. No finance frames or data services.
 import {classifySaveLabel} from './save-control-presentation.mjs';
 import {desktopLayoutStyle} from './desktop-layout-style.mjs';
+import {installTidyPresentation} from './tidy-presentation.mjs';
 export const NATIVE_ACADEMIC_ROUTES=Object.freeze(['school-admin','school-archive','marks-preview','ledger-exceptions','computer-marks','primary-assessment','records','question-paper','teacher-draft-review','staff','subjects','assignments','mark-ledger','mark-entry-ledger','grade-ledger','grade-sheet','attendance','exams','report-preview','school-settings','students','marks-entry','teacher-assigned-class']);
 // Ignore data-only table updates unless a control actually changed.
 export function academicControlMutation(records,selector){
@@ -236,6 +237,7 @@ export function installNativeAcademicPresentation({host,pathname}){
  if(!root)return ()=>{};
  const doc=host.ownerDocument,style=doc.createElement('style');
  style.id='nativeAcademicPresentation';style.textContent=styleText+dailyPresentationStyle(nativeAcademicRoute(pathname))+academicButtonAlignmentStyle(nativeAcademicRoute(pathname))+phoneAcademicPresentationStyle(nativeAcademicRoute(pathname))+desktopLayoutStyle;root.append(style);
+ const stopTidy=installTidyPresentation({root,route:nativeAcademicRoute(pathname),doc});
  const stopActions=nativeAcademicRoute(pathname)==='question-paper'?()=>{}:installAcademicActionButtons(root);
  const original=new WeakMap();
  function decorate(button){
@@ -273,5 +275,5 @@ export function installNativeAcademicPresentation({host,pathname}){
   for(const button of changed)decorate(button);
  });
  observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled']});
- return ()=>{observer.disconnect();stopActions();style.remove()};
+ return ()=>{observer.disconnect();stopTidy();stopActions();style.remove()};
 }
