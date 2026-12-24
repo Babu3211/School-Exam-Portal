@@ -24,11 +24,14 @@ const errText=e=>/[\u0900-\u097F]/.test(String(e?.message??''))?e.message:neErro
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const AUTOSAVE_MS=20000;
 
-export function mountSalaryBook({root=document,requestedSchool=schoolRouteHint(location.search)}={}){
+const ownPage={get:()=>location.hash,set:hash=>history.replaceState(null,'',hash)};
+export function mountSalaryBook({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),isCurrent=()=>true,route=ownPage}={}){
+const ending=new AbortController(),{signal}=ending;let unsubscribe=null;
+const active=()=>!signal.aborted&&isCurrent();
 narrowNamesOnScroll(root,'.lines .who');
 const $=id=>root.getElementById(id);
 let auth,authSdk,api,db,actor=null,busy=false,epoch=0;
-let book=null,version=0,newestYear=true,fyKey='',dirty=false,autosaveTimer=null,schoolInfo={},profileInfo={},schoolLogo='',pendingImport=null,editingId=null;
+let book=null,version=0,newestYear=true,fyKey='',dirty=false,typed=false,autosaveTimer=null,schoolInfo={},profileInfo={},schoolLogo='',pendingImport=null,editingId=null;
 const message=(text,kind='')=>{const m=$('message');m.textContent=text;m.className=kind};
 const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null};
 
@@ -43,8 +46,9 @@ function resetWork(){epoch++;actor=null;book=null;version=0;dirty=false;clearTim
 $('connect').onclick=async()=>{
  if(auth)return;
  try{
-  ({auth,authSdk,db,api}=await connectSchoolFirebase());
-  authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){resetWork();message('प्रयोगकर्ता परिवर्तन भयो। पुनः Login गर्नुहोस्।','err')}if(!busy)lock(false)});
+  const connected=connection??await connectSchoolFirebase();if(!active())return;
+  ({auth,authSdk,db,api}=connected);
+  unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(actor&&user?.uid!==actor.uid){resetWork();message('प्रयोगकर्ता परिवर्तन भयो। पुनः Login गर्नुहोस्।','err')}if(!busy)lock(false)});
   $('connect').disabled=true;lock(false);message('जडान भयो।');
   if(requestedSchool){try{$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}catch(e){message(errText(e),'err')}}
  }catch(e){message('जडान असफल: '+errText(e),'err')}
@@ -54,7 +58,7 @@ $('login').onclick=async()=>{
  resetWork();const request=epoch;lock(true);
  try{
   const id=validateSchoolId($('schoolId').value.trim());
-  const fresh=!auth.currentUser;
+  const fresh=!auth.currentUser;if(connection&&fresh)throw new Error('मुख्य पोर्टलमा फेरि Login गर्नुहोस्।');
   const cred=fresh?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};
   $('password').value='';
   if((!fresh&&!await enforceSchoolIdle(auth,authSdk))||request!==epoch)return;
@@ -89,6 +93,9 @@ function fillYearSelect(years){
  sel.value=years[0]||defaultYearKey();
 }
 async function openYear(key,years){
+ newestYear=!(years??[]).some(y=>y>key);
+ // The staff list is read together with the book, not after it.
+ const staff=newestYear?readStaff():null;staff?.catch(()=>{});
  const r=await loadSalaryBook({db,api,schoolId:actor.schoolId,fyKey:key});
  fyKey=key;version=r.version;
  if(r.exists)book=r.book;
@@ -103,13 +110,14 @@ async function openYear(key,years){
  }
  for(const k of ['name','nameEn','address','addressEn','estd'])if(!book.school[k])book.school[k]=schoolInfo[k]||'';
  // School Profile is the source of these; an earlier year keeps what it was saved with.
- newestYear=!(years??[]).some(y=>y>key);if(newestYear)for(const [k,v] of Object.entries(profileInfo))if(v)book.school[k]=v;
+ if(newestYear)for(const [k,v] of Object.entries(profileInfo))if(v)book.school[k]=v;
  setDirty(!r.exists&&book.staff.length>0);
  renderAll();
  const carried=!r.exists&&book.staff.length>0;let brought='',failed=false;
  // An earlier year keeps the people it had.
- if(newestYear)try{brought=await bringStaff()}catch(e){failed=true;brought=' Teacher/Staff सूची ल्याउन सकिएन: '+errText(e)}
+ if(newestYear)try{brought=await bringStaff(staff)}catch(e){failed=true;brought=' Teacher/Staff सूची ल्याउन सकिएन: '+errText(e)}
  message((r.exists?'आ.व. '+fiscalYearLabel(key)+' को तलब विवरण खुल्यो।':'आ.व. '+fiscalYearLabel(key)+' नयाँ हो।'+(carried?' अघिल्लो वर्षको कर्मचारी विवरण सारियो; जाँचेर Save गर्नुहोस्।':' कर्मचारी थप्नुहोस् वा Excel/Backup बाट ल्याउनुहोस्।'))+brought,failed?'err':'');
+ typed=false; // what opening itself filled in is worked out again next time
 }
 $('yearSelect').onchange=async e=>{
  const key=e.target.value;
@@ -123,7 +131,7 @@ $('reloadBook').onclick=async()=>{
 
 // ---------------- save ----------------
 function setDirty(v){
- dirty=v;const s=$('saveState');
+ dirty=typed=v;const s=$('saveState');
  s.textContent=v?'● Save बाँकी':(version?'✓ सुरक्षित (संस्करण '+version+')':'');s.className='status '+(v?'dirty':'saved');
  clearTimeout(autosaveTimer);if(v&&version>0)autosaveTimer=setTimeout(()=>save(true),AUTOSAVE_MS);
 }
@@ -140,16 +148,16 @@ async function save(auto=false){
  finally{lock(false)}
 }
 $('saveBook').onclick=()=>save(false);
-addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}},{signal});
 
 // ---------------- tabs ----------------
-function currentHashTab(){const h=location.hash.slice(1);return TAB_ALIASES[h]??(root.querySelector('[data-panel="'+CSS.escape(h)+'"]')?h:'dashboard')}
+function currentHashTab(){const h=route.get().slice(1);return TAB_ALIASES[h]??(root.querySelector('[data-panel="'+CSS.escape(h)+'"]')?h:'dashboard')}
 function showTab(tab){
  for(const p of root.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==tab;
  for(const b of root.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',String(b.dataset.tab===tab));
 }
-$('tabs').onclick=e=>{const t=e.target.closest('button')?.dataset.tab;if(t){history.replaceState(null,'','#'+t);showTab(t)}};
-addEventListener('hashchange',()=>showTab(currentHashTab()));
+$('tabs').onclick=e=>{const t=e.target.closest('button')?.dataset.tab;if(t){route.set('#'+t);showTab(t)}};
+if(!connection)addEventListener('hashchange',()=>showTab(currentHashTab()),{signal});
 
 // ---------------- rendering ----------------
 const NEEDED_DETAILS=['school.name','school.principal','school.accountOfficer','bank.bankName'];// what the reports and the bank letter cannot do without
@@ -192,9 +200,9 @@ function renderAll(){
  $('paidWarn').textContent=paidConflicts(book).join(' · ');
  $('paidRows').innerHTML=paid.map(p=>'<tr class="'+(p.status==='cancelled'?'off':'')+'"><td>'+esc(p.date)+'</td><td class="who"><b>'+esc(periodText(p.fromMonth,p.toMonth))+'</b></td><td>'+(p.status==='cancelled'?'<span class="err">रद्द: '+esc(p.cancelReason)+'</span>':'<b class="saved">✓ भुक्तानी</b>')+'</td><td>'+p.totals.count+'</td>'+[p.totals.netPayable,p.totals.taxAmount,p.totals.epfPeriod,p.totals.citPeriod,p.totals.insPeriod].map(n).join('')+'<td class="act"><button class="light" data-paidprint="'+esc(p.id)+'">प्रिन्ट</button>'+(p.status==='paid'?'<button class="danger" data-paidcancel="'+esc(p.id)+'">रद्द</button>':'')+'</td></tr>').join('')||'<tr><td colspan="10" class="hint">अहिलेसम्म भुक्तानी पक्का गरिएको छैन।</td></tr>';
  // school/bank
- for(const i of root.querySelectorAll('[data-school]')){i.readOnly=fromProfile(i.dataset.school);if(document.activeElement!==i)i.value=book.school[i.dataset.school]??''}
+ for(const i of root.querySelectorAll('[data-school]')){i.readOnly=fromProfile(i.dataset.school);if(root.activeElement!==i)i.value=book.school[i.dataset.school]??''}
  $('logoShow').hidden=!schoolLogo;if(schoolLogo)$('logoShow').src=schoolLogo;$('logoMark').innerHTML=schoolLogo?'<b class="saved">✓ School Profile बाट</b>':'<span class="hint">School Profile मा राख्नुहोस्</span>';
- for(const i of root.querySelectorAll('[data-bank]'))if(document.activeElement!==i)i.value=book.bank[i.dataset.bank]??'';
+ for(const i of root.querySelectorAll('[data-bank]'))if(root.activeElement!==i)i.value=book.bank[i.dataset.bank]??'';
  for(const el of root.querySelectorAll('[data-mark]')){const [k,f]=el.dataset.mark.split('.');el.innerHTML=book[k][f]?'<b class="saved">✓ '+(k==='school'&&fromProfile(f)?'School Profile बाट':'मिलेको')+'</b>':NEEDED_DETAILS.includes(el.dataset.mark)?'<b class="dirty">⚠ भर्न बाँकी</b>':'<span class="hint">चाहिए मात्र</span>'}
 }
 const fromProfile=k=>newestYear&&!!profileInfo[k];
@@ -221,7 +229,7 @@ function renderSheetSetup(c){
  const sheet=book.settings.sheet,keys=new Set(sheetKeys(sheet)),hidden=hiddenAmounts(c.included,sheet);
  $('sheetPeople').innerHTML=c.rows.map(t=>'<label><input type="checkbox" data-include="'+esc(t.id)+'"'+(t.included===false?'':' checked')+'> '+esc(t.name)+'</label>').join('')||'<span class="hint">कर्मचारी छैनन्।</span>';
  $('sheetColumns').innerHTML=SHEET_COLUMNS.filter(x=>!x.must).map(x=>'<label><input type="checkbox" data-sheet-column="'+x.k+'"'+(keys.has(x.k)?' checked':'')+'> '+esc(columnName(x,book.settings.festivalOption))+'</label>').join('');
- const signs=sheetSigns(sheet);for(const i of root.querySelectorAll('[data-sheet-sign]'))if(document.activeElement!==i)i.value=signs[Number(i.dataset.sheetSign)]??'';
+ const signs=sheetSigns(sheet);for(const i of root.querySelectorAll('[data-sheet-sign]'))if(root.activeElement!==i)i.value=signs[Number(i.dataset.sheetSign)]??'';
  $('sheetWarn').textContent=hidden.length?'लुकाइएको महलमा रकम छ, त्यसैले देखिएका अङ्क मात्र जोड्दा खुद रकम मिल्दैन: '+hidden.map(x=>columnName(x,book.settings.festivalOption)).join(', '):'';
 }
 function setSheet(change){const next=cleanSheet({columns:sheetKeys(book.settings.sheet),signs:sheetSigns(book.settings.sheet),...change});if(next)book.settings.sheet=next;else delete book.settings.sheet;changed()}
@@ -338,8 +346,9 @@ root.addEventListener('click',e=>{
  if(b.dataset.scaleRemove){const used=book.staff.filter(t=>t.rank===b.dataset.scaleRemove).length;if(confirm(b.dataset.scaleRemove+' तालिकाबाट हटाउने?'+(used?'\n'+toNepaliDigits(used)+' जना कर्मचारीमा यही प्रकार छ; उनीहरूको अहिलेको रकम भने बदलिँदैन।':''))){delete book.scales[b.dataset.scaleRemove];changed()}}
 });
 // Teacher/Staff → salary list, each time the newest fiscal year is opened (one read per person).
-async function bringStaff(){
- const snap=await api.getDocsFromServer(api.query(api.collection(db,'schools',actor.schoolId,'staff'),api.limit(201)));
+const readStaff=()=>api.getDocsFromServer(api.query(api.collection(db,'schools',actor.schoolId,'staff'),api.limit(201)));
+async function bringStaff(reading=readStaff()){
+ const snap=await reading;
  if(snap.docs.length>200)throw new Error('Staff सूचीमा २०० भन्दा बढी छन्। Excel बाट ल्याउनुहोस्।');
  const r=syncStaff(book,snap.docs.map(d=>({...d.data(),id:d.id})),{schoolId:actor.schoolId});
  if(r.staff.length>200)throw new Error('तलब सूची जम्मा २०० जनाभन्दा बढी हुन्छ।');
@@ -581,6 +590,9 @@ $('downloadTemplate').onclick=()=>download(excelWorkbook([...SALARY_EXCEL_HEADER
 $('exportStaffExcel').onclick=()=>download(excelWorkbook([...SALARY_EXCEL_HEADERS],book.staff.map(staffExcelRow),{sheetName:'Teacher_Master'}),fileBase()+'_Staff.xlsx');
 $('exportBackup').onclick=()=>download(new Blob([backupJson(book,actor.schoolId)],{type:'application/json'}),fileBase()+'_Salary_Backup.json');
 
-if(requestedSchool||location.pathname.endsWith('/salary.html'))queueMicrotask(()=>$('connect').click());
+if(requestedSchool||location.pathname.endsWith('/salary.html'))queueMicrotask(()=>{if(active())$('connect').click()});
+return {openHash(){if(!actor)return false;showTab(currentHashTab());return true},
+ mayLeave:()=>!typed||!actor||confirm('Save नगरिएका परिवर्तन हराउँछन्। यो पेज छोड्ने?'),
+ dispose(){resetWork();ending.abort();unsubscribe?.()}};
 }
 if(location.pathname.endsWith('/salary.html'))mountSalaryBook();

@@ -126,5 +126,36 @@ if(assets.has('v46-exam-screen.mjs')){
  }
 }
 const entry=assets.has('v46-exam-screen.mjs')?revisionLinks(html,['dashboard-console.mjs','dashboard-layout.css']):html;
-await writeFile(homepage,entry.replace(marker,'>Build '+revision.slice(0,7)+'</small>'));
+// Pages are hundreds of small files, each naming the next. Tell the browser at once what the first
+// screen needs, and list what the daily pages need so it can be fetched quietly after that.
+const preload=await modulePreloads(entry);
+const labelled=entry.replace(marker,'>Build '+revision.slice(0,7)+'</small>');
+if(!/<\/head\s*>/i.test(labelled))throw Error('Missing head for module preloads');
+await writeFile(homepage,labelled.replace(/<\/head\s*>/i,match=>preload.first.map(url=>'<link rel="modulepreload" href="'+url+'">').join('')+
+ '<script type="application/json" id="dailyModules">'+JSON.stringify(preload.daily)+'</script>'+match));
+async function modulePreloads(page){
+ // Opened rarely or by few people: these still load when they are opened.
+ const rare=new Set(['question-paper-console.mjs','school-archive-console.mjs','native-school-archive-view.mjs','native-raw-diagnostics-view.mjs','marks-preview-console.mjs','ledger-exceptions-console.mjs','computer-marks-console.mjs','records-console.mjs','teacher-draft-review-console.mjs','primary-assessment-reference-console.mjs',
+  // The School Admin's own pages are prepared by native-page-view.mjs.
+  'salary-console.mjs','accounts-console.mjs','subject-manager-console.mjs','admin-system-test.mjs','role-acceptance-test.mjs']);
+ const name=url=>url.slice(2).split('?')[0],text=new Map();
+ const links=async(url,pattern)=>{
+  const file=name(url);if(!text.has(file))text.set(file,await readFile(new URL(file,dist),'utf8'));
+  return [...text.get(file).matchAll(pattern)].map(m=>m[1]).filter(ref=>ref.startsWith('./')&&!ref.startsWith('./accounting/')&&assets.has(name(ref))&&name(ref).endsWith('.mjs'));
+ };
+ const fixed=/(?:\bfrom\s*|\bimport\s*)["']([^"']+)["']/g,later=/\bimport\s*\(\s*["']([^"']+)["']/g;
+ const walk=async(start,seen)=>{const queue=[...start];while(queue.length){const url=queue.shift();if(seen.has(url))continue;seen.add(url);queue.push(...await links(url,fixed))}return seen};
+ const entries=[...page.matchAll(/<script type="module" src="(\.\/[^"]+)"/g)].map(m=>m[1]);
+ const first=await walk(entries,new Set()),daily=new Set(first);
+ for(let queue=[...first];queue.length;){
+  const before=new Set(daily),next=[];
+  for(const url of queue)next.push(...(await links(url,later)).filter(ref=>!rare.has(name(ref))));
+  await walk(next,daily);queue=[...daily].filter(url=>!before.has(url));
+ }
+ // The Firebase SDK is asked for only after all of these have run; name it now.
+ const client=await readFile(new URL('school-firebase-client.mjs',dist),'utf8'),base=client.match(/const base='(https:\/\/www\.gstatic\.com\/firebasejs\/[0-9.]+\/)'/)?.[1];
+ const sdk=[...client.matchAll(/import\(base\+'([a-z-]+\.js)'\)/g)].map(m=>base+m[1]);
+ if(!base||sdk.length!==3)throw Error('Firebase SDK addresses not found');
+ return {first:[...first,...sdk],daily:[...daily].filter(url=>!first.has(url))};
+}
 console.log('V47 browser-reachable hosting bundle:',assets.size,'files; build',revision);

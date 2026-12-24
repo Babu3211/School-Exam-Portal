@@ -120,7 +120,7 @@ export function prepareLegacyGradeReport({schoolId,school,classNo,term,examId=te
    });
    return [schoolId,String(classNo),term,student.id,student.nameEnglish??student.name??'',...values];
   });
-  return excelWorkbook(headers,rows,{sheetName:mode==='number'?'Unapproved Mark Ledger':'Unapproved Entry Ledger'});
+  return excelWorkbook(headers,rows,{sheetName:mode==='number'?'Unapproved Mark Ledger':'Unapproved Entry Ledger',printable:true});
  };
  const summary=previewIemisGradeLedger({classNo,term,students,subjects,draftsBySubject,academicYear:'2083',allowAbsent:true});
  if(!summary.complete)throw Error('Incomplete V46 grade preview');
@@ -184,7 +184,7 @@ function prepareElectiveLegacyLedger({schoolId,school,classNo,term,examId,studen
     if(!score)throw fail();return c.readonly?score.fullMarks:(score.obtained??'—');
    })];
   })]);
-  return excelWorkbook(headers,rows,{sheetName:mode==='number'?'Unapproved Mark Ledger':'Unapproved Entry Ledger'});
+  return excelWorkbook(headers,rows,{sheetName:mode==='number'?'Unapproved Mark Ledger':'Unapproved Entry Ledger',printable:true});
  };
  const printFor=id=>{if(!printers.has(id))throw Error('Student not in selected class');return printers.get(id)(id)};
  return Object.freeze({schoolId,school,classNo:String(classNo),term,examId,students,subjects,rosterCount:students.length,subjectCount:subjects.length,ledger,ledgers,excelFor,summary:{complete:true,total:students.length,rows:students.map(st=>summaries.get(st.id))},printFor,electiveRosterPreview:true,previewOnly:true,writeAuthorized:false,publicationAllowed:false});
@@ -270,7 +270,7 @@ export function legacyGradePreviewExcel(result,mode='grade'){
   const cells=result.electiveRosterPreview===true?result.subjects.flatMap(sub=>{const row=st.subjects.find(x=>x.subjectId===sub.id);return row?gradeCells(row):['N/A','N/A']}):st.subjects.flatMap(gradeCells);
   return [result.schoolId,result.classNo,result.term,st.studentId,st.studentName,...cells,Number.isFinite(st.gpa)?st.gpa:'—'];
  });
- return excelWorkbook(headers,rows,{sheetName:'Unapproved Grade Ledger'});
+ return excelWorkbook(headers,rows,{sheetName:'Unapproved Grade Ledger',printable:true});
 }
 
  // Explicit incomplete historical marks review, never a grade ledger or

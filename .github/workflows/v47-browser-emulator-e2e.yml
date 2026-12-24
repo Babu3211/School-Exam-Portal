@@ -36,6 +36,7 @@ jobs:
         run: |
           node v47/test-question-paper-browser-ui.mjs
           node v47/test-dashboard-access.mjs
+          node v47/test-verified-click-reads.mjs
           node v47/test-assessment-date-2083.mjs
           node v47/test-legacy-attendance-history.mjs
           node v47/test-native-academic-presentation.mjs
