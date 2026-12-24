@@ -21,14 +21,15 @@ assert.equal(locale.query.includes('[object Object]'),false);
 const {readFileSync}=await import('node:fs');
 const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const src=readFileSync(new URL('./dashboard-console.mjs',import.meta.url),'utf8');
-for(const id of ['schoolMapSection','schoolMapLoad','schoolMapFrame','schoolMapOpen','schoolMapMessage'])
+for(const id of ['schoolMapSection','schoolMapFrame','schoolMapOpen','schoolMapMessage'])
  assert.ok(html.includes('id="'+id+'"'),'Map control absent: '+id);
 assert.match(html,/id="schoolMapFrame"[^>]*hidden[^>]*loading="lazy"/);
 assert.match(html,/id="schoolMapFrame"[^>]*referrerpolicy="no-referrer"/);
-assert.doesNotMatch(html,/src="https:\/\/maps\.google/,'No third-party map request before user click');
+assert.doesNotMatch(html,/src="https:\/\/maps\.google/,'No third-party map request before a verified school login');
 assert.match(src,/schoolSatelliteMapLinks/);
-assert.match(src,/\$\('schoolMapLoad'\)\.onclick=async/);
+assert.doesNotMatch(html+src,/schoolMapLoad|Show Satellite Map/,'The map shows by itself, without a button');
+assert.match(src,/const map=verified\?\.map;if\(!map\)\{resetSchoolMap\(\);return;\}/);
 assert.match(src,/verifySchoolSession\(\{schoolId:selected\.schoolId,uid:selected\.uid,readDocument\}\)/);
 assert.match(src,/\$\('schoolMapFrame'\)\.removeAttribute\('src'\)/);
-assert.match(src,/\$\('schoolMapFrame'\)\.src=selected\.map\.embedUrl/);
-console.log('PASS school-scoped satellite search uses verified profile, explicit click, and logout reset');
+assert.match(src,/\$\('schoolMapFrame'\)\.src=map\.embedUrl/);
+console.log('PASS school-scoped satellite search uses verified profile, shows by itself, and resets at logout');

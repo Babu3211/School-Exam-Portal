@@ -2,7 +2,7 @@ import {validateSchoolId} from './school-paths.mjs';
 
 // School ID and the registry's IEMIS identity are immutable in this form.
 // This profile is deliberately scoped to the verified school's settings document.
-export const SCHOOL_PROFILE_FIELDS=['nameEnglish','nameNepali','addressEnglish','addressNepali'];
+export const SCHOOL_PROFILE_FIELDS=['nameEnglish','nameNepali','addressEnglish','addressNepali','establishedEnglish','establishedNepali'];
 function clean(value,max,label,required=false){
  if(typeof value!=='string')throw new TypeError(label+' must be text');
  const text=value.trim().replace(/\s+/g,' ');
@@ -17,7 +17,9 @@ export function schoolProfileView(profile={},registryName=''){
   nameEnglish:text('nameEnglish')||String(registryName||''),
   nameNepali:text('nameNepali'),
   addressEnglish:text('addressEnglish'),
-  addressNepali:text('addressNepali')
+  addressNepali:text('addressNepali'),
+  establishedEnglish:text('establishedEnglish'),
+  establishedNepali:text('establishedNepali')
  });
 }
 export function validateSchoolProfile(input,schoolId){
@@ -29,9 +31,17 @@ export function validateSchoolProfile(input,schoolId){
   nameEnglish:clean(input.nameEnglish,160,'English school name',true),
   nameNepali:clean(input.nameNepali,160,'Nepali school name'),
   addressEnglish:clean(input.addressEnglish,300,'English address'),
-  addressNepali:clean(input.addressNepali,300,'Nepali address')
+  addressNepali:clean(input.addressNepali,300,'Nepali address'),
+  establishedEnglish:clean(input.establishedEnglish??'',60,'English establishment date'),
+  establishedNepali:clean(input.establishedNepali??'',60,'Nepali establishment date')
  });
 }
+// Establishment is written in Bikram Sambat: a year, or a full date. Any other wording is left for the Admin.
+const BS_DATE=/^(?:वि\.?\s*सं\.?\s*)?([12]\d{3}(?:[\/.-]\d{1,2}){0,2})\s*(?:साल|वि\.?\s*सं\.?)?$/;
+const asciiDigits=text=>String(text??'').replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d));
+export const nepaliDigits=text=>String(text??'').replace(/[0-9]/g,d=>'०१२३४५६७८९'[d]);
+export const establishedBs=text=>asciiDigits(text).trim().match(BS_DATE)?.[1]??'';
+export const establishedEnglishFrom=text=>{const date=establishedBs(text);return date?date+' B.S.':''};
 export function canEditSchoolProfile(role){return role==='school_admin'}
 export function profileSignature(profile){
  return JSON.stringify(SCHOOL_PROFILE_FIELDS.map(key=>String(profile?.[key]??'')));

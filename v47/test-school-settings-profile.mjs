@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {validateSchoolProfile,schoolProfileView,profileSignature,canEditSchoolProfile,schoolProfileAlreadyStored} from './school-settings-profile.mjs';
+import {validateSchoolProfile,schoolProfileView,profileSignature,canEditSchoolProfile,schoolProfileAlreadyStored,establishedBs,establishedEnglishFrom,nepaliDigits} from './school-settings-profile.mjs';
 const id='300160003';
-const valid={schoolId:id,nameEnglish:'SMSS School',nameNepali:'विद्यालय',addressEnglish:'Kathmandu',addressNepali:'काठमाडौं'};
+const valid={schoolId:id,nameEnglish:'SMSS School',nameNepali:'विद्यालय',addressEnglish:'Kathmandu',addressNepali:'काठमाडौं',establishedEnglish:'2046 B.S.',establishedNepali:'२०४६'};
 assert.deepEqual(validateSchoolProfile(valid,id),valid);
 assert.throws(()=>validateSchoolProfile({...valid,schoolId:'999999999'},id),/School ID cannot/);
 assert.throws(()=>validateSchoolProfile({...valid,nameEnglish:'a'},id),/length is invalid/);
@@ -20,6 +20,12 @@ assert.equal(schoolProfileAlreadyStored({...valid,addressEnglish:'Old'},valid),f
 assert.equal(schoolProfileAlreadyStored({schoolId:id,nameEnglish:valid.nameEnglish},valid),false);
 assert.equal(schoolProfileAlreadyStored({...valid,schoolId:'99999'},valid),false);
 assert.equal(schoolProfileAlreadyStored(null,valid),false);
+// Establishment in both languages; older profiles without it stay valid.
+const {establishedEnglish,establishedNepali,...older}=valid;
+assert.deepEqual(validateSchoolProfile(older,id),{...older,establishedEnglish:'',establishedNepali:''});assert.equal(schoolProfileView(older).establishedNepali,'');
+assert.throws(()=>validateSchoolProfile({...valid,establishedNepali:'१'.repeat(61)},id),/length is invalid/);
+for(const [ne,en] of [['२०४६','2046 B.S.'],['2046','2046 B.S.'],['वि.सं. २०४६','2046 B.S.'],['२०४६ साल','2046 B.S.'],['२०४६/०५/१२','2046/05/12 B.S.'],['',''],['राणाकाल','']])assert.equal(establishedEnglishFrom(ne),en,ne);
+assert.equal(establishedBs('२०४६ साल'),'2046');assert.equal(nepaliDigits('2046'),'२०४६');
 const js=readFileSync(new URL('./school-settings-console.mjs',import.meta.url),'utf8');
 const html=readFileSync(new URL('./school-settings.html',import.meta.url),'utf8');
 assert.match(html,/id="saveProfile" disabled hidden/);
@@ -27,6 +33,7 @@ assert.match(html,/id="nameEnglish"/);
 assert.match(html,/id="nameNepali"/);
 assert.match(html,/id="addressEnglish"/);
 assert.match(html,/id="addressNepali"/);
+assert.match(html,/id="establishedNepali"/);assert.match(html,/id="establishedEnglish"/);
 assert.match(js,/verifySchoolSession\(/);
 assert.match(js,/if\(!active\(\)\|\|currentSession\.role!=='school_admin'/);
 assert.match(js,/api\.runTransaction\(db/);
