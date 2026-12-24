@@ -11,7 +11,14 @@ const {baseRules:canonical}=extractAcademicRulesBase(readFileSync(new URL('../v4
 assert.equal(integratedCandidateRules(),readFileSync(new URL('../v47/diagnostics/academic-rules-before-teacher.rules',import.meta.url),'utf8'));
 // Canonical Rules = academic baseline + assignment-scoped Teacher direct Main Ledger Save.
 // Canonical = teacher candidate + Classes 9/10 elective roster edits + Online Result edits.
-assert.equal((await import('../v47/diagnostics/classes-11-12-candidate-rules.mjs')).classes1112CandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
+// The last step adds only the Leave and remarks kept beside daily attendance.
+const notes=await import('../v47/diagnostics/attendance-notes-candidate-rules.mjs');
+assert.equal(notes.attendanceNotesCandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
+assert.ok(notes.BLOCK.length<2600,'Unexpected attendance notes rules expansion');
+assert.equal((notes.BLOCK.match(/allow\s+/g)||[]).length,4);
+assert.doesNotMatch(notes.BLOCK,/allow\s+(?:read|write)\s*:/);
+for(const guard of ["match /attendance_notes/{id} {","memberRole(sid, 'teacher') && a.schoolId == sid && a.uid == request.auth.uid","a.classId == classId && a.subjectId == 'attendance' && a.active == true","d.keys().hasOnly(['schoolId','studentId','class','date','leave','remark'])","d.schoolId == sid","id == d.date + '_' + d.studentId","d.remark.size() <= 160","s.schoolId == sid && s.class == d.class && s.get('active',true) == true","affectedKeys().hasOnly(['leave','remark'])","allow delete: if goneStudentRecord(resource.data);"])
+ assert.ok(notes.BLOCK.includes(guard),'Attendance notes guard missing '+guard);
 const archived=readFileSync(new URL('../v47/diagnostics/reviewed-save-prior-firestore.rules',import.meta.url),'utf8');
 const indexes=JSON.parse(readFileSync(new URL('../v47/firestore.indexes.json',import.meta.url),'utf8'));
 const {baseRules:rules}=extractAcademicRulesBase(archived,indexes);

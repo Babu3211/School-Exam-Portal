@@ -77,7 +77,8 @@ try{
  // V46's attendance page on a phone: everyone Present, change the absent ones, one Save.
  const v46=p.locator('#v46Attendance'),says=re=>v46.locator('#v46Message').filter({hasText:re}).waitFor(),number=n=>v46.locator('[data-count="'+n+'"]').textContent(),shots='v47-daily-work-artifacts';await mkdir(shots,{recursive:true});
  const day=async()=>Object.fromEntries((await db.collection(base+'/attendance').get()).docs.map(d=>[d.id,d.data()]));
- const fits=async(what,on=p)=>assert.deepEqual(await on.locator('#v46Attendance').evaluate(b=>{return [...b.querySelectorAll('button,input,select,td,th,p,h3')].filter(n=>n.offsetParent&&n.getBoundingClientRect().right>innerWidth+1).map(n=>n.id||n.textContent)}),[],what+' is cut off');
+ // As in V46 a wide list moves sideways inside its own frame; roll, name and status must show without that.
+ const fits=async(what,on=p)=>assert.deepEqual(await on.locator('#v46Attendance').evaluate(b=>{return [...b.querySelectorAll('button,input,select,td,th,p,h3')].filter(n=>n.offsetParent&&!n.closest('table:not(.main),.main :is(th,td):nth-child(5)')&&n.getBoundingClientRect().right>innerWidth+1).map(n=>n.id||n.textContent)}),[],what+' is cut off');
  await says(/भेटिएनन्/);await v46.locator('#v46Class').selectOption('7');await says(/Save भएको छैन/);
  const list=v46.locator('#v46Rows tr');assert.equal(await list.count(),40);assert.match(await list.first().textContent(),/^1.*Synthetic Student 1/);
  assert.deepEqual(await v46.locator('#v46Type option').allTextContents(),['दैनिक','विषयगत']);assert.deepEqual([await number('total'),await number('present'),await number('absent')],['40','40','0']);
@@ -85,8 +86,10 @@ try{
  await list.nth(1).locator('select').selectOption('absent');await list.nth(4).locator('select').selectOption('absent');assert.deepEqual([await number('present'),await number('absent')],['38','2']);
  await v46.locator('#v46Print').click();await says(/पहिले हाजिरी Save/);
  await fits('Attendance');await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:shots+'/attendance-phone.png'});
- await v46.locator('#v46Save').click();await says(/सुरक्षित भयो/);
- let kept=await day();const ad=Object.values(kept)[0].date;assert.equal(Object.keys(kept).length,40);assert.deepEqual(Object.values(kept).filter(r=>!r.present).map(r=>r.studentId).sort(),['d02','d05']);
+ await list.nth(6).locator('select').selectOption('leave');await list.nth(6).locator('input').fill('Synthetic leave');assert.deepEqual([await number('present'),await number('absent'),await number('leave')],['37','2','1']);
+ await v46.locator('#v46Save').click();await says(/सुरक्षित भयो/);assert.ok(a.dialogs.some(d=>d.includes('हाजिरी Save गर्नुहोस्')),'V46 asks before saving');
+ const notes=async()=>(await db.collection(base+'/attendance_notes').get()).docs.map(d=>d.data()).map(r=>[r.studentId,r.leave,r.remark]);assert.deepEqual(await notes(),[['d07',true,'Synthetic leave']]);assert.deepEqual([await list.nth(6).locator('select').inputValue(),await list.nth(6).locator('input').inputValue()],['leave','Synthetic leave']);
+ let kept=await day();const ad=Object.values(kept)[0].date;assert.equal(Object.keys(kept).length,40);assert.deepEqual(Object.values(kept).filter(r=>!r.present).map(r=>r.studentId).sort(),['d02','d05','d07']);
  assert.ok(Object.values(kept).every(r=>Object.keys(r).sort().join()==='class,date,present,schoolId,studentId'&&r.class==='7'));
  assert.equal(await list.nth(1).locator('select').inputValue(),'absent');
  // Someone else changes the same day meanwhile: it is shown, not written over.
@@ -105,11 +108,11 @@ try{
  await list.nth(0).locator('select').selectOption('leave');await list.nth(0).locator('input').fill('Synthetic note');assert.equal(await number('leave'),'1');await fits('Subject attendance');await p.screenshot({path:shots+'/attendance-subject.png'});
  await v46.locator('#v46Save').click();await p.waitForFunction(()=>{const r=document.getElementById('nativeAttendance').shadowRoot.querySelector('#v46Message').textContent;return /सुरक्षित भयो/.test(r)},null,{timeout:90000});
  const subjectDay=(await db.collection(base+'/subject_attendance/7/subjects/dw_math/days/'+ad+'/students').get()).docs.map(d=>d.data());assert.equal(subjectDay.length,40);assert.deepEqual(subjectDay.filter(r=>r.status!=='present').map(r=>[r.studentId,r.status,r.remark,r.revision]),[['d01','leave','Synthetic note',1]]);assert.deepEqual(await day(),kept);
- await v46.locator('#v46History').click();const lines=v46.locator('#v46HistoryRows tr');await lines.nth(1).waitFor();assert.deepEqual((await lines.evaluateAll(l=>l.map(r=>[...r.cells].slice(2).map(c=>c.textContent).join('|')))),['दैनिक|—|40|38|2|0','विषयगत|Mathematics|40|39|0|1']);
- await fits('Day summary');await v46.locator('.history').scrollIntoViewIfNeeded();await p.screenshot({path:shots+'/attendance-history.png'});
+ await v46.locator('#v46History').click();const lines=v46.locator('#v46HistoryRows tr');await lines.nth(1).waitFor();assert.deepEqual((await lines.evaluateAll(l=>l.map(r=>[...r.cells].slice(2).map(c=>c.textContent).join('|')))),['दैनिक|—|40|37|2|1','विषयगत|Mathematics|40|39|0|1']);
+ await fits('Day summary');await v46.locator('.panel.form').scrollIntoViewIfNeeded();await p.screenshot({path:shots+'/attendance-history.png'});
  {const wideView=await login('dw-admin',{viewport:{width:1280,height:860}});await open(wideView.page,'./attendance.html');const x=wideView.page.locator('#v46Attendance');await x.locator('#v46Class').selectOption('7');await x.locator('#v46Rows tr').nth(39).waitFor();await fits('Attendance on a computer',wideView.page);await wideView.page.waitForFunction(()=>{const e=document.elementFromPoint(640,400);return e?.id==='nativeAttendance'});await wideView.page.screenshot({path:shots+'/attendance-computer.png'});assert.deepEqual(wideView.errors,[]);await wideView.context.close()}
  console.log('PASS V46 attendance page by subject with Leave, and the day summary');
- for(const d of (await db.collection(base+'/attendance').get()).docs)await d.ref.delete();
+ for(const c of ['attendance','attendance_notes'])for(const d of (await db.collection(base+'/'+c).get()).docs)await d.ref.delete();
  // The earlier workspace below it still works.
  await p.locator('#attendanceMore>summary').click();
  const work=p.locator('#moduleWorkspaceFrameHost'),status=work.locator('#message');

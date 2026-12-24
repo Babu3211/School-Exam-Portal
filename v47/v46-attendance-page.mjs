@@ -1,6 +1,6 @@
 // The Attendance page laid out as in V46: date, class and type, the student list, then the day's summary.
 // Records keep V47's own shape and are saved only through the existing attendance services.
-// Daily records hold Present or Absent only; Leave and Remarks exist for subject attendance.
+// A daily record holds Present or Absent; its Leave and Remarks are kept beside it (attendance-notes.mjs).
 import {connectSchoolFirebase,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -12,6 +12,7 @@ import {loadAttendanceByClassDate} from './attendance-query.mjs';
 import {saveAuthoritativeClassAttendance} from './verified-class-attendance-save.mjs';
 import {saveTeacherClassAttendance} from './teacher-class-attendance.mjs';
 import {verifyTeacherAttendanceDuty} from './verified-teacher-attendance-duty.mjs';
+import {NOTE_REMARK_MAX,dailyStatus,readAttendanceNotes,saveAttendanceNotes} from './attendance-notes.mjs';
 import {saveSubjectAttendancePage} from './subject-attendance-page.mjs';
 import {validateSubjectAttendance} from './subject-attendance-service.mjs';
 import {readLegacyAttendance} from './legacy-attendance-history.mjs';
@@ -25,7 +26,7 @@ import {openPrintable} from './print-preview.mjs';
 import {neError} from './nepali-feedback.mjs';
 
 const STATUS=[['present','Present'],['absent','Absent'],['leave','Leave']];
-const DAILY_STATUS=STATUS.slice(0,2),UPPER=['9','10','11','12'],SUBJECT_SAVE=25;
+const UPPER=['9','10','11','12'],SUBJECT_SAVE=25;
 const englishDigits=v=>String(v??'').replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d));
 /** 2083-9-9 or २०८३-०९-०९ → 2083-09-09 */
 export const normalBsDate=v=>{const m=englishDigits(v).trim().match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);return m?[m[1],m[2].padStart(2,'0'),m[3].padStart(2,'0')].join('-'):''};
@@ -38,47 +39,46 @@ export const attendanceCsv=rows=>'\ufeff'+rows.map(r=>r.map(v=>{const t=String(v
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const attendancePrintHtml=({school,address,title,headers,rows})=>`<!doctype html><html lang="ne"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Arial,'Noto Sans Devanagari',sans-serif;padding:24px;color:#222}h2,h3,p{text-align:center;margin:5px}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #777;padding:8px;font-size:12px;text-align:left}th{background:#eee}tr{break-inside:avoid}.sign{display:flex;justify-content:space-between;margin-top:55px;font-size:12px}@page{size:A4;margin:12mm}@media print{body{padding:0}}</style></head><body><h2>${esc(school)}</h2><p>${esc(address)}</p><h3>${esc(title)}</h3><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table><div class="sign"><span>तयार गर्ने: ........................</span><span>प्रधानाध्यापक: ........................</span></div></body></html>`;
 
-// V46's own styles for the parts this page uses.
-export const V46_ATTENDANCE_CSS=`#v46Attendance{--blue:#1769d2;--navy:#12345b;--line:#e4ebf4;--muted:#718096;color:#26364a;font-family:Arial,"Noto Sans Devanagari",sans-serif;font-size:14px;line-height:normal;min-width:0}
-#v46Attendance *{box-sizing:border-box}#v46Attendance :is(button,input,select){font-family:inherit;margin:0;max-width:100%}
-#v46Attendance .panel{background:#fff;border:1px solid var(--line);border-radius:13px;padding:17px;margin:0 0 14px;min-width:0;overflow:visible;box-shadow:0 4px 14px #12345b0a}
+// V46's own styles (index.html) for the parts this page uses, kept to this page.
+export const V46_ATTENDANCE_CSS=`#v46Attendance{--blue:#6259ca;--navy:#292264;--line:#d8d8e9;--muted:#718096;--text:#26364a;color:var(--text);font-family:Arial,"Noto Sans Devanagari",sans-serif;font-size:16px;line-height:normal;min-width:0}
+#v46Attendance *{box-sizing:border-box}#v46Attendance [hidden]{display:none!important}
+#v46Attendance .notice{display:block;border:1px solid #f2dfb4;background:#fff8e8;color:#806329;border-radius:9px;padding:12px;margin:0 0 14px;font-size:12px;line-height:1.7}
+#v46Attendance .panel{background:#fff;border:1px solid var(--line);border-radius:13px;padding:17px;margin:0;min-width:0;overflow:visible;box-shadow:0 4px 14px #12345b0a}#v46Attendance .panel.form{margin-top:16px}
 #v46Attendance h3{font-size:16px;color:var(--navy);margin:0 0 14px}
 #v46Attendance .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
 #v46Attendance .field{display:flex;flex-direction:column;gap:7px;min-width:0}
 #v46Attendance .field label{margin:0;font-size:13px;font-weight:bold;color:#53677e}
-#v46Attendance .field :is(input,select){width:100%;min-width:0;min-height:44px;border:1px solid #dce5f0;border-radius:8px;padding:9px 11px;font-size:16px;background:#fff;color:#26364a}
-#v46Attendance .date{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-#v46Attendance .hint{font-size:13px;color:var(--muted);line-height:1.6;margin:10px 0}#v46Attendance .hint.bad{color:#b42318}
-#v46Attendance .att-bar{display:flex;gap:9px;flex-wrap:wrap;margin:13px 0}
-#v46Attendance .btn{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:10px 14px;min-height:44px;font-size:13px;font-weight:bold;cursor:pointer}
-#v46Attendance .btn.alt{background:#edf3fb;color:#31516f}#v46Attendance .btn:disabled{opacity:.55;cursor:not-allowed}
-#v46Attendance .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}#v46Attendance .stats[data-cards="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
-#v46Attendance .card{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;min-width:0}
-#v46Attendance .statlabel{font-size:13px;color:var(--muted)}#v46Attendance .num{font-size:26px;color:var(--navy);font-weight:bold;margin-top:6px}
-#v46Attendance .tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;-webkit-overflow-scrolling:touch}
-#v46Attendance table{display:table;width:100%;min-width:0!important;border-collapse:collapse;margin:0}
-#v46Attendance table{table-layout:fixed!important}#v46Attendance :is(th,td){min-width:0!important;max-width:none!important;overflow-wrap:break-word;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:middle;white-space:normal}
-#v46Attendance th{background:#f7faff;color:#60738a;font-size:12px}
-#v46Attendance td :is(select,input){min-height:42px;border:1px solid #dce5f0;border-radius:8px;padding:8px;font-size:16px;background:#fff;color:#26364a}
-#v46Attendance .choice{display:flex;gap:8px}#v46Attendance .choice select{flex:none;width:112px}#v46Attendance .choice input{flex:1;width:100%;min-width:0}
-#v46Attendance .main th:first-child{width:52px}#v46Attendance .main th:last-child{width:132px}#v46Attendance th.adm{width:140px}#v46Attendance .main[data-subject] th:last-child{width:46%}
-#v46Attendance td select:is([data-value=absent],[data-value=leave]){background:#fff0ef;border-color:#e7b4b0;color:#9c3333}#v46Attendance td select[data-value=leave]{background:#fff5e5;border-color:#ecd1a0;color:#825415}
-#v46Attendance .empty{text-align:center;color:var(--muted);padding:22px}
-#attendanceMore{margin:0 0 14px;background:#fff;border:1px solid #e4ebf4;border-radius:13px;padding:4px 14px}#attendanceMore>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:bold;color:#31516f;font-size:14px}#attendanceMore>summary::before{content:"▸";margin-right:8px}#attendanceMore[open]>summary::before{content:"▾"}
-@media(max-width:560px){#v46Attendance .panel{padding:13px}#v46Attendance .att-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#v46Attendance .att-bar .wide{grid-column:1/-1}#v46Attendance .att-bar .btn{width:100%!important}#v46Attendance .btn{padding:8px}#v46Attendance .stats{gap:7px}#v46Attendance .card{padding:9px 8px}#v46Attendance .statlabel{font-size:12px}#v46Attendance .num{font-size:21px;margin-top:3px}#v46Attendance :is(th,td){padding:8px 7px}#v46Attendance .adm{display:none}#v46Attendance .history :is(th,td):nth-child(-n+2){display:none}#v46Attendance .history :is(th,td){padding:8px 3px}#v46Attendance .history td{font-size:12.5px}#v46Attendance .history th{font-size:10.5px}#v46Attendance .history th:nth-child(3){width:16%}#v46Attendance .history th:nth-child(4){width:28%}#v46Attendance .history th:nth-child(5){width:10%}#v46Attendance .history th:nth-child(6){width:16%}#v46Attendance .history th:nth-child(7){width:19%}#v46Attendance .history th:nth-child(8){width:11%}#v46Attendance .history .empty{display:table-cell}#v46Attendance .choice{flex-wrap:wrap}#v46Attendance .choice input{flex:1 0 100%}#v46Attendance .main th:first-child{width:40px}#v46Attendance .main th:last-child{width:128px}#v46Attendance .main[data-subject] th:last-child{width:150px}}
-@media(max-width:560px){#v46Attendance .fields{gap:11px}#v46Attendance .fields .full{grid-column:1/-1}}`;
+#v46Attendance .field :is(input,select){width:100%;min-width:0;min-height:42px;margin:0;border:1px solid #dce5f0;border-radius:8px;padding:11px;font:13px Arial,"Noto Sans Devanagari",sans-serif;background:#fff;color:#000}
+#v46Attendance .hint{display:block;font-size:12px;color:var(--muted);line-height:1.65;margin:5px 0 0}#v46Attendance p.hint{margin:12px 0}#v46Attendance .hint.bad{color:#b42318}
+#v46Attendance .att-bar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:13px 0}
+#v46Attendance .btn{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:11px 14px;margin:0;min-height:36px;font:bold 12px Arial,"Noto Sans Devanagari",sans-serif;cursor:pointer}
+#v46Attendance .btn.alt{background:#edf3fb;color:#31516f}#v46Attendance .btn:disabled{opacity:.6;cursor:not-allowed}#v46Attendance #v46Today{margin-top:6px}
+#v46Attendance .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 18px}
+#v46Attendance .card{border:1px solid var(--line);border-radius:13px;padding:17px;background:#fff;min-width:0;box-shadow:0 4px 14px #12345b0a}
+#v46Attendance .statlabel{font-size:13px;color:var(--muted)}#v46Attendance .num{font-size:28px;color:var(--navy);font-weight:bold;margin-top:9px}
+#v46Attendance .tablewrap{max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff;-webkit-overflow-scrolling:touch}
+#v46Attendance table{display:table;table-layout:auto;width:100%;min-width:640px!important;border-collapse:collapse;margin:0}
+#v46Attendance :is(th,td){min-width:0!important;max-width:none!important;overflow-wrap:break-word;text-align:left;padding:12px;border:0;border-bottom:1px solid var(--line);font-size:12px;color:var(--text);background:none;vertical-align:middle;white-space:normal}
+#v46Attendance th{background:#f7faff;color:#60738a;font-size:11px;font-weight:bold}
+#v46Attendance td :is(select,input){min-height:28px;margin:0;border:1px solid #767676;border-radius:3px;padding:2px 4px;font:12px Arial,"Noto Sans Devanagari",sans-serif;background:#fff;color:#000}#v46Attendance td input{width:100%;max-width:260px}
+#v46Attendance .empty{text-align:center;color:var(--muted);padding:25px}
+#attendanceMore{margin:16px 0 14px;background:#fff;border:1px solid #d8d8e9;border-radius:13px;padding:4px 14px}#attendanceMore>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:bold;color:#31516f;font-size:14px}#attendanceMore>summary::before{content:"▸";margin-right:8px}#attendanceMore[open]>summary::before{content:"▾"}
+@media(max-width:1050px){#v46Attendance .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){#v46Attendance .fields{grid-template-columns:minmax(0,1fr)}#v46Attendance .panel{padding:14px}#v46Attendance .card{padding:14px}#v46Attendance .field :is(input,select){font-size:16px;min-height:46px}#v46Attendance .att-bar{gap:8px}#v46Attendance .att-bar .btn{width:100%;min-height:46px}}
+/* On a phone roll, name and status stand side by side; the remark follows when the list is moved sideways. */
+@media(max-width:700px){#v46Attendance table.main{table-layout:fixed;min-width:0!important;width:calc(100% + 170px)}#v46Attendance .main :is(th,td){padding:10px 5px}#v46Attendance .main :is(th,td):first-child{width:42px;padding-left:9px}#v46Attendance .main th:nth-child(2){width:56px}#v46Attendance .main th:nth-child(4){width:112px}#v46Attendance .main th:nth-child(5){width:170px}#v46Attendance .main td :is(select,input){font-size:16px;min-height:40px;width:100%;padding:2px 4px!important}}`;
 
-const MARKUP=`<div class="panel"><div class="fields">
-<div class="field full"><label for="v46Date">नेपाली मिति (वि.सं.)</label><div class="date"><input id="v46Date" type="text" inputmode="numeric" placeholder="2083-09-09" maxlength="10" autocomplete="off"><button class="btn alt" type="button" id="v46Today">Today (BS)</button></div></div>
+const MARKUP=`<div class="notice"><b>हाजिरी:</b> कक्षा र मिति छानेर विद्यार्थीको उपस्थिति राख्नुहोस्। Save गर्दा छुट्टै हाजिरी रेकर्ड बन्नेछ।</div><div class="panel"><div class="fields">
+<div class="field"><label for="v46Date">नेपाली मिति (वि.सं.)</label><input id="v46Date" type="text" inputmode="numeric" placeholder="२०८३-०७-१५" maxlength="10" autocomplete="off"><small class="hint">आजको नेपाली मिति स्वतः आउँछ। पुरानो हाजिरी हेर्न मिति बदल्न सकिन्छ।</small><button class="btn alt" type="button" id="v46Today">Today (BS)</button></div>
 <div class="field"><label for="v46Class">कक्षा</label><select id="v46Class"></select></div>
 <div class="field"><label for="v46Type">हाजिरी प्रकार</label><select id="v46Type"><option value="daily">दैनिक</option><option value="subject">विषयगत</option></select></div>
-<div class="field full" id="v46SubjectWrap" hidden><label for="v46Subject">विषय</label><select id="v46Subject"></select></div></div>
-<div class="att-bar"><button class="btn" id="v46Show" type="button">Show Students</button><button class="btn alt" id="v46AllPresent" type="button">सबै उपस्थित</button></div>
+<div class="field" id="v46SubjectWrap" hidden><label for="v46Subject">विषय</label><select id="v46Subject"></select></div></div>
+<div class="att-bar"><button class="btn" id="v46Show" type="button">Show Students</button><button class="btn alt" id="v46Refresh" type="button">Refresh</button><button class="btn alt" id="v46AllPresent" type="button">सबै उपस्थित</button></div>
 <p id="v46Message" class="hint" role="status" aria-live="polite"></p>
-<div class="stats" id="v46Counts"><div class="card"><div class="statlabel">कुल</div><div class="num" data-count="total">0</div></div><div class="card"><div class="statlabel">उपस्थित</div><div class="num" data-count="present">0</div></div><div class="card"><div class="statlabel">अनुपस्थित</div><div class="num" data-count="absent">0</div></div><div class="card" id="v46LeaveCard"><div class="statlabel">बिदा</div><div class="num" data-count="leave">0</div></div></div>
-<div class="tablewrap"><table class="main"><thead><tr id="v46Head"></tr></thead><tbody id="v46Rows"></tbody></table></div>
-<div class="att-bar"><button class="btn wide" id="v46Save" type="button">हाजिरी Save गर्नुहोस्</button><button class="btn alt" id="v46Print" type="button">Print / PDF</button><button class="btn alt" id="v46Export" type="button">Export Excel / CSV</button></div></div>
-<div class="panel history"><h3>छानिएको मितिको हाजिरी विवरण</h3><div class="att-bar"><button class="btn alt wide" id="v46History" type="button">हाजिरी विवरण हेर्नुहोस्</button><button class="btn alt" id="v46HistoryPrint" type="button">History Print</button><button class="btn alt" id="v46HistoryExport" type="button">History Export CSV</button></div>
+<div class="stats" id="v46Counts"><div class="card"><div class="statlabel">कुल विद्यार्थी</div><div class="num" data-count="total">0</div></div><div class="card"><div class="statlabel">उपस्थित</div><div class="num" data-count="present">0</div></div><div class="card"><div class="statlabel">अनुपस्थित</div><div class="num" data-count="absent">0</div></div><div class="card"><div class="statlabel">बिदा</div><div class="num" data-count="leave">0</div></div></div>
+<div class="tablewrap"><table class="main"><thead><tr><th>Roll No.</th><th>Admission No.</th><th>विद्यार्थीको नाम</th><th>हाजिरी स्थिति</th><th>कैफियत</th></tr></thead><tbody id="v46Rows"></tbody></table></div>
+<div class="att-bar"><button class="btn" id="v46Save" type="button">हाजिरी Save गर्नुहोस्</button><button class="btn alt" id="v46Print" type="button">हाजिरी Print / PDF</button><button class="btn alt" id="v46Export" type="button">हाजिरी Export Excel / CSV</button></div></div>
+<div class="panel form"><h3>आज/छानिएको मितिको हाजिरी विवरण</h3><div class="att-bar"><button class="btn alt" id="v46History" type="button">हाजिरी विवरण हेर्नुहोस्</button><button class="btn alt" id="v46HistoryPrint" type="button">History Print</button><button class="btn alt" id="v46HistoryExport" type="button">History Export CSV</button></div>
 <div class="tablewrap"><table><thead><tr><th>मिति</th><th>कक्षा</th><th>प्रकार</th><th>विषय</th><th>कुल</th><th>उपस्थित</th><th>अनुपस्थित</th><th>बिदा</th></tr></thead><tbody id="v46HistoryRows"></tbody></table></div></div>`;
 const HISTORY_HEADERS=['मिति','कक्षा','प्रकार','विषय','कुल','उपस्थित','अनुपस्थित','बिदा'];
 
@@ -104,7 +104,7 @@ export function mountV46Attendance({host,connection=null,schoolId,expectedRole=n
  function controls(){
   const off=saving||!actor;
   for(const id of ['Date','Today','Class','Type','Subject'])$(id).disabled=off;
-  $('Show').disabled=off||loading;$('History').disabled=off||loading;
+  $('Refresh').disabled=$('Show').disabled=off||loading;$('History').disabled=off||loading;
   $('AllPresent').hidden=$('Save').hidden=!canSave();
   $('AllPresent').disabled=$('Save').disabled=off||loading||!rows.length;
   $('Print').disabled=$('Export').disabled=off||loading||!rows.length;
@@ -115,16 +115,15 @@ export function mountV46Attendance({host,connection=null,schoolId,expectedRole=n
  function empty(text,span=6){const tr=make('tr'),td=make('td',text,'empty');td.colSpan=span;tr.append(td);return tr}
  function paint(text='विद्यार्थी सूची लोड गरिएको छैन।'){
   const subject=!daily();
-  $('LeaveCard').hidden=!subject;$('Counts').dataset.cards=subject?'4':'3';$('SubjectWrap').hidden=!subject;$('Head').closest('table').toggleAttribute('data-subject',subject);
-  $('Head').replaceChildren(make('th','Roll'),make('th','Admission No.','adm'),make('th','विद्यार्थीको नाम'),make('th',subject?'हाजिरी / कैफियत':'हाजिरी'));
+  $('SubjectWrap').hidden=!subject;
   $('Rows').replaceChildren(...(rows.length?rows.map(row=>{
    const tr=make('tr'),status=make('select');tr.dataset.student=row.id;status.setAttribute('aria-label','हाजिरी: '+row.name);
    if(!row.status)option(status,'','—'); // someone who may only look must not see an unsaved day as Present
-   for(const [v,l] of subject?STATUS:DAILY_STATUS)option(status,v,l);
-   const mark=()=>{status.dataset.value=status.value};status.value=row.status;mark();
-   status.onchange=()=>{row.status=status.value;dirty=true;mark();counts()};
-   const pick=make('td'),choice=make('div','','choice');choice.append(status);pick.append(choice);tr.append(make('td',row.roll||'—'),make('td',row.admission||'—','adm'),make('td',row.name),pick);
-   if(subject){const note=make('input');note.maxLength=300;note.value=row.remark;note.placeholder='Remarks';note.setAttribute('aria-label','कैफियत: '+row.name);note.oninput=()=>{row.remark=note.value;dirty=true};choice.append(note)}
+   for(const [v,l] of STATUS)option(status,v,l);
+   status.value=row.status;status.onchange=()=>{row.status=status.value;dirty=true;counts()};
+   const pick=make('td'),remark=make('td'),note=make('input');pick.append(status);remark.append(note);
+   note.maxLength=subject?300:NOTE_REMARK_MAX;note.value=row.remark;note.placeholder='Remarks';note.setAttribute('aria-label','कैफियत: '+row.name);note.oninput=()=>{row.remark=note.value;dirty=true};
+   tr.append(make('td',row.roll||'—'),make('td',row.admission||'—'),make('td',row.name),pick,remark);
    return tr;
   }):[empty(text)]));
   counts();controls();
@@ -136,9 +135,9 @@ export function mountV46Attendance({host,connection=null,schoolId,expectedRole=n
 
  // ── Reading ──────────────────────────────────────────────────────────────
  async function readDaily(want){
-  const saved=new Map();let cursor=null;
+  const saved=new Map(),notes=await readAttendanceNotes({db,api,schoolId,classId:want.classId,date:want.date,assertCurrent:check});let cursor=null;
   do{const page=await loadAttendanceByClassDate({db,api:serverApi(),actor,schoolId,schoolClass:want.classId,date:want.date,pageSize:100,cursor});check();
-   for(const r of page.records)saved.set(r.studentId,{status:r.present?'present':'absent',remark:'',revision:0});
+   for(const r of page.records){const note=notes.get(r.studentId);saved.set(r.studentId,{status:dailyStatus(r.present,note),remark:note?.remark??'',leave:note?.leave??false,revision:0})}
    cursor=page.hasMore?page.cursor:null;
   }while(cursor);
   return saved;
@@ -220,6 +219,8 @@ export function mountV46Attendance({host,connection=null,schoolId,expectedRole=n
     const entries=rows.map(r=>({date:want.date,class:want.classId,studentId:r.id,present:r.status==='present'})),onProgress=({saved})=>progress(saved);
     if(actor.role==='school_admin')await saveAuthoritativeClassAttendance({db,api,actor,schoolId,classId:want.classId,date:want.date,entries,assertSession:session,onProgress});
     else await saveTeacherClassAttendance({db,api,actor,schoolId,entries,assertSession:session,onProgress});
+    const notes=rows.map(r=>({studentId:r.id,leave:r.status==='leave',remark:r.remark.trim()})).filter((n,i)=>n.leave!==(now.get(n.studentId)?.leave??false)||n.remark!==(now.get(n.studentId)?.remark??''));
+    if(notes.length)await saveAttendanceNotes({db,api,actor,schoolId,classId:want.classId,date:want.date,entries:notes,assertSession:session});
    }else{
     const list=rows.filter(r=>!r.old||r.old.status!==r.status||r.old.remark!==r.remark.trim());let n=rows.length-list.length;
     for(let i=0;i<list.length;i+=SUBJECT_SAVE)await saveSubjectAttendancePage({db,api,actor,schoolId,assertCurrent:session,verify,expected:{classId:want.classId,subjectId:want.subjectId,date:want.date},
@@ -259,7 +260,7 @@ export function mountV46Attendance({host,connection=null,schoolId,expectedRole=n
  }
  const heading=()=>'विद्यार्थी हाजिरी — '+classLabel(shown.classId)+' — '+assessmentAdToBs2083(shown.date)+(shown.subject?' — '+shown.subject:'');
  const label=v=>STATUS.find(s=>s[0]===v)?.[1]??'';
- const sheet=()=>{const subject=shown.type==='subject';return {headers:['Roll No.','Admission No.','विद्यार्थीको नाम','हाजिरी स्थिति',...(subject?['कैफियत']:[])],rows:rows.map(r=>[r.roll,r.admission,r.name,label(r.status),...(subject?[r.remark]:[])])}};
+ const sheet=()=>({headers:['Roll No.','Admission No.','विद्यार्थीको नाम','हाजिरी स्थिति','कैफियत'],rows:rows.map(r=>[r.roll,r.admission,r.name,label(r.status),r.remark])});
  const print=(title,headers,list)=>openPrintable(attendancePrintHtml({school:school.nameEnglish,address:school.addressEnglish,title,headers,rows:list}),title);
  function download(filename,list){
   const url=URL.createObjectURL(new Blob([attendanceCsv(list)],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=filename;
@@ -275,9 +276,9 @@ export function mountV46Attendance({host,connection=null,schoolId,expectedRole=n
  $('Class').onchange=async()=>{if(!leave())return restore();dirty=false;typeOptions();if(await fillSubjects())void load()};
  $('Type').onchange=async()=>{if(!leave())return restore();dirty=false;if(await fillSubjects())void load()};
  $('Subject').onchange=()=>{if(!leave())return restore();void load()};
- $('Show').onclick=()=>{if(leave())void load()};
+ $('Refresh').onclick=$('Show').onclick=()=>{if(leave())void load()};
  $('AllPresent').onclick=()=>{for(const r of rows)r.status='present';dirty=true;paint()};
- $('Save').onclick=()=>void save();
+ $('Save').onclick=()=>{if(globalThis.confirm('के तपाईं “हाजिरी Save गर्नुहोस्” गरेर विवरण सुरक्षित गर्न चाहनुहुन्छ?\n\nपुष्टि गरेपछि मात्र प्रक्रिया अघि बढ्नेछ।'))void save()};
  $('History').onclick=()=>void openHistory();
  $('Print').onclick=()=>{if(!stored())return;const s=sheet();print(heading(),s.headers,s.rows)};
  $('Export').onclick=()=>{if(!stored())return;const s=sheet(),bs=assessmentAdToBs2083(shown.date);download('Attendance_'+shown.classId+(shown.subject?'_'+shown.subject.replace(/[^\p{L}\p{M}\p{N}]+/gu,'-'):'')+'_'+bs+'.csv',[['मिति','कक्षा',...(shown.subject?['विषय']:[]),...s.headers],...s.rows.map(r=>[bs,classLabel(shown.classId),...(shown.subject?[shown.subject]:[]),...r])])};
