@@ -116,12 +116,15 @@ function frame(id,W,H){
 
 const INNER={original:'17mm 26mm 15mm',classic:'17mm 26mm 14mm',gold:'20mm 29mm 17mm',modern:'14mm 30mm 13mm',wave:'19mm 27mm 17mm',simple:'16mm 24mm 13mm',letter:'14mm 20mm 14mm',dhaka:'24mm 26mm 23mm',table:'7mm 17mm 14mm'};
 const FACE='Georgia,"Times New Roman",serif';
+// The Grade Sheet's watermark, same size and shade: the school's name in small light rows, every
+// second row shifted. It lies under the frame, so coloured borders stay clean.
+export const WATERMARK='color:#000;opacity:.045;font:8pt/16px Arial,sans-serif';
+const watermark=name=>'<div class="wm" aria-hidden="true">'+('<div>'+Array(12).fill(esc(name)).join(' &nbsp; &nbsp; ')+'</div>').repeat(80)+'</div>';
 export const CERTIFICATE_CSS=`
 .cert{position:relative;box-sizing:border-box;overflow:hidden;color:#1c2430;font-family:${FACE};font-size:var(--fs);line-height:1.75;background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .cert *{box-sizing:border-box}.cert p,.cert h1,.cert h2{margin:0}.cert p{font-size:inherit;line-height:inherit}
 .cert .art{position:absolute;inset:0;width:100%;height:100%}
-.cert .mark{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3mm;opacity:.1;padding:18mm 30mm 0;text-align:center;color:var(--a);font-weight:700;font-size:25pt;line-height:1.3}
-.cert .mark img{height:88mm;max-width:110mm;object-fit:contain}
+.cert .wm{position:absolute;inset:8mm;${WATERMARK};white-space:nowrap;overflow:hidden;pointer-events:none;user-select:none}.cert .wm div:nth-child(even){margin-left:-28mm}
 .cert .inner{position:absolute;inset:0;display:flex;flex-direction:column;padding:var(--pad)}
 .cert .head{display:grid;grid-template-columns:27mm 1fr 27mm;align-items:center;text-align:center;gap:3mm}
 .cert .head img{width:26mm;height:26mm;object-fit:contain}.cert .head>div{grid-column:2}
@@ -137,7 +140,6 @@ export const CERTIFICATE_CSS=`
 .cert .signs>div{border-top:.35mm solid #333;padding-top:1mm}.cert .signs>div.seal{border-color:transparent;color:#777}
 .cert table{width:100%;border-collapse:collapse;margin-top:3mm;text-align:left}.cert th,.cert td{border:.25mm solid #8fb3ba;padding:1.6mm 3mm;vertical-align:top;font-size:1em;line-height:1.5;background:none;color:inherit;overflow-wrap:anywhere}
 .cert th{width:38%;font-weight:400;color:var(--a);background:#0b5f6e14}.cert td{font-weight:700}
-.cert .names{position:absolute;inset:16mm;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(12,1fr);align-items:center;justify-items:center;text-align:center;font:600 9pt/1.2 Arial,sans-serif;color:#245998;opacity:.1}
 .cert-original h1{text-transform:uppercase}.cert-original h2{background:linear-gradient(180deg,#164e9b,#0b2b65);color:#fff;border:.5mm solid var(--b);border-radius:2mm 2mm .8mm .8mm;padding:.5mm 16mm;text-transform:uppercase;box-shadow:0 .5mm 0 var(--b)}
 .cert-original .body{font-style:italic}.cert-original .v{font-style:normal}
 .cert-classic h2{border-top:.4mm solid var(--b);border-bottom:.4mm solid var(--b)}
@@ -165,9 +167,7 @@ export function certificateMarkup({design,kind,school,data}){
  const body=d.table?'<p>'+esc(w.intro)+'</p><table><tbody>'+[...w.rows,...w.ids].map(([k,v])=>'<tr><th>'+esc(k)+'</th><td>'+esc(v)+'&nbsp;</td></tr>').join('')+'</tbody></table><p>'+w.closing+'</p>'
   :w.paragraphs.map(p=>'<p>'+p+'</p>').join('');
  return '<article class="cert cert-'+d.id+'" lang="en" style="width:'+W+'mm;height:'+H+'mm;--a:'+a+';--b:'+b+';--paper:'+paper+';--pad:'+INNER[d.id]+';--fs:'+(d.table?12:d.page==='portrait'?14.5:16)+'pt">'
-  +'<svg class="art" viewBox="0 0 '+W+' '+H+'" aria-hidden="true">'+frame(d.id,W,H)+'</svg>'
-  +(d.id==='original'?'<div class="names" aria-hidden="true">'+('<span>'+esc(name)+'</span>').repeat(36)+'</div><div class="mark" aria-hidden="true">'+(img||'<span>'+esc(name)+'</span>')+'</div>'
-   :'<div class="mark" aria-hidden="true">'+img+'<span>'+esc(name)+'</span></div>')
+  +watermark(name||'SCHOOL')+'<svg class="art" viewBox="0 0 '+W+' '+H+'" aria-hidden="true">'+frame(d.id,W,H)+'</svg>'
   +'<div class="inner"><header class="head'+(logo?'':' nologo')+'">'+img+'<div><h1>'+esc(name)+'</h1><p class="sub">'+under.map(esc).join(' &nbsp;|&nbsp; ')+'</p></div></header>'
   +'<div class="meta">'+pair(w.number)+pair(w.issued)+'</div><h2>'+esc(w.title)+'</h2>'
   +'<div class="body">'+body+'</div>'+(!d.table&&w.ids.length?'<div class="ids">'+w.ids.map(pair).join('')+'</div>':'')

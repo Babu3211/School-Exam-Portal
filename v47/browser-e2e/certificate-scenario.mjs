@@ -11,8 +11,8 @@ export async function runCertificates({page:p,open,seed,snapshot,shot,school}){
  for(const id of ['original','classic','gold','modern','wave','simple','letter','dhaka','table']){
   await p.locator('#design-'+id).click();
   const seen=await p.locator('#preview .cert').evaluate(c=>{const i=c.querySelector('.inner');return {id:c.className,text:c.textContent,logos:c.querySelectorAll('img').length,over:i.scrollHeight-i.clientHeight}});
-  assert.ok(seen.id.includes('cert-'+id)&&seen.over<=1,id+' '+seen.over);assert.equal(seen.logos,2);
-  assert.equal(seen.text.split(school).length-1,id==='original'?37:2,'Name in heading and watermark');assert.ok(seen.text.includes('Sita Kumari Rai')&&seen.text.includes('Family moved'));
+  assert.ok(seen.id.includes('cert-'+id)&&seen.over<=1,id+' '+seen.over);assert.equal(seen.logos,1);
+  assert.equal(seen.text.split(school).length-1,961,'Name in heading and watermark');assert.ok(seen.text.includes('Sita Kumari Rai')&&seen.text.includes('Family moved'));
  }
  await p.locator('#design-gold').click();
  const [w]=await Promise.all([p.waitForEvent('popup'),p.locator('#print').click()]);await w.locator('.cert-gold').waitFor();
