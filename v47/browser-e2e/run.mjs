@@ -2085,7 +2085,7 @@ try{
      assert.equal(await studentView.locator('#recordsArea').isVisible(),false);
      await studentView.locator('#importArea .student-back').click();
      assert.ok(await studentView.locator('#recordsArea').evaluate(el=>Boolean(el.compareDocumentPosition(el.getRootNode().getElementById('createArea'))&Node.DOCUMENT_POSITION_FOLLOWING)));
-     assert.equal(await studentView.locator('#recordsArea .student-list-actions button').count(),3);
+     assert.equal(await studentView.locator('#recordsArea .student-list-actions button').count(),6);
      const actionGeometry=await studentView.locator('#recordsArea .student-list-actions').evaluate(el=>{
       const style=getComputedStyle(el),buttons=[...el.querySelectorAll('button')].filter(b=>!b.hidden),rects=buttons.map(b=>{const r=b.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,h:r.height}});
       return {gap:style.columnGap,rowGap:style.rowGap,rects};
@@ -2979,8 +2979,8 @@ try{
      await view.locator('#records').waitFor({state:'visible'});
      await view.locator('#refresh:enabled').waitFor({state:'visible'});
      assert.equal(await view.locator('#schoolId').inputValue(),school.sid);
-     assert.equal(await view.locator('#staffAddArea').isVisible(),role==='school_admin');
-     assert.equal(await view.locator('#staffImportArea').isVisible(),role==='school_admin');
+     for(const id of ['addStaffAction','staffExcelAction','downloadStaffTemplate'])assert.equal(await view.locator('#'+id).isVisible(),role==='school_admin',id);
+     for(const id of ['staffAddArea','staffImportArea','staffEditArea'])assert.equal(await view.locator('#'+id).isVisible(),false,id);
      assert.equal(await view.locator('#staffActionHeader').isVisible(),role==='school_admin');
      assert.equal(await view.locator('#password').isVisible(),false);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
@@ -3702,14 +3702,14 @@ try{
   const {context,page,errors}=await newSession();
   const upload=async rows=>{
    const blob=excelWorkbook(V46_STAFF_EXCEL_HEADERS,rows,{sheetName:'Staff'});
+   if(await page.locator('#staffImportArea').isHidden())await page.locator('#staffExcelAction').click();
    await page.locator('#staffImportFile').setInputFiles({name:'staff.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(await blob.arrayBuffer())});
-   await page.locator('#previewStaffImport').click();
-   await wait(page,()=>!document.getElementById('previewStaffImport').disabled);
+   await wait(page,()=>!/^(|Excel जाँच हुँदैछ…)$/.test(document.getElementById('staffImportSummary').textContent));
   };
   try{
    await login(page,school.sid,'alpha-admin');
    await page.goto(origin+'/staff.html?schoolId='+school.sid);
-   await wait(page,()=>!document.getElementById('staffImportArea').hidden&&!document.getElementById('refresh').disabled);
+   await wait(page,()=>!document.getElementById('records').hidden&&!document.getElementById('refresh').disabled);
    await upload([staffRow,second]);
    assert.equal(await page.locator('#saveStaffImport').isDisabled(),false,await page.locator('#staffImportSummary').textContent());
    assert.equal((await db.collection(base+'/staff').get()).size,1);
@@ -3717,14 +3717,13 @@ try{
    page.once('dialog',d=>d.dismiss());await page.locator('#saveStaffImport').click();
    assert.equal((await db.collection(base+'/staff').get()).size,1);
    approveSaveReview(page);await page.locator('#saveStaffImport').click();
-   await wait(page,()=>document.getElementById('staffImportSummary').textContent.includes('2 नयाँ कर्मचारी विवरण सुरक्षित भए'));
+   await wait(page,()=>document.getElementById('message').textContent.includes('2 नयाँ कर्मचारी थपिए'));
    const records=(await db.collection(base+'/staff').get()).docs;
    assert.equal(records.length,3);
    const imported=records.find(d=>d.data().staffId==='000071').data();
    assert.deepEqual(imported,{schoolId:school.sid,staffId:'000071',name:'Imported Staff',nameEnglish:'Imported Staff',nameNepali:'शिक्षक',position:'Secondary',levelCategory:'Secondary',permanentAddress:'Kathmandu',appointmentDateBs:'2081-01-01',appointmentType:'Permanent',qualification:'MA',subject:'Science',phone:'00123456',status:'कार्यरत'});
    assert.deepEqual((await db.doc(base+'/staff/existing').get()).data(),original);
    assert.deepEqual((await db.doc(foreignBase+'/staff/existing').get()).data(),foreignRecord);
-   await wait(page,()=>!document.getElementById('previewStaffImport').disabled);
    await wait(page,()=>document.getElementById('staffRows').textContent.includes('Imported Staff'));
    await page.locator('#staffRows tr').filter({hasText:'Imported Staff'}).getByRole('button',{name:'Edit',exact:true}).click();
    await wait(page,()=>!document.getElementById('staffEditArea').hidden);
@@ -3743,7 +3742,7 @@ try{
    assert.equal(await page.locator('#saveStaffImport').isDisabled(),false);
    await db.doc(base+'/members/alpha-admin').update({active:false});
    approveSaveReview(page);await page.locator('#saveStaffImport').click();
-   await wait(page,()=>document.getElementById('staffImportSummary').textContent.includes('Import पुष्टि भएन'));
+   await wait(page,()=>document.getElementById('staffImportSummary').textContent.includes('कर्मचारी थपिएनन्'));
    assert.equal((await db.collection(base+'/staff').get()).size,3);
    await db.doc(base+'/members/alpha-admin').update({active:true});
    assert.deepEqual(errors,[]);
