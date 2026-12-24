@@ -615,7 +615,9 @@ function lock(){
   // Hide role-inapplicable sidebar links, not permitted routes. Teacher has one
   // Marks Entry menu; the existing general link routes to assigned-class entry.
   const duplicateTeacher=!!sidebar&&link.getAttribute('href')==='./teacher-assigned-class.html'&&verified?.role==='teacher'&&modulePermitted(verified,$('sidebarMarksEntry'));
-  const hidden=link.hasAttribute('data-post-release')||(!!verified&&!!sidebar&&!allowed&&!link.closest('#salaryMenu,#accountingMenu'))||(verified?.role==='teacher'&&!allowed)||duplicateTeacher;
+  // The Admin reaches issued certificates from the certificate page; the Viewer has only this link.
+  const insideCertificates=!!sidebar&&link.getAttribute('href')==='./school-archive.html'&&verified?.role==='school_admin';
+  const hidden=link.hasAttribute('data-post-release')||(!!verified&&!!sidebar&&!allowed&&!link.closest('#salaryMenu,#accountingMenu'))||(verified?.role==='teacher'&&!allowed)||duplicateTeacher||insideCertificates;
   if(link.hidden!==hidden)link.hidden=hidden;
   if(link.getAttribute('aria-disabled')!==String(!allowed))link.setAttribute('aria-disabled',String(!allowed));
   if(link.tabIndex!==(allowed?0:-1))link.tabIndex=allowed?0:-1;

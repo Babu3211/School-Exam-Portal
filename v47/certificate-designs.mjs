@@ -75,12 +75,14 @@ function wavePath(W,H,at,amp,step,phase){
 function frame(id,W,H){
  const [a,b]=COLORS[id];
  if(id==='excel'){
-  // The Excel sheet's frame: blue lines, with a red key pattern and corner scrolls between them.
-  const hook='M0 0V-3.4H10.4V0M1.6 0V-1.6H8.8V1.8H-1.6';let key='';
-  const run=(x,y,len,turn)=>{const n=Math.round(len/14.4),k=len/n/14.4;for(let i=0;i<n;i++)key+='<path transform="translate('+x+' '+y+') rotate('+turn+') translate('+((i+.12)*len/n).toFixed(2)+' .8) scale('+k.toFixed(3)+' 1)" d="'+hook+'"/>'};
-  run(34,9.4,W-68,0);run(W-34,H-9.4,W-68,180);run(9.4,H-34,H-68,-90);run(W-9.4,34,H-68,90);
-  const scroll='<path d="M0 14V0H14M3 11V3H11M0 7H7V0M3 3H9.5V9.5H3Z"/><path d="M14 0C19 0 21 3 20 6.5C19 9.5 14.500 9.500 14.500 6.500C14.500 4.500 17 4.500 17 6.200M20 6C22 2 25 4.500 27.500 1.500M0 14C0 19 3 21 6.500 20C9.500 19 9.500 14.500 6.500 14.500C4.500 14.500 4.500 17 6.200 17M6 20C2 22 4.500 25 1.500 27.500"/>';
-  return box(4,W,H,{stroke:a,'stroke-width':1.6})+'<g fill="none" stroke="'+b+'" stroke-width=".6">'+key+corners(W,H,7,scroll)+'</g>'+box(15,W,H,{stroke:a,'stroke-width':1.6,rx:14});
+  // Our own border in the Excel form's blue and red: a chain of diamonds, a rosette in each corner,
+  // and an inner line that curves in around the rosettes.
+  const at=15,n=11,lens='M-4.6 0L0 -2.3L4.6 0L0 2.3Z',petal='<path d="M0 -1.6C2.6 -3.6 2.2 -6.2 0 -8C-2.2 -6.2 -2.6 -3.6 0 -1.6Z"/>';let chain='';
+  const run=(x,y,len,turn)=>{const count=Math.round(len/13),step=len/count;for(let i=0;i<count;i++){const c=((i+.5)*step).toFixed(2);chain+='<g transform="translate('+x+' '+y+') rotate('+turn+') translate('+c+' 0)"><path d="'+lens+'" fill="none" stroke-width=".6"/><path d="M-1.9 0L0 -1L1.9 0L0 1Z" fill="'+b+'" stroke="none"/>'+(i?'<circle cx="'+(-step/2).toFixed(2)+'" r=".8" fill="'+a+'" stroke="none"/>':'')+'</g>'}};
+  run(27,9.8,W-54,0);run(27,H-9.8,W-54,0);run(9.8,27,H-54,90);run(W-9.8,27,H-54,90);
+  const rose='<g transform="translate(14.5 14.5)">'+[0,45,90,135,180,225,270,315].map(t=>'<g transform="rotate('+t+')" fill="'+(t%90?'none':b)+'" stroke="'+(t%90?a:b)+'" stroke-width=".5">'+petal+'</g>').join('')+'<circle r="1.5" fill="'+a+'" stroke="none"/></g>';
+  const inner='M'+(at+n)+' '+at+'H'+(W-at-n)+'A'+n+' '+n+' 0 0 0 '+(W-at)+' '+(at+n)+'V'+(H-at-n)+'A'+n+' '+n+' 0 0 0 '+(W-at-n)+' '+(H-at)+'H'+(at+n)+'A'+n+' '+n+' 0 0 0 '+at+' '+(H-at-n)+'V'+(at+n)+'A'+n+' '+n+' 0 0 0 '+(at+n)+' '+at+'Z';
+  return box(4,W,H,{stroke:a,'stroke-width':1.4})+box(5.8,W,H,{stroke:b,'stroke-width':.4})+'<g stroke="'+b+'">'+chain+'</g>'+corners(W,H,0,rose)+'<path d="'+inner+'" fill="none" stroke="'+a+'" stroke-width="1.2"/>';
  }
  if(id==='original'){
   // The frame of the certificate already in V47 (archive-certificate-layout.mjs), at A4 size.
@@ -122,7 +124,7 @@ function frame(id,W,H){
  return '<rect width="'+W+'" height="46" fill="'+a+'"/><path d="M0 46H'+W+'V49H0Z" fill="'+b+'"/><rect y="'+(H-8)+'" width="'+W+'" height="8" fill="'+a+'"/>';
 }
 
-const INNER={excel:'19mm 25mm 18mm',original:'17mm 26mm 15mm',classic:'17mm 26mm 14mm',gold:'20mm 29mm 17mm',modern:'14mm 30mm 13mm',wave:'19mm 27mm 17mm',simple:'16mm 24mm 13mm',letter:'14mm 20mm 14mm',dhaka:'24mm 26mm 23mm',table:'7mm 17mm 14mm'};
+const INNER={excel:'19mm 29mm 18mm',original:'17mm 26mm 15mm',classic:'17mm 26mm 14mm',gold:'20mm 29mm 17mm',modern:'14mm 30mm 13mm',wave:'19mm 27mm 17mm',simple:'16mm 24mm 13mm',letter:'14mm 20mm 14mm',dhaka:'24mm 26mm 23mm',table:'7mm 17mm 14mm'};
 const FACE='Georgia,"Times New Roman",serif';
 // The Grade Sheet's watermark, same size and shade: the school's name in small light rows, every
 // second row shifted. It lies under the frame, so coloured borders stay clean.
@@ -152,7 +154,7 @@ export const CERTIFICATE_CSS=`
 .cert-excel{font-family:"Times New Roman",Tinos,serif;color:#002060;font-weight:700;text-transform:uppercase;line-height:1.65}.cert-excel h1{color:#002060}
 .cert-excel .head{grid-template-columns:28mm 1fr 28mm}.cert-excel .v,.cert-excel .meta b,.cert-excel .ids b{font-family:"Courier New",Cousine,monospace;color:#000}
 .cert-excel h2{color:var(--a);font-size:19pt;background:#f2f2f2;border:.7mm solid #31859c;border-radius:3mm;padding:.8mm 10mm;margin:2mm 0 3mm;box-shadow:-2mm 1.5mm 0 -.4mm #f2f2f2,-2mm 1.5mm 0 .1mm #31859c}
-.cert-excel .body{text-align:left;gap:1mm}.cert-excel .ids{flex-direction:column;font-size:12.5pt;gap:.5mm}.cert-excel .signs{margin-top:9mm}
+.cert-excel .body{text-align:left;gap:1mm}.cert-excel .ids{display:block;font-size:12.5pt}.cert-excel .ids span{display:block}.cert-excel .signs{margin-top:9mm}
 .cert-original h1{text-transform:uppercase}.cert-original h2{background:linear-gradient(180deg,#164e9b,#0b2b65);color:#fff;border:.5mm solid var(--b);border-radius:2mm 2mm .8mm .8mm;padding:.5mm 16mm;text-transform:uppercase;box-shadow:0 .5mm 0 var(--b)}
 .cert-original .body{font-style:italic}.cert-original .v{font-style:normal}
 .cert-classic h2{border-top:.4mm solid var(--b);border-bottom:.4mm solid var(--b)}
@@ -191,7 +193,9 @@ export function fitCertificate(cert){
  const inner=cert.querySelector('.inner'),h1=cert.querySelector('h1');
  for(let size=24;size>=12&&h1.offsetHeight>parseFloat(getComputedStyle(h1).lineHeight)*1.5;size--)h1.style.fontSize=size+'pt';
  const start=parseFloat(cert.style.getPropertyValue('--fs'));
- for(let s=start;s>8.5&&inner.scrollHeight>inner.clientHeight+1;s-=.5)cert.style.setProperty('--fs',s+'pt');
+ // The signature row is measured itself: Safari leaves the bottom padding out of scrollHeight.
+ const last=inner.lastElementChild,room=inner.clientHeight-parseFloat(getComputedStyle(inner).paddingBottom);
+ for(let s=start;s>8.5&&last.offsetTop+last.offsetHeight>room+1;s-=.5)cert.style.setProperty('--fs',s+'pt');
 }
 export function certificateDocument(options){
  const d=certificateDesign(options.design),title=CERTIFICATE_KINDS[options.kind]+(options.data?.name?' - '+text(options.data.name):'');
