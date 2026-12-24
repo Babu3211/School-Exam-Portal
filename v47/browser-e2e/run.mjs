@@ -85,7 +85,7 @@ if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=
 const requireAdmin=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
 const {initializeApp,deleteApp}=requireAdmin('firebase-admin/app');
 const {getAuth}=requireAdmin('firebase-admin/auth');
-const {getFirestore}=requireAdmin('firebase-admin/firestore');
+const {getFirestore,FieldValue}=requireAdmin('firebase-admin/firestore');
 const app=initializeApp({projectId},'browser-emulator-only');
 const admin=getAuth(app),db=getFirestore(app);
 const password='Synthetic-Test-Only-47!';
@@ -2925,11 +2925,11 @@ try{
       // independent non-IEMIS class settings. Exercise real create-only UI
       // transactions with temporary emulator fixtures, not live school data.
       assert.deepEqual(await view.locator('#catalogClass option').allTextContents(),['ECD','LKG','UKG',...Array.from({length:12},(_,i)=>String(i+1))]);
-      for(const [klass,subjectId,subjectName,full] of [['ECD','browser_ecd_scope','Play and Exploration',17],['12','browser_grade12_scope','Advanced Robotics',83]]){
-       const subjectRef=db.doc('schools/'+school.sid+'/subjects/'+subjectId);
-       const settingsRef=db.doc('schools/'+school.sid+'/mark_settings/'+klass+'_'+subjectId+'_1st');
-       assert.equal((await subjectRef.get()).exists,false);
-       assert.equal((await settingsRef.get()).exists,false);
+      for(const [klass,subjectName,full] of [['ECD','Play and Exploration',17],['12','Advanced Robotics',83]]){
+       // The record key is made by the page and never shown; read it from the saved record.
+       const named=db.collection('schools/'+school.sid+'/subjects').where('name','==',subjectName);
+       assert.equal((await named.get()).size,0);
+       let subjectId,subjectRef,settingsRef;
        try{
         await view.locator('#catalogClass').selectOption(klass);
         await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
@@ -2939,17 +2939,43 @@ try{
 
         await view.locator('#addSubjectAction').click();
         assert.equal(await view.locator('#catalogWork').isVisible(),false);
-        await view.locator('#subjectId').fill(subjectId);
+        assert.equal(await view.locator('#subjectId').isVisible(),false,'No typed record key');
         await view.locator('#subjectName').fill(subjectName);
         await view.locator('#creditHour').fill('1');
         await view.locator('#theoryFullMarks').fill(String(full));
         await view.locator('#practicalFullMarks').fill('0');
         approveSaveReview(page);await view.locator('#save').click();
         await view.locator('#catalogRows tr').filter({hasText:subjectName}).waitFor({state:'visible'});
-        const subject=(await subjectRef.get()).data();
+        const created=await named.get();assert.equal(created.size,1);
+        subjectId=created.docs[0].id;subjectRef=created.docs[0].ref;
+        assert.equal(subjectId,'c'+klass+'_'+subjectName.toLowerCase().replaceAll(' ','_'));
+        settingsRef=db.doc('schools/'+school.sid+'/mark_settings/'+klass+'_'+subjectId+'_1st');
+        assert.equal((await settingsRef.get()).exists,false);
+        const subject=created.docs[0].data();
         assert.equal(subject.schoolId,school.sid);assert.equal(subject.class,klass);assert.equal(subject.theoryFullMarks,full);
-        const subjectRow=view.locator('#catalogRows tr').filter({hasText:subjectId});
-        assert.equal(await subjectRow.locator('td').nth(1).textContent(),klass);
+        const subjectRow=view.locator('#catalogRows tr').filter({hasText:subjectName});
+        assert.equal(await subjectRow.locator('td').nth(1).textContent(),subjectName);
+        assert.ok(!(await view.locator('#catalogWork').innerText()).includes(subjectId),'The record key stays out of the list');
+        assert.ok((await view.locator('#message').textContent()).endsWith(subjectName));
+        // The same name twice in one class is refused before anything is saved.
+        await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
+        await view.locator('#addSubjectAction').click();
+        await view.locator('#subjectName').fill(' '+subjectName.toUpperCase());
+        await view.locator('#creditHour').fill('1');await view.locator('#theoryFullMarks').fill('10');await view.locator('#practicalFullMarks').fill('0');
+        await view.locator('#save').click();
+        await view.locator('#message').filter({hasText:'पहिल्यै छ'}).waitFor({state:'visible'});
+        assert.equal((await db.collection('schools/'+school.sid+'/subjects').where('class','==',klass).get()).docs.filter(d=>d.data().name.toLowerCase()===subjectName.toLowerCase()).length,1);
+        await view.locator('#cancelSubjectEdit').click();
+        // A missing Credit Hour is added by choosing the subject's name.
+        await subjectRef.update({creditHour:FieldValue.delete()});
+        await view.locator('#refreshCatalog').click();
+        await subjectRow.getByRole('button',{name:'Edit Credit Hour',exact:true}).click();
+        assert.equal(await view.locator('#repairSubjectId option:checked').textContent(),subjectName);
+        await view.locator('#repairCreditHour').fill('1');await view.locator('#inspectRepair').click();
+        approveSaveReview(page);await view.locator('#applyRepair:enabled').click();
+        await view.locator('#message').filter({hasText:'थपियो: '+subjectName}).waitFor({state:'visible'});
+        assert.deepEqual((await subjectRef.get()).data(),subject);
+        await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
         assert.match(await view.locator('#catalogStatus').textContent(),new RegExp('Class '+klass+' · [0-9]+ subjects'));
         await subjectRow.getByRole('button',{name:'Edit',exact:true}).click();
         assert.equal(await view.locator('#catalogWork').isVisible(),false);
@@ -3026,7 +3052,7 @@ try{
          assert.equal(await settings.locator('#nebAnnualReference').isVisible(),false);
          console.log('PASS NEB Final reference in actual Settings UI: class codes, consent, no save, scope reset: '+school.sid);
         }
-       }finally{await settingsRef.delete();await subjectRef.delete();}
+       }finally{await settingsRef?.delete();for(const d of (await db.collection('schools/'+school.sid+'/subjects').where('class','==',klass).get()).docs)if(d.data().name.startsWith(subjectName))await d.ref.delete();}
        await page.locator('#moduleWorkspaceHome').click();
        await page.locator('#verifiedSidebar a[href="./subjects.html"]').click();
        await view.locator('#catalogWork').waitFor({state:'visible'});
