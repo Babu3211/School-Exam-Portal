@@ -337,7 +337,9 @@ try{
   createdBy:'teacherA',createdAt:firestoreApi.serverTimestamp()
  }));
  await assertFails(teacher.doc('schools/300160001/cdc_serofero_indicators/indicator-teacher').update({stage:'regular'}));
- await assertFails(admin.doc('schools/300160001/cdc_serofero_indicators/indicator-admin').delete());
+ await assertFails(teacher.doc('schools/300160001/cdc_serofero_indicators/indicator-admin').delete());
+ await assertFails(viewer.doc('schools/300160001/cdc_serofero_indicators/indicator-admin').delete());
+ await assertSucceeds(admin.doc('schools/300160001/cdc_serofero_indicators/indicator-admin').delete());
  await assertFails(teacher.doc('schools/300160001/cdc_serofero_indicators/bad-indicator').set({
   schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
   subject:'Mathematics',academicYear:'2083',unit:'Family',outcomeId:'cdc2076-g1-1',
@@ -359,11 +361,17 @@ try{
   createdAt:firestoreApi.serverTimestamp()
  }));
  await assertFails(teacher.doc('schools/300160001/cdc_observations/teacher-observation').update({level:1}));
- await assertFails(admin.doc('schools/300160001/cdc_observations/admin-observation').delete());
+ // Only the School Admin of the same school may delete a saved assessment, and not while the school is frozen (below).
+ await assertFails(teacher.doc('schools/300160001/cdc_observations/teacher-observation').delete());
+ await assertFails(viewer.doc('schools/300160001/cdc_observations/teacher-observation').delete());
+ await assertFails(outsider.doc('schools/300160001/cdc_observations/teacher-observation').delete());
+ await assertFails(admin.doc('schools/300160002/cdc_observations/foreign').delete());
+ await assertSucceeds(admin.doc('schools/300160001/cdc_observations/admin-observation').delete());
  await assertFails(teacher.doc('schools/300160002/cdc_observations/foreign').get());
  await env.withSecurityRulesDisabled(async ctx=>{
   await ctx.firestore().doc('schools/300160001').update({academicWriteFrozen:true});
  });
+ await assertFails(admin.doc('schools/300160001/cdc_observations/teacher-observation').delete());
  await assertFails(admin.doc('schools/300160001/cdc_observations/frozen-admin').set({
   schoolId:'300160001',studentId:'s1',className:'1',section:'',subjectId:'math',
   subject:'Mathematics',academicYear:'2083',unit:'Numbers',topic:'Frozen admin write',

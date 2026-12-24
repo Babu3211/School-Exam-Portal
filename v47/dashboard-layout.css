@@ -691,7 +691,7 @@ html,body{max-width:100%;margin:0}
 
 /* A Viewer has an aggregate chart but not private Admin work progress. */
 .verified-school .dashboard-lower-grid:has(#dashboardCurrentAttendance[hidden]){grid-template-columns:minmax(0,1fr)}
-.verified-school .dashboard-right-column:has(>#dashboardCurrentAttendance[hidden]){display:none}
+.verified-school .dashboard-right-column:has(>#dashboardCurrentAttendance[hidden]):not(:has(>#dashboardLevelAnalytics:not([hidden]))){display:none}
 
 /* V46 IEMIS-style navigation, from the live V46 source (2026-12-02).
    Preserve V47 routes, permissions, compact data loaders and dashboard content. */
@@ -1139,8 +1139,19 @@ html,body{max-width:100%;margin:0}
 @media(prefers-reduced-motion:reduce){.login-slide{transition:none}}
 
 /* Clear, larger Home charts on computer screens. Phones keep their own chart sizes. */
-@media(min-width:851px){
+@media(min-width:701px){
  .verified-school #dashboardLevelAnalytics:not([hidden]){display:block}
+ .level-pie{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:24px 40px;padding:16px 8px 8px}
+ .level-pie svg{width:320px;height:243px;flex:none;max-width:100%}
+ .level-pie path{stroke:#fff;stroke-width:1.2;stroke-linejoin:round}
+ .level-pie path:hover{opacity:.86}
+ .level-pie-legend{border-collapse:collapse;font-size:16px;color:#193550}
+ .level-pie-legend :is(th,td){padding:8px 10px;border-bottom:1px solid #e4ebf4;text-align:right;font-variant-numeric:tabular-nums}
+ .level-pie-legend th{text-align:left;font-weight:600;white-space:nowrap}
+ .level-pie-legend td:nth-child(2){font-weight:750;font-size:18px}
+ .level-pie-legend i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:10px;vertical-align:-2px}
+}
+@media(min-width:851px){
  .verified-school .dashboard-lower-grid,.verified-school .dashboard-lower-grid:has(#dashboardCurrentAttendance[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
  .verified-school .dashboard-lower-grid>:is(.dashboard-left-column,.dashboard-right-column){grid-column:1/-1}
  .verified-school .dashboard-right-column{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
@@ -1160,13 +1171,13 @@ html,body{max-width:100%;margin:0}
  .verified-school #dashboardMetricCards .metric-number{font-size:30px}
  .verified-school #dashboardMetricCards .metric-card small{font-size:12px}
  .verified-school .assessment-table-wrap table{font-size:15px}
- .level-pie{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:24px 40px;padding:16px 8px 8px}
- .level-pie svg{width:270px;height:270px;flex:none}
- .level-pie path{stroke:#fff;stroke-width:2;stroke-linejoin:round}
- .level-pie path:hover{opacity:.86}
- .level-pie-legend{border-collapse:collapse;font-size:16px;color:#193550}
- .level-pie-legend :is(th,td){padding:8px 10px;border-bottom:1px solid #e4ebf4;text-align:right;font-variant-numeric:tabular-nums}
- .level-pie-legend th{text-align:left;font-weight:600;white-space:nowrap}
- .level-pie-legend td:nth-child(2){font-weight:750;font-size:18px}
- .level-pie-legend i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:10px;vertical-align:-2px}
 }
+
+/* 3D bars for every Home bar chart: the bar is the front, ::before its top, ::after its right side. */
+.verified-school .analytics-bar-track{--bar-depth:8px;box-sizing:border-box;padding:var(--bar-depth) var(--bar-depth) 0 0}
+.verified-school .analytics-bar-track>.analytics-bar-fill{position:relative;border-radius:0;box-shadow:none}
+.verified-school .analytics-bar-fill::before,.verified-school .analytics-bar-fill::after{content:"";position:absolute}
+.verified-school .analytics-bar-fill::before{left:0;right:0;bottom:100%;height:var(--bar-depth);background:#a9d3ff;transform:skewX(-45deg);transform-origin:0 100%}
+.verified-school .analytics-bar-fill::after{top:0;bottom:0;left:100%;width:var(--bar-depth);background:linear-gradient(180deg,#3f82cf,#0e4a97);transform:skewY(-45deg);transform-origin:0 0}
+.verified-school .analytics-bar-fill[style*="height: 0%"]::before,.verified-school .analytics-bar-fill[style*="height: 0%"]::after{content:none}
+@media(min-width:851px){.verified-school .analytics-bar-track{--bar-depth:13px}}

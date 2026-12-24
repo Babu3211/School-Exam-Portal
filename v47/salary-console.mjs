@@ -3,6 +3,7 @@
 import {neError} from './nepali-feedback.mjs';
 import {brandingMain} from './school-branding.mjs';
 import {bsToday} from './bs-today.mjs';
+import {establishedBs} from './school-settings-profile.mjs?v=estd-1';
 import {openPrintable} from './print-preview.mjs';
 import {SHEET_COLUMNS,cleanSheet,sheetKeys,sheetSigns,columnName,emptyColumns,hiddenAmounts,sheetTable,signsHtml,sheetExcel} from './salary-sheet.mjs?v=payroll-7';
 import {letterHtml,letterDocx,letterPages,pagesPdf,pngLogo,schoolLines} from './bank-letter.mjs?v=payroll-7';
@@ -67,9 +68,9 @@ $('login').onclick=async()=>{
   const [school,profile,branding,years]=await Promise.all([readDocument('schools/'+id),readDocument('schools/'+id+'/school_settings/profile').catch(()=>null),readDocument('schools/'+id+'/login_branding/main').catch(()=>null),listSalaryYears({db,api,schoolId:id})]);
   if(request!==epoch||auth.currentUser?.uid!==uid)return;
   actor={uid,schoolId:id,role:session.role};
-  schoolInfo={name:profile?.nameNepali||school?.name||'',nameEn:profile?.nameEnglish||'',address:profile?.addressNepali||'',addressEn:profile?.addressEnglish||''};
+  schoolInfo={name:profile?.nameNepali||school?.name||'',nameEn:profile?.nameEnglish||'',address:profile?.addressNepali||'',addressEn:profile?.addressEnglish||'',estd:establishedBs(profile?.establishedNepali)};
   schoolLogo=brandingMain(id,branding)?.logo??'';$('schoolLogo').hidden=!schoolLogo;if(schoolLogo)$('schoolLogo').src=schoolLogo;else $('schoolLogo').removeAttribute('src');
-  profileInfo={name:profile?.nameNepali||'',nameEn:schoolInfo.nameEn,address:schoolInfo.address,addressEn:schoolInfo.addressEn};
+  profileInfo={name:profile?.nameNepali||'',nameEn:schoolInfo.nameEn,address:schoolInfo.address,addressEn:schoolInfo.addressEn,estd:schoolInfo.estd};
   $('schoolTitle').textContent=schoolInfo.name||school?.name||'';$('schoolMeta').textContent='EMIS: '+id;
   fillYearSelect(years);
   if(fresh)startVerifiedSchoolActivity();
@@ -107,7 +108,7 @@ async function openYear(key,years){
   book.settings.fiscalYear=fiscalYearLabel(key);
   for(const k of ['removedStaff','staffSynced','sheet'])if(base?.settings[k])book.settings[k]=base.settings[k];
  }
- for(const k of ['name','nameEn','address','addressEn'])if(!book.school[k])book.school[k]=schoolInfo[k]||'';
+ for(const k of ['name','nameEn','address','addressEn','estd'])if(!book.school[k])book.school[k]=schoolInfo[k]||'';
  // School Profile is the source of these; an earlier year keeps what it was saved with.
  if(newestYear)for(const [k,v] of Object.entries(profileInfo))if(v)book.school[k]=v;
  setDirty(!r.exists&&book.staff.length>0);

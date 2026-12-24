@@ -125,7 +125,7 @@ try{
  await seed();const A=as('admin'),d=(db,x)=>api.doc(db,p(x)),marker=(id,cls)=>({schoolId:S,studentId:id,classId:cls,rosterFrom:3,startedBy:'admin',startedAt:api.serverTimestamp()});
  const roster=await read('class_roster_manifests/7'),shorter=(m,id)=>({version:m.version+1,ids:m.ids.filter(x=>x!==id),names:Object.fromEntries(Object.entries(m.names).filter(([x])=>x!==id)),lastRemoved:id});
  const tryDelete=(db,change=()=>{},{list=shorter(roster,'7a'),mark=marker('7a','7')}={})=>{const b=api.writeBatch(db);b.delete(d(db,'students/7a'));if(mark)b.set(d(db,'student_delete_pending/7a'),mark);if(list)b.update(d(db,'class_roster_manifests/7'),list);change(b);return b.commit()};
- for(const x of ['students/7a','attendance/2026-11-18_7a','marks/1st:7a:s7','cdc_observations/7a','certificates/7a','component_marks/7a','spark_reviewed_class_saves/7_s7_1st','class_mark_draft_reviews/7_s7_1st/revisions/r1'])await assertFails(api.deleteDoc(d(A,x)));
+ for(const x of ['students/7a','attendance/2026-11-18_7a','marks/1st:7a:s7','certificates/7a','component_marks/7a','spark_reviewed_class_saves/7_s7_1st','class_mark_draft_reviews/7_s7_1st/revisions/r1'])await assertFails(api.deleteDoc(d(A,x)));
  await env.withSecurityRulesDisabled(async ctx=>api.setDoc(d(ctx.firestore(),'marks/orphan'),{schoolId:S,studentId:'never-here'}));await assertFails(api.deleteDoc(d(A,'marks/orphan')));
  await assertFails(tryDelete(A,()=>{},{list:null}));await assertFails(tryDelete(A,()=>{},{mark:null}));
  await assertFails(tryDelete(A,()=>{},{list:{...shorter(roster,'7a'),ids:['7b']}}));await assertFails(tryDelete(A,()=>{},{list:{...shorter(roster,'7a'),names:{'7b':'Changed','7c':names.c}}}));

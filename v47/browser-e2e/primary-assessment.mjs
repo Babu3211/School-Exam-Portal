@@ -130,7 +130,6 @@ try{
  // Correction: V46's Edit button. The old record stays, the new mark is the one that counts, even with an earlier date.
  await a.pick('1','Mathematics');await a.f('themePick').selectOption(expected.math1.theme);await a.said(/सिकाइ उपलब्धि/);
  const row=(x,student)=>x.multi.locator('[data-cdc-matrix-outcome="0"] [data-cdc-matrix-student="'+student+'"]'),mark=(x,s)=>row(x,s).locator('[data-cdc-matrix-rating=regular]').first();
- assert.equal(await a.multi.getByText('Delete',{exact:false}).filter({visible:true}).count(),0,'V47 keeps every saved record');
  const before=(await saved('cdc_observations')).length;
  for(const [value,date] of [['4','2083-04-02'],['2','2083-04-01']]){
   await row(a,'c1s1').locator('[data-cdc-matrix-correct=regular]').click();await mark(a,'c1s1').selectOption(value);await row(a,'c1s1').locator('[data-cdc-matrix-date=regular]').fill(date);
@@ -206,6 +205,21 @@ try{
   assert.deepEqual(a.errors,[]);await a.context.close();}
  console.log('PASS report page: coverage, one student, whole class');
 
+ // V46's Delete, for the School Admin only: one mark (with the marks it had replaced), then everything of a class.
+ {const x=await open('pa-admin',{viewport:{width:1280,height:900}});await x.f('class').waitFor();await x.pick('1','Mathematics');await x.f('themePick').selectOption(expected.math1.theme);await x.said(/सिकाइ उपलब्धि/);
+  const own=async()=>(await saved('cdc_observations')).filter(d=>d.studentId==='c1s1'&&d.subjectId==='math1'&&d.stage==='regular'),start=await own(),topic=start.find(d=>d.date==='2083-04-01').topic;
+  assert.equal(start.filter(d=>d.topic===topic).length,3);const others=start.filter(d=>d.topic!==topic).length;
+  await row(x,'c1s1').locator('[data-cdc-matrix-delete=regular]').click();await x.until(async()=>(await own()).length===others);
+  await x.until(async()=>await mark(x,'c1s1').count()&&await mark(x,'c1s1').inputValue()==='');assert.ok((await own()).every(d=>d.topic!==topic),'a replaced mark never comes back');
+  assert.equal(await row(x,'c1s1').locator('[data-cdc-matrix-rating=support]').first().inputValue(),'4','the other stage stays');
+  await x.pick('3','Mathematics');await x.f('themePick').selectOption(expected.math3.theme);await x.said(/सिकाइ उपलब्धि/);const rest=async c=>[...await saved('cdc_observations'),...await saved('cdc_serofero_indicators')].filter(d=>c?d.className==='3':d.className!=='3').length,keep=await rest(false);
+  assert.ok(await rest(true)>20);await x.multi.locator('[data-cdc-class-delete-all]').click();await x.until(async()=>await rest(true)===0);assert.equal(await rest(false),keep,'other classes stay');
+  await x.said(/सफलतापूर्वक मेटाइयो/);await x.page.screenshot({path:shots+'/deleted.png'});assert.deepEqual(x.errors,[]);await x.context.close();
+  // Put back what the later checks look at.
+  const again=await open('pa-admin',{viewport:{width:1280,height:900}});await again.f('class').waitFor();await again.pick('1','Mathematics');await again.f('themePick').selectOption(expected.math1.theme);await again.said(/सिकाइ उपलब्धि/);
+  await mark(again,'c1s1').selectOption('2');await again.multi.locator('[data-cdc-matrix-save]').click();await again.said(/सुरक्षित: 1 \/ 1/);await again.context.close();}
+ console.log('PASS Admin deletes one mark and one class; other marks and classes stay');
+
  // Phone: nothing outside the scrolling tables is cut off.
  const m=await open('pa-admin',{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});await m.f('class').waitFor();await m.page.waitForTimeout(1500);await m.fits('Start');
  await m.pick('1','Mathematics');await m.f('themePick').selectOption(expected.math1.theme);await m.said(/सिकाइ उपलब्धि/);assert.equal(await mark(m,'c1s1').inputValue(),'2','A fresh sign-in shows the last correction');
@@ -221,7 +235,7 @@ await m.f('showSingleForm').click();await m.f('student').selectOption('c1s1');aw
  const t=await open('pa-teacher',{viewport:{width:1280,height:900}});await t.f('class').waitFor();
  assert.deepEqual((await t.f('subject').locator('option').evaluateAll(o=>o.map(v=>v.value).filter(Boolean))).sort(),['Hamro Serofero','Mathematics']);
  await t.pick('1','Mathematics');await t.f('themePick').selectOption(expected.math1.theme);await t.said(/सिकाइ उपलब्धि/);await mark(t,'c1s2').selectOption('3');await t.multi.locator('[data-cdc-matrix-save]').click();await t.said(/सुरक्षित: 1 \/ 1/);
- assert.equal((await saved('cdc_observations')).filter(d=>d.createdBy==='pa-teacher').length,1);assert.equal(await t.multi.locator('[data-cdc-matrix-correct]').count(),0);assert.deepEqual(t.errors,[]);await t.context.close();
+ assert.equal((await saved('cdc_observations')).filter(d=>d.createdBy==='pa-teacher').length,1);assert.equal(await t.multi.locator('[data-cdc-matrix-correct],[data-cdc-matrix-delete],[data-cdc-class-delete-all]').count(),0);assert.deepEqual(t.errors,[]);await t.context.close();
  const w=await open('pa-viewer',{viewport:{width:1280,height:900}});await w.f('class').waitFor();assert.equal(await w.f('accessNotice').isVisible(),true);
  await w.pick('1','Mathematics');await w.f('themePick').selectOption(expected.math1.theme);await w.said(/सिकाइ उपलब्धि/);assert.equal(await mark(w,'c1s1').isDisabled(),true);assert.equal(await w.multi.locator('[data-cdc-matrix-save]').isVisible(),false);
  assert.deepEqual(w.errors,[]);

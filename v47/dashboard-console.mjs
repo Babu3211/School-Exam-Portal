@@ -619,7 +619,7 @@ function lock(){
   const links=[...group.querySelectorAll('[data-school-module]')];
   if(links.length){const hidden=(restricted||!!verified&&group.matches('#verifiedSidebar details')&&!group.closest('#salaryMenu,#accountingMenu'))&&!links.some(link=>!link.hidden)&&!group.querySelector('a:not([data-school-module]):not([hidden])');if(group.hidden!==hidden)group.hidden=hidden;}
  }
- $('schoolIdentity').textContent=verified?verified.name+' · '+verified.schoolId+' · '+verified.role:'विद्यालय प्रमाणित भएको छैन।';$('schoolAccessMode').textContent=!verified?'विद्यालयका सुविधा हेर्न पहिले लगइन गर्नुहोस्।':verified.role==='viewer'?'Viewer — पढ्न र रिपोर्ट हेर्न मात्र मिल्छ। Add, Edit, Delete वा Save अनुमति छैन।':verified.role==='teacher'?'Teacher — तोकिएको कक्षा र विषयमा मात्र अनुमति अनुसार काम गर्न मिल्छ।':'School Admin — विद्यालयको व्यवस्थापन गर्न मिल्छ; प्रत्येक Module ले अनुमति पुनः जाँच्छ।';$('dashboardLogout').disabled=!verified;$('dashboardRefreshStats').disabled=!verified;$('schoolMapSection').hidden=!verified;$('schoolMapLoad').disabled=!verified?.map;$('schoolMapMessage').textContent=!verified?'विद्यालय प्रमाणित गरेपछि नक्सा हेर्नुहोस्।':verified.map?'नक्सा खोल्न बटन थिच्नुहोस्। देखाइएको स्थान खोज परिणाम हो, प्रमाणित GPS होइन।':'School Settings मा विद्यालयको ठेगाना राखेपछि Satellite Map उपलब्ध हुन्छ।'}
+ $('schoolIdentity').textContent=verified?verified.name+' · '+verified.schoolId+' · '+verified.role:'विद्यालय प्रमाणित भएको छैन।';$('schoolAccessMode').textContent=!verified?'विद्यालयका सुविधा हेर्न पहिले लगइन गर्नुहोस्।':verified.role==='viewer'?'Viewer — पढ्न र रिपोर्ट हेर्न मात्र मिल्छ। Add, Edit, Delete वा Save अनुमति छैन।':verified.role==='teacher'?'Teacher — तोकिएको कक्षा र विषयमा मात्र अनुमति अनुसार काम गर्न मिल्छ।':'School Admin — विद्यालयको व्यवस्थापन गर्न मिल्छ; प्रत्येक Module ले अनुमति पुनः जाँच्छ।';$('dashboardLogout').disabled=!verified;$('dashboardRefreshStats').disabled=!verified;$('schoolMapSection').hidden=!verified;showSchoolMap();$('schoolMapMessage').textContent=!verified?'विद्यालय प्रमाणित गरेपछि नक्सा देखिन्छ।':verified.map?'नाम र ठेगानाबाट Google Maps मा खोजिएको स्थान।':'School Settings मा विद्यालयको ठेगाना राखेपछि नक्सा आफैं देखिन्छ।'}
 const DASHBOARD_METRICS=Object.freeze(['students','staff','subjects','exams','members','activeMembers']);
 let assessmentClassRequest=0;
 function clearAssessmentChart(){$('assessmentClassChart').hidden=true;$('assessmentChartRows').replaceChildren();$('assessmentIndicatorChartRows').replaceChildren();}
@@ -660,8 +660,14 @@ function showMetricCards(stats){
 }
 
 let statsRequest=0;
-let mapRequest=0;
-function resetSchoolMap(){mapRequest++;$('schoolMapFrame').removeAttribute('src');$('schoolMapFrame').hidden=true;$('schoolMapOpen').removeAttribute('href');$('schoolMapOpen').hidden=true;}
+function resetSchoolMap(){$('schoolMapFrame').removeAttribute('src');$('schoolMapFrame').hidden=true;$('schoolMapOpen').removeAttribute('href');$('schoolMapOpen').hidden=true;}
+// Shown by itself for the school just verified at login: no button and no further database read.
+// The iframe is lazy, so Google Maps is contacted only when this section comes near the screen.
+function showSchoolMap(){
+ const map=verified?.map;if(!map){resetSchoolMap();return;}
+ if($('schoolMapFrame').getAttribute('src')!==map.embedUrl)$('schoolMapFrame').src=map.embedUrl;
+ $('schoolMapOpen').href=map.openUrl;$('schoolMapFrame').hidden=false;$('schoolMapOpen').hidden=false;
+}
 function clear(){closeWorkspace();lastReads.clear();pageReads?.clear();resetSystemTest();pendingSessionRecovery=null;$('dashboardRetrySession').hidden=true;activityRequest++;$('recentActivityCard').hidden=true;$('recentActivityCount').textContent='—';resetSchoolMap();statsRequest++;foregroundStatsGate.reset();verified=null;resetMetricCards();$('dashboardStats').textContent='विद्यालय प्रमाणित गरेपछि विवरण देखिन्छ।';lock()}
 async function refreshStats(){
  if(!verified||!api||!db||!auth)return;
@@ -839,29 +845,6 @@ $('assessmentClassLoad').onclick=async()=>{
  }catch(e){try{check();$('assessmentClassStatus').textContent='कक्षागत अभिलेख उपलब्ध भएन: '+neError(e)}catch{}}
  finally{try{check();$('assessmentClassLoad').disabled=false}catch{}}
 };
-
-$('schoolMapLoad').onclick=async()=>{
- if(!verified?.map||!auth||!db||!api)return;
- const selected=verified,request=++mapRequest;
- $('schoolMapLoad').disabled=true;
- try{
-  if(!await enforceSchoolIdle(auth,authSdk))throw new Error('Login expired');
-  if(request!==mapRequest||verified!==selected||auth.currentUser?.uid!==selected.uid)throw new Error('Login changed');
-  const membership=await verifySchoolSession({schoolId:selected.schoolId,uid:selected.uid,readDocument});
-  if(request!==mapRequest||verified!==selected||auth.currentUser?.uid!==selected.uid||membership.role!==selected.role)
-   throw new Error('School membership changed while opening map');
-  const school=await readDocument('schools/'+selected.schoolId);
-  if(request!==mapRequest||verified!==selected||auth.currentUser?.uid!==selected.uid||school?.active!==true)
-   throw new Error('School is no longer active');
-  $('schoolMapFrame').src=selected.map.embedUrl;
-  $('schoolMapFrame').hidden=false;
-  $('schoolMapOpen').href=selected.map.openUrl;
-  $('schoolMapOpen').hidden=false;
-  $('schoolMapMessage').textContent='Satellite खोज परिणाम खोलियो। वास्तविक विद्यालयको स्थान पुष्टि गर्नुहोस्।';
- }catch(e){if(request===mapRequest&&verified===selected)$('schoolMapMessage').textContent='नक्सा खोल्न मिलेन: '+neError(e);}
- finally{if(request===mapRequest)$('schoolMapLoad').disabled=!verified?.map}
-};
-
 
 // Keep no verified module or role visible during temporary read failure.
  // The retry button is a fresh verification of the SAME Firebase identity,

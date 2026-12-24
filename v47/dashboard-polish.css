@@ -3,10 +3,10 @@
 .verified-school[data-school-role="teacher"] #verifiedDashboard .extra-modules:not(:has(a[data-school-module]:not([hidden]):not([href="./teacher-assigned-class.html"]))){display:none}
 .verified-school #verifiedOverview .diagnostic-actions{display:grid;grid-template-columns:repeat(2,minmax(0,180px));gap:8px;align-items:stretch;justify-content:start;margin:12px 0}
 .verified-school #verifiedOverview .diagnostic-actions button{margin:0;min-width:0;width:100%;max-width:100%;min-height:44px;padding:9px 12px;border-radius:9px;font:600 14px/1.35 system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
-.verified-school #verifiedOverview :is(#roleAcceptanceRun,#systemTestRun,#progressLoad,#schoolMapLoad,#assessmentClassLoad):not(:disabled){background:#1769d2;color:#fff;border:1px solid #1769d2}
+.verified-school #verifiedOverview :is(#roleAcceptanceRun,#systemTestRun,#progressLoad,#assessmentClassLoad):not(:disabled){background:#1769d2;color:#fff;border:1px solid #1769d2}
 .verified-school #verifiedOverview :is(#roleAcceptanceDownload,#systemTestDownload){background:#fff;color:#1755a0;border:1px solid #9cbce3}
 .verified-school #verifiedOverview .diagnostic-actions button:disabled{background:#edf2f8;color:#65768a;border:1px solid #d5deea;opacity:1;cursor:not-allowed}
-.verified-school #verifiedOverview :is(#progressLoad,#schoolMapLoad,#assessmentClassLoad,#dashboardRefreshStats){min-height:44px;border-radius:9px;padding:9px 12px;line-height:1.35;font-weight:600}
+.verified-school #verifiedOverview :is(#progressLoad,#assessmentClassLoad,#dashboardRefreshStats){min-height:44px;border-radius:9px;padding:9px 12px;line-height:1.35;font-weight:600}
 .verified-school #verifiedOverview :is(#roleAcceptanceResult,#systemTestResult){list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
 .verified-school #verifiedOverview :is(#roleAcceptanceResult,#systemTestResult):empty{display:none}
 .verified-school #verifiedOverview .diagnostic-row{min-width:0;margin:0;padding:9px 10px;border:1px solid #dce5ef;border-radius:8px;background:#f8fbff;overflow-wrap:anywhere}
