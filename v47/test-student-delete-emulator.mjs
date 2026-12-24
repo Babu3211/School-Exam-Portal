@@ -39,6 +39,7 @@ async function seed(){
   put('teacher_mark_drafts/teacher/class_drafts/'+one.settingsId,{...one,format:PRIVATE,updatedBy:'teacher'});
   for(const id of who){
    for(const day of ['2026-11-18','2026-11-19'])put('attendance/'+day+'_'+id,{schoolId:S,studentId:id,class:cls,date:day,present:true});
+   put('attendance_notes/2026-11-18_'+id,{schoolId:S,studentId:id,class:cls,date:'2026-11-18',leave:false,remark:'Synthetic note'});
    put('subject_attendance/'+cls+'/subjects/'+sub+'/days/2026-11-18/students/'+id,{schoolId:S,classId:cls,subjectId:sub,date:'2026-11-18',studentId:id,status:'present',remark:'',revision:1,updatedBy:'admin'});
    put('marks/1st:'+id+':'+sub,{schoolId:S,studentId:id,subjectId:sub,class:cls,term:'1st',theory:1,practical:1});
    put('component_marks/'+id,{schoolId:S,studentId:id});put('certificates/'+id,{schoolId:S,studentId:id});
