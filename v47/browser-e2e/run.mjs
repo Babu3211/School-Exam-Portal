@@ -2482,6 +2482,10 @@ try{
      });
      assert.deepEqual(paint,{mounted:true,hidden:true,writeHidden:true,rows:0});
      const view=page.locator('#nativeAttendance');
+     await view.locator('#v46Message').filter({hasText:/Save भएको|Save भइसकेको|भेटिएनन्/}).waitFor({state:'visible'});
+     assert.equal(await view.locator('#v46Save').isVisible(),role==='school_admin');
+     assert.equal(await view.locator('#work').isVisible(),false,'The earlier workspace stays closed below the V46 page');
+     await view.locator('#attendanceMore>summary').click();
      await view.locator('#work').waitFor({state:'visible'});
      await view.locator('#message').filter({hasText:'कक्षा र मितिअनुसार हाजिरी लोड भयो'}).waitFor({state:'visible'});
      assert.equal(await view.locator('#writeArea').isVisible(),role==='school_admin');
@@ -3333,6 +3337,7 @@ try{
     await login(session.page,sid,user);
     await session.page.locator('.quick-action[href="./attendance.html"]').first().click();
     const view=session.page.locator('#nativeAttendance');
+    await view.locator('#attendanceMore>summary').click();
     await view.locator('#work').waitFor({state:'visible'});
     if(user==='alpha-viewer'){
      assert.equal((await ask(session.page,request)).ok,false);
@@ -3968,6 +3973,7 @@ try{
     assert.equal(await assigned.page.locator('.quick-action[href="./attendance.html"]').isVisible(),true);
     await assigned.page.locator('.quick-action[href="./attendance.html"]').click();
     const av=assigned.page.locator('#nativeAttendance');
+    await av.locator('#attendanceMore>summary').click();
     await av.locator('#subjectAttendancePanel').waitFor({state:'visible'});
     assert.equal(await av.locator('#dailyAttendanceArea').isVisible(),false);
     assert.equal(await av.locator('#attendanceModeDaily').isVisible(),false);

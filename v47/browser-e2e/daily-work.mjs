@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {once} from 'node:events';
-import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
+import {mkdtemp,writeFile,readFile,rm,mkdir} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {build} from 'esbuild';
 import {chromium} from 'playwright';
@@ -22,7 +22,7 @@ const sid='44444004',base='schools/'+sid,password='Synthetic-Test-Only-47!',emai
 let browser,server;const temp=await mkdtemp(resolve('.v47-daily-work-sdk-'));
 try{
  await db.doc(base).set({id:sid,iemisCode:sid,name:'Daily Work Synthetic School',active:true,rosterManifestMode:'ready',academicWriteFrozen:false});
- for(const [uid,role] of [['dw-admin','school_admin'],['dw-viewer','viewer']]){await admin.createUser({uid,email:email(uid),password});await db.doc(base+'/members/'+uid).set({uid,schoolId:sid,role,active:true})}
+ for(const [uid,role] of [['dw-admin','school_admin'],['dw-viewer','viewer'],['dw-teacher','teacher']]){await admin.createUser({uid,email:email(uid),password});await db.doc(base+'/members/'+uid).set({uid,schoolId:sid,role,active:true})}
  const students=Array.from({length:40},(_,i)=>({id:'d'+String(i+1).padStart(2,'0'),schoolId:sid,class:'7',active:true,rollNo:i+1,name:'Synthetic Student '+(i+1),nameEnglish:'Synthetic Student '+(i+1)}));
  const batch=db.batch();
  for(const {id,...rest} of students)batch.set(db.doc(base+'/students/'+id),rest);
@@ -74,6 +74,44 @@ try{
  console.log('PASS Subject and Assessment Settings page opens from the School Admin menu');
 
  await open(p,'./attendance.html');
+ // V46's attendance page on a phone: everyone Present, change the absent ones, one Save.
+ const v46=p.locator('#v46Attendance'),says=re=>v46.locator('#v46Message').filter({hasText:re}).waitFor(),number=n=>v46.locator('[data-count="'+n+'"]').textContent(),shots='v47-daily-work-artifacts';await mkdir(shots,{recursive:true});
+ const day=async()=>Object.fromEntries((await db.collection(base+'/attendance').get()).docs.map(d=>[d.id,d.data()]));
+ const fits=async(what,on=p)=>assert.deepEqual(await on.locator('#v46Attendance').evaluate(b=>{return [...b.querySelectorAll('button,input,select,td,th,p,h3')].filter(n=>n.offsetParent&&n.getBoundingClientRect().right>innerWidth+1).map(n=>n.id||n.textContent)}),[],what+' is cut off');
+ await says(/भेटिएनन्/);await v46.locator('#v46Class').selectOption('7');await says(/Save भएको छैन/);
+ const list=v46.locator('#v46Rows tr');assert.equal(await list.count(),40);assert.match(await list.first().textContent(),/^1.*Synthetic Student 1/);
+ assert.deepEqual(await v46.locator('#v46Type option').allTextContents(),['दैनिक','विषयगत']);assert.deepEqual([await number('total'),await number('present'),await number('absent')],['40','40','0']);
+ assert.equal(await p.locator('#rosterLoad').isVisible(),false,'Excel import and old records stay in a closed box');
+ await list.nth(1).locator('select').selectOption('absent');await list.nth(4).locator('select').selectOption('absent');assert.deepEqual([await number('present'),await number('absent')],['38','2']);
+ await v46.locator('#v46Print').click();await says(/पहिले हाजिरी Save/);
+ await fits('Attendance');await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:shots+'/attendance-phone.png'});
+ await v46.locator('#v46Save').click();await says(/सुरक्षित भयो/);
+ let kept=await day();const ad=Object.values(kept)[0].date;assert.equal(Object.keys(kept).length,40);assert.deepEqual(Object.values(kept).filter(r=>!r.present).map(r=>r.studentId).sort(),['d02','d05']);
+ assert.ok(Object.values(kept).every(r=>Object.keys(r).sort().join()==='class,date,present,schoolId,studentId'&&r.class==='7'));
+ assert.equal(await list.nth(1).locator('select').inputValue(),'absent');
+ // Someone else changes the same day meanwhile: it is shown, not written over.
+ await db.doc(base+'/attendance/'+ad+'_d03').update({present:false});await list.nth(1).locator('select').selectOption('present');await v46.locator('#v46Save').click();await says(/अर्को ठाउँबाट/);
+ assert.equal(await list.nth(2).locator('select').inputValue(),'absent');assert.equal((await day())[ad+'_d02'].present,false);
+ await list.nth(1).locator('select').selectOption('present');await v46.locator('#v46Save').click();await says(/सुरक्षित भयो/);kept=await day();assert.equal(kept[ad+'_d02'].present,true);assert.equal(kept[ad+'_d03'].present,false);
+ // Another date starts empty, in Nepali digits too; a wrong date is refused.
+ await v46.locator('#v46Date').fill('२०८३-९-१');await v46.locator('#v46Date').blur();await says(/Save भएको छैन/);assert.equal(await v46.locator('#v46Date').inputValue(),'2083-09-01');
+ await v46.locator('#v46Date').fill('2083-13-01');await v46.locator('#v46Date').blur();await says(/2083-09-08/);assert.equal(await v46.locator('#v46Save').isDisabled(),true);
+ await v46.locator('#v46Today').click();await says(/भइसकेको/);
+ {const [d]=await Promise.all([p.waitForEvent('download'),v46.locator('#v46Export').click()]);assert.match(d.suggestedFilename(),/^Attendance_7_2083-\d\d-\d\d\.csv$/);const csv=await readFile(await d.path(),'utf8');assert.equal(csv.trim().split('\r\n').length,41);assert.match(csv,/"Synthetic Student 3","Absent"/)}
+ {const [w]=await Promise.all([a.context.waitForEvent('page'),v46.locator('#v46Print').click()]);await w.waitForLoadState();const text=await w.locator('body').innerText();assert.match(text,/Daily Work Synthetic School/);assert.equal(await w.locator('tbody tr').count(),40);await w.close()}
+ console.log('PASS V46 attendance page on a phone: 40 students saved, corrected, protected from another entry, exported and printed');
+ // By subject, with Leave and a remark; the daily record stays as it is.
+ await v46.locator('#v46Type').selectOption('subject');await says(/विषय छान्नुहोस्/);await v46.locator('#v46Subject').selectOption('dw_math');await says(/Save भएको छैन/);
+ await list.nth(0).locator('select').selectOption('leave');await list.nth(0).locator('input').fill('Synthetic note');assert.equal(await number('leave'),'1');await fits('Subject attendance');await p.screenshot({path:shots+'/attendance-subject.png'});
+ await v46.locator('#v46Save').click();await p.waitForFunction(()=>{const r=document.getElementById('nativeAttendance').shadowRoot.querySelector('#v46Message').textContent;return /सुरक्षित भयो/.test(r)},null,{timeout:90000});
+ const subjectDay=(await db.collection(base+'/subject_attendance/7/subjects/dw_math/days/'+ad+'/students').get()).docs.map(d=>d.data());assert.equal(subjectDay.length,40);assert.deepEqual(subjectDay.filter(r=>r.status!=='present').map(r=>[r.studentId,r.status,r.remark,r.revision]),[['d01','leave','Synthetic note',1]]);assert.deepEqual(await day(),kept);
+ await v46.locator('#v46History').click();const lines=v46.locator('#v46HistoryRows tr');await lines.nth(1).waitFor();assert.deepEqual((await lines.evaluateAll(l=>l.map(r=>[...r.cells].slice(2).map(c=>c.textContent).join('|')))),['दैनिक|—|40|38|2|0','विषयगत|Mathematics|40|39|0|1']);
+ await fits('Day summary');await v46.locator('.history').scrollIntoViewIfNeeded();await p.screenshot({path:shots+'/attendance-history.png'});
+ {const wideView=await login('dw-admin',{viewport:{width:1280,height:860}});await open(wideView.page,'./attendance.html');const x=wideView.page.locator('#v46Attendance');await x.locator('#v46Class').selectOption('7');await x.locator('#v46Rows tr').nth(39).waitFor();await fits('Attendance on a computer',wideView.page);await wideView.page.waitForFunction(()=>{const e=document.elementFromPoint(640,400);return e?.id==='nativeAttendance'});await wideView.page.screenshot({path:shots+'/attendance-computer.png'});assert.deepEqual(wideView.errors,[]);await wideView.context.close()}
+ console.log('PASS V46 attendance page by subject with Leave, and the day summary');
+ for(const d of (await db.collection(base+'/attendance').get()).docs)await d.ref.delete();
+ // The earlier workspace below it still works.
+ await p.locator('#attendanceMore>summary').click();
  const work=p.locator('#moduleWorkspaceFrameHost'),status=work.locator('#message');
  await work.locator('#schoolClass').selectOption('7');await work.locator('#rosterLoad').click();
  const loaded=()=>p.waitForFunction(()=>{const roots=[document];for(const r of roots)for(const e of r.querySelectorAll('*'))if(e.shadowRoot)roots.push(e.shadowRoot);return roots.some(r=>r.querySelectorAll('#rosterRows tr').length===40)});
@@ -93,9 +131,21 @@ try{
  console.log('PASS whole class of 40 daily attendance corrected with Save Selected');
  assert.deepEqual(a.errors,[]);await a.context.close();
 
+ // A class teacher: only the classes given for attendance, saved and corrected with the same button.
+ {const duty=[sid,'dw-teacher','7','attendance'].join(':');await db.doc(base+'/teacher_assignments/'+duty).set({schoolId:sid,uid:'dw-teacher',classId:'7',subjectId:'attendance',active:true});
+  const t=await login('dw-teacher');await open(t.page,'./attendance.html');const x=t.page.locator('#v46Attendance'),tells=re=>x.locator('#v46Message').filter({hasText:re}).waitFor();await tells(/भइसकेको/);
+  assert.deepEqual(await x.locator('#v46Class option').allTextContents(),['Class 7']);assert.equal(await x.locator('#v46Type option[value=subject]').isDisabled(),true);
+  await x.locator('#v46AllPresent').click();await x.locator('#v46Rows select').first().selectOption('absent');await x.locator('#v46Save').click();await tells(/सुरक्षित भयो/);
+  assert.deepEqual((await records()).filter(r=>!r.present).map(r=>r.studentId),['d01']);
+  await db.doc(base+'/teacher_assignments/'+duty).update({active:false});await x.locator('#v46AllPresent').click();await x.locator('#v46Save').click();await tells(/पूरा भएन/);assert.equal((await records()).filter(r=>!r.present).length,1,'a duty taken away stops the Save');
+  assert.deepEqual(t.errors,[]);await t.context.close();console.log('PASS class teacher saves attendance in the given class only');}
  const v=await login('dw-viewer');
  for(const href of ['./assignments.html','./computer-marks.html'])
   assert.ok(await v.page.evaluate(h=>[...document.querySelectorAll('a[data-school-module][href="'+h+'"]')].every(l=>l.getAttribute('aria-disabled')==='true'||l.hidden),href),href+' only works for School Admin, so a Viewer must not be offered it');
+ // A Viewer sees attendance but cannot enter it, and an unsaved day is not shown as Present.
+ await open(v.page,'./attendance.html');const seen=v.page.locator('#v46Attendance');await seen.locator('#v46Class').selectOption('7');await seen.locator('#v46Rows tr').nth(39).waitFor();
+ assert.equal(await seen.locator('#v46Save').isVisible(),false);assert.equal(await seen.locator('#v46Rows select').first().isDisabled(),true);
+ await seen.locator('#v46Date').fill('2083-09-01');await seen.locator('#v46Date').blur();await seen.locator('#v46Message').filter({hasText:/Save भएको छैन/}).waitFor();assert.equal(await seen.locator('[data-count=present]').textContent(),'0');
  assert.deepEqual(v.errors,[]);await v.context.close();
  console.log('PASS Viewer is not offered School Admin-only pages');
  // School Admin chooses a logo and photos; the login page shows them on a computer only.
