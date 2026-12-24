@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {decideAndroidUpdate} from '../android-update-notice.mjs';
 const html=await readFile('index.html','utf8');
 const androidConfig=JSON.parse(await readFile('android-app/capacitor.config.json','utf8'));
-assert.equal(androidConfig.server.url,'https://smss-exam-portal-v47.web.app/','Next signed Android build must open V47 production');
+assert.equal(androidConfig.server.url,'https://smss.babukrishnakhanal.com.np/','Next signed Android build must open V47 production');
 assert.match(html,/exam-portal-smss-95016\.web\.app/,'V46 browser entry must detect the old Hosting origin');
 assert.match(html,/smss-exam-portal-v47\.web\.app/,'V46 browser entry must target V47');
 assert.match(html,/location\.replace\(target\.href\)/,'V46 browser entry must navigate to V47');

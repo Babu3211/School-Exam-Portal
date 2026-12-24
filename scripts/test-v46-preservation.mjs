@@ -18,7 +18,7 @@ required(html.includes('id="smssVersionBadge"'), "Keep V46 version badge visible
 required(html.includes("SMSS Exam Portal · V46"), "Dashboard must show the correct V46 version label");
 required(config.appId === "com.smss.examportal", "Keep installed Android APK application ID stable");
 required(config.appName === "SMSS Exam Portal", "Keep installed Android app name");
-required(config.server?.url === "https://smss-exam-portal-v47.web.app/", "Next signed APK must point to V47 production while retaining the stable package ID");
+required(config.server?.url === "https://smss.babukrishnakhanal.com.np/", "Next signed APK must point to V47 production while retaining the stable package ID");
 required(apkWorkflow.includes("assembleDebug"), "Keep downloadable Android APK build workflow");
 required(html.includes("window.roleHas=roleHas"), "Classic navigation must access role helper");
 required(html.includes("window.isAdmin=isAdmin"), "Classic navigation must access admin helper");
