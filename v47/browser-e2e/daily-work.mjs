@@ -11,6 +11,7 @@ import {chromium} from 'playwright';
 import {createV47ApiServer} from '../../src/v47/node-api-server.mjs';
 import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
 import {buildDisplayRosterCandidate} from '../display-roster-candidate.mjs';
+import {runSchoolReport} from './school-report-scenario.mjs';
 const projectId='demo-smss-v47-browser';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')
  throw Error('Refuse browser E2E without exact synthetic project and local emulators');
@@ -192,6 +193,8 @@ try{
  await phone.page.waitForFunction(()=>document.querySelector('.hero-logo').getAttribute('src').startsWith('data:image/'));assert.equal(await phone.page.locator('#loginPhotos').count(),0,'phone login layout unchanged');
  assert.deepEqual(phone.errors,[]);await phone.context.close();
  console.log('PASS logo and five photos: Admin Save, login slideshow on computers, one photo on Home, phone login unchanged');
+ const full=await login('dw-admin');await runSchoolReport({page:full.page,db,base,open});assert.deepEqual(full.errors,[]);await full.context.close();
+ const noReport=await login('dw-viewer');assert.equal(await noReport.page.locator('#verifiedSidebar a[href="./school-report.html"]:not([aria-disabled=true])').count(),0,'School Admin only');await noReport.context.close();
 }finally{
  await browser?.close();server?.close();await rm(temp,{recursive:true,force:true});await deleteApp(app);
 }
