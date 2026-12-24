@@ -903,8 +903,9 @@ html,body{max-width:100%;margin:0}
 #dashboardLoginForm input{min-height:42px;padding:10px 12px;border:1px solid #d5e0ee;border-radius:9px;background:#fbfdff;font-size:16px}
 #dashboardLoginForm input:focus{outline:0;border-color:#5c8fe0;box-shadow:0 0 0 4px #4d83df1b}
 #dashboardLoginForm .password-row{position:relative;display:block}
-#dashboardPassword{padding-right:65px!important}
-#dashboardPasswordToggle{position:absolute;right:5px;top:50%;transform:translateY(-50%);min-height:38px;padding:4px 8px;margin:0;background:transparent;color:#536b91;border:0;box-shadow:none}
+#dashboardPassword{padding-right:52px!important}
+#dashboardPasswordToggle{position:absolute;right:5px;top:50%;transform:translateY(-50%);min-width:44px;min-height:38px;padding:4px 8px;margin:0;display:grid;place-items:center;background:transparent;color:#536b91;border:0;box-shadow:none}
+#dashboardPasswordToggle[aria-pressed="false"] .eye-off{display:none}
 #dashboardLogin{display:block;width:100%;min-height:43px;margin-top:12px;padding:10px;border:0;border-radius:9px;background:linear-gradient(100deg,#1769d2,#514fc3);box-shadow:0 8px 18px #3158ad2b;font-size:14px}
 #dashboardLoginFields .super-login{margin-top:10px;font-size:12px}
 #dashboardLoginFields .login-note,#dashboardStatus{font-size:11px;line-height:1.45;margin:6px 0 0}
