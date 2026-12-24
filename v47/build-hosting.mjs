@@ -135,7 +135,7 @@ await writeFile(homepage,labelled.replace(/<\/head\s*>/i,match=>preload.first.ma
  '<script type="application/json" id="dailyModules">'+JSON.stringify(preload.daily)+'</script>'+match));
 async function modulePreloads(page){
  // Opened rarely or by few people: these still load when they are opened.
- const rare=new Set(['question-paper-console.mjs','school-archive-console.mjs','native-school-archive-view.mjs','native-raw-diagnostics-view.mjs','marks-preview-console.mjs','ledger-exceptions-console.mjs','computer-marks-console.mjs','records-console.mjs','teacher-draft-review-console.mjs','primary-assessment-reference-console.mjs',
+ const rare=new Set(['native-school-report-view.mjs','question-paper-console.mjs','school-archive-console.mjs','native-school-archive-view.mjs','native-raw-diagnostics-view.mjs','marks-preview-console.mjs','ledger-exceptions-console.mjs','computer-marks-console.mjs','records-console.mjs','teacher-draft-review-console.mjs','primary-assessment-reference-console.mjs',
   // The School Admin's own pages are prepared by native-page-view.mjs.
   'salary-console.mjs','accounts-console.mjs','subject-manager-console.mjs','certificate-make.mjs','admin-system-test.mjs','role-acceptance-test.mjs']);
  const name=url=>url.slice(2).split('?')[0],text=new Map();
