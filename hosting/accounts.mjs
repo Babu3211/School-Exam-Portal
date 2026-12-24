@@ -40,7 +40,7 @@ export function createAccounts({store, firebaseHashParameters = null, now = Date
     },
     async signOut(token) { await store.endSession(hash(token)); },
     async reset(e, from) { const who = email(e); if (limit('reset|' + from, 9, true) || limit('reset|' + who, 2, true)) throw fail('auth/too-many-requests', 'Too many attempts'); if (!sendReset) throw fail('auth/operation-not-allowed', 'Password reset email is not set up'); const a = await store.byEmail(who); if (!a || a.disabled) return; // the caller is never told whether the account exists
-      const code = crypto.randomBytes(32).toString('base64url'); await store.addSession({id: 'reset:' + hash(code), uid: a.uid, expires: now() + 3600000}); await sendReset(a.email, code, a.uid); },
+      const code = crypto.randomBytes(32).toString('base64url'); await store.addSession({id: 'reset:' + hash(code), uid: a.uid, expires: now() + 3600000}); await sendReset(a.email, code); },
     async invite(uid) { const code = crypto.randomBytes(32).toString('base64url'); await store.addSession({id: 'reset:' + hash(code), uid, expires: now() + 7 * 86400000}); return code; }, // first password of an approved school's Admin
     async finishReset(code, password, from) {
       if (limit('finish|' + from, 29, true)) throw fail('auth/too-many-requests', 'Too many attempts'); if (typeof password !== 'string' || password.length < 6 || password.length > 4096) throw fail('auth/weak-password', 'Password should be at least 6 characters');
