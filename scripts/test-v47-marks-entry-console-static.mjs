@@ -18,5 +18,5 @@ assert.match(js,/finally\{if\(attempt===epoch\)lock\(false\)\}/,'Stale roster re
 assert.match(js,/schoolClass!==\$\('schoolClass'\)\.value/,'Roster query must check class before rendering');
 console.log('V47 school-admin raw mark entry static tests passed');
 
-assert.match(readFileSync('v47/v46-grid-workspace.mjs','utf8'),/supportsIemisGrid=\(\)=>\/\^\(\?:\[1-9\]\|10\)\$\/\.test\(\$\('schoolClass'\)\.value\)&&Object\.hasOwn\(gridTerms,\$\('term'\)\.value\)/,'V46 grid must be limited to Classes 1–10 and supported IEMIS terms');
+assert.match(readFileSync('v47/v46-grid-workspace.mjs','utf8'),/supportsIemisGrid=\(\)=>\/\^\(\?:\[1-9\]\|1\[0-2\]\)\$\/\.test\(\$\('schoolClass'\)\.value\)&&Object\.hasOwn\(gridTerms,\$\('term'\)\.value\)/,'V46 grid must be limited to Classes 1–12 and supported IEMIS terms');
 const gridWorkspace=readFileSync('v47/v46-grid-workspace.mjs','utf8');assert.match(gridWorkspace,/panel\.hidden=!supported/,'Grid visibility is reconciled from the current class/term scope on every change');assert.match(gridWorkspace,/\$\('classSaveArea'\)\.hidden=supported/,'NEB Classes 11/12 and unsupported terms retain the full-class workspace');assert.doesNotMatch(gridWorkspace,/lastSupported/,'Workspace mode must not depend on stale transition state');

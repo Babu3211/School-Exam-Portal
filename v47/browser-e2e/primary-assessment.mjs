@@ -226,10 +226,23 @@ try{
  await m.fits('Class entry');
  // The name stays in view when the marks are moved sideways, and only then narrows to at most two lines.
  {const wrap=m.multi.locator('.tablewrap').first(),look=()=>wrap.evaluate(async e=>{for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);const b=e.getBoundingClientRect();return [...e.querySelectorAll('[data-cdc-matrix-name]')].map(n=>{const r=document.createRange(),c=n.getBoundingClientRect();r.selectNodeContents(n);return {left:c.left-b.left,width:c.width,lines:new Set([...r.getClientRects()].map(x=>Math.round(x.top))).size}})});
+  assert.ok(await wrap.evaluate(e=>e.querySelector('tbody select').getBoundingClientRect().right<=e.getBoundingClientRect().right),'Name, date and rating show together');
   const still=await look();await wrap.evaluate(e=>{e.scrollIntoView({block:'center'});e.scrollLeft=260});const moved=await look();
   assert.ok(moved.every((n,i)=>Math.abs(n.left)<=2&&n.lines<=2&&n.width<still[i].width-30),JSON.stringify([still,moved]));
   await m.page.screenshot({path:shots+'/phone-class.png'});await wrap.evaluate(e=>{e.scrollLeft=0});assert.deepEqual(await look(),still)}
-await m.f('showSingleForm').click();await m.f('student').selectOption('c1s1');await readForm(m);await m.fits('Form');await m.page.screenshot({path:shots+'/phone-form.png'});assert.deepEqual(m.errors,[]);await m.context.close();
+await m.f('showSingleForm').click();await m.f('student').selectOption('c1s1');await readForm(m);await m.fits('Form');await m.page.screenshot({path:shots+'/phone-form.png'});
+ // Every subject's form moves sideways inside its own frame: what is marked stays in view, with its date and rating next to it.
+ for(const [grade,subject] of [['1','Mathematics'],['1','Hamro Serofero'],['2','Nepali'],['5','English'],['5','Science and Technology']]){
+  await m.pick(grade,subject);const theme=(await m.themes())[0];if(theme)await m.f('themePick').selectOption(theme);await m.f('showSingleForm').click();await m.f('student').selectOption('c'+grade+'s1');await readForm(m);
+  await m.f('annexTable').locator('td[data-lead]').first().waitFor();
+  const at=await m.f('annexScroll').evaluate(async e=>{const box=e.getBoundingClientRect(),lead=e.querySelector('td[data-lead]'),date=e.querySelector('tbody [data-cdc-grid-date],tbody [data-cdc-grid-rating],tbody select'),rating=e.querySelector('tbody [data-cdc-grid-rating],tbody select');
+   e.scrollLeft+=date.closest('td').getBoundingClientRect().left-box.left-lead.offsetWidth;await new Promise(requestAnimationFrame);
+   const l=lead.getBoundingClientRect(),d=date.getBoundingClientRect(),r=rating.getBoundingClientRect(),out={page:document.documentElement.scrollWidth<=innerWidth,moves:e.scrollWidth>e.clientWidth,lead:l.left-box.left,date:d.left-l.right,rating:box.right-r.right};e.scrollLeft=9999;await new Promise(requestAnimationFrame);out.still=lead.getBoundingClientRect().left-box.left;
+   // At most four lines for what is marked: a wider column first, then three lines with "पूरा पढ्ने".
+   out.width=lead.offsetWidth;out.lines=Math.max(...[...e.querySelectorAll('td[data-lead]')].map(c=>{if('leadLong' in c.dataset)return Math.round(c.querySelector('[data-lead-text]').offsetHeight/15.4)+1;const g=document.createRange();g.selectNodeContents(c);let n=0,last=-99;for(const y of [...g.getClientRects()].map(b=>b.top+9999).sort((a,b)=>a-b))if(y-last>6){n++;last=y}return n}));
+   const long=()=>e.querySelector('[data-lead-long]');if(long()){const height=()=>long().querySelector('[data-lead-text]').offsetHeight,tap=async()=>{(long().querySelector('button')??long()).click();await new Promise(r=>setTimeout(r,300))},h=height();await tap();const open=height();await tap();out.opens=open>h&&height()===h}return out});
+  assert.ok(at.page&&at.moves&&at.lead>=-2&&at.date>=-1&&(at.rating>=0||at.width>141)&&at.lines<=4&&at.opens!==false&&Math.abs(at.still)<=2,subject+' '+JSON.stringify(at));await m.page.screenshot({path:shots+'/phone-form-'+grade+subject.slice(0,3)+'.png'})}
+assert.deepEqual(m.errors,[]);await m.context.close();
 
  // Teacher: assigned subjects only. Viewer: nothing can be entered.
  const t=await open('pa-teacher',{viewport:{width:1280,height:900}});await t.f('class').waitFor();

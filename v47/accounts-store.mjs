@@ -3,7 +3,7 @@
 //                                               auditors receive printouts, not system access)
 //  schools/{sid}/account_books/{fy}/months/{mm} that month's vouchers (one document per month)
 // Opening a full year = 13 reads. Saving a voucher = 1 transaction (2 reads + 2 writes).
-import {DEFAULT_INCOME_HEADS,DEFAULT_EXPENSE_HEADS,FISCAL_MONTHS,normaliseVoucher,partyKey,toPaisa,SOURCES} from './accounts-core.mjs';
+import {DEFAULT_INCOME_HEADS,DEFAULT_EXPENSE_HEADS,FISCAL_MONTHS,normaliseVoucher,journalLines,partyKey,toPaisa,SOURCES} from './accounts-core.mjs';
 import {validateSchoolId} from './school-paths.mjs';
 
 export const MAX_MONTH_VOUCHERS=600;
@@ -102,7 +102,9 @@ export async function editVoucher({db,api,auth,schoolId,fy,original,input,book,r
   const old=list[i];if(old.status==='cancelled')throw new Error('रद्द भएको भौचर सच्याउन मिल्दैन');
   if(JSON.stringify(old)!==JSON.stringify(original))throw conflict();
   const v=normaliseVoucher(input,{fyKey:fy,heads:live.heads,banks:live.banks}),now=Date.now();
-  const copy=[...list];copy[i]={...v,id:old.id,no:old.no,status:'active',cleared:old.cleared,createdBy:old.createdBy,createdAt:old.createdAt,
+  // Another account or amount is another line in the bank statement: look for it again.
+  const line=x=>JSON.stringify(journalLines(x).filter(l=>l.acct.startsWith('bank:')).map(l=>[l.acct,l.dr,l.cr])),sameMoney=line(old)===line(v);
+  const copy=[...list];copy[i]={...v,id:old.id,no:old.no,status:'active',cleared:old.cleared===true&&sameMoney,...(v.type==='bank_transfer'?{clearedTo:old.clearedTo===true&&sameMoney}:{}),createdBy:old.createdBy,createdAt:old.createdAt,
    history:[...(old.history??[]),{at:now,by:uid,action:'edit',note:text(reason,200),before:{date:old.date,amount:old.amount,headId:old.headId??'',party:old.party??'',type:old.type}}].slice(-30)};
   return copy;
  }});
@@ -112,8 +114,8 @@ export async function cancelVoucher({db,api,auth,schoolId,fy,voucher,reason}){
  return writeMonth({db,api,auth,schoolId,fy,month:voucher.month,change:(list,{uid})=>list.map(v=>v.id!==voucher.id?v:{...v,status:'cancelled',cancelReason:text(reason,200),
   history:[...(v.history??[]),{at:Date.now(),by:uid,action:'cancel',note:text(reason,200)}].slice(-30)})});
 }
-export async function setCleared({db,api,auth,schoolId,fy,voucher,cleared}){
- return writeMonth({db,api,auth,schoolId,fy,month:voucher.month,change:list=>list.map(v=>v.id!==voucher.id?v:{...v,cleared:!!cleared})});
+export async function setCleared({db,api,auth,schoolId,fy,voucher,cleared,to=false}){
+ return writeMonth({db,api,auth,schoolId,fy,month:voucher.month,change:list=>list.map(v=>v.id!==voucher.id?v:{...v,[to&&v.type==='bank_transfer'?'clearedTo':'cleared']:!!cleared})});
 }
 export {partyKey};
 
