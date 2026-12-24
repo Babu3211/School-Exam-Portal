@@ -8,7 +8,7 @@ import {join,resolve} from 'node:path';
 import {build} from 'esbuild';
 import {chromium} from 'playwright';
 import {recordWorkbook} from '../record-excel-file.mjs';
-import {STUDENT_FILE_HEADERS} from '../v46-student-excel-schema.mjs';
+import {STUDENT_FILE_HEADERS,STUDENT_FILE_EXTRA_HEADERS} from '../v46-student-excel-schema.mjs';
 import {nepaliName} from '../nepali-name.mjs';
 import {V46_STAFF_EXCEL_HEADERS} from '../v46-staff-excel-schema.mjs';
 import {createV47ApiServer} from '../../src/v47/node-api-server.mjs';
@@ -22,7 +22,7 @@ const app=initializeApp({projectId},'records-excel-e2e');
 const admin=requireAdmin('firebase-admin/auth').getAuth(app),db=requireAdmin('firebase-admin/firestore').getFirestore(app);
 const sid='33333005',base='schools/'+sid,password='Synthetic-Test-Only-47!',email=u=>u+'@example.invalid',shots='v47-online-result-artifacts';
 let browser,server;const temp=await mkdtemp(resolve('.v47-records-sdk-'));
-const kid=o=>STUDENT_FILE_HEADERS.map(h=>o[h]??''),person=o=>V46_STAFF_EXCEL_HEADERS.map(h=>o[h]??'');
+const FULL=[...STUDENT_FILE_HEADERS,...STUDENT_FILE_EXTRA_HEADERS],kid=o=>FULL.map(h=>o[h]??''),person=o=>V46_STAFF_EXCEL_HEADERS.map(h=>o[h]??'');
 const file=async(name,headers,rows)=>({name,mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(await recordWorkbook({sheetName:'List',headers,rows}).arrayBuffer())});
 try{
  await db.doc(base).set({id:sid,iemisCode:sid,name:'Excel Synthetic School',active:true,rosterManifestMode:'ready',academicWriteFrozen:false,sparkReviewedClassSavesEnabled:true});
@@ -75,8 +75,8 @@ try{
  await a.open('./students.html');const s=p.locator('#nativeStudents');await s.locator('#students tr').first().waitFor();
  for(const id of ['addStudentAction','exportExcel','studentExcelAction','sampleExcel','refresh'])assert.ok(await s.locator('#'+id).isVisible(),id);
  await wide();await p.waitForTimeout(2500);await p.screenshot({path:shots+'/excel-students-phone.png'});
- const sample=await download(p,s.locator('#sampleExcel'));assert.equal(sample.name,'Students-Sample.xlsx');
- assert.deepEqual((await table(p,sample.bytes))[0].slice(0,STUDENT_FILE_HEADERS.length),[...STUDENT_FILE_HEADERS]);
+ const sample=await download(p,s.locator('#sampleExcel'));assert.equal(sample.name,'Students_Sample.xlsx');
+ assert.deepEqual((await table(p,sample.bytes))[0].filter(Boolean),[...STUDENT_FILE_HEADERS]);
  const chooser=p.waitForEvent('filechooser');await s.locator('#studentExcelAction').click();
  const rows=[
   {'S.N':'1','Student Name':'Asha Rai','Class':'1','Student IEMIS Id':'0000000101','Father Name':'Somebody Else'},
@@ -88,7 +88,7 @@ try{
   {'S.N':'1','Student Name':'Gopal Khadka','Class':'9','Optional Subject I':'optional i mathematics','Optional Subject II':'Optional II Computer'},
   {'S.N':'2','Student Name':'Hira Bista','Class':'9','Optional Subject I':'Astronomy'},
   {'S.N':'77'}];
- const upload=await file('students.xlsx',STUDENT_FILE_HEADERS,rows.map(kid));
+ const upload=await file('students.xlsx',FULL,rows.map(kid));
  await (await chooser).setFiles(upload);
  const button=s.locator('#saveStudentImport');await button.waitFor();assert.equal(await button.textContent(),'4 विद्यार्थी थप्नुहोस्');
  assert.match(await s.locator('.upload-counts').textContent(),/सच्याउनुपर्ने: 2 जना.*नयाँ, थपिन्छ: 4 जना.*पहिले नै छ, छोडिन्छ: 2 जना/);
@@ -108,7 +108,7 @@ try{
  const choose=async f=>{if(await s.locator('#importArea').isHidden())await s.locator('#studentExcelAction').click();await s.locator('#importXlsx').setInputFiles(f);await s.locator('.upload-counts span').first().waitFor()};
  await choose(upload);assert.match(await s.locator('.upload-counts').textContent(),/छोडिन्छ: 6 जना/);assert.equal(await button.isVisible(),false);
  // A stop midway keeps what was saved; the same file then adds only the rest.
- const more=await file('more.xlsx',STUDENT_FILE_HEADERS,['Indra Lama','Jyoti Karki','Kiran Oli'].map((n,i)=>kid({'S.N':String(i+1),'Student Name':n,Class:'2'})));
+ const more=await file('more.xlsx',FULL,['Indra Lama','Jyoti Karki','Kiran Oli'].map((n,i)=>kid({'S.N':String(i+1),'Student Name':n,Class:'2'})));
  await choose(more);let commits=0;const stop=r=>++commits>=2?r.abort():r.continue();
  await p.route('**/__smss/commit',stop);const yes=d=>d.accept();p.on('dialog',yes);await button.click();
  await s.locator('#importSummary').filter({hasText:'3 मध्ये 1 विद्यार्थी थपिए'}).waitFor();p.off('dialog',yes);await p.unroute('**/__smss/commit',stop);
@@ -122,11 +122,17 @@ try{
  await s.locator('#importArea .student-back').click();
  // Export: the chosen class, or everyone; what comes out can go back in.
  await s.locator('#studentClassFilter').selectOption('1');await s.locator('#students tr').nth(3).waitFor();
- const one=await download(p,s.locator('#exportExcel'));assert.equal(one.name,'Students-Class-1-'+sid+'.xlsx');
+ const one=await download(p,s.locator('#exportExcel'));assert.equal(one.name,'Students_2083_1.xlsx');
  const oneTable=await table(p,one.bytes);assert.deepEqual(oneTable.slice(1).map(r=>[r[0],r[4],r[9]]),[['1','Asha Rai','1'],['2','Binod Thapa','1'],['3','Chandra Magar','1'],['4','Dawa Sherpa','1'],['5','Eka Rai','1']]);
  await s.locator('#studentClassFilter').selectOption('all');await s.locator('#exportAllExcel:enabled').waitFor();
- const all=await download(p,s.locator('#exportAllExcel'));assert.equal((await table(p,all.bytes)).length,10);
+ const all=await download(p,s.locator('#exportAllExcel'));assert.equal(all.name,'Students_2083_All.xlsx');assert.equal((await table(p,all.bytes)).length,10);
  await choose({name:all.name,mimeType:upload.mimeType,buffer:Buffer.from(all.bytes)});assert.equal(await s.locator('.upload-counts').textContent(),'पहिले नै छ, छोडिन्छ: 9 जना');
+ // A class list as IEMIS gives it, unchanged: its file name, ECD/PPC, double spaces and NaN.
+ {const iemis=await file('Students_2083_ECDPPC.xlsx',STUDENT_FILE_HEADERS,['Lalit  Rai','Mina  Oli'].map((n,i)=>STUDENT_FILE_HEADERS.map(h=>({'S.N':String(i+1),'IEMIS Code':sid,'Student IEMIS Id':'000000020'+i,'Student Name':n,Class:'ECD/PPC',DOB:'2079-1-5',Age:'NaN','Guardian Contact Number':'NaN'})[h]??'')));
+ await choose(iemis);assert.equal(await button.textContent(),'2 विद्यार्थी थप्नुहोस्');await save(p,button);await s.locator('#message').filter({hasText:'2 नयाँ विद्यार्थी थपिए।'}).waitFor();
+ const {id,...x}=(await list('students')).find(k=>k.name==='Lalit Rai');assert.deepEqual(x,{schoolId:sid,active:true,name:'Lalit Rai',class:'ECD',dob:'2079-01-05',studentIemisId:'0000000200',studentNameNepali:nepaliName('Lalit Rai')});
+ assert.equal(await s.locator('#studentClassFilter').inputValue(),'ECD');await s.locator('#exportExcel:enabled').waitFor();const back=await download(p,s.locator('#exportExcel'));assert.equal(back.name,'Students_2083_ECDPPC.xlsx');
+ const sheet=(await table(p,back.bytes)).map(r=>r.slice(0,21));assert.deepEqual(sheet[0],[...STUDENT_FILE_HEADERS]);assert.deepEqual([sheet[1][2],sheet[1][4],sheet[1][9]],['Excel Synthetic School','Lalit Rai','ECD/PPC']);await choose(iemis);assert.match(await s.locator('.upload-counts').textContent(),/छोडिन्छ: 2 जना/);}
  // The list is A to Z and the roll number is the place in it; the Nepali name is written from the English one.
  await s.locator('#importArea .student-back').click();await s.locator('#studentClassFilter').selectOption('1');await s.locator('#students tr').nth(4).waitFor();
  const seen=()=>s.locator('#students tr').evaluateAll(l=>l.map(r=>[...r.cells].slice(0,3).map(c=>c.textContent).join(' ')));
@@ -146,7 +152,7 @@ try{
  await s.locator('#message').filter({hasText:'2 विद्यार्थीको नेपाली नाम सुरक्षित भयो।'}).waitFor();assert.equal(await names.isVisible(),false);
  assert.deepEqual((await db.doc(base+'/students/old1').get()).data(),{...old,studentNameNepali:nepaliName('Asha Rai')});assert.deepEqual((await db.doc(base+'/students/old2').get()).data(),{...old2,studentNameNepali:'विनोद थापा'});
  await s.locator('.student-table-scroll').evaluate(e=>{e.scrollLeft=0});await p.waitForTimeout(300);await p.screenshot({path:shots+'/student-list-phone.png'});
- await s.locator('#studentClassFilter').selectOption('all');await s.locator('#students tr').nth(9).waitFor();assert.deepEqual((await seen()).slice(5,8),['6 6 Yam Lama','7 1 Indra Lama','8 2 Jyoti Karki']);await s.locator('#studentExcelAction').click();
+ await s.locator('#studentClassFilter').selectOption('all');await s.locator('#students tr').nth(9).waitFor();assert.deepEqual((await seen()).slice(7,10),['8 6 Yam Lama','9 1 Indra Lama','10 2 Jyoti Karki']);await s.locator('#studentExcelAction').click();
  console.log('PASS Students: A to Z, automatic roll numbers, Nepali name from the English one, missing Nepali names for a whole class');
  console.log('PASS Students Excel: sample, reviewed upload, only new students, roster and optional lists, stop and resume, export of a class and of all');
  // Teacher / Staff

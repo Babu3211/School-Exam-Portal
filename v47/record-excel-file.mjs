@@ -51,7 +51,7 @@ export function rowsByHeading(table,fields,required){
  const rows=[];
  for(let i=at+1;i<table.length;i++){
   const values=Object.fromEntries(Object.keys(fields).map(n=>[n,'']));
-  columns.forEach((n,j)=>{if(n)values[n]=String(table[i][j]??'').normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b\ufeff]+/g,' ').trim()});
+  columns.forEach((n,j)=>{if(n)values[n]=String(table[i][j]??'').normalize('NFC').replace(/[\s\u0000-\u001f\u007f\u200b\ufeff]+/g,' ').trim().replace(/^NaN$/,'')}); // IEMIS writes NaN for an empty number
   if(Object.values(values).some(Boolean))rows.push({row:i+1,values});
  }
  return rows;
@@ -65,6 +65,8 @@ export async function readRecordFile(file,fields,required){
 }
 // Excel turns a typed 2070-01-05 into a day number; give back the date that was typed.
 export function typedDate(value){
+ const parts=/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(value); // 2070-1-5 and 2070-01-05 are one day
+ if(parts)return parts[1]+'-'+parts[2].padStart(2,'0')+'-'+parts[3].padStart(2,'0');
  if(!/^\d{5}(\.0+)?$/.test(value)||Number(value)<20000||Number(value)>80000)return value;
  return new Date(Date.UTC(1899,11,30)+Number(value)*864e5).toISOString().slice(0,10);
 }
