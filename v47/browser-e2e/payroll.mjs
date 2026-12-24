@@ -130,3 +130,5 @@ try{
 }finally{
  await browser?.close();server?.close();await rm(temp,{recursive:true,force:true});await deleteApp(app);
 }
+// The Excel pages of Students and Teacher/Staff are checked in the same part of the release checks.
+await import('./records-excel.mjs');

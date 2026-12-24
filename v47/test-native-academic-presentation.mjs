@@ -3,8 +3,8 @@ import {readFileSync} from 'node:fs';
 import {nativeAcademicRoute,NATIVE_ACADEMIC_ROUTES,dailyPresentationStyle,academicButtonAlignmentStyle,V46_DAILY_ROUTES,V46_LIST_ROUTES} from './native-academic-presentation.mjs';
 const source=readFileSync(new URL('./dashboard-console.mjs',import.meta.url),'utf8');
 const routeLine=source.split('\n').find(l=>l.startsWith('const NATIVE_ROUTES='));
-// Online Result Publish and ID / Admit Cards carry their own complete style.
-const routes=[...routeLine.matchAll(/\['\.\/([^']+)\.html',mount/g)].map(m=>m[1]).filter(route=>!['online-result-publish','id-cards'].includes(route));
+// Online Result Publish, ID / Admit Cards and the Full Report carry their own complete style.
+const routes=[...routeLine.matchAll(/\['\.\/([^']+)\.html',mount/g)].map(m=>m[1]).filter(route=>!['online-result-publish','id-cards','school-report'].includes(route));
 assert.match(routeLine,/online-result-publish\.html',mountNativeOnlineResult/);
 assert.deepEqual([...routes].sort(),[...NATIVE_ACADEMIC_ROUTES].sort());
 assert.equal(new Set(routes).size,23);

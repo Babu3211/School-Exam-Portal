@@ -1,0 +1,25 @@
+      // Leave and remarks beside a daily attendance record, written by the same people as that record.
+      match /attendance_notes/{id} {
+        function noteDuty(classId) {
+          let a = get(/databases/$(database)/documents/schools/$(sid)/teacher_assignments/$(sid + ':' + request.auth.uid + ':' + classId + ':attendance')).data;
+          return memberRole(sid, 'teacher') && a.schoolId == sid && a.uid == request.auth.uid
+            && a.classId == classId && a.subjectId == 'attendance' && a.active == true;
+        }
+        function validAttendanceNote() {
+          let d = request.resource.data;
+          let s = get(/databases/$(database)/documents/schools/$(sid)/students/$(d.studentId)).data;
+          return d.keys().hasOnly(['schoolId','studentId','class','date','leave','remark'])
+            && d.keys().hasAll(['schoolId','studentId','class','date','leave','remark'])
+            && d.schoolId == sid && d.studentId is string && d.studentId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && d.class in ['ECD','LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12']
+            && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && id == d.date + '_' + d.studentId
+            && d.leave is bool && d.remark is string && d.remark.size() <= 160
+            && s.schoolId == sid && s.class == d.class && s.get('active',true) == true;
+        }
+        allow get, list: if memberRole(sid, 'school_admin') || memberRole(sid, 'viewer') || noteDuty(resource.data.class);
+        allow create: if validAttendanceNote() && (memberRole(sid, 'school_admin') || noteDuty(request.resource.data.class));
+        allow update: if validAttendanceNote() && (memberRole(sid, 'school_admin') || noteDuty(request.resource.data.class))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leave','remark']);
+        allow delete: if goneStudentRecord(resource.data);
+      }
+
