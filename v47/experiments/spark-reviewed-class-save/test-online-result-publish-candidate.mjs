@@ -10,7 +10,7 @@ import {prepareConfiguredGradeReview} from '../../configured-grade-review.mjs';
 import {iemisEntrySchema} from '../../iemis-entry.js';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
 const rules=onlineResultCandidateRules();
-assert.equal((await import('../../diagnostics/classes-11-12-candidate-rules.mjs')).classes1112CandidateRules(),readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8'),'canonical Rules must equal the candidate chain head');
+assert.equal((await import('../../diagnostics/attendance-notes-candidate-rules.mjs')).attendanceNotesCandidateRules(),readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8'),'canonical Rules must equal the candidate chain head');
 const schoolId='300160003',classId='7',term='1st',year='2083',scopeId=year+'_'+classId+'_'+term;
 const env=await initializeTestEnvironment({projectId:'demo-v47-online-result',firestore:{rules}});
 const p=(db,...x)=>api.doc(db,'schools',schoolId,...x);

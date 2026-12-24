@@ -19,9 +19,10 @@ import {loadSparkCommittedReport} from './spark-committed-report.mjs';
 import {loadSparkDraftReport} from './spark-draft-report.mjs';
 import {saveTeacherClassAttendance} from './teacher-class-attendance.mjs';
 import {saveSubjectAttendance} from './subject-attendance-service.mjs';
+import {readAttendanceNotes,saveAttendanceNotes} from './attendance-notes.mjs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import {readFileSync} from 'node:fs';
-import {doc,getDoc,setDoc,updateDoc,deleteDoc,deleteField,collection,getDocs,serverTimestamp,runTransaction,getDocFromServer,getDocsFromServer,query,where,orderBy,limit,startAfter} from 'firebase/firestore';
+import {doc,getDoc,setDoc,updateDoc,deleteDoc,deleteField,collection,getDocs,serverTimestamp,writeBatch,runTransaction,getDocFromServer,getDocsFromServer,query,where,orderBy,limit,startAfter} from 'firebase/firestore';
 const rules=readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
 const env=await initializeTestEnvironment({projectId:'smss-v47-emulator-tests',firestore:{rules,host:'127.0.0.1',port:8187}});
 const db=(uid)=>env.authenticatedContext(uid).firestore();
@@ -541,6 +542,21 @@ try{
 
  await assertSucceeds(updateDoc(attendance(teacher,'12345678'),{present:false}));
  await assertFails(updateDoc(attendance(teacher,'12345678'),{date:'2026-11-19'}));
+ // Leave and remarks beside the daily record: Admin and the Teacher given the class; a Viewer only reads.
+ {
+  const S='12345678',note=(f,id='student_1',sid=S,date='2026-11-18')=>doc(f,'schools',sid,'attendance_notes',date+'_'+id),row={schoolId:S,studentId:'student_1',class:'10',date:'2026-11-18',leave:true,remark:'Synthetic note'};
+  const args=(f,uid,role)=>({db:f,api:{doc,collection,query,where,limit,getDocsFromServer:getDocs,writeBatch},actor:{uid,role,schoolId:S,active:true},schoolId:S,classId:'10',date:'2026-11-18',assertSession:()=>{}});
+  await assertSucceeds(saveAttendanceNotes({...args(teacher,'teacher_'+S,'teacher'),entries:[{studentId:'student_1',leave:true,remark:'Synthetic note'}]}));
+  await assertSucceeds(saveAttendanceNotes({...args(admin,'admin_'+S,'school_admin'),entries:[{studentId:'student_1',leave:false,remark:'Corrected'}]}));
+  for(const f of [admin,teacher,viewer])assert.deepEqual([...await readAttendanceNotes(args(f,'reader','viewer'))],[['student_1',{leave:false,remark:'Corrected'}]]);
+  await assertFails(updateDoc(note(viewer),{leave:true}));await assertFails(getDoc(note(db('admin_87654321'))));
+  for(const bad of [{leave:'yes'},{remark:'x'.repeat(161)},{class:'9'},{date:'2026-11-19'},{schoolId:'87654321'},{present:true}])await assertFails(setDoc(note(admin),{...row,...bad}));
+  await assertFails(setDoc(note(admin,'unknown_student'),{...row,studentId:'unknown_student'}));await assertFails(deleteDoc(note(admin)));
+  const duty=doc(admin,'schools',S,'teacher_assignments',S+':teacher_'+S+':10:attendance');await assertSucceeds(updateDoc(duty,{active:false}));
+  await assertFails(setDoc(note(teacher),row));await assertFails(getDocs(query(collection(teacher,'schools',S,'attendance_notes'),where('class','==','10'),where('date','==','2026-11-18'))));await assertSucceeds(updateDoc(duty,{active:true}));
+  assert.equal((await getDoc(attendance(admin,S))).data().present,false);
+  console.log('PASS attendance notes: Admin and assigned Teacher write, Viewer reads, other schools and wrong records refused');
+ }
  await assertFails(updateDoc(attendance(teacher,'12345678'),{class:'9'}));
  await assertFails(updateDoc(attendance(teacher,'12345678'),{studentId:'other_student'}));
  await assertFails(updateDoc(attendance(teacher,'12345678'),{schoolId:'87654321'}));
