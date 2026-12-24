@@ -67,10 +67,10 @@ try{
 
  const a=await login('dw-admin'),p=a.page;
  await open(p,'./subject-manager.html');
- const manager=p.frameLocator('#moduleWorkspaceFrame');
+ const manager=p.locator('#nativePage');
  await manager.locator('#cls').selectOption('7');
  await manager.locator('#list').getByRole('cell',{name:'Mathematics',exact:true}).first().waitFor();
- assert.equal(await p.locator('#moduleWorkspaceFrame').evaluate(f=>getComputedStyle(f).visibility),'visible');
+ assert.equal(await p.locator('#moduleWorkspaceFrame').count(),0,'the page uses the portal login, not a second one in a frame');
  console.log('PASS Subject and Assessment Settings page opens from the School Admin menu');
 
  await open(p,'./attendance.html');
