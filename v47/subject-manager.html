@@ -3,7 +3,7 @@
 body{font:15px system-ui,sans-serif;background:#f3f7fb;color:#18344d;margin:0}main{max-width:900px;margin:auto;padding:14px}
 h1{font-size:1.35rem;margin:.3rem 0}h2{font-size:1.1rem;margin:.2rem 0}
 .help{background:#eef6ff;border:1px solid #cfe2f7;border-radius:10px;padding:10px 12px;margin:10px 0;line-height:1.55}
-.help b{color:#0f4f8f}.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.help b{color:#0f4f8f}.help summary{cursor:pointer;font-weight:600;color:#0f4f8f;min-height:28px;line-height:28px}.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
 select,input,button{font:inherit;padding:8px 10px;border:1px solid #b9c9d9;border-radius:8px;max-width:100%;box-sizing:border-box}
 button{background:#1764b2;color:#fff;border-color:#1764b2;cursor:pointer}button.light{background:#fff;color:#1764b2}button.danger{background:#fff;color:#b3261e;border-color:#e3b4b0}
 button:disabled{opacity:.5;cursor:default}.card{background:#fff;border:1px solid #dbe5f0;border-radius:12px;padding:12px;margin:10px 0}
@@ -22,7 +22,7 @@ button:disabled{opacity:.5;cursor:default}.card{background:#fff;border:1px solid
 [hidden]{display:none!important}
 </style></head><body><main>
 <h1>विषय र मूल्याङ्कन सेटिङ</h1>
-<div class="help"><b>१. विषय</b> — कक्षामा पढाइने विषय (नाम र Credit Hour)।<br><b>२. मूल्याङ्कन सेटिङ</b> — हरेक परीक्षामा त्यो विषयको पूर्णाङ्क। सेटिङ नभएको परीक्षामा त्यो विषयको अङ्क प्रविष्टि र Grade Sheet बन्दैन।<br>कक्षा १–५ मा <b>सिकाइ उपलब्धि संख्या</b> मात्र लेख्नुहोस्, पूर्णाङ्क आफैँ (संख्या × ४) हुन्छ। कक्षा ६ माथि Theory, Internal जस्ता भाग र पूर्णाङ्क लेख्नुहोस्।</div>
+<details class="help"><summary>यो पेज कसरी चलाउने?</summary><b>१. विषय</b> — कक्षामा पढाइने विषय (नाम र Credit Hour)।<br><b>२. मूल्याङ्कन सेटिङ</b> — हरेक परीक्षामा त्यो विषयको पूर्णाङ्क। सेटिङ नभएको परीक्षामा त्यो विषयको अङ्क प्रविष्टि र Grade Sheet बन्दैन।<br>कक्षा १–५ मा <b>सिकाइ उपलब्धि संख्या</b> मात्र लेख्नुहोस्, पूर्णाङ्क आफैँ (संख्या × ४) हुन्छ। कक्षा ६ माथि Theory, Internal जस्ता भाग र पूर्णाङ्क लेख्नुहोस्।</details>
 <p id="signin" class="warn" hidden>Dashboard बाट School Admin भएर Login गरेपछि मात्र यो पेज खुल्छ। <a href="./index.html">Dashboard खोल्नुहोस्</a></p>
 <section id="app" hidden>
  <div class="bar"><label>कक्षा <select id="cls"><option>ECD</option><option>LKG</option><option>UKG</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></label>

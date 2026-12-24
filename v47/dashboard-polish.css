@@ -59,3 +59,27 @@ body:not(.verified-school) .login-card .login-extra-link{margin:0 auto!important
 body:not(.verified-school) .login-card .super-login{display:inline-block;margin:2px auto!important}
 body:not(.verified-school) .login-card .social-credit{margin-top:8px!important;padding-top:8px!important}
 .social-links .website{background:#0f766e}
+
+/* Clean, simple screens (owner request 2026-12-24). Presentation only; no control or record is removed. */
+.verified-school #schoolModuleNavigation .menu-group{display:block;margin:8px 0 2px;padding:4px 8px 2px 14px;border-top:1px solid #e1e8f3;color:#5a6f88;font-size:12px;font-weight:700;line-height:1.4}
+.verified-school #schoolModuleNavigation .menu-group:first-child{margin-top:0;border-top:0}
+.verified-school:not([data-school-role="school_admin"]) #schoolModuleNavigation .menu-group{display:none}
+/* The detailed form opens from Subject Management; listing it beside "Assessment Settings" was confusing. */
+.verified-school #schoolModuleNavigation a[href="./marks-entry.html#settingsCreateArea"]{display:none!important}
+.verified-school .portal-shell main>footer{font-size:12px;color:#6b7f95}
+/* Result and attendance totals appear once a class and date are chosen in Work Progress. */
+.verified-school #dashboardResultPanel[data-waiting]{display:none}
+.verified-school #dashboardCurrentAttendance:has(>#attendanceDailySummary[hidden]):has(>#attendanceSummaryStatus:empty){display:none}
+.verified-school #assessmentOverview:not([hidden]){background:#fff;border:1px solid #d8e5f1;border-radius:12px;padding:14px;margin:12px 0}
+@media(max-width:700px){
+ /* One menu button and one short bar at the top of every page. */
+ .verified-school.module-workspace-open #moduleWorkspaceMenu{display:none}
+ .verified-school.module-workspace-open #verifiedSidebar>.portal-brand small{display:none}
+ .verified-school.module-workspace-open #sidebarSchoolName{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ .verified-school.module-workspace-open #verifiedSidebar>.portal-brand>div{flex:1 1 0;min-width:0}
+ .verified-school.module-workspace-open .portal-shell main>footer{display:none}
+ .verified-school #dashboardMetricCards .metric-card:last-child:nth-child(odd){grid-column:1/-1}
+ /* Home: icon beside the name, so the same menu takes about half the height. */
+ .verified-school #verifiedOverview>.quick-panel[aria-label="Quick Menu"] .quick-action{flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;min-height:52px;padding:6px 8px;text-align:left;font-size:13px}
+ .verified-school #verifiedOverview>.quick-panel[aria-label="Quick Menu"] .quick-action .module-icon{flex:0 0 28px;width:28px;height:28px;margin:0}
+}

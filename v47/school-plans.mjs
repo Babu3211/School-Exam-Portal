@@ -5,7 +5,7 @@ export function paymentFields(doc,parent,idPart){
  const amount=field('बुझेको रकम (रु.)','paidAmount',true),receipt=field('रसिद नं. वा कसरी तिर्‍यो (नभए पनि हुन्छ)','paidReceipt',false);
  return ()=>{const a=digits(amount.value);if(!/^\d{1,9}$/.test(a)||Number(a)<1){amount.focus();return null}return {amount:a,receipt:receipt.value.trim()}};
 }
-export function mountSchoolPlans({doc=document,win=window,token,isCurrent,onChanged=()=>{}}){
+export function mountSchoolPlans({doc=document,win=window,token,isCurrent,onChanged=()=>{},onNeedsPayment=()=>{}}){
  const $=id=>doc.getElementById(id),box=$('plans'),status=$('plansStatus');let busy=false,round=0,known=null;
  const make=(tag,text,parent)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;parent?.append(e);return e};
  const send=async(name,body)=>{const r=await win.fetch('/__smss/'+name,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await token()},body:JSON.stringify(body),cache:'no-store',credentials:'omit'}),v=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error('request'),{code:v?.error?.code});return v};
@@ -21,7 +21,7 @@ export function mountSchoolPlans({doc=document,win=window,token,isCurrent,onChan
   const ended=v.schools.filter(s=>s.expired).length,soon=v.schools.filter(s=>s.paidUntil&&!s.expired&&s.daysLeft<=30).length;status.textContent='म्याद सकिएका: '+ended+' · 30 दिनभित्र सकिने: '+soon;
   for(const s of v.schools){
    const card=make('details',undefined,box);card.className='application';card.id='plan-'+s.iemisCode;if(s.expired||(!s.paidUntil&&!s.active)||(s.daysLeft!==null&&s.daysLeft<=30))card.open=true;
-   const top=make('summary',undefined,card);make('strong',s.name+' ('+s.iemisCode+')',top);make('span',' — '+state(s),top);
+   const top=make('summary',undefined,card);make('strong',s.name+' ('+s.iemisCode+')',top);make('span',state(s),top);
    if(s.lastPayment)make('p','पछिल्लो भुक्तानी: रु. '+Number(s.lastPayment.amount).toLocaleString('en-IN')+' · '+day(s.lastPayment.at)+(s.lastPayment.receipt?' · '+s.lastPayment.receipt:''),card);
    const read=paymentFields(doc,card,'-'+s.iemisCode),pay=make('button','पैसा बुझेँ, 1 वर्ष चलाउने',card);pay.type='button';
    pay.onclick=()=>{const p=read();if(!p){status.textContent='पहिले बुझेको रकम लेख्नुहोस्।';return}void act('school:renew',{iemisCode:s.iemisCode,...p},s.name+' बाट रु. '+p.amount+' बुझेको हो?\n'+(s.paidUntil?'म्याद 1 वर्ष थपिन्छ।':'अबदेखि 1 वर्षको म्याद राखिन्छ। त्यसपछि आफैं बन्द हुन्छ।'),r=>r.name+' अब '+day(r.paidUntil)+' सम्म चल्छ।')};
@@ -30,6 +30,6 @@ export function mountSchoolPlans({doc=document,win=window,token,isCurrent,onChan
  }
  $('refreshPlans').onclick=()=>{if(!busy&&isCurrent())void load()};
  // Switching a school on by hand is for schools that are paid up; others are shown their payment form.
- function needsPayment(id){const s=known?.get(id);if(!s||(s.paidUntil&&!s.expired))return false;const card=$('plan-'+id);if(!card)return false;card.open=true;card.scrollIntoView({block:'center'});card.querySelector('input')?.focus();status.textContent=s.name+' चलाउन पहिले भुक्तानी राख्नुहोस्।';return true}
+ function needsPayment(id){const s=known?.get(id);if(!s||(s.paidUntil&&!s.expired))return false;const card=$('plan-'+id);if(!card)return false;onNeedsPayment();card.open=true;card.scrollIntoView({block:'center'});card.querySelector('input')?.focus();status.textContent=s.name+' चलाउन पहिले भुक्तानी राख्नुहोस्।';return true}
  return {load,clear,needsPayment};
 }
