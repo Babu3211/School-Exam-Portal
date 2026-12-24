@@ -1,11 +1,13 @@
-// Transfer and character certificates: English wording, nine designs and the printable page.
+// Transfer and character certificates: ten designs and the printable page. The wording is the
+// school's own, from the CHARACTER sheet of its Excel result file (Result Management System).
 // Pure text and drawing. Nothing is read or saved here, and a missing fact stays a dotted
 // blank for the school to write by hand; it is never guessed.
 import {safeImage,LOGO_LIMIT} from './school-branding.mjs';
 
-export const CERTIFICATE_KINDS=Object.freeze({transfer:'Transfer Certificate',character:'Character Certificate',both:'Transfer & Character Certificate'});
+export const CERTIFICATE_KINDS=Object.freeze({transfer:'Transfer Certificate',character:'Character Certificate',both:'Transfer/ Character Certificate'});
 export const CONDUCTS=Object.freeze(['excellent','good','satisfactory']);
 export const CERTIFICATE_DESIGNS=Object.freeze([
+ {id:'excel',name:'विद्यालयको Excel ढाँचा',page:'landscape',photo:true},
  {id:'original',name:'V47 को पहिलेको ढाँचा',page:'landscape'},
  {id:'classic',name:'शास्त्रीय नीलो',page:'landscape'},
  {id:'gold',name:'राजसी सुनौलो',page:'landscape'},
@@ -31,37 +33,35 @@ export function genderKey(value){
  return '';
 }
 
+const bare=v=>text(v).replace(/^(mr|mrs|ms|miss)\b\.?\s*/i,'');
 export function certificateWording({kind,data}){
  if(!Object.hasOwn(CERTIFICATE_KINDS,kind))throw Error('Unknown certificate');
  const d=data??{},g=genderKey(d.gender),pick=(m,f,both)=>g==='m'?m:g==='f'?f:both;
  const fill=(v,size='m')=>v?'<b class="v">'+esc(v)+'</b>':'<b class="v blank '+size+'"></b>';
- const name=text(d.name),father=text(d.father),mother=text(d.mother),address=text(d.address),klass=text(d.className);
- const from=text(d.from),to=text(d.to),year=text(d.year),gpa=text(d.gpa),reason=text(d.reason),passed=d.status==='passed';
- const conduct=CONDUCTS.includes(d.conduct)?d.conduct:'';
- const dobText=[text(d.dob)&&text(d.dob)+' B.S.',text(d.dobAD)&&text(d.dobAD)+' A.D.'].filter(Boolean);
- const dob=dobText.length===2?dobText[0]+' ('+dobText[1]+')':dobText[0]??'';
- const transfer=kind!=='character',character=kind!=='transfer';
- const child=pick('son','daughter','son/daughter'),he=pick('He','She','He/She'),his=pick('his','her','his/her');
- const parents=father&&mother?'Mr. '+fill(father)+' and Mrs. '+fill(mother):!father&&mother?'Mrs. '+fill(mother):'Mr. '+fill(father,'l');
- const span=from||to?' from '+fill(from,'s')+' to '+fill(to,'s')+' (B.S.)':'';
- const issue='This transfer certificate is issued for '+his+' further study at another school.',wish='We wish '+pick('him','her','him/her')+' every success in life.';
+ const titled=(title,v)=>v?fill(title+' '+v):title+' '+fill('','l');
+ const name=bare(d.name),father=bare(d.father),mother=bare(d.mother),address=text(d.address),klass=text(d.className),exam=text(d.exam),gpa=text(d.gpa);
+ const passed=d.status!=='studied',conduct=CONDUCTS.includes(d.conduct)?d.conduct:'';
+ const both=(bs,ad)=>{const t=[text(bs)&&text(bs)+' BS',text(ad)&&text(ad)+' AD'].filter(Boolean);return t.length===2?t[0]+' ('+t[1]+')':t[0]??''};
+ const year=both(d.year,d.yearAD),dob=both(d.dob,d.dobAD);
+ const child=pick('son of','daughter of','son/daughter of'),he=pick('He','She','He/She'),his=pick('his','her','his/her'),His=pick('His','Her','His/Her');
+ const mr=pick('Mr.','Miss','Mr./Miss');
+ const behaviour=His+' conduct while at this school was '+fill(conduct,'s')+'.',moral='Personally we know nothing against '+his+' moral character.',wish='We wish '+his+' bright future.';
  const paragraphs=[
-  'This is to certify that '+fill(name,'l')+', '+child+' of '+parents+', an inhabitant of '+fill(address,'l')+', was a bona fide student of this school'+span+' and '+(passed?'passed':'studied in')+' Class '+fill(klass,'s')+(year?' in the academic year '+fill(year,'s'):'')+'.',
-  'According to the school record, '+his+' date of birth is '+fill(dob,'l')+(dob.endsWith('.')?'':'.')+(gpa?' '+he+' obtained a GPA of '+fill(gpa)+'.':''),
-  [character&&'During '+his+' stay at this school, '+his+' conduct was '+fill(conduct,'s')+'.',transfer&&reason&&'Reason for leaving: '+fill(reason)+'.',transfer&&issue,wish].filter(Boolean).join(' ')];
- const rows=[
-  ['Name of student',name],["Father's name",father],["Mother's name",mother],['Address',address],['Date of birth',dob],[passed?'Class passed':'Class studied',klass],
-  ['Academic year',year],['Period of study',from||to?(from||'……')+' to '+(to||'……')+' (B.S.)':''],
-  ...(gpa?[['GPA obtained',gpa]]:[]),...(character?[['Conduct',conduct]]:[]),...(transfer?[['Reason for leaving',reason]]:[])
- ];
- const ids=[['IEMIS No.',text(d.iemis)],['Roll No.',text(d.roll)],['Symbol No.',text(d.symbol)],['Admission No.',text(d.admission)]].filter(x=>x[1]);
- return {title:CERTIFICATE_KINDS[kind],paragraphs,rows,ids,intro:'This certificate is issued to the student named below, according to the record of this school.',closing:(transfer?issue+' ':'')+wish,
-  number:['Certificate No.',text(d.number)],issued:['Date',text(d.issueDate)&&text(d.issueDate)+' B.S.'],principal:text(d.principal)};
+  'This is to certify that '+titled(mr,name)+' '+child+' '+titled('Mr.',father)+' and '+titled('Mrs.',mother)+' a resident of '+fill(address,'l')+' was a bona fide student of this school. '
+   +(passed?he+' has passed the '+fill(exam)+' of Grade '+fill(klass,'s')+' in the year of '+fill(year,'s')+' with '+fill(gpa,'s')+' GPA.':he+' was studying in Grade '+fill(klass,'s')+' in the year of '+fill(year,'s')+'.'),
+  behaviour+' '+moral,
+  His+' date of birth according to the school record is: '+fill(dob,'l'),
+  wish];
+ const rows=[['Name of student',name&&mr+' '+name],["Father's name",father&&'Mr. '+father],["Mother's name",mother&&'Mrs. '+mother],['Resident of',address],
+  ...(passed?[['Passed examination',exam],['Grade',klass],['Year',year],['GPA',gpa]]:[['Studying in grade',klass],['Year',year]]),['Date of birth',dob]];
+ const ids=[['Registration No.',text(d.registration)],['Symbol No.',text(d.symbol)],['Date of Issue',text(d.issueDate)]];
+ return {title:CERTIFICATE_KINDS[kind],paragraphs,rows,ids,intro:'This is to certify that the student named below was a bona fide student of this school.',closing:behaviour+' '+moral+' '+wish,
+  number:text(d.number),preparedBy:text(d.preparedBy),principal:text(d.principal)};
 }
 
 // ---------- drawing ----------
 const COLORS={ // main, accent, paper
- original:['#103c81','#d3ad52','#f8fbff'],classic:['#123f82','#c9a24b','#fbfdff'],gold:['#7a1f2b','#b98a2c','#fffaf0'],modern:['#14304f','#d6a02c','#ffffff'],wave:['#0f5d46','#6aa889','#fafffc'],
+ excel:['#0000cc','#ff0000','#ffffff'], original:['#103c81','#d3ad52','#f8fbff'],classic:['#123f82','#c9a24b','#fbfdff'],gold:['#7a1f2b','#b98a2c','#fffaf0'],modern:['#14304f','#d6a02c','#ffffff'],wave:['#0f5d46','#6aa889','#fafffc'],
  simple:['#222222','#777777','#ffffff'],letter:['#1a4a8a','#c0272d','#ffffff'],dhaka:['#8e1b2f','#1d2a4d','#fffdfb'],table:['#0b5f6e','#d9822b','#ffffff']};
 const attrs=o=>Object.entries(o).map(([k,v])=>' '+k+'="'+v+'"').join('');
 const tag=(n,o,inner='')=>'<'+n+attrs(o)+'>'+inner+'</'+n+'>';
@@ -74,6 +74,14 @@ function wavePath(W,H,at,amp,step,phase){
 }
 function frame(id,W,H){
  const [a,b]=COLORS[id];
+ if(id==='excel'){
+  // The Excel sheet's frame: blue lines, with a red key pattern and corner scrolls between them.
+  const hook='M0 0V-3.4H10.4V0M1.6 0V-1.6H8.8V1.8H-1.6';let key='';
+  const run=(x,y,len,turn)=>{const n=Math.round(len/14.4),k=len/n/14.4;for(let i=0;i<n;i++)key+='<path transform="translate('+x+' '+y+') rotate('+turn+') translate('+((i+.12)*len/n).toFixed(2)+' .8) scale('+k.toFixed(3)+' 1)" d="'+hook+'"/>'};
+  run(34,9.4,W-68,0);run(W-34,H-9.4,W-68,180);run(9.4,H-34,H-68,-90);run(W-9.4,34,H-68,90);
+  const scroll='<path d="M0 14V0H14M3 11V3H11M0 7H7V0M3 3H9.5V9.5H3Z"/><path d="M14 0C19 0 21 3 20 6.5C19 9.5 14.500 9.500 14.500 6.500C14.500 4.500 17 4.500 17 6.200M20 6C22 2 25 4.500 27.500 1.500M0 14C0 19 3 21 6.500 20C9.500 19 9.500 14.500 6.500 14.500C4.500 14.500 4.500 17 6.200 17M6 20C2 22 4.500 25 1.500 27.500"/>';
+  return box(4,W,H,{stroke:a,'stroke-width':1.6})+'<g fill="none" stroke="'+b+'" stroke-width=".6">'+key+corners(W,H,7,scroll)+'</g>'+box(15,W,H,{stroke:a,'stroke-width':1.6,rx:14});
+ }
  if(id==='original'){
   // The frame of the certificate already in V47 (archive-certificate-layout.mjs), at A4 size.
   const line='#194b92',flower='<path d="M3 73C8 34 23 13 73 3C56 18 38 19 28 35C47 21 64 27 57 42C51 53 40 42 47 37C28 39 20 53 19 71C16 55 9 57 3 73M5 42C18 15 34 7 50 6M10 20C24 23 24 36 12 37M23 10C25 22 40 23 44 11" fill="none" stroke="#17458a" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 5Q21 0 17 17Q1 21 5 5M29 9Q42 0 56 3Q47 13 29 9M9 29Q0 42 3 56Q13 47 9 29" fill="#17458a"/>';
@@ -114,7 +122,7 @@ function frame(id,W,H){
  return '<rect width="'+W+'" height="46" fill="'+a+'"/><path d="M0 46H'+W+'V49H0Z" fill="'+b+'"/><rect y="'+(H-8)+'" width="'+W+'" height="8" fill="'+a+'"/>';
 }
 
-const INNER={original:'17mm 26mm 15mm',classic:'17mm 26mm 14mm',gold:'20mm 29mm 17mm',modern:'14mm 30mm 13mm',wave:'19mm 27mm 17mm',simple:'16mm 24mm 13mm',letter:'14mm 20mm 14mm',dhaka:'24mm 26mm 23mm',table:'7mm 17mm 14mm'};
+const INNER={excel:'19mm 25mm 18mm',original:'17mm 26mm 15mm',classic:'17mm 26mm 14mm',gold:'20mm 29mm 17mm',modern:'14mm 30mm 13mm',wave:'19mm 27mm 17mm',simple:'16mm 24mm 13mm',letter:'14mm 20mm 14mm',dhaka:'24mm 26mm 23mm',table:'7mm 17mm 14mm'};
 const FACE='Georgia,"Times New Roman",serif';
 // The Grade Sheet's watermark, same size and shade: the school's name in small light rows, every
 // second row shifted. It lies under the frame, so coloured borders stay clean.
@@ -140,6 +148,11 @@ export const CERTIFICATE_CSS=`
 .cert .signs>div{border-top:.35mm solid #333;padding-top:1mm}.cert .signs>div.seal{border-color:transparent;color:#777}
 .cert table{width:100%;border-collapse:collapse;margin-top:3mm;text-align:left}.cert th,.cert td{border:.25mm solid #8fb3ba;padding:1.6mm 3mm;vertical-align:top;font-size:1em;line-height:1.5;background:none;color:inherit;overflow-wrap:anywhere}
 .cert th{width:38%;font-weight:400;color:var(--a);background:#0b5f6e14}.cert td{font-weight:700}
+.cert .photo{grid-column:3;justify-self:end;width:23mm;height:28mm;border:.5mm solid var(--a);border-radius:3mm;display:grid;place-items:center;color:#888;font-size:10pt}
+.cert-excel{font-family:"Times New Roman",Tinos,serif;color:#002060;font-weight:700;text-transform:uppercase;line-height:1.65}.cert-excel h1{color:#002060}
+.cert-excel .head{grid-template-columns:28mm 1fr 28mm}.cert-excel .v,.cert-excel .meta b,.cert-excel .ids b{font-family:"Courier New",Cousine,monospace;color:#000}
+.cert-excel h2{color:var(--a);font-size:19pt;background:#f2f2f2;border:.7mm solid #31859c;border-radius:3mm;padding:.8mm 10mm;margin:2mm 0 3mm;box-shadow:-2mm 1.5mm 0 -.4mm #f2f2f2,-2mm 1.5mm 0 .1mm #31859c}
+.cert-excel .body{text-align:left;gap:1mm}.cert-excel .ids{flex-direction:column;font-size:12.5pt;gap:.5mm}.cert-excel .signs{margin-top:9mm}
 .cert-original h1{text-transform:uppercase}.cert-original h2{background:linear-gradient(180deg,#164e9b,#0b2b65);color:#fff;border:.5mm solid var(--b);border-radius:2mm 2mm .8mm .8mm;padding:.5mm 16mm;text-transform:uppercase;box-shadow:0 .5mm 0 var(--b)}
 .cert-original .body{font-style:italic}.cert-original .v{font-style:normal}
 .cert-classic h2{border-top:.4mm solid var(--b);border-bottom:.4mm solid var(--b)}
@@ -154,24 +167,24 @@ export const CERTIFICATE_CSS=`
 .cert-dhaka .head{grid-template-columns:1fr;justify-items:center}.cert-dhaka .head>div{grid-column:1}.cert-dhaka .head img{width:30mm;height:30mm}
 .cert-dhaka h2{margin:6mm 0;border-top:.8mm double var(--a);border-bottom:.8mm double var(--a)}.cert-dhaka .body{gap:5mm;line-height:1.95}
 .cert-table .head{min-height:32mm;color:#fff}.cert-table h1{color:#fff}.cert-table .head img{background:#fff;border-radius:3mm;padding:1mm}
-.cert-table .meta{margin-top:16mm}.cert-table h2{border-bottom:.8mm solid var(--b)}.cert-table .body{justify-content:flex-start}.cert-table .signs{margin-top:22mm}
+.cert-table .meta{margin-top:16mm}.cert-table .head+h2{margin-top:18mm}.cert-table h2{border-bottom:.8mm solid var(--b)}.cert-table .body{justify-content:flex-start}.cert-table .signs{margin-top:22mm}
 `;
 
 // school: {name, address, established, iemis, logo}
 export function certificateMarkup({design,kind,school,data}){
  const d=certificateDesign(design),[W,H]=designSize(d.id),[a,b,paper]=COLORS[d.id],w=certificateWording({kind,data});
  const logo=safeImage(school?.logo,LOGO_LIMIT),name=text(school?.name);
- const under=[text(school?.address),school?.established&&'Estd: '+text(school.established),school?.iemis&&'IEMIS Code: '+text(school.iemis)].filter(Boolean);
+ const under=[text(school?.address),school?.established&&'Estd. '+text(school.established)+' BS',school?.iemis&&'School Code: '+text(school.iemis)].filter(Boolean);
  const pair=([label,value])=>'<span>'+esc(label)+': '+(value?'<b>'+esc(value)+'</b>':'<b class="v blank s"></b>')+'</span>';
  const img=logo?'<img src="'+logo+'" alt="">':'';
  const body=d.table?'<p>'+esc(w.intro)+'</p><table><tbody>'+[...w.rows,...w.ids].map(([k,v])=>'<tr><th>'+esc(k)+'</th><td>'+esc(v)+'&nbsp;</td></tr>').join('')+'</tbody></table><p>'+w.closing+'</p>'
   :w.paragraphs.map(p=>'<p>'+p+'</p>').join('');
  return '<article class="cert cert-'+d.id+'" lang="en" style="width:'+W+'mm;height:'+H+'mm;--a:'+a+';--b:'+b+';--paper:'+paper+';--pad:'+INNER[d.id]+';--fs:'+(d.table?12:d.page==='portrait'?14.5:16)+'pt">'
   +watermark(name||'SCHOOL')+'<svg class="art" viewBox="0 0 '+W+' '+H+'" aria-hidden="true">'+frame(d.id,W,H)+'</svg>'
-  +'<div class="inner"><header class="head'+(logo?'':' nologo')+'">'+img+'<div><h1>'+esc(name)+'</h1><p class="sub">'+under.map(esc).join(' &nbsp;|&nbsp; ')+'</p></div></header>'
-  +'<div class="meta">'+pair(w.number)+pair(w.issued)+'</div><h2>'+esc(w.title)+'</h2>'
-  +'<div class="body">'+body+'</div>'+(!d.table&&w.ids.length?'<div class="ids">'+w.ids.map(pair).join('')+'</div>':'')
-  +'<div class="signs"><div>Prepared by</div><div class="seal">School seal</div><div>'+(w.principal?'<b>'+esc(w.principal)+'</b><br>':'')+'Principal</div></div></div></article>';
+  +'<div class="inner"><header class="head'+(logo||d.photo?'':' nologo')+'">'+img+'<div><h1>'+esc(name)+'</h1><p class="sub">'+under.map(esc).join(' &nbsp;|&nbsp; ')+'</p></div>'+(d.photo?'<span class="photo">PHOTO</span>':'')+'</header>'
+  +(w.number?'<div class="meta">'+pair(['Certificate No.',w.number])+'</div>':'')+'<h2>'+esc(w.title)+'</h2>'
+  +'<div class="body">'+body+'</div>'+(!d.table?'<div class="ids">'+w.ids.map(pair).join('')+'</div>':'')
+  +'<div class="signs"><div>'+(w.preparedBy?'<b>'+esc(w.preparedBy)+'</b><br>':'')+'Prepared by</div><div class="seal">School seal</div><div>'+(w.principal?'<b>'+esc(w.principal)+'</b><br>':'')+'Headteacher</div></div></div></article>';
 }
 // Long names or addresses: make the text a little smaller until everything is inside the frame.
 export function fitCertificate(cert){
