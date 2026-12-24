@@ -194,7 +194,7 @@ try{
    assert.ok(await l.locator('#gradeOutput tbody tr').first().evaluate(row=>row.getBoundingClientRect().height)<45,'names stay on one line');
    await l.locator('#gradeOutput').screenshot({path:shots+'/'+route+'-screen.png'});
    r=await printed(l.locator('#printLedger'),route);assert.ok(r.pages<=2);const text=await r.w.locator('body').textContent();assert.ok(text.includes(kind));
-   assert.equal(await r.w.locator('tbody tr').count(),40);assert.doesNotMatch(await r.w.locator('thead').textContent(),/School Name/);await r.w.close();
+   assert.equal(await r.w.locator('tbody tr').count(),40);assert.match(await r.w.locator('thead').textContent(),/^S\.N\.Student NameRoll \/ Symbol No\./);assert.deepEqual(await r.w.locator('.signatures span').allTextContents(),['Class Teacher','Exam Coordinator','Head Teacher']);await r.w.close();
   }
   console.log('PASS Mark Ledger and Grade Ledger print on A4 with close columns');
 
@@ -202,7 +202,7 @@ try{
   r=await printed(l.locator('#wallClass'),'wall-one-class');assert.equal(r.pages,1);
   assert.equal(await r.w.locator('.cols tbody tr').first().locator('td').last().textContent(),gpa,'wall GPA is the ledger GPA');assert.match(await r.w.locator('body').textContent(),/Babukrishna Khanal/);await r.w.close();
   r=await printed(l.locator('#wallAll'),'wall-all-classes');assert.equal(r.pages,2);
-  assert.deepEqual(await r.w.locator('.wall h2').allTextContents(),['RESULT : CLASS 6','RESULT : CLASS 7']);await r.w.close();
+  assert.deepEqual(await r.w.locator('.wall h2').allTextContents(),['RESULT : CLASS 6','RESULT : CLASS 7']);assert.deepEqual(await r.w.locator('.wall footer').first().locator('span').allTextContents(),['Class Teacher','Exam Coordinator','Head Teacher']);await r.w.close();
   await l.locator('#wallAll:enabled').waitFor();const said=await l.locator('#wallStatus').textContent();assert.match(said,/२|2 कक्षाको नतिजा तयार छ/);assert.match(said,/कक्षा 8 — अङ्क अपूरो/);
   assert.equal(await l.locator('#schoolClass').inputValue(),'7');
   await p.setViewportSize({width:390,height:800});await l.screenshot({path:shots+'/grade-ledger-phone.png'});await p.setViewportSize({width:1280,height:900});

@@ -293,12 +293,12 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
   const data=new Map(catalog.map((sub,i)=>[sub.id,{components:[{key:'x',name:'Project',fullMarks:50+i*25},{key:'y',name:'Test',fullMarks:25}],entries:[{studentId:'a',isAbsent:false,values:{x:40,y:20},totalObtained:60},{studentId:'b',isAbsent:true,values:null,totalObtained:0}]}]));
   const report=prepareConfiguredMarksReview({schoolId,classNo:klass,term:exam,students:roster,subjects:catalog,bySubject:data});
   const number=report.ledgerTableFor('number'),entry=report.ledgerTableFor('entry');
-  // V46 IEMIS Markwise layout: S.No., School Name, School Code, Student Name, Symbol Number, one column per subject (Class 7 First Term).
-  assert.deepEqual(number.groups,[{label:'',span:5},{label:'गणित',span:1},{label:'Local subject',span:1}]);
-  assert.deepEqual(number.headers.slice(0,5),['S.No.','School Name','School Code','Student Name','Symbol Number']);
-  assert.deepEqual(number.rows,[[1,'',schoolId,'Alpha','',60,60],[2,'',schoolId,'Beta','','Abs','Abs']]);
-  assert.deepEqual(entry.rows,[[1,'Alpha','','','No',40,20,'No',40,20],[2,'Beta','','','Yes','—','—','Yes','—','—']]);
-  assert.deepEqual(entry.headers.slice(0,4),['S.N','Student Name','Regd. No.','Symbol No.']);
+  // S.N., Student Name and one roll-or-symbol column, then one column per subject (Class 7 First Term).
+  assert.deepEqual(number.groups,[{label:'',span:3},{label:'गणित',span:1},{label:'Local subject',span:1}]);
+  assert.deepEqual(number.headers.slice(0,3),['S.N.','Student Name','Roll / Symbol No.']);
+  assert.deepEqual(number.rows,[[1,'Alpha','',60,60],[2,'Beta','','Abs','Abs']]);
+  assert.deepEqual(entry.rows,[[1,'Alpha','','No',40,20,'No',40,20],[2,'Beta','','Yes','—','—','Yes','—','—']]);
+  assert.deepEqual(entry.headers.slice(0,3),['S.N.','Student Name','Roll / Symbol No.']);
   assert.ok(entry.headers.includes('गणित — Project'));
   assert.ok(entry.headers.includes('Local subject — Project'));
   assert.equal(report.tableFor('number').rows.length,4);
@@ -313,7 +313,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
   const wide=Array.from({length:30},(_,i)=>({id:'sub'+i,schoolId,class:klass,active:true,name:'Subject '+i}));
   const bySubject=new Map(wide.map(sub=>[sub.id,{components:Array.from({length:6},(_,i)=>({key:'part'+i,name:'Part '+i,fullMarks:10})),entries:roster.map(st=>({studentId:st.id,isAbsent:false,values:Object.fromEntries(Array.from({length:6},(_,i)=>['part'+i,5])),totalObtained:30}))}]));
   const wideReport=prepareConfiguredMarksReview({schoolId,classNo:klass,term:exam,students:roster,subjects:wide,bySubject});
-  assert.equal(wideReport.ledgerTableFor('entry').headers.length,214);
+  assert.equal(wideReport.ledgerTableFor('entry').headers.length,213);
   assert.equal(wideReport.ledgerTableFor('entry').rows.length,2);
   assert.ok((await wideReport.ledgerExcelFor('entry').arrayBuffer()).byteLength>0);
   console.log('PASS configured horizontal ledger and XLSX: bilingual subjects, configured maxima, absence, 30 subjects and six components');
@@ -326,9 +326,9 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  const subjects=[{id:'math',schoolId,class:klass,active:true,name:'गणित'}];
  const bySubject=new Map([['math',{components:[{key:'score',name:'Obtained Learning Achievement',fullMarks:100},{key:'count',name:'No. of Learning Achievement',fullMarks:25}],entries:[{studentId:'a',isAbsent:false,values:{count:10,score:32},totalObtained:42},{studentId:'b',isAbsent:true,values:null,totalObtained:0}]}]]);
  const r=prepareConfiguredMarksReview({schoolId,classNo:klass,term:exam,students,subjects,bySubject});
- assert.deepEqual(r.ledgerTableFor('entry').rows,[[1,'Alpha','','','No',10,40,32],[2,'Beta','','','Yes','—','—','—']]);
+ assert.deepEqual(r.ledgerTableFor('entry').rows,[[1,'Alpha','','No',10,40,32],[2,'Beta','','Yes','—','—','—']]);
  // V46 Markwise (Classes 1–5): one obtained value per subject.
- assert.deepEqual(r.ledgerTableFor('number').rows,[[1,'',schoolId,'Alpha','',32],[2,'',schoolId,'Beta','','Abs']]);
+ assert.deepEqual(r.ledgerTableFor('number').rows,[[1,'Alpha','',32],[2,'Beta','','Abs']]);
  assert.ok(r.ledgerTableFor('entry').headers.includes('गणित — Full Marks'));
  console.log('PASS primary horizontal ledger preserves achievement count × 4 and does not invent absent scores');
 }
@@ -406,7 +406,7 @@ console.log('PASS settings-driven marks matrix: 220 class/term/scale combination
  const marks=prepareConfiguredMarksReview(input);
  assert.equal(marks.electiveRosterPreview,true);
  // V46 Markwise (Class 10 First Term): one obtained value per subject; N/A for the optional subject not taken.
- assert.deepEqual(marks.ledgerTableFor('number').rows[0],[1,'Synthetic School',schoolId,'Alpha','',100,100,'N/A']);
+ assert.deepEqual(marks.ledgerTableFor('number').rows[0],[1,'Alpha','',100,100,'N/A']);
  assert.equal(typeof marks.iemisTransferExcelFor,'undefined');
  assert.ok((await marks.ledgerExcelFor('entry').text()).includes('N/A'));
  const grade=prepareConfiguredGradeReview(input);

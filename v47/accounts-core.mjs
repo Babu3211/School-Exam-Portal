@@ -46,6 +46,8 @@ export const VOUCHER_TYPES=Object.freeze({
 const NE='०१२३४५६७८९';
 export const ascii=s=>String(s??'').replace(/[०-९]/g,d=>String(NE.indexOf(d)));
 export const nepaliDigits=s=>String(s??'').replace(/[0-9]/g,d=>NE[d]);
+// Whole paisa. ("n|0" would cut every amount above Rs 2,14,74,836.)
+const whole=n=>Math.trunc(Number(n)||0);
 export const toPaisa=v=>{const t=ascii(v).replace(/,/g,'').trim();if(t==='')return 0;if(!/^\d+(\.\d{1,2})?$/.test(t))throw new RangeError('रकम मिलेन: '+v);return Math.round(Number(t)*100)};
 export const rupees=p=>(Number(p||0)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 export const partyKey=s=>String(s??'').trim().replace(/\s+/g,' ').toLowerCase();
@@ -66,16 +68,16 @@ export function moneyAccount(v){return v.mode==='cash'?'cash':'bank:'+(v.bankId|
 // Returns [{acct,dr,cr,source,headId}] for one active voucher; throws if unbalanced or invalid.
 export function journalLines(v){
  const L=[],dr=(acct,amt,x={})=>amt&&L.push({acct,dr:amt,cr:0,...x}),cr=(acct,amt,x={})=>amt&&L.push({acct,dr:0,cr:amt,...x});
- const amt=v.amount|0,src={source:v.source||'internal'},money=moneyAccount(v),party=partyKey(v.party);
+ const amt=whole(v.amount),src={source:v.source||'internal'},money=moneyAccount(v),party=partyKey(v.party);
  switch(v.type){
   case 'income':dr(money,amt,src);cr('inc:'+v.headId,amt,{...src,headId:v.headId});break;
-  case 'expense':{const tds=v.tds|0;if(tds>amt)throw new RangeError('कर कट्टी खर्चभन्दा बढी भयो');dr('exp:'+v.headId,amt,{...src,headId:v.headId});cr(money,amt-tds,src);cr('tds',tds);break}
+  case 'expense':{const tds=whole(v.tds);if(tds>amt)throw new RangeError('कर कट्टी खर्चभन्दा बढी भयो');dr('exp:'+v.headId,amt,{...src,headId:v.headId});cr(money,amt-tds,src);cr('tds',tds);break}
   case 'advance_issue':if(!party)throw new RangeError('पेश्की लिनेको नाम चाहिन्छ');dr('adv:'+party,amt,src);cr(money,amt,src);break;
   case 'advance_settle':{
    if(!party)throw new RangeError('पेश्की फर्छ्योट गर्नेको नाम चाहिन्छ');
-   const lines=(v.lines||[]).filter(l=>(l.amount|0)>0),bills=lines.reduce((a,l)=>a+(l.amount|0),0),ret=v.returned|0,extra=v.extraPaid|0;
+   const lines=(v.lines||[]).filter(l=>whole(l.amount)>0),bills=lines.reduce((a,l)=>a+whole(l.amount),0),ret=whole(v.returned),extra=whole(v.extraPaid);
    const cleared=bills+ret-extra;if(cleared<=0)throw new RangeError('फर्छ्योट रकम शून्य भयो');
-   for(const l of lines)dr('exp:'+l.headId,l.amount|0,{...src,headId:l.headId});
+   for(const l of lines)dr('exp:'+l.headId,whole(l.amount),{...src,headId:l.headId});
    dr(money,ret,src);cr(money,extra,src);cr('adv:'+party,cleared,src);break}
   case 'deposit_in':if(!party)throw new RangeError('धरौटी राख्नेको नाम चाहिन्छ');dr(money,amt);cr('dep:'+party,amt);break;
   case 'deposit_out':if(!party)throw new RangeError('धरौटी फिर्ता लिनेको नाम चाहिन्छ');dr('dep:'+party,amt);cr(money,amt);break;
@@ -203,7 +205,7 @@ export function periodStatement(book,vouchers,months){
  const first=Math.min(...months.map(fiscalIndex)),last=Math.max(...months.map(fiscalIndex));
  const part=(kind,budgetMap)=>headMatrix(book,vouchers,kind).map(r=>{
   let before=0,during=0;for(const mo of FISCAL_MONTHS){const i=fiscalIndex(mo);if(i<first)before+=r.months[mo];else if(i<=last)during+=r.months[mo]}
-  const approved=Object.values(budgetMap?.[r.head.id]||{}).reduce((a,b)=>a+(b|0),0);
+  const approved=Object.values(budgetMap?.[r.head.id]||{}).reduce((a,b)=>a+whole(b),0);
   return {head:r.head,approved,before,during,toDate:before+during,remaining:approved-(before+during)};
  });
  const sum=(rows,k)=>rows.reduce((a,r)=>a+r[k],0);
@@ -213,7 +215,7 @@ export function periodStatement(book,vouchers,months){
 }
 export function budgetLedger(book,vouchers){
  return headMatrix(book,vouchers,'expense').map(r=>{
-  const b=book.budget?.[r.head.id]||{},budget=Object.values(b).reduce((a,x)=>a+(x|0),0);
+  const b=book.budget?.[r.head.id]||{},budget=Object.values(b).reduce((a,x)=>a+whole(x),0);
   return {head:r.head,budgetBySource:b,budget,spentBySource:r.sources,spent:r.total,remaining:budget-r.total,percent:budget?Math.round(r.total*1000/budget)/10:null,months:r.months};
  });
 }

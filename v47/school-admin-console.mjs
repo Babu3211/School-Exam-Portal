@@ -190,7 +190,7 @@ $('createMemberAccount').onclick=async()=>{
   if(!current())return;
   selectAccount(result.uid,email+' (नयाँ खाता)');
   $('memberAccountStatus').textContent='नयाँ खाता बन्यो र तल छानियो। अब “सदस्य थप्नुहोस्” थिच्नुहोस्।';
- }catch(e){if(current())$('memberAccountStatus').textContent=e?.code==='auth/email-already-in-use'?'यो इमेल पहिल्यै दर्ता छ। तलको खाता सूचीमा नाम छान्नुहोस्। सूचीमा नभए “थप (Advanced)” मा उक्त खाताको UID राख्नुहोस्।':'खाता बनेको पुष्टि भएन। '+neError(e)+' पुनः प्रयास गर्नुअघि Firebase Authentication जाँच्नुहोस्। खाता बनिसकेको हुन सक्छ।'}
+ }catch(e){if(current())$('memberAccountStatus').textContent=e?.code==='auth/email-already-in-use'?'यो इमेल पहिल्यै दर्ता छ। तलको खाता सूचीमा नाम छान्नुहोस्। सूचीमा नभए “थप (Advanced)” मा उक्त खाताको UID राख्नुहोस्।':'खाता बनेको पुष्टि भएन। '+neError(e)+' पुनः प्रयास गर्नुअघि खाता सूची जाँच्नुहोस्। खाता बनिसकेको हुन सक्छ।'}
  finally{busy=false;for(const id of ['createMemberAccount','add','role','login'])$(id).disabled=false;if(current())$('logout').disabled=false}
 };
 $('add').onclick=async()=>{if(busy)return;try{const session=requireCurrentAdmin();const uid=$('memberUid').value,role=$('role').value;if(!uid){status('पहिले खाता छान्नुहोस्।');return}const label=$('memberUid').selectedOptions[0].textContent;if(!confirm(label+' लाई '+ROLE_LABELS[role]+' को रूपमा थप्ने हो? सदस्यता सुरुमा निष्क्रिय हुन्छ।'))return;assertSameAdmin(session);busy=true;$('add').disabled=true;$('logout').disabled=true;$('login').disabled=true;try{await addSchoolMember({db,api,actor:session.actor,schoolId:session.schoolId,uid,role});$('memberUid').value='';await refresh();status('सदस्य थपियो (निष्क्रिय)। व्यक्ति सही हो भनी जाँचेर “कार्य” बाट सक्रिय गर्नुहोस्।')}finally{busy=false;$('add').disabled=false;$('logout').disabled=false;$('login').disabled=false}}catch(e){status(neError(e))}};
@@ -198,7 +198,7 @@ $('add').onclick=async()=>{if(busy)return;try{const session=requireCurrentAdmin(
 $('useManualUid').onclick=()=>{
  if(busy||!actor)return;
  const uid=$('manualMemberUid').value.trim();
- if(!/^[A-Za-z0-9_-]{6,128}$/.test(uid)){status('मान्य Firebase UID राख्नुहोस्।');return}
+ if(!/^[A-Za-z0-9_-]{6,128}$/.test(uid)){status('मान्य UID राख्नुहोस्।');return}
  if(!selectAccount(uid,memberNames.get(uid)??'UID: '+uid)){status('यो खाता पहिल्यै सदस्य छ।');return}
  $('manualMemberUid').value='';$('memberUid').scrollIntoView({block:'center'});$('memberUid').focus({preventScroll:true});
 };
@@ -409,10 +409,10 @@ if($('teacherBatchFile')){
     onResult:row=>{check();$('teacherBatchRows').append(renderTeacherBatchRow({...row,staffStatus:matches[index++].status}))}
    });
    check();
-   $('teacherBatchStatus').textContent=result.created+' निष्क्रिय सदस्यता बन्यो। '+(result.stopped?'प्रक्रिया रोकियो। '+result.remaining+' पङ्क्ति बाँकी छन्। पुनः प्रयास गर्नुअघि Firebase खाता र सदस्यता जाँच्नुहोस्।':'सदस्यता प्रमाणित गरेर अलग्गै सक्रिय गर्नुहोस्।');
+   $('teacherBatchStatus').textContent=result.created+' निष्क्रिय सदस्यता बन्यो। '+(result.stopped?'प्रक्रिया रोकियो। '+result.remaining+' पङ्क्ति बाँकी छन्। पुनः प्रयास गर्नुअघि खाता र सदस्यता जाँच्नुहोस्।':'सदस्यता प्रमाणित गरेर अलग्गै सक्रिय गर्नुहोस्।');
    await refresh();
   }catch{
-   if(attempt===teacherBatchEpoch&&actor===session.actor)$('teacherBatchStatus').textContent='प्रक्रिया रोकियो। केही खाता बनिसकेको हुन सक्छ; पुनः प्रयास गर्नुअघि Firebase Authentication र सदस्यता जाँच्नुहोस्।';
+   if(attempt===teacherBatchEpoch&&actor===session.actor)$('teacherBatchStatus').textContent='प्रक्रिया रोकियो। केही खाता बनिसकेको हुन सक्छ; पुनः प्रयास गर्नुअघि खाता र सदस्यता जाँच्नुहोस्।';
   }finally{
    busy=false;
    for(const id of controls)$(id).disabled=false;

@@ -11,23 +11,31 @@ export function v46SingleColumn(classNo,term){
  const n=Number(classNo);
  return n<=5||(n>=6&&n<=10&&['1st','2nd'].includes(term));
 }
-export function v46LedgerIdentity(mode){
- return mode==='grade'
-  ?['S.No.','School Name','School Code','Student Name','Dob','Father Name','Mother Name','Symbol Number']
-  :['S.No.','School Name','School Code','Student Name','Symbol Number'];
-}
+// Owner's decision (2083-09-09 B.S.): a ledger names a student by S.N., name and roll or symbol number only.
+// School name, code, date of birth and parents' names stay out; the school stands in the heading.
+export const LEDGER_NUMBER='Roll / Symbol No.';
+export const v46LedgerIdentity=()=>['S.N.','Student Name',LEDGER_NUMBER];
+const firstText=(st,keys)=>{for(const k of keys){const v=String(st?.[k]??'').trim();if(v)return v}return ''};
+export const rollOrSymbol=st=>firstText(st,['symbolNo','symbolNumber','examSymbolNo','rollNo','roll','rollNumber']);
 // Sub-columns per subject, as V46: '' = one column under the subject name.
 export function v46SubjectColumns(mode,classNo,term){
  if(v46SingleColumn(classNo,term))return [''];
  const annual=term==='final';
  return mode==='grade'?(annual?['IN','TH','Total']:['IN','Total']):(annual?['IN','TH']:['IN']);
 }
-export function v46StudentIdentity(st,index,{mode,schoolName,schoolCode}){
- const name=String(st.studentNameEnglish??st.nameEnglish??st.nameEn??st.studentName??st.name??'');
- const symbol=String(st.symbolNo??st.symbolNumber??st.examSymbolNo??'');
- return mode==='grade'
-  ?[index+1,schoolName,schoolCode,name,String(st.dob??st.dateOfBirth??st.dobBs??''),String(st.fatherName??''),String(st.motherName??''),symbol]
-  :[index+1,schoolName,schoolCode,name,symbol];
+export function v46StudentIdentity(st,index){
+ return [index+1,String(st.studentNameEnglish??st.nameEnglish??st.nameEn??st.studentName??st.name??''),rollOrSymbol(st)];
+}
+// The older saved marks come as a finished V46 table: keep the same three columns there.
+export function simplifyLedgerTable(table,students=[]){
+ const first=table.tHead?.rows[0],body=[...table.tBodies[0]?.rows??[]];if(!first)return table;
+ const names=[...first.cells].slice(0,8).map(c=>c.textContent.trim()),number=names.findIndex(n=>/^Symbol (?:Number|No\.)$/.test(n));
+ if(number<0||!names.includes('Student Name'))return table;
+ first.cells[0].textContent='S.N.';first.cells[number].textContent=LEDGER_NUMBER;
+ body.forEach((row,i)=>{const cell=row.cells[number];if(!cell.textContent.trim())cell.textContent=rollOrSymbol(students[i])});
+ const drop=names.flatMap((n,i)=>['School Name','School Code','Dob','Father Name','Mother Name','Regd. No.'].includes(n)?[i]:[]).reverse();
+ for(const row of [first,...body])for(const i of drop)row.deleteCell(i);
+ return table;
 }
 // Split a verified mark row into V46's IN (internal) and TH (theory) obtained values.
 export function v46InTheory(parts,values){

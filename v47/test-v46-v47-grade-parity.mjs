@@ -90,10 +90,12 @@ for(const [classNo,term,absent,electives] of runs){
   v47Gpa.forEach((g,i)=>{gpaChecked++;if(g!==v46Gpa[i])findings.push(`${label}: ${k.students[i].id} GPA V46=${v46Gpa[i]} V47=${g}`)});
   // 2) Rendered Grade Ledger: identical when V47 uses the V46 renderer (complete canonical class).
   const sameRenderer=!g47.ledger.head.startsWith('<tr><th>S.No.</th><th>Student Name</th>');
-  if(sameRenderer&&text(g47.ledger.head).replace(/Opt\.\s*I+:?\s*/g,'')!==text(g46.head).replace(/Opt(ional)?\.?\s*I+:?\s*/g,''))findings.push(label+': ledger header differs\n V46 '+text(g46.head)+'\n V47 '+text(g47.ledger.head));
+  // V47 names a student by S.N., name and roll or symbol number; the marks and grades beside them stay V46's.
+  const slim=(head,rows)=>text(head).includes('School Name')?rows.map(r=>[r[0],r[3],r[7],...r.slice(8)]):rows,subjectHead=h=>text(h).replace(/^.*?Symbol (?:Number|No\.)\s*/,'');
+  if(sameRenderer&&subjectHead(g47.ledger.head).replace(/Opt\.\s*I+:?\s*/g,'')!==subjectHead(g46.head).replace(/Opt(ional)?\.?\s*I+:?\s*/g,''))findings.push(label+': ledger header differs\n V46 '+text(g46.head)+'\n V47 '+text(g47.ledger.head));
   if(sameRenderer){
-   const r47=rowsOf(g47.ledger.body);
-   r47.forEach((r,i)=>{if(JSON.stringify(r)!==JSON.stringify(rows46[i]))findings.push(`${label}: ledger row ${i+1} differs\n V46 ${rows46[i].join(',')}\n V47 ${r.join(',')}`)});
+   const r47=slim(g47.ledger.head,rowsOf(g47.ledger.body)),want46=slim(g46.head,rows46);
+   r47.forEach((r,i)=>{if(JSON.stringify(r)!==JSON.stringify(want46[i]))findings.push(`${label}: ledger row ${i+1} differs\n V46 ${want46[i].join(',')}\n V47 ${r.join(',')}`)});
   }else{
    // V47 custom ledger (absents/missing): compare the letter grade per subject and GPA.
    const r47=rowsOf(g47.ledger.body);
@@ -122,11 +124,11 @@ for(const [classNo,term,absent,electives] of runs){
    k.subjects.forEach((sub,j)=>{
     const rec=k.records.find(x=>x.studentId===st.id&&x.subjectId===sub.id);
     const s=rec?v46.iemisSummary(rec,{annual:term==='final',primary:k.primary}):null;
-    // V46 IEMIS Markwise layout: 5 identity columns, then one column per subject (Classes 1–5 and
+    // V46 IEMIS Markwise layout: 3 identity columns (S.N., name, roll or symbol), then one column per subject (Classes 1–5 and
     // Classes 6–10 First/Second Term) or IN (+TH in Final Term).
     const cols=v46SubjectColumns('number',classNo,term);
     cols.forEach((c,ci)=>{
-     const at=t47.headers.indexOf(sub.name+' — '+c);assert.ok(at>=5,label+' Mark Ledger column '+sub.name+' '+c);
+     const at=t47.headers.indexOf(sub.name+' — '+c);assert.ok(at>=3,label+' Mark Ledger column '+sub.name+' '+c);
      const want=!rec?'N/A':rec.isAbsent?'Abs':c===''?s.obtained:c==='TH'?(s.theoryObtained??'—'):s.inObtained;
      const got=t47.rows[i][at];
      markChecked++;

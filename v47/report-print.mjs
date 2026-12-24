@@ -1,6 +1,7 @@
 // A4 print pages for the Grade Sheet, the ledgers and the wall result. Presentation only: it takes
 // sheets, tables and GPAs V47 has already verified and never reads, computes or writes marks.
 import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
+import {rollOrSymbol} from './v46-ledger-layout.mjs';
 const MM=96/25.4;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const page=(title,css,body)=>'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+'</title><style>'+css+'</style></head><body>'+body+'</body></html>';
@@ -56,15 +57,14 @@ const LEDGER_CSS='*{box-sizing:border-box}body{margin:0;font-family:Arial,"Noto 
  +'table{border-collapse:collapse;margin:0 auto;width:auto}th,td{border:1px solid #444;padding:.2em .42em;text-align:center;line-height:1.2;white-space:nowrap}'
  // A heading takes no more room than its longest word, so columns follow the marks below them.
  +'th{white-space:normal;width:1px;font-size:.88em;background:#e9f0fa;-webkit-print-color-adjust:exact;print-color-adjust:exact}td.n{text-align:left}'
- +'table.wrap td.n{white-space:normal;width:1px;min-width:11em}thead{display:table-header-group}tr{break-inside:avoid}';
-// The school's name and code stand in the heading; on every row they only push the marks apart.
-const repeated=table=>{const first=table.tHead?.rows[0];return ['School Name','School Code'].map(name=>[...first?.cells??[]].findIndex(c=>c.textContent.trim()===name)).filter(i=>i>=0&&i<=2)};
-export function hideRepeatedColumns(table){for(const at of repeated(table))for(const row of [table.tHead.rows[0],...table.tBodies[0].rows])row.cells[at].hidden=true}
+ +'table.wrap td.n{white-space:normal;width:1px;min-width:11em}thead{display:table-header-group}tr{break-inside:avoid}'
+ +'.signatures{display:flex;justify-content:space-between;gap:6mm;padding:15mm 6mm 0;break-inside:avoid;font-size:10pt}.signatures span{border-top:1px solid #333;padding-top:1mm;min-width:42mm;text-align:center}';
+// Three signatures at the end of every ledger and wall result.
+const SIGNERS=['Class Teacher','Exam Coordinator','Head Teacher'],signatures=SIGNERS.map(name=>'<span>'+name+'</span>').join(''),SIGN_MM=22;
 export function ledgerPrintHtml(doc,{table,heading,headingCss='',schoolCode='',title='Ledger'}){
  const t=table.cloneNode(true),first=t.tHead?.rows[0];
  if(!first||!t.tBodies[0]?.rows.length)throw Error('Ledger table required');
- for(const at of repeated(t).reverse())for(const row of [first,...t.tBodies[0].rows])row.deleteCell(at);
- const names=[...first.cells].flatMap((c,i)=>i<8&&/^(?:Student|Father|Mother) Name$/.test(c.textContent.trim())?[i]:[]);
+ const names=[...first.cells].flatMap((c,i)=>i<8&&/^Student Name$/.test(c.textContent.trim())?[i]:[]);
  for(const row of t.tBodies[0].rows)for(const i of names)row.cells[i]?.classList.add('n');
  for(const el of t.querySelectorAll('[style],[id]')){el.removeAttribute('style');el.removeAttribute('id')}
  const head=schoolCode&&heading.includes('</h2>')?heading.replace('</h2>','</h2><h3>School Code: '+esc(schoolCode)+'</h3>'):heading;
@@ -76,7 +76,7 @@ export function ledgerPrintHtml(doc,{table,heading,headingCss='',schoolCode='',t
   const largest=(room,max)=>{let s=Math.min(max,Math.floor(max*room/width(max)*4)/4);while(s>4&&width(s)>room)s-=.25;return s};
   const place=(landscape,wrap)=>{
    const w=landscape?280:193,h=(landscape?194:281)-1;area.style.width=w+'mm';el.classList.toggle('wrap',wrap);
-   let size=largest(w,11);const tall=()=>{width(size);return (el.getBoundingClientRect().height+(top?.getBoundingClientRect().height??0))/MM+4};
+   let size=largest(w,11);const tall=()=>{width(size);return (el.getBoundingClientRect().height+(top?.getBoundingClientRect().height??0))/MM+4+SIGN_MM};
    // A class that nearly fits goes on one page rather than leaving a few rows on the next.
    let one=size;while(one>=8&&(size=one,tall()>h))one-=.25;
    if(one<8)size=largest(w,11);
@@ -86,7 +86,7 @@ export function ledgerPrintHtml(doc,{table,heading,headingCss='',schoolCode='',t
   const wide=place(true,false);return wide.size>=6.75?wide:place(true,true);
  });
  if(layout.wrap)t.classList.add('wrap');t.style.fontSize=layout.size+'pt';
- return page(title,'@page{size:A4 '+(layout.landscape?'landscape':'portrait')+';margin:8mm}'+css+'@media screen{body{padding:5mm}}',head+t.outerHTML);
+ return page(title,'@page{size:A4 '+(layout.landscape?'landscape':'portrait')+';margin:8mm}'+css+'@media screen{body{padding:5mm}}',head+t.outerHTML+'<footer class="signatures">'+signatures+'</footer>');
 }
 
 // ---- Result of a class for the wall -------------------------------------------------------
@@ -96,7 +96,7 @@ export function wallResultRows(report){
  const byId=new Map((report?.summary?.rows??[]).map(r=>[r?.studentId,r]));
  return (report?.students??[]).map(st=>{
   const row=byId.get(st.id),subjects=row?.subjects??[],has=Number.isFinite(row?.gpa);
-  return {name:String(st.nameEnglish??st.nameEn??row?.studentName??st.name??''),roll:String([st.rollNo,st.roll,st.rollNumber].find(v=>v!==undefined&&v!==null&&String(v).trim()!=='')??''),
+  return {name:String(st.nameEnglish??st.nameEn??row?.studentName??st.name??''),roll:rollOrSymbol(st),symbol:[st.symbolNo,st.symbolNumber,st.examSymbolNo].some(v=>String(v??'').trim()),
    gpa:has?row.gpa.toFixed(2):!subjects.length||subjects.some(s=>!s.summary||s.summary.missing||s.summary.absent!==true&&s.summary.complete!==true)?'Pending':subjects.some(s=>s.summary.absent)?'Absent':'NG',complete:has};
  });
 }
@@ -109,7 +109,7 @@ const WALL_CSS='*{box-sizing:border-box}body{margin:0;font-family:Arial,"Noto Sa
  +'.cols{display:flex;gap:4mm;justify-content:center;align-items:flex-start;height:204mm}.cols table{border-collapse:collapse;table-layout:fixed}'
  +'.cols th,.cols td{border:1px solid #1000cc;padding:0 1.2mm;text-align:center;overflow:hidden;white-space:nowrap;line-height:1}.cols th{background:#e4eafb;color:#102b65;font-size:.82em;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
  +'.cols tbody tr:nth-child(even){background:#f5f7ff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.cols .n{text-align:left}.cols td.n,.cols td.g{font-weight:bold}'
- +'.wall footer{position:absolute;left:9mm;right:9mm;bottom:5mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:10pt}.wall footer span:last-child{border-top:1px solid #333;padding-top:1mm;min-width:45mm;text-align:center}';
+ +'.wall footer{position:absolute;left:9mm;right:9mm;bottom:4mm;height:19mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:10pt}.wall footer span{border-top:1px solid #333;padding-top:1mm;min-width:42mm;text-align:center}.wall footer em{position:absolute;left:0;top:0;font-style:normal}';
 const PER_PAGE=80,ROOM=203;
 // classes: [{school,classNo,term,rows}]. Every class starts on its own A4 page.
 export function wallResultHtml(doc,classes,{logo='',issueDate=todayAssessmentDate2083()}={}){
@@ -122,10 +122,10 @@ export function wallResultHtml(doc,classes,{logo='',issueDate=todayAssessmentDat
    const part=rows.slice(start,start+PER_PAGE),two=part.length>25,per=two?Math.ceil(part.length/2):part.length;
    const row=Math.min(10,ROOM/(per+1)),size=Math.min(two?14:17,row*1.75),width=two?87:150,small=two?9:14;
    const cols=[small,...(rolls?[two?10:18]:[]),0,two?18:26];cols[cols.indexOf(0)]=width-cols.reduce((a,b)=>a+b,0);
-   const side=(list,from)=>'<table style="width:'+width+'mm;font-size:'+size.toFixed(2)+'pt"><colgroup>'+cols.map(c=>'<col style="width:'+c+'mm">').join('')+'</colgroup><thead><tr style="height:'+row.toFixed(2)+'mm"><th>S.N.</th>'+(rolls?'<th>Roll</th>':'')+'<th class="n">Student Name</th><th>GPA</th></tr></thead><tbody>'
+   const side=(list,from)=>'<table style="width:'+width+'mm;font-size:'+size.toFixed(2)+'pt"><colgroup>'+cols.map(c=>'<col style="width:'+c+'mm">').join('')+'</colgroup><thead><tr style="height:'+row.toFixed(2)+'mm"><th>S.N.</th>'+(rolls?'<th>'+(rows.some(r=>r.symbol)?'Symbol':'Roll')+'</th>':'')+'<th class="n">Student Name</th><th>GPA</th></tr></thead><tbody>'
     +list.map((r,i)=>'<tr style="height:'+row.toFixed(2)+'mm"><td>'+(from+i+1)+'</td>'+(rolls?'<td>'+esc(r.roll)+'</td>':'')+'<td class="n">'+esc(r.name)+'</td><td class="g">'+esc(r.gpa)+'</td></tr>').join('')+'</tbody></table>';
    out.push('<section class="wall"><header>'+picture+'<h1 style="font-size:'+Math.min(20,560/name.length).toFixed(1)+'pt">'+esc(name)+'</h1><p>'+esc(school.addressEnglish??'')+'</p><p class="exam">'+esc(TERM[term])+' - 2083</p><h2>RESULT : CLASS '+esc(classNo)+'</h2></header>'
-    +'<div class="cols">'+side(part.slice(0,per),start)+(two?side(part.slice(per),start+per):'')+'</div><footer><span>Date: '+(issueDate?esc(issueDate)+' B.S.':'....................')+'</span><span>Head Teacher</span></footer></section>');
+    +'<div class="cols">'+side(part.slice(0,per),start)+(two?side(part.slice(per),start+per):'')+'</div><footer><em>Date: '+(issueDate?esc(issueDate)+' B.S.':'....................')+'</em>'+signatures+'</footer></section>');
   }
   return out;
  });

@@ -535,7 +535,7 @@ try{
   await wait(page,()=>!document.getElementById('ledgerArea').hidden);
   const configuredText=await page.locator('#gradeOutput').textContent();assert.ok(configuredText.includes(school.student));assert.ok(!configuredText.includes(school.sid===schools[0].sid?schools[1].student:schools[0].student));
   assert.equal(await page.locator('#sheetArea').isVisible(),false);assert.equal(await page.locator('#printSheet').isDisabled(),true);
-  assert.match(await page.locator('#gradeOutput thead').textContent(),/School Name.*Symbol Number/);// V46 IEMIS Markwise layout
+  assert.match(await page.locator('#gradeOutput thead').textContent(),/^S\.N\.Student NameRoll \/ Symbol No\./);// name and roll or symbol only
   // Explicit marks-only historical review must remain usable when no
   // complete historical results exist; exercise the actual authenticated DOM.
   await page.locator('#term').selectOption('1st');
@@ -1426,10 +1426,10 @@ try{
       const row=await review.page.locator('#gradeOutput tbody tr td').allTextContents();
       const groupHeaders=await review.page.locator('#gradeOutput thead tr').first().locator('th').allTextContents();
       // V46 IEMIS ledger heading: identity columns span both rows; Class 1 First Term Markwise has one column per subject.
-      assert.deepEqual(groupHeaders,mode==='entry'?['S.N','Student Name','Regd. No.','Symbol No.','गणित']:['S.No.','School Name','School Code','Student Name','Symbol Number','Mathematics']);
+      assert.deepEqual(groupHeaders,['S.N.','Student Name','Roll / Symbol No.',mode==='entry'?'गणित':'Mathematics']);
       const columnHeaders=await review.page.locator('#gradeOutput thead tr').last().locator('th').allTextContents();
-      assert.deepEqual(columnHeaders,mode==='entry'?['IsAbsent','Assessment','Project']:['S.No.','School Name','School Code','Student Name','Symbol Number','Mathematics']);
-      if(mode==='entry'){assert.deepEqual(row.slice(0,2),['1','Alpha Student']);assert.equal(row.length,7);assert.deepEqual(row.slice(4),['No','137.5','62.5']);}else{assert.equal(row.length,6);assert.deepEqual([row[0],row[2],row[3],row[5]],['1',sid,'Alpha Student','200']);}
+      assert.deepEqual(columnHeaders,mode==='entry'?['IsAbsent','Assessment','Project']:['S.N.','Student Name','Roll / Symbol No.','Mathematics']);
+      if(mode==='entry'){assert.deepEqual(row.slice(0,2),['1','Alpha Student']);assert.equal(row.length,6);assert.deepEqual(row.slice(3),['No','137.5','62.5']);}else{assert.equal(row.length,4);assert.deepEqual([row[0],row[1],row[3]],['1','Alpha Student','200']);}
       assert.equal(await review.page.locator('#gradeOutput thead tr').first().locator('th').last().getAttribute('colspan'),mode==='entry'?'3':null);
       assert.match(await review.page.locator('#progress').textContent(),/1 दर्ता भएका विषयको Settings छैन/);
       assert.equal(await review.page.locator('#gradeOutput tbody tr').count(),1);
@@ -1445,7 +1445,7 @@ try{
        assert.match(bytes,/गणित — Assessment/);assert.match(bytes,/गणित — Project/);
        assert.match(bytes,/<v>137\.5<\/v>/);assert.match(bytes,/<v>62\.5<\/v>/);
       }else{
-       assert.match(bytes,/School Name/);assert.match(bytes,/Mathematics — /);
+       assert.match(bytes,/Roll \/ Symbol No\./);assert.doesNotMatch(bytes,/School Name/);assert.match(bytes,/Mathematics — /);
        assert.equal((bytes.match(/<v>200<\/v>/g)||[]).length,1);
       }
       await review.page.locator('#term').selectOption('final');

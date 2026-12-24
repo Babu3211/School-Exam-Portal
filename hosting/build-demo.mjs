@@ -13,6 +13,7 @@ export async function buildDemoSchool() {
   const people = [['demo_admin', 'school_admin', 'Demo Admin'], ['demo_teacher', 'teacher', 'Demo Teacher'], ['demo_viewer', 'viewer', 'Demo Viewer']];
   for (const [uid, role, displayName] of people) { await accounts.create({uid, email: LOGIN.emails[role], password: LOGIN.password, displayName}); await put(`${base}/members/${uid}`, {uid, schoolId: sid, role, active: true}); }
   for (const [id, name, nameEn] of [['demo_staff_1', 'नमुना शिक्षक', 'Demo Teacher'], ['demo_staff_2', 'नमुना कर्मचारी', 'Demo Staff']]) await put(`${base}/staff/${id}`, {schoolId: sid, name, nameEn});
+  for (const term of ['1st', '2nd', 'final']) await put(`${base}/exams/${term}`, {schoolId: sid, term});
   const auth = u.getAuth(a.initializeApp({}, 'demo-template')), db = f.getFirestore(auth.app); await u.signInWithEmailAndPassword(auth, LOGIN.emails.teacher, LOGIN.password); let marks = 0;
   for (const [c, subjects] of Object.entries(CLASSES)) {
     const students = FIRST.map((n, i) => ({id: `demo_c${c}_${String(i + 1).padStart(2, '0')}`, schoolId: sid, class: c, active: true, rollNo: String(i + 1), name: `${n} ${LAST[(i + Number(c)) % 4]}`, nameEnglish: `${n} ${LAST[(i + Number(c)) % 4]}`, gender: i % 2 ? 'Female' : 'Male'}));

@@ -1,7 +1,7 @@
-import {v46LedgerHeadingHtml,V46_LEDGER_HEADING_CSS} from './v46-ledger-layout.mjs';
+import {v46LedgerHeadingHtml,V46_LEDGER_HEADING_CSS,simplifyLedgerTable} from './v46-ledger-layout.mjs';
 import {reportSubjectNames} from './registered-subject-picker.mjs';
 import {installReportScreenStyle} from './report-screen-presentation.mjs?v=2';
-import {ledgerPrintHtml,hideRepeatedColumns,singleSheetA4,classSheetsHtml,withSchoolLogo,wallResultRows,wallResultHtml} from './report-print.mjs';
+import {ledgerPrintHtml,singleSheetA4,classSheetsHtml,withSchoolLogo,wallResultRows,wallResultHtml} from './report-print.mjs';
 import {openPrintable} from './print-preview.mjs';
 import {brandingMain} from './school-branding.mjs';
 import {redirectBareAcademicPage} from './academic-workspace-route.mjs';
@@ -369,7 +369,7 @@ function configuredTableElement(start,size){
  head.append(header);
  }
  for(const row of configuredTable.rows.slice(start,start+size)){const tr=document.createElement('tr');for(const v of row){const td=document.createElement('td');td.textContent=String(v);tr.append(td)}body.append(tr)}
- table.append(head,body);hideRepeatedColumns(table);return table;
+ table.append(head,body);return table;
 }
 if($('configuredPaging')){
  $('configuredPrevious').onclick=()=>{if(configuredPage>0){configuredPage--;renderConfiguredPage()}};
@@ -569,7 +569,7 @@ $('load').onclick=async()=>{
   const table=document.createElement('table'),thead=document.createElement('thead'),tbody=document.createElement('tbody');
   const selectedLedger=data.ledgers?.[reportMode];
   if(!selectedLedger)throw Error('Verified V46 ledger mode missing');
-  thead.innerHTML=selectedLedger.head;tbody.innerHTML=selectedLedger.body;table.append(thead,tbody);hideRepeatedColumns(table);
+  thead.innerHTML=selectedLedger.head;tbody.innerHTML=selectedLedger.body;table.append(thead,tbody);simplifyLedgerTable(table,data.students);
   $('gradeOutput').replaceChildren(table);showV46LedgerHeading(data);$('ledgerArea').hidden=simpleSheet;$('exportExcel').disabled=simpleSheet||data.summary?.complete===false;if(ledgerPrint)ledgerPrint.disabled=false;
   for(const st of data.students){const option=document.createElement('option');option.value=st.id;option.textContent=String(st.nameEnglish??st.name??st.id);$('student').append(option)}
   $('student').disabled=false;$('previewSheet').disabled=false;$('sheetArea').hidden=false;refreshPairOptions();showSheet();

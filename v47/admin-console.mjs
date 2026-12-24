@@ -11,7 +11,7 @@ import {mountSchoolApplications} from './school-applications.mjs';
 import {mountSchoolPlans} from './school-plans.mjs';
 const $=id=>document.getElementById(id);let auth,db,api,actor=null,cursor=null,mutating=false,connecting=false,signingIn=false,signingOut=false,sessionEpoch=0,refreshEpoch=0;
 const status=message=>{$('message').textContent=message};
-const cleanAuthError=error=>{const message=error?.message;if(typeof message==='string'&&['विद्यालयको IEMIS Code ५–२० अङ्कको हुनुपर्छ।','School ID र IEMIS Code एउटै हुनुपर्छ।','विद्यालयको नाम ३–१६० अक्षरको हुनुपर्छ।','Admin UID मान्य छैन।'].includes(message))return message;const code=String(error?.code??'');if(code==='auth/invalid-credential'||code==='auth/wrong-password'||code==='auth/user-not-found')return 'V47 Email वा Password मिलेन। V47 Authentication मा खाता दर्ता भएको जाँच्नुहोस्।';if(code==='auth/operation-not-allowed')return 'V47 Firebase Authentication मा Email/Password sign-in सक्षम गर्नुपर्छ।';if(code==='auth/user-disabled')return 'यो V47 खाता निष्क्रिय छ। Firebase project owner लाई सम्पर्क गर्नुहोस्।';if(code==='auth/network-request-failed')return 'Internet वा Firebase जडान असफल भयो। पुनः प्रयास गर्नुहोस्।';if(code.startsWith('auth/'))return 'प्रमाणीकरण असफल भयो। Email, Password वा अनुमति जाँच्नुहोस्।';if(code==='permission-denied'||code==='firestore/permission-denied')return 'अनुमति छैन। Super Admin अधिकार जाँच्नुहोस्।';if(code==='unavailable'||code==='firestore/unavailable')return 'सेवा अहिले उपलब्ध छैन। पुनः प्रयास गर्नुहोस्।';return 'अनुरोध पूरा भएन। विवरण जाँचेर पुनः प्रयास गर्नुहोस्।';};
+const cleanAuthError=error=>{const message=error?.message;if(typeof message==='string'&&['विद्यालयको IEMIS Code ५–२० अङ्कको हुनुपर्छ।','School ID र IEMIS Code एउटै हुनुपर्छ।','विद्यालयको नाम ३–१६० अक्षरको हुनुपर्छ।','Admin UID मान्य छैन।'].includes(message))return message;const code=String(error?.code??'');if(code==='auth/invalid-credential'||code==='auth/wrong-password'||code==='auth/user-not-found')return 'Email वा Password मिलेन।';if(code==='auth/operation-not-allowed')return 'यो सुविधा अहिले उपलब्ध छैन।';if(code==='auth/user-disabled')return 'यो खाता निष्क्रिय छ।';if(code==='auth/network-request-failed')return 'Internet जडान असफल भयो। पुनः प्रयास गर्नुहोस्।';if(code.startsWith('auth/'))return 'प्रमाणीकरण असफल भयो। Email, Password वा अनुमति जाँच्नुहोस्।';if(code==='permission-denied'||code==='firestore/permission-denied')return 'अनुमति छैन। Super Admin अधिकार जाँच्नुहोस्।';if(code==='unavailable'||code==='firestore/unavailable')return 'सेवा अहिले उपलब्ध छैन। पुनः प्रयास गर्नुहोस्।';return 'अनुरोध पूरा भएन। विवरण जाँचेर पुनः प्रयास गर्नुहोस्।';};
 const showError=error=>status(cleanAuthError(error));
 const superScope={token:()=>auth.currentUser.getIdToken(),isCurrent:()=>!!actor&&auth?.currentUser?.uid===actor.uid},reloadSchools=()=>{cursor=null;void refresh();void refreshCounts()};
 const plans=mountSchoolPlans({...superScope,onChanged:reloadSchools}),applications=mountSchoolApplications({...superScope,onApproved:()=>{reloadSchools();void plans.load()}});
@@ -43,7 +43,7 @@ $('connect').onclick=async()=>{if(connecting||db)return;connecting=true;$('conne
    if(!current())return;
    $('adminUid').value=result.uid;
    $('accountStatus').textContent='खाता बन्यो। UID स्वतः भरियो। विद्यालय निष्क्रिय अवस्थामा दर्ता गरी प्रमाणित भएपछि सक्रिय गर्नुहोस्।';
-  }catch(e){if(current())$('accountStatus').textContent=e?.code==='auth/email-already-in-use'?'यो इमेल पहिल्यै दर्ता छ। Firebase Authentication बाट उक्त खाताको UID प्रयोग गर्नुहोस्। पुरानो खाता परिवर्तन गरिएको छैन।':'खाता बनेको पुष्टि हुन सकेन। पुनः प्रयास गर्नुअघि Firebase Authentication जाँच्नुहोस्। खाता बनिसकेको हुन सक्छ।'}
+  }catch(e){if(current())$('accountStatus').textContent=e?.code==='auth/email-already-in-use'?'यो इमेल पहिल्यै दर्ता छ। अर्को इमेल राख्नुहोस्, वा “विद्यालय दर्ता” फारामबाट आवेदन दिएर Approve गर्नुहोस्।':'खाता बनेको पुष्टि हुन सकेन। केही समयपछि पुनः प्रयास गर्नुहोस्। खाता बनिसकेको हुन सक्छ।'}
   finally{mutating=false;$('createAdminAccount').disabled=false;if(current()){$('register').disabled=false;$('logout').disabled=false}}
  };
 
@@ -62,7 +62,7 @@ async function verifyAdmin(){clearAdmin();const uid=auth.currentUser?.uid,verifi
   // Epoch checks prevent delayed responses from restoring this expired session.
   signingOut=true;$('login').disabled=true;clearAdmin();$('email').value='';$('password').value='';
   status('१ घण्टा निष्क्रिय भएकाले सत्र बन्द भयो। फेरि Login गर्नुहोस्।');
-  void Promise.resolve().then(()=>signOutForIdle()).catch(()=>status('सत्रको UI बन्द भयो; Firebase sign-out पुष्टि हुन सकेन। पेज पुनः खोल्नुहोस्।')).finally(()=>{signingOut=false;$('login').disabled=false});
+  void Promise.resolve().then(()=>signOutForIdle()).catch(()=>status('सत्रको UI बन्द भयो; sign-out पुष्टि हुन सकेन। पेज पुनः खोल्नुहोस्।')).finally(()=>{signingOut=false;$('login').disabled=false});
  }});
  void applications.load();void plans.load();await refresh();void refreshCounts();}
 async function refreshCounts(){

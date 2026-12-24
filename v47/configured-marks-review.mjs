@@ -7,7 +7,6 @@ import {excelWorkbook} from './excel-workbook.mjs';
 import {configuredIemisTransferGrid,configuredIemisTransferWorkbook} from './iemis-transfer-workbook.mjs';
 import './iemis-importer-transfer.js';
 const iemisTransfer=globalThis.SmssIemisTransfer;
-const studentIdentity=(s,keys)=>keys.map(k=>s[k]).find(v=>typeof v==='string'&&v.trim()||Number.isSafeInteger(v)&&v>=0)??'';
 import {validSchoolClass} from './class-catalog.mjs';
 import {validateExamTerm} from './term-catalog.mjs';
 export function prepareConfiguredMarksReview({schoolId,school=null,classNo,term,students,subjects,registeredSubjects=subjects,bySubject,committed=false,allowMissingSubjects=false}){
@@ -60,8 +59,8 @@ export function prepareConfiguredMarksReview({schoolId,school=null,classNo,term,
  const ledgerTableFor=mode=>{
   if(!['number','entry'].includes(mode))throw Error('Configured preview supports marks only');
   const entry=mode==='entry';
-  // Mark Ledger uses V46's IEMIS Markwise columns (school, code, symbol; IN/TH where V46 splits).
-  const headers=entry?['S.N','Student Name','Regd. No.','Symbol No.']:v46LedgerIdentity('number');
+  // Mark Ledger uses V46's IEMIS Markwise columns (IN/TH where V46 splits).
+  const headers=v46LedgerIdentity();
   const groups=[{label:'',span:headers.length}];
   const markCols=v46SubjectColumns('number',classNo,term);
   // Known IEMIS ordering applies only to the actual configured subject list.
@@ -76,8 +75,7 @@ export function prepareConfiguredMarksReview({schoolId,school=null,classNo,term,
    groups.push({label:sub.name,span:labels.length});
   }
   const rows=students.map((st,i)=>{
-   const name=String(st.studentNameEnglish??st.nameEnglish??st.studentName??st.name??'');
-   const row=entry?[i+1,name,studentIdentity(st,['studentIemisId','studentIemisNo','iemisStudentNo','iemisNumber','iemisNo','studentIemisNumber','registrationNo','regdNo','regNo']),studentIdentity(st,['symbolNo','symbolNumber','examSymbolNo'])]:v46StudentIdentity(st,i,{mode:'number',schoolName:String(school?.nameEnglish??school?.name??''),schoolCode:schoolId});
+   const row=v46StudentIdentity(st,i);
    for(const sub of entrySubjects){
     if(missingIds.has(sub.id)){row.push(...Array(mode==='number'?markCols.length:1).fill(enrollment.get(sub.id).includes(st.id)?'—':'N/A'));continue}
     const {parts,pair,verified}=index.get(sub.id),r=verified.get(st.id);

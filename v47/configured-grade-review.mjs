@@ -133,15 +133,14 @@ function customGpa(subjects,{annual,primary}){
 // V46 splits, '—' for marks not yet saved), for school subjects or classes with marks still missing.
 function customLedger(subjects,rows,missingSubjects=new Set(),{students=[],school=null,schoolId='',classNo,term}={}){
  subjects=v46OrderSubjects(subjects,'grade',classNo,term);
- const e=iemisEscape,cols=v46SubjectColumns('grade',classNo,term),two=cols.some(Boolean),identity=v46LedgerIdentity('grade');
+ const e=iemisEscape,cols=v46SubjectColumns('grade',classNo,term),two=cols.some(Boolean),identity=v46LedgerIdentity();
  const rs=two?' rowspan="2"':'';
  const head='<tr>'+identity.map(x=>'<th'+rs+'>'+e(x)+'</th>').join('')+subjects.map(s=>'<th'+(two?' colspan="'+cols.length+'"':'')+'>'+e(s.name)+'</th>').join('')+'<th'+rs+'>Final GPA</th></tr>'
   +(two?'<tr>'+subjects.map(()=>cols.map(c=>'<th>'+e(c)+'</th>').join('')).join('')+'</tr>':'');
  const byId=new Map(students.map(st=>[st.id,st]));
- const schoolName=String(school?.nameEnglish??school?.name??'');
  const body=rows.map((r,i)=>{
   const st=byId.get(r.studentId)??{nameEnglish:r.studentName};
-  const ids=v46StudentIdentity(st,i,{mode:'grade',schoolName,schoolCode:schoolId});
+  const ids=v46StudentIdentity(st,i);
   const cells=subjects.map(sub=>{
    const result=r.subjects.find(x=>x.subjectId===sub.id);
    if(!result)return '<td'+(cols.length>1?' colspan="'+cols.length+'"':'')+'>N/A</td>';
