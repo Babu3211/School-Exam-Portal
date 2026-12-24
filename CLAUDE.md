@@ -16,3 +16,8 @@
 - Every change of `v47/firestore.rules` needs its step in `v47/diagnostics/*-candidate-rules.mjs` (head: `classes-11-12-candidate-rules.mjs`).
 - Accounts: `bank_transfer` moves money between the school's own accounts and is ticked in each bank's statement (`cleared`, `clearedTo`).
 - Run the browser tests without Firebase: `node --import ./hosting/test/browser-hooks.mjs v47/browser-e2e/run.mjs` with the variables of `hosting-server.yml`.
+
+## IEMIS Importer (V46's own, since 2083-09-09 B.S.)
+- Menu "IEMIS Importer" (School Admin): V46's two pages, unchanged. `v47/build-iemis-connector.mjs` copies V46's files into the build at their old paths and changes only the address; never fork them. The V47 part is only `v47/iemis-saved-marks.mjs` (reads the Main Ledger) and `v47/iemis-connect.mjs` (session and names the apps ask for).
+- Apps: `.github/workflows/iemis-apps.yml`. Android's importer comes from tag `v46-mobile-v1.0.133`, Windows and the extension from this branch: they had different Fill code in V46, so do not merge them. Publish by pushing to `ops/iemis-apps-release`, only when the owner approves.
+- IEMIS's own Save is always pressed by the person. Test: `hosting/test/test-iemis-importer.mjs`.

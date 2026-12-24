@@ -1,0 +1,137 @@
+name: IEMIS apps for V47 (Android with importer, Windows, browser extension)
+# V46's finished programs with the portal's present address: Android from tag v46-mobile-v1.0.133, Windows 1.0.6 and extension 1.7.1 from this branch.
+# Any other branch builds and tests only. Publishing: push the approved commit to ops/iemis-apps-release.
+on:
+  push:
+    branches: [feat/v47-iemis-importer, ops/iemis-apps-release]
+permissions:
+  contents: read
+concurrency: {group: 'iemis-apps-${{ github.ref }}'}
+env: {CODE: '470012', OLD_TAG: v47-android-470011, SITE: 'https://smss.babukrishnakhanal.com.np/', WIN: '1.0.7', TOOLS_TAG: v47-iemis-desktop-1.0.7}
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21'}
+      - name: V46's final mobile source, its own checks, then the present address
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/v133"; echo "W=$W" >> "$GITHUB_ENV"; mkdir "$W"; git fetch -q --depth 1 origin tag v46-mobile-v1.0.133; test "$(git rev-parse v46-mobile-v1.0.133^{commit})" = "$V133"; git archive v46-mobile-v1.0.133 | tar x -C "$W"
+          cd "$W"; npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1 exceljs@4.4.0 jsdom@26 >/dev/null; npx playwright install --with-deps chromium >/dev/null
+          for t in fill-readiness fill-without-reload-browser mark-grid-read attendance-fill attendance-scroll-current excel-selected-year calculated-full-browser priority-workspace; do node "scripts/test-v46-mobile-$t.mjs"; done
+          cd "$GITHUB_WORKSPACE"; rm -rf "$W/android-app"; cp -a android-app "$W/android-app"; node iemis-apps/set-address.mjs "$W/mobile-iemis-connector" 6
+        env: {V133: ba4a38c674b00e092229376726bca464a6a773c1}
+      - name: Build
+        run: |
+          set -euo pipefail
+          SM="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)"; yes | "$SM" --licenses >/dev/null || true; "$SM" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          cd "$W/android-app"; npm install --no-audit --no-fund >/dev/null; npx cap add android >/dev/null; npx cap sync android >/dev/null; node scripts/patch-relaunch-recovery.mjs; SMSS_MOBILE_PREVIEW_BUILD=1 node ../mobile-iemis-connector/android/patch-preview.mjs patch; cd android
+          python3 -m pip install --user --quiet --break-system-packages cairosvg pillow
+          python3 - <<'PY'
+          import io,os,re,cairosvg
+          from pathlib import Path
+          from PIL import Image
+          p=Path('app/build.gradle'); t=p.read_text(); t,a=re.subn(r'versionCode\s+\d+','versionCode '+os.environ['CODE'],t,count=1); t,b=re.subn(r'versionName\s+"[^"]+"','versionName "47.2"',t,count=1); assert a==b==1; p.write_text(t)
+          im=Image.open(io.BytesIO(cairosvg.svg2png(url='../../icon-book.svg',output_width=1024,output_height=1024))).convert('RGBA'); res=Path('app/src/main/res')
+          for d,s in [('mipmap-mdpi',48),('mipmap-hdpi',72),('mipmap-xhdpi',96),('mipmap-xxhdpi',144),('mipmap-xxxhdpi',192)]:
+              (res/d).mkdir(parents=True,exist_ok=True)
+              for n in ('ic_launcher.png','ic_launcher_round.png','ic_launcher_foreground.png'): im.resize((s,s),Image.Resampling.LANCZOS).save(res/d/n)
+          for x in (res/'mipmap-anydpi-v26').glob('ic_launcher*.xml'): x.unlink()
+          PY
+          chmod +x gradlew; ./gradlew assembleRelease --no-daemon -q; cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/unsigned.apk"; echo "OK   built"
+      - name: Sign
+        env:
+          KEYSTORE_B64: ${{ secrets.SMSS_ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SMSS_ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SMSS_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SMSS_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail; test -n "$KEYSTORE_B64"; umask 077; K="$(mktemp "$RUNNER_TEMP/ks.XXXXXX")"; trap 'rm -f "$K"' EXIT; printf '%s' "$KEYSTORE_B64" | base64 -d > "$K"; T="$ANDROID_HOME/build-tools/35.0.0"
+          "$T/zipalign" -p -f 4 "$RUNNER_TEMP/unsigned.apk" "$RUNNER_TEMP/aligned.apk"; "$T/apksigner" sign --ks "$K" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out SMSS-Exam-Portal-V47.apk "$RUNNER_TEMP/aligned.apk"
+          curl -fLsS "https://github.com/$GITHUB_REPOSITORY/releases/download/$OLD_TAG/SMSS-Exam-Portal-V47.apk" -o old.apk
+          cert(){ "$T/apksigner" verify --print-certs "$1" | grep 'certificate SHA-256 digest'; }; test "$(cert old.apk)" = "$(cert SMSS-Exam-Portal-V47.apk)"
+          "$T/aapt" dump badging SMSS-Exam-Portal-V47.apk | head -1 | grep -q "name='com.smss.examportal' versionCode='$CODE'"; unzip -p SMSS-Exam-Portal-V47.apk assets/capacitor.config.json | grep -q "\"url\": *\"$SITE\""; for n in reader writer observer mark-review attendance-fill saved-provider; do unzip -p SMSS-Exam-Portal-V47.apk "assets/smss-iemis-$n.js" | cmp - "$W/android-app/android/app/src/main/assets/smss-iemis-$n.js"; done; ! unzip -p SMSS-Exam-Portal-V47.apk 'assets/smss-*.js' 'classes*.dex' | grep -aq exam-portal-smss-95016; "$T/aapt" dump xmltree SMSS-Exam-Portal-V47.apk AndroidManifest.xml | grep -q np.smss.iemis.mobile.IemisBrowserActivity; echo "OK   signed with the same key as the current app"
+      - name: Try on a virtual phone
+        run: |
+          set -euo pipefail; sudo chmod a+rw /dev/kvm; SM="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)"; "$SM" emulator platform-tools "system-images;android-35;google_apis;x86_64" >/dev/null
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"; echo no | "$(dirname "$SM")/avdmanager" create avd --force --name t --package "system-images;android-35;google_apis;x86_64" >/dev/null
+          AVD_DIR="$("$(dirname "$SM")/avdmanager" list avd | sed -n 's/^ *Path: //p' | head -1)"; export ANDROID_AVD_HOME="$(dirname "$AVD_DIR")"
+          (emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > "$RUNNER_TEMP/emu.log" 2>&1 &)
+          timeout 120 adb wait-for-device; for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 4; done; sleep 15
+          adb install old.apk | tail -1; adb install -r SMSS-Exam-Portal-V47.apk | tail -1; adb shell dumpsys package com.smss.examportal | grep -q "versionCode=$CODE"; echo "OK   installs over the current app"
+          seen=no; for try in 1 2 3; do adb shell am force-stop com.smss.examportal; adb shell am start -W -n com.smss.examportal/.MainActivity >/dev/null; for i in $(seq 25); do sleep 4; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true; if adb shell cat /sdcard/u.xml 2>/dev/null | grep -q 'School IEMIS ID'; then seen=yes; break 2; fi; done; done
+          adb exec-out screencap -p > phone.png || true; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | grep -q com.smss.examportal; test "$seen" = yes; echo "OK   opens the new portal's login inside the app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: phone-screen, path: 'phone.png', retention-days: 3, if-no-files-found: ignore}
+      - uses: actions/upload-artifact@v4
+        with: {name: android, path: SMSS-Exam-Portal-V47.apk, retention-days: 7, if-no-files-found: error}
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: {run: {shell: bash}}
+    env: {CSC_IDENTITY_AUTO_DISCOVERY: 'false'}
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: V46's checks, bundles, then the present address
+        run: |
+          set -euo pipefail
+          npm install --no-package-lock --no-audit --no-fund --no-save jsdom@26 exceljs@4.4.0 >/dev/null
+          for t in subject-scope read-display attendance-workspace selected-year; do node "desktop-app/test-$t.mjs"; done
+          for part in reader observer writer refresh; do node mobile-iemis-connector/emit-reader.mjs "desktop-app/bundles/$part.js" "$part"; done
+          node desktop-app/build-attendance-bundles.mjs; cp iemis-importer/transfer.js desktop-app/bundles/transfer.cjs; cp mobile-iemis-connector/fill-handoff.mjs desktop-app/bundles/fill-handoff.mjs
+          node iemis-apps/set-address.mjs desktop-app 2; for f in desktop-app/*.cjs desktop-app/bundles/*.js; do node --check "$f"; done
+      - name: Build the installer
+        working-directory: desktop-app
+        run: |
+          set -euo pipefail
+          npm pkg set version="$WIN"; npm install --no-package-lock --no-audit --no-fund >/dev/null; node test-excel-workspace.mjs; node build-icon.cjs; npm run dist; test -s "dist/SMSS-Exam-Portal-Desktop-$WIN-x64.exe"
+      - name: Open the app and see the new portal in it
+        working-directory: desktop-app
+        run: |
+          set -euo pipefail
+          ("dist/win-unpacked/SMSS Exam Portal.exe" --remote-debugging-port=9333 >/dev/null 2>&1 &)
+          for i in $(seq 40); do sleep 3; curl -s http://127.0.0.1:9333/json > pages.json || true; if grep -q "$SITE" pages.json; then echo "OK   the app opened $SITE"; break; fi; done; grep -q "$SITE" pages.json; ! grep -q exam-portal-smss-95016 pages.json
+      - uses: actions/upload-artifact@v4
+        with: {name: windows, path: desktop-app/dist/SMSS-Exam-Portal-Desktop-*-x64.exe, retention-days: 7, if-no-files-found: error}
+  extension:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Build, and fill a stand-in form through the real portal pages
+        run: |
+          set -euo pipefail
+          npm install --no-package-lock --no-audit --no-fund --no-save --ignore-scripts esbuild@0.25.5 playwright@1.52.0 >/dev/null; npx playwright install --with-deps chromium >/dev/null
+          python3 iemis-apps/build-extension.py ext; for f in ext/iemis-importer/*.js; do node --check "$f"; done
+          git fetch -q --depth 1 origin tag v46-mobile-v1.0.133; mkdir v133; git archive v46-mobile-v1.0.133 mobile-iemis-connector desktop-app iemis-importer iemis-inline-importer.js | tar x -C v133
+          node v47/build-hosting.mjs; node hosting/build-release.mjs rel; node hosting/test/test-iemis-importer.mjs rel v133 ext/iemis-importer
+          mv ext/iemis-importer SMSS-IEMIS-Importer; zip -qr SMSS-IEMIS-Importer-Extension-1.7.1.zip SMSS-IEMIS-Importer
+      - uses: actions/upload-artifact@v4
+        with: {name: extension, path: SMSS-IEMIS-Importer-Extension-1.7.1.zip, retention-days: 7, if-no-files-found: error}
+  publish:
+    if: github.ref == 'refs/heads/ops/iemis-apps-release'
+    needs: [android, windows, extension]
+    runs-on: ubuntu-24.04
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: all, merge-multiple: true}
+      - env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          set -euo pipefail; cd all; R="$GITHUB_REPOSITORY"; up(){ sha256sum "${@:3}" > SHA256SUMS.txt; gh release create "$1" "${@:3}" SHA256SUMS.txt -R "$R" --target "$GITHUB_SHA" --title "$2" --notes-file notes.txt "${EXTRA[@]}"; }
+          echo 'IEMIS Workspace सहितको नयाँ App। पुरानो app माथि नै install गर्नुहोस्, uninstall नगर्नुहोस्। IEMIS मा Save आफैँ थिच्नुपर्छ।' > notes.txt; EXTRA=(--latest=true); up "v47-android-$CODE" "SMSS Exam Portal V47 (Android $CODE)" SMSS-Exam-Portal-V47.apk
+          echo 'Windows App र Chrome/Edge Extension। IEMIS मा Save आफैँ थिच्नुपर्छ। Windows ले App अपरिचित भनेर सोध्न सक्छ (More info → Run anyway)।' > notes.txt; EXTRA=(--latest=false); up "$TOOLS_TAG" "SMSS IEMIS Importer - Windows र Extension (V47)" "SMSS-Exam-Portal-Desktop-$WIN-x64.exe" SMSS-IEMIS-Importer-Extension-1.7.1.zip

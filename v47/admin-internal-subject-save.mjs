@@ -2,7 +2,7 @@ import {isElectiveSubject,refreshElectiveRosterManifests} from './elective-roste
 // One authorized Admin Save action, using existing verified transactions.
 // Private draft, review and internal ledger commit remain separate transactions;
 // an interruption must never be described as a successful final Save.
-import {completeClassDraftId} from './complete-class-draft-document.mjs';
+import {completeClassDraftId,CLASS_DRAFT_FORMAT} from './complete-class-draft-document.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview,sameDraftSnapshot} from './private-class-draft-review.mjs';
@@ -37,7 +37,8 @@ export async function finalizeVerifiedAdminSubject({db,api,auth,actor,context,se
  const prior=priorSnap.exists()?priorSnap.data():null;
  // Retry after an interrupted post-Draft workflow must not increment the
  // internal ledger revision twice for the same already-saved class Draft.
- if(prior?.draft?.revision===revision){
+ // A Teacher's own Save counts its revisions separately: the same number there is not this Draft.
+ if(prior?.draft?.revision===revision&&prior.draft.format===CLASS_DRAFT_FORMAT){
   if(prior.schoolId!==context.schoolId||prior.classId!==context.classId||prior.subjectId!==context.subjectId||prior.examId!==context.examId||!sameDraftSnapshot(prior.draft,snapshot))throw Error('Existing internal Ledger revision does not match the verified Draft; reload and inspect');
   const existing=await readReviewedClass(args);check();
   if(existing.revision!==revision||existing.saveRevision!==prior.saveRevision||existing.rosterCount!==studentIds.length||existing.publicationAllowed!==false)throw Error('Existing internal Ledger revision could not be verified; reload');

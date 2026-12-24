@@ -12,7 +12,7 @@ import {readElectiveSubjectRoster,selectSubjectDraftRoster,subjectDraftLoadedCon
 import {isUpperClass} from './class-scope.mjs';
 import {verifyStoredCompleteClassDraft,verifyStoredCompleteClassDraftFor} from './restore-complete-class-draft.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
-import {completeClassDraftId} from './complete-class-draft-document.mjs';
+import {completeClassDraftId,CLASS_DRAFT_FORMAT} from './complete-class-draft-document.mjs';
 import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {canFinalizeAdminSubject,verifyAdminInternalSaveEnabled,finalizeVerifiedAdminSubject} from './admin-internal-subject-save.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
@@ -376,7 +376,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    if(internal){
     const priorSnap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',completeClassDraftId(scope.context)));check();
     prior=priorSnap.exists()?priorSnap.data():null;
-    if(prior?.draft?.revision===revision){
+    if(prior?.draft?.revision===revision&&prior.draft.format===CLASS_DRAFT_FORMAT){
      if(!sameFirestoreRecord(prior.draft,snapshot))throw Error('Saved revision differs; reload');
      const existing=await readReviewedClass({db,api,auth,actor,...scope.context});check();
      if(existing.revision!==revision||existing.saveRevision!==prior.saveRevision)throw Error('Saved revision changed; reload');

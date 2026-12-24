@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix: {part: [rules, run, online-result, payroll, daily-work, server, trial]}
+      matrix: {part: [rules, run, online-result, payroll, daily-work, server, trial, iemis]}
     services:
       postgres:
         image: postgres:16
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - run: npm install --no-package-lock --no-audit --no-fund --no-save --ignore-scripts pg@8 esbuild@0.25.5 playwright@1.52.0 jsdom@26 && node node_modules/esbuild/install.js
-      - if: contains(fromJSON('["run","online-result","payroll","daily-work","trial"]'), matrix.part)
+      - if: contains(fromJSON('["run","online-result","payroll","daily-work","trial","iemis"]'), matrix.part)
         run: npx playwright install --with-deps chromium || { sudo apt-get -o Acquire::Retries=3 update && npx playwright install --with-deps chromium; }
       - run: node v47/build-hosting.mjs
       - name: Rules, accounts and storage
@@ -52,3 +52,9 @@ jobs:
         run: |
           node hosting/build-release.mjs rel && npx esbuild hosting/server.mjs --bundle --platform=node --format=cjs --target=node20 --external:pg-native --outfile=rel/app.js && echo '{"type":"commonjs"}' > rel/package.json
           node hosting/test/test-trial.mjs rel
+      - name: IEMIS importer (the pages and the steps of its Android and Windows apps)
+        if: matrix.part == 'iemis'
+        run: |
+          node hosting/build-release.mjs rel && git fetch -q --depth 1 origin tag v46-mobile-v1.0.133 && mkdir v133 && git archive v46-mobile-v1.0.133 mobile-iemis-connector desktop-app iemis-importer iemis-inline-importer.js | tar x -C v133
+          python3 iemis-apps/build-extension.py ext
+          node hosting/test/test-iemis-importer.mjs rel v133 ext/iemis-importer
