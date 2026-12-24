@@ -22,7 +22,7 @@ try{
  for(const [uid,role] of [['id-admin','school_admin'],['id-teacher','teacher']]){await admin.createUser({uid,email:email(uid),password});await db.doc(base+'/members/'+uid).set({uid,schoolId:sid,role,active:true})}
  await db.doc(base+'/school_settings/profile').set({schoolId:sid,nameEnglish:'Shree Namuna Bahumukhi Janajagriti Secondary School',nameNepali:'श्री नमुना बहुमुखी जनजागृति माध्यमिक विद्यालय',addressEnglish:'Namuna Municipality-4, Namuna District, Nepal',addressNepali:'नमुना नगरपालिका-४, नमुना जिल्ला, नेपाल',establishedNepali:'2035',establishedEnglish:'1978'});
  await db.doc(base+'/login_branding/main').set({schoolId:sid,version:1,logo:'data:image/png;base64,'+(await readFile('v47/icon-192.png')).toString('base64'),banner:''});
- const list=Array.from({length:12},(_,i)=>({id:'s'+String(i+1).padStart(2,'0'),schoolId:sid,class:'10',active:true,rollNo:String(i+1),name:'Student '+'ABCDEFGHIJKL'[i]+' Synthetic',studentNameNepali:i===2?'':'नमुना विद्यार्थी '+'कखगघङचछजझञटठ'[i],fatherName:'नमुना बुबा',permanentAddress:'नमुना-४',dob:'2068-01-01',phone:'9800000000',symbolNo:i?'':'0123456X',optionalSubject1:i===1?'':i%2?'Optional I - Economics':'Optional I - Mathematics'}));
+ const list=Array.from({length:12},(_,i)=>({id:'s'+String(i+1).padStart(2,'0'),schoolId:sid,class:'10',active:true,rollNo:String(i+1),name:'Student '+'ABCDEFGHIJKL'[i]+' Synthetic',studentNameNepali:i===2?'':'नमुना विद्यार्थी '+'कखगघङचछजझञटठ'[i],nebRegNo:i?'':'8001234567',fatherName:'नमुना बुबा',permanentAddress:'नमुना-४',dob:'2068-01-01',phone:'9800000000',symbolNo:i?'':'0123456X',optionalSubject1:i===1?'':i%2?'Optional I - Economics':'Optional I - Mathematics'}));
  Object.assign(list[3],{studentNameNepali:'लक्ष्मीनारायण प्रसाद श्रेष्ठ उपाध्याय अधिकारी',guardianName:'कृष्णबहादुर नारायण प्रसाद उपाध्याय अधिकारी',permanentAddress:'नमुना उपमहानगरपालिका वडा नं. १२, नमुनाटोल, नमुना जिल्ला, बागमती प्रदेश'});
  const batch=db.batch(),names=['Nepali','English','Mathematics','Science and Technology','Social Studies','Optional I - Mathematics','Optional I - Economics','Optional II - Computer Science'];
  for(const {id,...s} of list)batch.set(db.doc(base+'/students/'+id),{...s,optionalSubject2:'Optional II - Computer Science'});
@@ -62,10 +62,11 @@ try{
  const link=hash=>p.locator('#verifiedSidebar a[href="./id-cards.html#'+hash+'"]').evaluate(a=>a.click());
  const view=p.locator('#nativeIdCards'),status=view.locator('#status');
  const inside=()=>view.evaluate(host=>{
-  const bad=[];for(const card of host.shadowRoot.querySelectorAll('#pages .wallet,#pages .admit')){
+  const bad=[];for(const card of host.shadowRoot.querySelectorAll('#pages .wallet,#pages .admit,#pages .xadmit')){
    const box=card.getBoundingClientRect(),gap=box.width/200;
-   for(const el of card.querySelectorAll('.v,.wallet-head>div,.wallet-title,.wallet-authority,.wallet-foot>div,.eng-number,.st-name,.st-role,.st-title,td,h3,footer>div,.head *')){const g=document.createRange();g.selectNodeContents(el);const r=g.getBoundingClientRect();if(!el.textContent||!r.width)continue;if(r.left<box.left-gap||r.right>box.right+gap||r.top<box.top-gap||r.bottom>box.bottom+gap||el.scrollWidth>el.clientWidth+2&&getComputedStyle(el).display!=='inline')bad.push(card.dataset.design+' '+el.className+' '+el.textContent)}
+   for(const el of card.querySelectorAll('.v,.wallet-head>div,.wallet-title,.wallet-authority,.wallet-foot>div,.eng-number,.st-name,.st-role,.st-title,td,h3,footer>div,.head *,.school,.place,.exam,.title,.r span,.by')){const g=document.createRange();g.selectNodeContents(el);const r=g.getBoundingClientRect();if(!el.textContent||!r.width)continue;if(r.left<box.left-gap||r.right>box.right+gap||r.top<box.top-gap||r.bottom>box.bottom+gap||el.scrollWidth>el.clientWidth+2&&getComputedStyle(el).display!=='inline')bad.push(card.dataset.design+' '+el.className+' '+el.textContent)}
    const lines=card.querySelector('.wallet-lines');if(lines&&[...lines.children].reduce((n,r)=>n+r.offsetHeight,0)>lines.clientHeight+2)bad.push(card.dataset.design+' rows overflow');
+   const rows=card.querySelector('.rows');if(rows&&rows.getBoundingClientRect().bottom>card.querySelector('.by').getBoundingClientRect().top-gap*8)bad.push('no room to sign');
    if(card.matches('.admit')&&card.scrollHeight>card.clientHeight+1)bad.push('admit overflow')}
   return bad});
  const wrong=[];
@@ -103,6 +104,14 @@ try{
  // Admit cards: a routine per exam and class; each student's own optional subject.
  p.on('dialog',d=>d.accept());
  await link('admit');await view.locator('#classId').selectOption('10');await view.locator('#print:enabled').waitFor();
+ // The school's own Excel form is the one that opens: English, six on a landscape page, no routine to fill in.
+ {const six=i=>view.locator('#pages .xadmit').nth(i).textContent();
+  assert.equal(await view.locator('#language').inputValue(),'en');assert.equal(await view.locator('#routineBox').isVisible(),false);assert.equal(await view.locator('#pages .page.six').count(),2);
+  assert.match(await six(0),/Janajagriti Secondary School.*Nepal.*First Terminal Examination - 2083ADMIT-CARDNAME:Student A SyntheticGRADE:10SYMBOL NO\.:0123456XREGISTRATION NO\.:8001234567EXAM-COORDINATORHEADTEACHER/);
+  assert.deepEqual(await inside(),[]);await view.locator('#pages .cell').first().screenshot({path:shots+'/admit-six.png'});await view.screenshot({path:shots+'/admit-six-page.png'});assert.equal(await pdf(await printed(),'admit-six-a4'),2);
+  await view.locator('#number').selectOption('roll');assert.match(await six(1),/ROLL NO\.:2REG/);
+  await view.locator('#language').selectOption('ne');assert.match(await six(0),/प्रथम त्रैमासिक परीक्षा - २०८३प्रवेश-पत्रनाम:/);assert.deepEqual(await inside(),[]);await view.locator('#pages .cell').nth(3).screenshot({path:shots+'/admit-six-ne.png'})}
+ await view.locator('#form').selectOption('routine');await view.locator('#routineBox').waitFor();await view.locator('#print:enabled').waitFor();
  assert.match(await view.locator('#list').textContent(),/ऐच्छिक विषय मिलेन/);
  const date=n=>view.locator('#routine label').filter({hasText:n}).locator('input[type=text]');
  await date('English').fill('2083-13-01');await date('English').press('Tab');await view.locator('#saveRoutine').click();await status.filter({hasText:'मिति मिलेन'}).waitFor();
@@ -125,7 +134,7 @@ try{
  await view.locator('#term').selectOption('2nd');await view.locator('#print:enabled').waitFor();assert.equal(await date('English').inputValue(),'','each exam has its own routine');
  await view.locator('#term').selectOption('1st');await view.locator('#print:enabled').waitFor();assert.equal(await date('English').inputValue(),'२०८३-०९-१२');
  await date('English').fill('');await view.locator('#saveRoutine').click();await status.filter({hasText:'तालिका Save भयो'}).waitFor();assert.equal((await db.doc(base+'/school_settings/admit_2083_1st').get()).data().classes['10'].subjects.x1.date,'');
- console.log('PASS admit cards: routine per exam, weekday, own optional subject, four on a page, Nepali or English');
+ console.log('PASS admit cards: routine per exam, weekday, own optional subject, the school Excel form six on a page, or with the routine four on a page');
  assert.deepEqual(errors,[]);
 
  // Phone: no sideways page scroll. A teacher sees no link.

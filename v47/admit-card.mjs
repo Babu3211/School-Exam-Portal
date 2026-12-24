@@ -1,4 +1,5 @@
-// Terminal exam admit cards: four on an A4 page, each with the student's own subjects and exam dates.
+// Terminal exam admit cards in two forms. The usual one is the school's own Excel form (Result Management System, sheet
+// ADMIT CARD): six on a landscape A4 page, blue border, no subjects. The other: four on an upright page with the exam routine.
 // The routine is one small document per exam: school_settings/admit_{year}_{term} (existing Rules: School Admin only).
 import {escapeHtml as e,EMBLEM,safePicture} from './card-parts.mjs';
 import {toNepaliDigits} from './salary-book-store.mjs';
@@ -44,6 +45,14 @@ export function admitCardHtml({person,school,term,year,rows,time='',note='',lang
   rows.map((r,k)=>'<tr><td>'+n(k+1)+'</td><td>'+e(r.name)+'</td><td>'+n(r.date)+'</td><td>'+(r.date?DAYS[bsWeekday(r.date)]?.[i]??'':'')+'</td></tr>').join('')+'</tbody></table>'+
   '<p class="note">'+e(note)+'</p><footer><div>'+(ne?'कक्षा शिक्षक':'Class Teacher')+'</div><div><i class="'+(hasSign?'signed':'')+'"></i>'+(ne?'प्रधानाध्यापक':'Principal')+'</div></footer></div>';
 }
+export function simpleAdmitHtml({person,school,term,year,number='symbol',language='ne',hasLogo=false,hasSign=false}){
+ const ne=language==='ne',t=ADMIT_TERMS.find(x=>x[0]===term),photo=safePicture(person.photo);
+ const row=(label,value)=>'<div class="r"><b>'+label+'</b><span>'+e(value)+'</span></div>';
+ return '<div class="cell"><div class="xadmit"><strong class="school">'+e(school.name)+'</strong><div class="place">'+e(school.address)+'</div><div class="exam">'+(ne?t[1]+' - '+toNepaliDigits(year):t[2]+' - '+e(year))+'</div><div class="title">'+(ne?'प्रवेश-पत्र':'ADMIT-CARD')+'</div>'+
+  '<div class="logo">'+(hasLogo?'':EMBLEM)+'</div>'+(photo?'<img class="photo" alt="" src="'+photo+'">':'<div class="photo"></div>')+
+  '<div class="rows">'+row(ne?'नाम:':'NAME:',person.name)+row(ne?'कक्षा:':'GRADE:',person.klass)+(number==='roll'?row(ne?'रोल नं.:':'ROLL NO.:',person.roll):row(ne?'सिम्बल नं.:':'SYMBOL NO.:',person.symbol))+row(ne?'दर्ता नं.:':'REGISTRATION NO.:',person.registration)+'</div>'+
+  '<div class="by left">'+(ne?'परीक्षा संयोजक':'EXAM-COORDINATOR')+'</div><div class="by right"><i class="'+(hasSign?'signed':'')+'"></i>'+(ne?'प्रधानाध्यापक':'HEADTEACHER')+'</div></div></div>';
+}
 export function admitCss({logo='',sign=''}={}){
  const L=safePicture(logo),S=safePicture(sign);
  return `.page.admits{grid-template-columns:repeat(2,97mm);grid-auto-rows:139mm;gap:6mm 5mm;padding:6mm 5.5mm}
@@ -56,7 +65,20 @@ export function admitCss({logo='',sign=''}={}){
 .admit .photo{flex:none;width:21mm;height:25mm;object-fit:cover;border:.3mm dashed #97abc6;border-radius:1mm;display:grid;place-items:center;color:#536982;font-size:8pt}.admit img.photo{border:.3mm solid #164aa5}
 .admit table{flex:none;width:calc(100% - 6mm);margin:0 3mm;border-collapse:collapse}.admit th,.admit td{border:.25mm solid #8fa4c4;padding:.45mm 1.4mm;text-align:left}.admit th{background:#e8eef9;color:#102d64}.admit :is(th,td):first-child{width:11mm;text-align:center}.admit :is(th,td):nth-child(3){width:23mm;white-space:nowrap}.admit :is(th,td):nth-child(4){width:15mm}
 .admit .note{flex:none;margin:1.2mm 3mm 0;font-size:.86em}.admit footer{flex:none;margin-top:auto;display:flex;justify-content:space-between;padding:0 5mm 2mm}.admit footer div{position:relative;width:32mm;border-top:.3mm solid #102d64;text-align:center;padding-top:.5mm;margin-top:9mm;font-size:8.5pt}
-.admit footer i{position:absolute;left:2mm;right:2mm;bottom:100%;height:8.5mm;background:center/contain no-repeat;mix-blend-mode:multiply}${S?'.admit footer i.signed{background-image:url('+S+')}':''}`;
+.admit footer i{position:absolute;left:2mm;right:2mm;bottom:100%;height:8.5mm;background:center/contain no-repeat;mix-blend-mode:multiply}${S?'.admit footer i.signed{background-image:url('+S+')}':''}
+.page.six{width:297mm;height:209.5mm;grid-template-columns:repeat(2,148.5mm);grid-template-rows:repeat(3,69.8mm)}
+.cell{box-sizing:border-box;contain:strict;width:148.5mm;height:69.8mm;padding:4mm 5mm}.cell:nth-child(odd){border-right:.25mm dashed #555}.cell:nth-child(n+3){border-top:.25mm dashed #555}
+.xadmit,.xadmit *{box-sizing:border-box}.xadmit{position:relative;width:138mm;height:61.4mm;border:2.2mm solid #0000cc;border-radius:7mm;background:#fff;color:#0000cc;text-align:center;font:9pt/1.25 "Times New Roman",Tinos,"Liberation Serif","Noto Sans Devanagari","Kohinoor Devanagari","Nirmala UI",Mangal,serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.xadmit>*{position:absolute}.xadmit .school{left:5mm;right:5mm;top:1.2mm;font-size:14pt;line-height:6.4mm;white-space:nowrap;text-transform:uppercase}.xadmit .place{left:21mm;right:27mm;top:7.8mm;font-size:8.5pt;font-weight:700;text-transform:uppercase;white-space:nowrap}
+.xadmit .exam{left:21mm;right:27mm;top:12.2mm;font-size:11pt;line-height:5.2mm;text-transform:uppercase;white-space:nowrap}.xadmit .title{left:21mm;right:27mm;top:17.4mm;color:#f00;font-size:16pt;line-height:6.6mm;font-weight:700}
+.xadmit .logo{left:4mm;top:8.6mm;width:14.5mm;height:14.5mm;color:#0000cc;background:center/contain no-repeat}${L?'.xadmit .logo{background-image:url('+L+')}':''}
+.xadmit .photo{right:4mm;top:9.5mm;width:21mm;height:25mm;border:.4mm solid #0000cc;border-radius:3mm;object-fit:cover}
+.xadmit .rows{left:6mm;right:27mm;top:24mm;text-align:left}.xadmit .r{display:flex;align-items:baseline;gap:2.5mm;min-height:4.9mm}.xadmit .r b{flex:none;min-width:19mm;color:#002060;font-size:9pt}.xadmit .r span{min-width:0;overflow-wrap:anywhere;color:#000;text-transform:uppercase;font:700 11pt/1.15 "Courier New",Cousine,"Liberation Mono","Noto Sans Devanagari","Kohinoor Devanagari","Nirmala UI",Mangal,monospace}
+.xadmit .by{bottom:1.4mm;width:46mm;border-top:.25mm dashed #000;padding-top:.6mm;color:#002060}.xadmit .by.left{left:4mm}.xadmit .by.right{right:4mm}
+.xadmit i{position:absolute;left:3mm;right:3mm;bottom:100%;height:8.5mm;background:center/contain no-repeat;mix-blend-mode:multiply}${S?'.xadmit i.signed{background-image:url('+S+')}':''}`;
 }
-export const admitPages=cards=>{let out='';for(let i=0;i<cards.length;i+=4)out+='<div class="page admits">'+cards.slice(i,i+4).join('')+'</div>';return out};
-export function fitAdmits(root){for(const card of root.querySelectorAll('.admit')){let size=9.5;while(card.scrollHeight>card.clientHeight+1&&size>5.5)card.style.setProperty('--fs',(size-=.25)+'pt')}}
+export const admitPages=(cards,simple=false)=>{const n=simple?6:4;let out='';for(let i=0;i<cards.length;i+=n)out+='<div class="page '+(simple?'six':'admits')+'">'+cards.slice(i,i+n).join('')+'</div>';return out};
+export function fitAdmits(root){
+ for(const line of root.querySelectorAll('.xadmit :is(.school,.place,.exam)')){let size=line.matches('.school')?14:line.matches('.exam')?11:8.5;while(line.scrollWidth>line.clientWidth+1&&size>6)line.style.fontSize=(size-=.5)+'pt'}
+ for(const rows of root.querySelectorAll('.xadmit .rows')){let size=11;while(rows.offsetHeight>rows.parentElement.clientHeight*.36&&size>6){size-=.5;for(const v of rows.querySelectorAll('span'))v.style.fontSize=size+'pt'}}
+ for(const card of root.querySelectorAll('.admit')){let size=9.5;while(card.scrollHeight>card.clientHeight+1&&size>5.5)card.style.setProperty('--fs',(size-=.25)+'pt')}}
