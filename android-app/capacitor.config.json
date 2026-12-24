@@ -3,10 +3,10 @@
   "appName": "SMSS Exam Portal",
   "webDir": "www",
   "server": {
-    "url": "https://smss-exam-portal-v47.web.app/",
+    "url": "https://smss.babukrishnakhanal.com.np/",
     "cleartext": false,
     "allowNavigation": [
-      "smss-exam-portal-v47.web.app"
+      "smss.babukrishnakhanal.com.np"
     ]
   },
   "android": {
