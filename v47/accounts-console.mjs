@@ -7,7 +7,7 @@ import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {amountInNepaliWords} from './salary-calc.mjs?v=payroll-7';
 import {SOURCES,fiscalIndex,FISCAL_MONTHS,MONTH_NAMES,QUARTERS,VOUCHER_TYPES,toPaisa,rupees,nepaliDigits,ascii,partyKey,journalLines,normaliseVoucher,sortVouchers,
- accountName,balances,missingOfficialHeads,advanceRegister,depositRegister,budgetLedger,headMatrix,rememberParties,balanceSheet} from './accounts-core.mjs';
+ accountName,balances,missingOfficialHeads,advanceRegister,depositRegister,budgetLedger,headMatrix,rememberParties,balanceSheet,bankSummary,vouchersBanks,seenInBank} from './accounts-core.mjs';
 import {REPORTS,AUDIT_PACKET,buildReport,cellValue,periodLabel} from './accounts-reports.mjs';
 import {voucherForm,VOUCHER_CSS} from './accounts-voucher.mjs';
 import {formOfficeFile,formPagesFromHtml} from './office-form-export.mjs';
@@ -40,16 +40,16 @@ const FIELDS={
  deposit_in:['date','party','amount','mode','bankId','receiptNo'],
  deposit_out:['date','party','amount','mode','bankId','chequeNo'],
  deposit_forfeit:['date','party','headId','amount'],
- cash_withdraw:['date','amount','bankId','chequeNo'],cash_deposit:['date','amount','bankId','bankVoucherNo'],tds_pay:['date','amount','bankId','chequeNo']};
+ cash_withdraw:['date','amount','bankId','chequeNo'],cash_deposit:['date','amount','bankId','bankVoucherNo'],bank_transfer:['date','amount','bankId','toBankId','chequeNo'],tds_pay:['date','amount','bankId','chequeNo']};
 const PARTY_LABEL={income:'कसबाट प्राप्त',expense:'भुक्तानी पाउने',advance_issue:'पेश्की लिने',advance_settle:'पेश्की फर्छ्योट गर्ने',deposit_in:'धरौटी राख्ने',deposit_out:'धरौटी फिर्ता लिने',deposit_forfeit:'धरौटीवाला'};
 
 // Everyday words for the screen; printed forms keep the official names.
-const EASY={income:['➕ पैसा आयो','अनुदान, शुल्क, सहयोग'],expense:['➖ पैसा तिरियो','बिल, सामान, सेवा'],advance_issue:['पेश्की दियो','काम गर्न अगाडि दिएको पैसा'],advance_settle:['पेश्कीको हिसाब बुझियो','बिल वा बाँकी पैसा फिर्ता'],
- cash_withdraw:['बैंकबाट नगद झिकियो','हातमा राख्न'],cash_deposit:['नगद बैंकमा राखियो',''],tds_pay:['काटेको कर बुझाइयो','TDS दाखिला'],
- deposit_in:['धरौटी लियो','पछि फिर्ता गर्ने पैसा'],deposit_out:['धरौटी फिर्ता गरियो',''],deposit_forfeit:['धरौटी आम्दानीमा राखियो','फिर्ता गर्नु नपर्ने']};
-const EASY_PARTY={income:'कसबाट आयो?',expense:'कसलाई तिरियो?',advance_issue:'कसलाई दियो?',advance_settle:'कसले बुझायो?',deposit_in:'कसले राख्यो?',deposit_out:'कसलाई फिर्ता?',deposit_forfeit:'कसको धरौटी?'};
+const EASY={income:['➕ आम्दानी','अनुदान, शुल्क, सहयोग प्राप्त'],expense:['➖ खर्च भुक्तानी','बिल, सामान, सेवाको भुक्तानी'],advance_issue:['पेश्की दिने','कामका लागि अग्रिम पैसा दिँदा'],advance_settle:['पेश्की फर्छ्योट','पेश्कीको बिल वा बाँकी पैसा बुझाउँदा'],
+ bank_transfer:['बैंक खाताबीच रकमान्तर','आफ्नै एउटा खाताबाट अर्कोमा सार्दा'],cash_withdraw:['बैंकबाट नगद झिक्ने','कार्यालयमा नगद राख्न'],cash_deposit:['नगद बैंकमा जम्मा गर्ने','हातको नगद बैंकमा राख्दा'],tds_pay:['कर कट्टी (TDS) दाखिला','काटेको कर राजस्वमा बुझाउँदा'],
+ deposit_in:['धरौटी प्राप्त','पछि फिर्ता गर्नुपर्ने रकम लिँदा'],deposit_out:['धरौटी फिर्ता','धरौटी राख्नेलाई फिर्ता गर्दा'],deposit_forfeit:['धरौटी सदरस्याहा','फिर्ता गर्नु नपर्ने धरौटी आम्दानीमा राख्दा']};
+const EASY_PARTY={income:'कसबाट प्राप्त भयो?',expense:'कसलाई भुक्तानी?',advance_issue:'पेश्की लिने',advance_settle:'पेश्की फर्छ्योट गर्ने',deposit_in:'धरौटी राख्ने',deposit_out:'धरौटी फिर्ता लिने',deposit_forfeit:'कसको धरौटी?'};
 const MAIN_TYPES=['income','expense','advance_issue','advance_settle'];
-const EASY_REPORTS=[['ie_month','यो महिना कति आयो, कति गयो'],['cashbook','नगद र बैंकको हिसाब'],['budget','बजेट कति बाँकी छ'],['advance_pending','कसको पेश्की बाँकी छ'],['ie_year','वर्षभरको आम्दानी र खर्च']];
+const EASY_REPORTS=[['ie_month','मासिक आय व्यय'],['cashbook','बैंक नगदी किताब'],['bank_summary','बैंक खाताअनुसार मौज्दात'],['bankrec','बैंक हिसाब मिलान'],['budget','बजेट, खर्च र बाँकी'],['advance_pending','फर्छ्योट गर्न बाँकी पेश्की'],['ie_year','वार्षिक आय व्यय'],['balance_sheet','वासलात']];
 const easyName=t=>(EASY[t]?.[0]??VOUCHER_TYPES[t]?.name??t).replace(/^[➕➖] /u,'');
 const ownPage={get:()=>location.hash,set:hash=>history.replaceState(null,'',hash)};
 export function mountAccounts({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),isCurrent=()=>true,route=ownPage}={}){
@@ -153,9 +153,10 @@ if(!connection)addEventListener('hashchange',()=>{if(actor)applyHash()},{signal}
 
 // ---------- rendering ----------
 const money=p=>'<td class="n">'+rupees(p)+'</td>';
+const bankLabel=b=>[b?.name||'बैंक',b?.accountNo].filter(Boolean).join(' — ');
 const headLabel=h=>(h.code?h.code+' ':'')+h.name;
 const typeName=t=>VOUCHER_TYPES[t]?.name??t;
-function renderAll(){if(!book)return;renderHome();renderPayroll();renderStock();renderRegisters();renderTypes();renderVoucherList();renderSettings();fillReportControls();if(!$('accountsWork').hidden&&!root.querySelector('[data-panel=reports]').hidden)renderReport()}
+function renderAll(){if(!book)return;renderHome();renderAudit();renderPayroll();renderStock();renderRegisters();renderTypes();renderVoucherList();renderSettings();fillReportControls();if(!$('accountsWork').hidden&&!root.querySelector('[data-panel=reports]').hidden)renderReport()}
 // Duties of the current month first, then the whole year.
 function renderGuide(){
  const now=Number(bsToday().split(/[/-]/)[1]),li=a=>'<ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
@@ -172,19 +173,23 @@ function renderHome(){
  const left=steps.filter(x=>!x[1]),step=left[0];
  $('homeSteps').innerHTML=step?'<div class="next"><span class="hint">सुरुको तयारी: '+nepaliDigits(steps.length-left.length)+' / '+nepaliDigits(steps.length)+' सकियो</span><b>'+esc(step[0])+'</b><button type="button" data-step="'+step[2]+'">'+esc(step[3])+'</button></div>':'';
  const cards=list=>list.map(([k,v])=>'<div class="card">'+esc(k)+'<b>रु. '+rupees(v)+'</b></div>').join(''),spent=budget.reduce((a,r)=>a+r.spent,0);
- $('homeCards').innerHTML=cards([['बैंकमा',bs.assets.bank],['हातमा नगद',bs.assets.cash],['यो वर्ष आयो',inc],['यो वर्ष गयो',exp]]);
- $('homeMore').innerHTML=cards([['पास भएको बजेट',bt],['बजेट बाँकी',bt-spent],['हिसाब बुझाउन बाँकी पेश्की',adv.outstanding],['फिर्ता गर्नुपर्ने धरौटी',dep.total]]);
+ $('homeCards').innerHTML=cards([['बैंक मौज्दात',bs.assets.bank],['नगद मौज्दात',bs.assets.cash],['यो वर्षको आम्दानी',inc],['यो वर्षको खर्च',exp]]);
+ $('homeMore').innerHTML=cards([['स्वीकृत बजेट',bt],['बाँकी बजेट',bt-spent],['फर्छ्योट गर्न बाँकी पेश्की',adv.outstanding],['फिर्ता गर्न बाँकी धरौटी',dep.total],['दाखिला गर्न बाँकी कर (TDS)',bs.liabilities.tds]]);
+ const banks=bankSummary(book,vouchers);$('homeBanks').hidden=banks.length<2;
+ $('homeBankRows').innerHTML=banks.map(b=>'<tr><td>'+esc(bankLabel(b.bank))+'</td>'+money(b.closing)+'</tr>').join('')+'<tr><th>जम्मा</th>'+money(banks.reduce((a,b)=>a+b.closing,0))+'</tr>';
  const warn=[];if(bs.assets.cash<0)warn.push('हातमा भएकोभन्दा बढी नगद खर्च लेखियो। लेखेको जाँच्नुहोस्।');for(const b of book.banks)if((bal.get('bank:'+b.id)||0)<0)warn.push((b.name||'बैंक')+'मा भएकोभन्दा बढी पैसा खर्च लेखियो। सुरुको रकम वा लेखेको जाँच्नुहोस्।');
  for(const r of budget)if(r.budget&&r.remaining<0)warn.push(headLabel(r.head)+': बजेटभन्दा रु. '+rupees(-r.remaining)+' बढी खर्च।');
  $('homeWarn').innerHTML=warn.length?'<div class="warn">'+warn.map(esc).join('<br>')+'</div>':vouchers.length?'<span class="ok">✓ हिसाब मिलेको छ।</span>':'';
  $('recentRows').innerHTML=sortVouchers(vouchers).slice(-5).reverse().map(v=>'<tr class="'+(v.status==='cancelled'?'cancel':'')+'"><td>'+esc(nepaliDigits(v.date))+'</td><td>'+what(v)+'</td>'+signed(v)+'</tr>').join('')||'<tr><td colspan="3" class="hint">अहिलेसम्म केही लेखिएको छैन।</td></tr>';
 }
 const headOf=v=>book.heads.income.find(x=>x.id===v.headId)??book.heads.expense.find(x=>x.id===v.headId);
-const what=v=>'<b>'+esc(easyName(v.type))+'</b>'+(v.party?' — '+esc(v.party):'')+(headOf(v)?'<br><span class="hint">'+esc(headOf(v).name)+'</span>':(v.lines||[]).length?'<br><span class="hint">बिल '+v.lines.length+'</span>':'');
+// With several accounts every line says which one was used.
+const where=v=>{if(book.banks.length<2||v.type==='deposit_forfeit')return '';const n=id=>book.banks.find(b=>b.id===id)?.name||'बैंक';return '<br><span class="hint">'+esc(v.type==='bank_transfer'?n(v.bankId)+' → '+n(v.toBankId):v.mode==='cash'?'नगद':n(v.bankId))+'</span>'};
+const what=v=>('<b>'+esc(easyName(v.type))+'</b>'+(v.party?' — '+esc(v.party):'')+(headOf(v)?'<br><span class="hint">'+esc(headOf(v).name)+'</span>':(v.lines||[]).length?'<br><span class="hint">बिल '+v.lines.length+'</span>':''))+where(v);
 // Money really received or paid; tax held back is not paid yet.
 function signed(v){let n=0;try{for(const l of journalLines(v))if(l.acct==='cash'||l.acct.startsWith('bank:'))n+=l.dr-l.cr}catch{}
  return '<td class="n '+(n>0?'plus':n<0?'minus':'')+'">'+(n>0?'+':n<0?'−':'')+rupees(v.amount)+'</td>'}
-function renderTypes(){$('typePick').hidden=!!entryType;const b=k=>'<button type="button" data-type="'+k+'" aria-pressed="'+(entryType===k)+'">'+esc(EASY[k][0])+(EASY[k][1]?'<small>'+esc(EASY[k][1])+'</small>':'')+'</button>',all=Object.keys(VOUCHER_TYPES);
+function renderTypes(){$('typePick').hidden=!!entryType;const b=k=>'<button type="button" data-type="'+k+'" aria-pressed="'+(entryType===k)+'">'+esc(EASY[k][0])+(EASY[k][1]?'<small>'+esc(EASY[k][1])+'</small>':'')+'</button>',all=Object.keys(VOUCHER_TYPES).filter(k=>k!=='bank_transfer'||book.banks.length>1);
  $('typeButtons').innerHTML=MAIN_TYPES.map(b).join('');$('typeButtonsMore').innerHTML=all.filter(k=>!MAIN_TYPES.includes(k)).map(b).join('');if(entryType&&!MAIN_TYPES.includes(entryType))$('typeMore').open=true}
 $('typeButtons').onclick=$('typeButtonsMore').onclick=e=>{const t=e.target.closest('button')?.dataset.type;if(t)startEntry(t)};
 const openSetting=id=>{openTab('settings');for(const d of root.querySelectorAll('[data-panel=settings]>details'))d.open=d.id==='set-'+id;$('set-'+id)?.scrollIntoView({behavior:'smooth',block:'start'})};
@@ -205,6 +210,8 @@ function startEntry(type,voucher=null){
  fillSelect(F('source'),Object.entries(SOURCES),voucher?.source??lastSource(type));
  fillHeads(F('headId'),type==='expense'?'expense':'income',voucher?.headId??'');
  fillSelect(F('bankId'),book.banks.map(b=>[b.id,[b.name||'बैंक',b.accountNo].filter(Boolean).join(' — ')]),voucher?.bankId??book.banks[0]?.id);
+ fillSelect(F('toBankId'),[['','— छान्नुहोस् —'],...book.banks.map(b=>[b.id,bankLabel(b)])],voucher?.toBankId??'');
+ form.querySelector('[data-label=bank]').textContent=type==='bank_transfer'?'कुन खाताबाट?':type==='income'||type==='deposit_in'||type==='cash_deposit'?'कुन बैंक खातामा?':'कुन बैंक खाताबाट?';
  const parties=type.startsWith('advance')?advanceRegister(book,vouchers).list.map(a=>a.party):type.startsWith('deposit')?depositRegister(book,vouchers).list.map(a=>a.party):[...new Set(vouchers.map(v=>v.party).filter(Boolean))];
  $('partyList').innerHTML=parties.map(p=>'<option value="'+esc(p)+'">').join('');
  for(const n of ['date','dueDate','party','pan','chequeNo','receiptNo','bankVoucherNo','narration','activityCode','ledgerPage'])F(n).value=voucher?.[n]?(n==='date'||n==='dueDate'?nepaliDigits(voucher[n]):voucher[n]):'';
@@ -231,7 +238,7 @@ function addLine(l={}){const tr=document.createElement('tr');tr.innerHTML='<td><
 $('addLine').onclick=()=>addLine();
 $('settleLines').onclick=e=>{if(e.target.dataset.line==='x'){e.target.closest('tr').remove();updatePreview()}};
 function formInput(){
- const o={type:entryType};for(const n of ['date','source','headId','party','pan','amount','tds','mode','bankId','chequeNo','receiptNo','bankVoucherNo','attachments','returned','extraPaid','narration','activityCode','ledgerPage','dueDate'])o[n]=F(n).value;
+ const o={type:entryType};for(const n of ['date','source','headId','party','pan','amount','tds','mode','bankId','toBankId','chequeNo','receiptNo','bankVoucherNo','attachments','returned','extraPaid','narration','activityCode','ledgerPage','dueDate'])o[n]=F(n).value;
  if(!FIELDS[entryType].includes('headId'))delete o.headId;
  o.lines=[...$('settleLines').querySelectorAll('tr')].map(tr=>({headId:tr.querySelector('select').value,amount:tr.querySelector('input').value})).filter(l=>l.headId||l.amount);
  return o;
@@ -242,7 +249,10 @@ function updatePreview(){
   const L=journalLines(v),say=[];
   for(const l of L){const [k]=l.acct.split(':'),n=esc(k==='cash'?'हातको नगद':k==='bank'?(book.banks.find(b=>'bank:'+b.id===l.acct)?.name||'बैंक'):''),x='<b>रु. '+rupees(l.dr||l.cr)+'</b>';
    if(k==='bank'||k==='cash')say.push(n+(l.dr?'मा '+x+' थपिन्छ':'बाट '+x+' घट्छ'));else if(k==='exp')say.push(x+' खर्च लेखिन्छ');else if(k==='tds')say.push(l.cr?x+' कर पछि बुझाउन बाँकी रहन्छ':'बुझाउन बाँकी कर '+x+' घट्छ');else if(k==='adv')say.push(l.dr?x+' को हिसाब बुझाउन बाँकी रहन्छ':'पेश्की '+x+' घट्छ')}
-  $('entryPreview').innerHTML=say.join('। ')+'।';$('entryPreview').className='';
+  const now=balances(book,editing?vouchers.filter(x=>x.id!==editing.id):vouchers),after=new Map();
+  for(const l of L)if(l.acct==='cash'||l.acct.startsWith('bank:'))after.set(l.acct,(after.get(l.acct)??now.get(l.acct)??0)+l.dr-l.cr);
+  const short=[...after].filter(([a,n])=>n<0&&n<(now.get(a)||0)).map(([a])=>(a==='cash'?'हातमा नगद':bankLabel(book.banks.find(b=>'bank:'+b.id===a))+' मा')+' अहिले रु. '+rupees(now.get(a)||0)+' मात्र छ');
+  $('entryPreview').innerHTML=say.join('। ')+'।'+(short.length?'<br><span class="err">⚠ '+esc(short.join('; '))+'। खाता र रकम जाँच्नुहोस्।</span>':'');$('entryPreview').className='';
   $('entryJournal').textContent=L.map(l=>(l.dr?'डेबिट ':'क्रेडिट ')+accountName(l.acct,book)+' रु. '+rupees(l.dr||l.cr)).join(' · ');$('entryBooks').hidden=false;
   if(entryType==='advance_settle'){const a=advanceRegister(book,vouchers).list.find(x=>x.key===partyKey(v.party));$('advanceInfo').textContent=a?'यो व्यक्तिको बाँकी पेश्की: रु. '+rupees(a.balance):'यो व्यक्तिको बाँकी पेश्की भेटिएन।'}
  }catch(e){$('entryPreview').textContent=touched?e.message:'';$('entryPreview').className='hint';$('entryBooks').hidden=true}
@@ -288,8 +298,9 @@ function renderPayroll(){
  const list=salaryBook?activePaid(salaryBook):[];
  $('payRows').innerHTML=list.map(p=>{const done=postedParts(p,vouchers),need=payPlan(p,ascii(p.date)),left=need.plan.filter(x=>!done.has(x.part));
   const state=done.size&&!left.length?'<span class="ok">✓ लेखामा छ (भौचर '+[...done.values()].join(', ')+')</span>':done.size?'<span class="err">अपूरो: '+left.length+' भौचर बाँकी</span>':'लेखामा गएको छैन';
-  return '<tr><td>'+esc(MONTH_NAMES[p.fromMonth-1]+(p.fromMonth===p.toMonth?'':' – '+MONTH_NAMES[p.toMonth-1]))+'</td><td>'+state+(left.length?'<br><button style="white-space:nowrap" data-post="'+esc(p.id)+'">'+left.length+' भौचर बनाउने</button>':'')+(need.missingAdvances.length&&left.length?'<br><span class="err">पेश्की दर्ता नभएका वा नपुग्ने: '+esc(need.missingAdvances.join(', '))+'</span>':'')+'</td>'+money(Math.round(p.totals.netPayable*100))+'<td>'+p.totals.count+'</td><td>'+esc(p.date)+'</td></tr>'}).join('')||'<tr><td colspan="5" class="hint">भुक्तानी पक्का गरिएको तलब छैन। Salary Setup → तलब हिसाब मा "यो अवधिको भुक्तानी भयो" थिच्नुहोस्।</td></tr>';
+  return '<tr><td>'+esc(MONTH_NAMES[p.fromMonth-1]+(p.fromMonth===p.toMonth?'':' – '+MONTH_NAMES[p.toMonth-1]))+'</td><td>'+state+(left.length?'<br><button style="white-space:nowrap" data-post="'+esc(p.id)+'">'+left.length+' भौचर बनाउने</button>'+(book.banks.length>1?'<br><span class="hint">'+esc(bankLabel(book.banks.find(b=>b.id===$('payBank').value)))+' बाट</span>':''):'')+(need.missingAdvances.length&&left.length?'<br><span class="err">पेश्की दर्ता नभएका वा नपुग्ने: '+esc(need.missingAdvances.join(', '))+'</span>':'')+'</td>'+money(Math.round(p.totals.netPayable*100))+'<td>'+p.totals.count+'</td><td>'+esc(p.date)+'</td></tr>'}).join('')||'<tr><td colspan="5" class="hint">भुक्तानी पक्का गरिएको तलब छैन। Salary Setup → तलब हिसाब मा "यो अवधिको भुक्तानी भयो" थिच्नुहोस्।</td></tr>';
 }
+$('payBank').onchange=()=>renderPayroll();
 $('payRows').onclick=async e=>{
  const id=e.target.dataset.post;if(!id||busy)return;
  if(!exists){message('पहिले "लेखा सुरु गर्ने" थिच्नुहोस्।','err');openTab('home');return}
@@ -313,11 +324,12 @@ $('payRows').onclick=async e=>{
 // ---------- voucher list ----------
 function renderVoucherList(){
  if(!$('vMonth').options.length){fillSelect($('vMonth'),[['','सबै महिना'],...FISCAL_MONTHS.map(m=>[m,MONTH_NAMES[m-1]])]);fillSelect($('vType'),[['','सबै प्रकार'],...Object.keys(VOUCHER_TYPES).map(k=>[k,easyName(k)])])}
+ fillSelect($('vBank'),[['','सबै'],...book.banks.map(b=>[b.id,bankLabel(b)]),['cash','नगद']],$('vBank').value||'');
  const m=$('vMonth').value,t=$('vType').value,q=$('vSearch').value.trim().toLowerCase();
- const list=sortVouchers(vouchers).filter(v=>(!m||v.month===+m)&&(!t||v.type===t)&&(!q||JSON.stringify([v.no,v.party,v.narration,v.chequeNo,v.receiptNo]).toLowerCase().includes(q)));
+ const at=$('vBank').value,list=sortVouchers(vouchers).filter(v=>(!m||v.month===+m)&&(!t||v.type===t)&&onBank(v,at)&&(!q||JSON.stringify([v.no,v.party,v.narration,v.chequeNo,v.receiptNo]).toLowerCase().includes(q)));
  $('voucherRows').innerHTML=list.map(v=>{const c=v.status==='cancelled',closed=book.closedMonths.includes(v.month),bank=!c&&journalLines(v).some(l=>l.acct.startsWith('bank:'));
   return '<tr class="'+(c?'cancel':'')+'"><td><label class="pick"><input type="checkbox" data-pick="'+esc(v.id)+'"'+(picked.has(v.id)?' checked':'')+' aria-label="भौचर नं. '+v.no+' छान्ने"> '+esc(nepaliDigits(v.date))+'</label><span class="hint">नं. '+v.no+'</span></td><td>'+what(v)+(c?'<br><span class="err">रद्द: '+esc(v.cancelReason)+'</span>':'')+'</td>'+signed(v)+
-  '<td><button class="light" data-print="'+esc(v.id)+'">प्रिन्ट</button><details><summary>थप</summary><button class="light" data-xlsx="'+esc(v.id)+'">Excel</button>'+(v.narration||v.chequeNo?'<span class="hint">'+esc([v.chequeNo?'चेक '+v.chequeNo:'',v.narration].filter(Boolean).join(' — '))+'</span><br>':'')+(bank?'<label><input type="checkbox" data-clear="'+esc(v.id)+'"'+(v.cleared?' checked':'')+(closed?' disabled':'')+'> बैंक स्टेटमेन्टमा देखियो</label>':'')+(receiptTypes.has(v.type)&&!c?'<button class="light" data-receipt="'+esc(v.id)+'">रसिद</button>':'')+(c||closed?'':'<button class="light" data-edit="'+esc(v.id)+'">सच्याउने</button><button class="danger" data-cancel="'+esc(v.id)+'">रद्द</button>')+'</details></td></tr>'}).join('')||'<tr><td colspan="4" class="hint">यहाँ केही छैन।</td></tr>';
+  '<td><button class="light" data-print="'+esc(v.id)+'">प्रिन्ट</button><details><summary>थप</summary><button class="light" data-xlsx="'+esc(v.id)+'">Excel</button>'+(v.narration||v.chequeNo?'<span class="hint">'+esc([v.chequeNo?'चेक '+v.chequeNo:'',v.narration].filter(Boolean).join(' — '))+'</span><br>':'')+(bank?vouchersBanks(v).map(id=>'<label><input type="checkbox" data-clear="'+esc(v.id)+'"'+(v.type==='bank_transfer'&&v.toBankId===id?' data-to':'')+(seenInBank(v,id)?' checked':'')+(closed?' disabled':'')+'> '+(book.banks.length>1?esc(bankLabel(book.banks.find(b=>b.id===id)))+' को स्टेटमेन्टमा मिल्यो':'बैंक स्टेटमेन्टमा मिल्यो')+'</label>').join(''):'')+(receiptTypes.has(v.type)&&!c?'<button class="light" data-receipt="'+esc(v.id)+'">रसिद</button>':'')+(c||closed?'':'<button class="light" data-edit="'+esc(v.id)+'">सच्याउने</button><button class="danger" data-cancel="'+esc(v.id)+'">रद्द</button>')+'</details></td></tr>'}).join('')||'<tr><td colspan="4" class="hint">यहाँ केही छैन।</td></tr>';
  renderPicked();
 }
 // Ticked entries: each on its own form, or all together on one गोश्वारा भौचर as in the Excel.
@@ -326,7 +338,8 @@ function renderPicked(){
  for(const id of [...picked])if(!vouchers.some(v=>v.id===id))picked.delete(id);
  $('pickBar').hidden=!picked.size;$('pickCount').textContent=nepaliDigits(picked.size)+' वटा छानियो';
 }
-const shownVouchers=()=>{const m=$('vMonth').value,t=$('vType').value;return sortVouchers(vouchers).filter(v=>(!m||v.month===+m)&&(!t||v.type===t))};
+const shownVouchers=()=>{const m=$('vMonth').value,t=$('vType').value,at=$('vBank').value;return sortVouchers(vouchers).filter(v=>(!m||v.month===+m)&&(!t||v.type===t)&&onBank(v,at))};
+function onBank(v,at){if(!at)return true;try{return journalLines(v).some(l=>l.acct===(at==='cash'?'cash':'bank:'+at))}catch{return false}}
 // Several entries on one form must belong to one month and still be valid.
 function together(list){
  if(list.some(v=>v.status==='cancelled'))throw Error('रद्द भएको भौचर एउटै भौचरमा राख्न मिल्दैन।');
@@ -337,7 +350,7 @@ $('pickBar').onclick=e=>{const a=e.target.closest('button')?.dataset.pickdo;if(!
  try{const list=pickedList();
   if(a==='clear')picked.clear();else if(a==='one')printVouchers(together(list));else if(a==='oneXlsx')voucherExcel(together(list));else if(a==='each')printVouchers(list.map(v=>[v]));
   if(a==='clear')renderVoucherList()}catch(err){message(errText(err),'err')}};
-for(const id of ['vMonth','vType'])$(id).onchange=renderVoucherList;$('vSearch').oninput=renderVoucherList;
+for(const id of ['vMonth','vType','vBank'])$(id).onchange=renderVoucherList;$('vSearch').oninput=renderVoucherList;
 $('voucherRows').onclick=async e=>{
  const b=e.target.closest('button');if(!b)return;const v=vouchers.find(x=>x.id===(b.dataset.print??b.dataset.edit??b.dataset.cancel??b.dataset.receipt??b.dataset.xlsx));if(!v)return;
  if(b.dataset.print)printVoucher(v);
@@ -346,7 +359,7 @@ $('voucherRows').onclick=async e=>{
  if(b.dataset.edit){showTab('entry');startEntry(v.type,v)}
  if(b.dataset.cancel){const reason=prompt('भौचर नं. '+v.no+' रद्द गर्नुको कारण लेख्नुहोस्:');if(!reason)return;lock(true);try{const r=await cancelVoucher({...ctx(),voucher:v,reason});applyMonth(v.month,r.vouchers,false);message('भौचर नं. '+v.no+' रद्द भयो (मेटिएको छैन)।','ok')}catch(err){message(errText(err),'err')}finally{lock(false)}}
 };
-$('voucherRows').onchange=async e=>{const pick=e.target.dataset.pick;if(pick){e.target.checked?picked.add(pick):picked.delete(pick);renderPicked();return}const id=e.target.dataset.clear;if(!id)return;const v=vouchers.find(x=>x.id===id);lock(true);try{const r=await setCleared({...ctx(),voucher:v,cleared:e.target.checked});applyMonth(v.month,r.vouchers,false)}catch(err){message(errText(err),'err');renderVoucherList()}finally{lock(false)}};
+$('voucherRows').onchange=async e=>{const pick=e.target.dataset.pick;if(pick){e.target.checked?picked.add(pick):picked.delete(pick);renderPicked();return}const id=e.target.dataset.clear;if(!id)return;const v=vouchers.find(x=>x.id===id);lock(true);try{const r=await setCleared({...ctx(),voucher:v,cleared:e.target.checked,to:e.target.dataset.to!=null});applyMonth(v.month,r.vouchers,false)}catch(err){message(errText(err),'err');renderVoucherList()}finally{lock(false)}};
 
 // ---------- printing ----------
 function printDoc(title,body,landscape=false){
@@ -408,15 +421,20 @@ const fileBase=()=>'School_Accounts_'+fy;
 $('reportExcel').onclick=()=>{const t=currentReport();download(excelWorkbook(t.headers,[...t.rows,...(t.foot?[t.foot]:[])].map(r=>r.map(cellValue)),{sheetName:t.id}),fileBase()+'_'+t.id+'.xlsx')};
 
 // ---------- audit packet ----------
-function packet(){let stmt=0;try{stmt=toPaisa($('auditStatement').value)}catch{}
- return AUDIT_PACKET.map(id=>buildReport(id,{book,vouchers,stock,period:'year',bankId:null,asOf:bsToday().replaceAll('/','-'),statementBalance:stmt}))}
+// With several accounts the cash book is printed for all together and for each account.
+function packet(){const statements={};for(const el of $('auditStatements').querySelectorAll('input'))if(el.value.trim())statements[el.dataset.stmt]=toPaisa(el.value);
+ const make=(id,bankId=null)=>buildReport(id,{book,vouchers,stock,period:'year',bankId,asOf:bsToday().replaceAll('/','-'),statements});
+ return AUDIT_PACKET.flatMap(id=>id==='cashbook'&&book.banks.length>1?[make(id),...book.banks.map(b=>make(id,b.id))]:[make(id)])}
+function renderAudit(){const old=Object.fromEntries([...$('auditStatements').querySelectorAll('input')].map(e=>[e.dataset.stmt,e.value]));
+ $('auditStatements').innerHTML=book.banks.map(b=>'<label>'+esc(bankLabel(b))+'<input data-stmt="'+esc(b.id)+'" inputmode="decimal" placeholder="0.00" value="'+esc(old[b.id]??'')+'"></label>').join('')}
 $('auditPrint').onclick=()=>{
- const ts=packet();
+ let ts;try{ts=packet()}catch(e){message(errText(e),'err');return}
  const cover='<div class="page">'+schoolHead('लेखापरीक्षणका लागि वार्षिक आर्थिक विवरण')+'<table><thead><tr><th>क्र.सं.</th><th>फाराम</th><th>विवरण</th></tr></thead><tbody>'+ts.map((t,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(t.form)+'</td><td>'+esc(t.title)+'</td></tr>').join('')+'</tbody></table><p>कुल भौचर: '+vouchers.length+' (रद्द: '+vouchers.filter(v=>v.status==='cancelled').length+') · प्रिन्ट मिति: '+new Date().toLocaleDateString('en-GB',{timeZone:'Asia/Kathmandu'})+'</p>'+signs()+'</div>';
  printDoc('लेखापरीक्षण विवरण '+fy,cover+ts.map(t=>'<div class="page">'+schoolHead((t.form?t.form+' — ':'')+t.title)+tableHtml(t)+signs()+'</div>').join(''),true);
 };
 $('auditExcel').onclick=()=>{
- const ts=packet(),width=Math.max(...ts.map(t=>t.headers.length)),pad=r=>[...r,...Array(width-r.length).fill('')];
+ let ts;try{ts=packet()}catch(e){message(errText(e),'err');return}
+ const width=Math.max(...ts.map(t=>t.headers.length)),pad=r=>[...r,...Array(width-r.length).fill('')];
  const rows=[];for(const t of ts){rows.push(pad([(t.form?t.form+' — ':'')+t.title]),pad(t.headers),...[...t.rows,...(t.foot?[t.foot]:[])].map(r=>pad(r.map(cellValue))),pad([]))}
  download(excelWorkbook(pad([book.school.name+' — आ.व. '+fyLabel(fy)+' — लेखापरीक्षण विवरण']),rows,{sheetName:'Audit',maxColumns:width>100?256:100}),fileBase()+'_Audit.xlsx');
 };

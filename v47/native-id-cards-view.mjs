@@ -2,6 +2,7 @@
 // Reads students, staff and subjects; writes only two kinds of small settings documents:
 // school_settings/id_cards (chosen design) and school_settings/admit_{year}_{term} (exam routine).
 // Photos and the signature stay on this device: they are printed, never uploaded.
+import {readUpperSubjectRoster,takesSubject} from './upper-subject-roster.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {enforceSchoolIdle} from './school-firebase-client.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
@@ -169,8 +170,8 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
     else if(mode==='admit'&&records.length){
      const list=(await readSchoolSubjectCatalog({db,api,actor,schoolId:member.schoolId,schoolClass:klass,assertCurrent:check})).filter(s=>s.active!==false);check();
      if(['11','12'].includes(klass)){
-      const s=await api.getDocsFromServer(api.query(api.collection(db,...base,'subject_assignments'),api.where('class','==',klass),api.limit(2001)));check();if(s.docs.length>2000)throw Error('Assignment list exceeds safe limit');
-      assignments=new Map();for(const d of s.docs){const a=d.data();if(a.active===false)continue;if(!assignments.has(a.studentId))assignments.set(a.studentId,new Set());assignments.get(a.studentId).add(a.subjectId)}
+      assignments=new Map(records.map(r=>[r.id,new Set()]));
+      for(const sub of list){const ids=await readUpperSubjectRoster({db,api,schoolId:member.schoolId,classId:klass,subjectId:sub.id});check();for(const r of records)if(takesSubject(ids,r.id))assignments.get(r.id).add(sub.id)}
      }
      const saved=await get('school_settings',admitDocId(year,term));check();
      subjects=orderV46SubjectRows(list,klass);routine=saved?.classes?.[klass]??null;
