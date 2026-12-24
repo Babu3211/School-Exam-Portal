@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ne"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMSS — प्रमाणपत्र बनाउने</title>
+<style>[hidden]{display:none!important}
+body{margin:0;background:#f3f6fb;color:#16324f;font:15px system-ui,"Noto Sans Devanagari",sans-serif}
+main{max-width:1200px;margin:auto;padding:14px}
+section{background:#fff;border:1px solid #d9e3ee;border-radius:12px;padding:16px;margin:12px 0}
+h1{font-size:22px;margin:6px 0}h2{font-size:18px;margin:4px 0 10px}
+label{display:block;margin:6px 0;font-size:14px}
+input,select,button{font:inherit;padding:8px 10px;border-radius:7px;max-width:100%;box-sizing:border-box}
+input,select{border:1px solid #b8c8d8;background:#fff}
+label>input,label>select{display:block;width:100%;margin-top:3px;min-height:42px}
+button{background:#1764b2;color:#fff;border:0;cursor:pointer;margin:3px}button:disabled{opacity:.5;cursor:default}
+button.light{background:#e9f1fb;color:#174f86;border:1px solid #bcd2e8}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 14px}
+.hint{color:#55697e;font-size:13px}.warn{background:#fff6dd;border:1px solid #f0d58a;border-radius:8px;padding:8px 10px}
+.ok{color:#15803d}.err{color:#b42318}
+#designs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+#designs button{margin:0;background:#f6f9fd;color:#16324f;border:2px solid #d9e3ee;border-radius:10px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px}
+#designs button[aria-pressed=true]{border-color:#1764b2;background:#e4effb;font-weight:700}
+#designs .thumb{height:150px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.sheet{overflow:hidden;background:#fff;box-shadow:0 1px 6px #0003}
+#preview{margin:10px auto}
+.go{padding:12px 20px;font-size:16px}
+details>summary{cursor:pointer;padding:10px 0;font-weight:600}
+@media(max-width:700px){main{padding:8px}section{padding:10px}#designs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#designs button{min-width:0;margin:0}#designs .thumb{height:112px}}
+</style><link rel="stylesheet" href="./mobile-module.css"></head>
+<body><main>
+<h1>स्थानान्तरण तथा चारित्रिक प्रमाणपत्र</h1>
+<p><a href="./index.html">Dashboard</a></p>
+<section id="loginArea"><h2>School Login</h2><button id="connect">Connect</button>
+<label>School IEMIS ID<input id="schoolId" inputmode="numeric" pattern="[0-9]{5,20}" minlength="5" maxlength="20" autocomplete="off"></label>
+<label>Email<input id="email" type="email" autocomplete="username"></label>
+<label>Password<input id="password" type="password" autocomplete="current-password"></label>
+<button id="login" disabled>Verify School Login</button><button id="logout" disabled>Sign out</button></section>
+<p id="message" role="status" aria-live="polite">तयार हुँदैछ…</p>
+<div id="certificateWork" hidden>
+<section><h2>१. प्रमाणपत्र र विद्यार्थी</h2><div class="grid">
+<label>प्रमाणपत्र<select id="kind"></select></label>
+<label>भाषा<select id="lang"><option value="ne">नेपाली</option><option value="en">English</option></select></label>
+<label>कक्षा<select id="classId"><option value="">कक्षा छान्नुहोस्</option></select></label>
+<label>विद्यार्थी<select id="student" disabled><option value="">पहिले कक्षा छान्नुहोस्</option></select></label>
+</div><p class="warn" id="logoNote" hidden></p></section>
+<section><h2>२. ढाँचा छान्नुहोस्</h2><div id="designs"></div></section>
+<section><h2>३. विवरण मिलाउनुहोस्</h2>
+<p class="hint">विद्यार्थीको अभिलेखबाट आफैँ भरिन्छ। यहाँ बदलेको कुरा यही प्रमाणपत्रमा मात्र लाग्छ, विद्यार्थीको अभिलेख बदलिँदैन। खाली छाडेको ठाउँमा हातले लेख्ने धर्को आउँछ।</p>
+<p class="warn" id="nameNote" hidden></p>
+<div class="grid" id="fields"></div></section>
+<section><h2>४. हेर्नुहोस् र छाप्नुहोस्</h2>
+<p><button id="print" class="go">प्रिन्ट / PDF</button></p>
+<p class="hint">छाप्दा कागज A4 राख्नुहोस्। रङ नआए प्रिन्टको सेटिङमा “Background graphics” खोल्नुहोस्।</p>
+<div id="preview" class="sheet"></div></section>
+</div></main><script type="module" src="./certificate-make.mjs"></script></body></html>

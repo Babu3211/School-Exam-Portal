@@ -240,7 +240,7 @@ function refineEmbeddedModule(child,url,frame,member){
   'mark-ledger.html':'reportArea','mark-entry-ledger.html':'reportArea','grade-ledger.html':'reportArea',
   'grade-sheet.html':'reportArea','school-admin.html':'schoolArea',
   'primary-assessment.html':'referenceArea','school-archive.html':'certificates','question-paper.html':'resourceArea',
-  'dashboard-preview.html':'accountingWorkspace','salary-setup-preview.html':'accountingWorkspace','salary.html':'salaryWork','accounts.html':'accountsWork'
+  'dashboard-preview.html':'accountingWorkspace','salary-setup-preview.html':'accountingWorkspace','salary.html':'salaryWork','accounts.html':'accountsWork','certificate-make.html':'certificateWork'
  };
  const ready=child.getElementById(readiness[file]??'');
  if(!ready){$('moduleWorkspaceStatus').textContent='यो कार्यक्षेत्रको प्रमाणीकरण स्थिति उपलब्ध छैन। Home बाट फर्कनुहोस्।';return;}
