@@ -1153,6 +1153,17 @@ html,body{max-width:100%;margin:0}
 .verified-school #schoolModuleNavigation.portal-menu>details[id]>.portal-submenu>a>.finance-menu-icon{display:none!important}
 .verified-school #schoolModuleNavigation.portal-menu :is(.salary-menu-ne,.accounting-menu-ne){color:#66748c!important}
 .verified-school #schoolModuleNavigation.portal-menu .menu-group{color:var(--c)!important;border-top-color:var(--b)!important;padding-left:8px!important}
+/* Phones only: pictures in step with the words, slimmer cards, and a drawn arrow in the middle of the row. */
+@media(max-width:700px){
+.verified-school #schoolModuleNavigation#schoolModuleNavigation.portal-menu{gap:6px!important;padding:6px!important}
+.verified-school #schoolModuleNavigation#schoolModuleNavigation.portal-menu>:is(a,button),.verified-school #schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>summary{min-height:46px!important;padding:6px 14px 6px 12px!important;gap:12px!important;font-weight:650!important}
+.verified-school #schoolModuleNavigation#schoolModuleNavigation.portal-menu>:is(a,button)>span:is(.sidebar-icon,.module-icon),.verified-school #schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>summary>span:is(.sidebar-icon,.module-icon){width:28px!important;height:28px!important;flex-basis:28px!important}
+.verified-school #schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>summary::after{content:""!important;box-sizing:border-box;width:8px;height:8px;margin:-4px 2px 0 auto;border:solid #8b9bb0;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.verified-school #schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[open]>summary::after{margin-top:4px;border-color:var(--c);transform:rotate(-135deg)}
+.verified-school #schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>.portal-submenu{margin-left:25px!important}
+.verified-school #schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu>a[href]{padding:11px 8px 11px 38px!important}
+.verified-school #schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu>a[href]::before{left:6px!important;width:24px;height:24px}
+}
 @media(min-width:701px){
 .verified-school #schoolModuleNavigation.portal-menu{gap:4px!important;padding:4px!important}
 .verified-school #schoolModuleNavigation.portal-menu>a.portal-home,.verified-school #schoolModuleNavigation.portal-menu>a[href="./school-settings.html"],.verified-school #schoolModuleNavigation.portal-menu>#iemisImporterMenu>summary,.verified-school #schoolModuleNavigation.portal-menu>#studentRecordMenu>summary,.verified-school #schoolModuleNavigation.portal-menu>#manageExamMenu>summary,.verified-school #schoolModuleNavigation.portal-menu>#teacherStaffMenu>summary,.verified-school #schoolModuleNavigation.portal-menu>#reportsMenu>summary,.verified-school #schoolModuleNavigation.portal-menu>#salaryMenu>summary,.verified-school #schoolModuleNavigation.portal-menu>#accountingMenu>summary,.verified-school #schoolModuleNavigation.portal-menu>#settingsMenu>summary,.verified-school #schoolModuleNavigation.portal-menu>#dataTransferMenu>summary,.verified-school #schoolModuleNavigation.portal-menu>a[href="#dashboardHelp"],.verified-school #schoolModuleNavigation.portal-menu>#sidebarLogout{padding:3px 6px!important;gap:8px!important;min-height:38px!important;font-size:13px!important}
