@@ -14,7 +14,7 @@ export async function runRoleAcceptance({schoolId,uid,role,readDocument,readDuti
   if(!Array.isArray(duties)||duties.length>300||duties.some(d=>!SCHOOL_CLASSES.includes(d.classId)||!/^[A-Za-z0-9_-]{1,128}$/.test(d.subjectId??'')))throw Error('Invalid duties');
   rows.push({label:'Active assigned duties',status:duties.length?'PASS':'REVIEW',detail:duties.length+' active duties; count only.'});
   const subject=duties.some(d=>d.subjectId!=='attendance');
-  for(const [path,expected] of [['teacher-assigned-class',subject],['attendance',duties.length>0],['primary-assessment',duties.some(d=>d.subjectId!=='attendance'&&['1','2','3','4','5'].includes(d.classId))],['question-paper',duties.some(d=>d.subjectId!=='attendance'&&['8','9','10'].includes(d.classId))],['students',false],['school-admin',false],['marks-entry#settingsCreateArea',false]])
+  for(const [path,expected] of [['teacher-assigned-class',subject],['attendance',duties.length>0],['primary-assessment',duties.some(d=>d.subjectId!=='attendance'&&['1','2','3','4','5'].includes(d.classId))],['question-paper',duties.some(d=>d.subjectId!=='attendance'&&['6','7','8','9','10'].includes(d.classId))],['students',false],['school-admin',false],['marks-entry#settingsCreateArea',false]])
    add(path+' menu permission',routeAvailable(path)===expected,expected?'Assigned menu should be available.':'Menu should be restricted.');
  }else{
   const count=await read(()=>readStudentCount());

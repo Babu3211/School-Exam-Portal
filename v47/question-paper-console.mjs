@@ -5,7 +5,7 @@ import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} fro
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {readTeacherDashboardDuties} from './teacher-dashboard-duties.mjs';
-import {practiceKey,verifiedGrant,curriculumKeys} from './question-practice-duty.mjs';
+import {practiceKey,verifiedGrant,curriculumKeys,PRACTICE_GRADES} from './question-practice-duty.mjs';
 import {prepareCdcSourceCatalog,prepareReadOnlyPracticePaper,recommendedPracticeIndices,printReadOnlyPracticePaper} from './question-paper-cdc-preview.mjs';
 import {exportPracticeDocx} from './practice-docx-export.mjs';
 import {generateMathPractice,printMathPractice} from './optional-math-practice-preview.mjs';
@@ -14,6 +14,7 @@ import {renderGrade9GridLibrary} from './cdc-grade9-grid-library.mjs';
 import {computerGridReference,generateComputerPractice} from './computer-grid-practice.mjs';
 import {practiceUnitOptions,generatePracticePreview} from './automatic-practice-preview.mjs';
 import {listOriginalPracticeChoices,summarizeOriginalPracticeSelection,MAX_PRACTICE_SELECTION} from './practice-question-selection.mjs';
+import {mountCdcModelPanel} from './cdc-model-paper-panel.mjs';
 export function mountQuestionPaper({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
 let disposed=false,unsubscribe=null,connecting=false;
 const active=()=>!disposed&&isCurrent();
@@ -22,7 +23,11 @@ const status=text=>{if(active())$('message').textContent=text};
 let auth,authSdk,db,api,actor=null,school=null,schoolId=null,register=null,paper=null,practicePack=null,practiceChoices=[],selectedQuestions=new Set();
 const PRACTICE_PACK_FILE=Object.freeze({8:'cdc-grade8-science-practice-pack-v1.json',10:'cdc-grade10-science-practice-pack-v1.json'});
 let epoch=0,previewVersion=0,busy=false,loading=false;
-let translations=null,grants=[];const practiceHistory=new Map();
+let translations=null,grants=[];
+const modelPanel=mountCdcModelPanel({host:$('cdcModelArea'),permits:(grade,key)=>actor?.role!=='viewer'&&permits(grade,key),
+ context:()=>actor?{schoolId:actor.schoolId,schoolName:String(school?.name??'')}:null,
+ verify:async(grade,key)=>{const request=epoch,member=actor;if(!member)throw Error('School Login required');await verifyAgain(request,member,[grade,key]);return ()=>assertSame(request,member)}});
+const practiceHistory=new Map();
 function clearPreview(){
  previewVersion++;paper=null;practicePack=null;translations=null;$('autoPracticeArea').hidden=true;$('autoPracticeUnits').replaceChildren();$('generatePractice').disabled=true;practiceChoices=[];selectedQuestions.clear();
  $('practiceSelection').hidden=true;$('practiceQuestionList').replaceChildren();
@@ -33,7 +38,7 @@ function clearPreview(){
  $('paperStatus').textContent='No practice preview prepared.';
 }
 function reset(){
- epoch++;clearPreview();grants=[];actor=null;schoolId=null;school=null;register=null;loading=false;practiceHistory.clear();$('grade9CurriculumArea').hidden=true;$('grade9CurriculumTopics').replaceChildren();$('grade9CurriculumStatus').textContent='';$('grade9CurriculumCapacity').textContent='';$('generateGrade9Curriculum').disabled=true;$('mathPracticeArea').hidden=true;$('mathPracticeStatus').textContent='';$('grade9GridLibrary').replaceChildren();$('grade9GridLibraryStatus').textContent='';$('computerGridTable').replaceChildren();$('computerGenerateArea').hidden=true;$('computerGridStatus').textContent='';
+ epoch++;clearPreview();grants=[];actor=null;modelPanel.reset();schoolId=null;school=null;register=null;loading=false;practiceHistory.clear();$('grade9CurriculumArea').hidden=true;$('grade9CurriculumTopics').replaceChildren();$('grade9CurriculumStatus').textContent='';$('grade9CurriculumCapacity').textContent='';$('generateGrade9Curriculum').disabled=true;$('mathPracticeArea').hidden=true;$('mathPracticeStatus').textContent='';$('grade9GridLibrary').replaceChildren();$('grade9GridLibraryStatus').textContent='';$('computerGridTable').replaceChildren();$('computerGenerateArea').hidden=true;$('computerGridStatus').textContent='';
  $('resourceArea').hidden=true;$('sourceList').replaceChildren();$('logout').disabled=true;$('preview8').disabled=true;$('preview10').disabled=true;
  $('identity').textContent='No verified school';$('sourceStatus').textContent='No sources loaded.';
 }
@@ -49,7 +54,7 @@ const permits=(grade,key)=>actor?.role==='school_admin'||actor?.role==='teacher'
 async function loadPracticeGrants(request,member){
  if(member.role!=='teacher')return [];
  const duties=await readTeacherDashboardDuties({db,api,schoolId:member.schoolId,uid:member.uid,assertSession:()=>assertSame(request,member)});
- const eligible=duties.filter(d=>d.subjectId!=='attendance'&&['8','9','10'].includes(d.classId));
+ const eligible=duties.filter(d=>d.subjectId!=='attendance'&&PRACTICE_GRADES.includes(d.classId));
  if(eligible.length>60)throw Error('Question practice duty limit');
  const result=[];
  for(const d of eligible){
@@ -61,6 +66,7 @@ async function loadPracticeGrants(request,member){
  return result;
 }
 function applyPracticePermissions(){
+ modelPanel.refresh();
  $('preview8').disabled=!permits(8,'science');$('preview10').disabled=!permits(10,'science');
  $('mathPracticeArea').hidden=!permits(9,'optionalMath');
  const select=$('grade9CurriculumSubject');
@@ -482,6 +488,6 @@ $('printPractice').onclick=async()=>{
  }catch(e){clearPreview();status('अभ्यास प्रश्नको छपाइ रोकियो: '+neError(e))}
 };
 if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
-return ()=>{if(disposed)return;disposed=true;epoch++;previewVersion++;actor=null;school=null;schoolId=null;register=null;paper=null;practicePack=null;practiceChoices=[];selectedQuestions.clear();practiceHistory.clear();grants=[];unsubscribe?.();const frame=$('paperFrame');frame.onload=null;frame.removeAttribute('srcdoc');};
+return ()=>{if(disposed)return;disposed=true;modelPanel.reset();epoch++;previewVersion++;actor=null;school=null;schoolId=null;register=null;paper=null;practicePack=null;practiceChoices=[];selectedQuestions.clear();practiceHistory.clear();grants=[];unsubscribe?.();const frame=$('paperFrame');frame.onload=null;frame.removeAttribute('srcdoc');};
 }
 if(location.pathname.endsWith('/question-paper.html'))mountQuestionPaper();

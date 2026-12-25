@@ -49,7 +49,7 @@ assert.deepEqual(verifiedGrant(member,duty,subject),{grade:'9',key:'science',sub
 assert.equal(verifiedGrant(member,{...duty,active:false},subject),null);
 assert.equal(verifiedGrant(member,duty,{...subject,schoolId:'99999'}),null);
 assert.equal(verifiedGrant(member,duty,{...subject,class:'10'}),null);
-assert.equal(practiceKey(9,'Additional Mathematics'),'optionalMath');assert.equal(practiceKey(9,'Mathematics'),'math');assert.equal(practiceKey(8,'Mathematics'),null);
+assert.equal(practiceKey(9,'Additional Mathematics'),'optionalMath');assert.equal(practiceKey(9,'Mathematics'),'math');assert.equal(practiceKey(8,'Mathematics'),'math');assert.equal(practiceKey(5,'Mathematics'),null);
 assert.equal(practiceKey(9,'OPT.II COMPUTER SCIENCE (3031)'),'computer');
 assert.equal(practiceKey(9,'Unknown Science'),null);
 assert.match(js,/verifyAgain\(request,member,paperScope\(selected\)\)/);
