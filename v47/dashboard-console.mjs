@@ -294,6 +294,7 @@ function workspaceActiveLink(link){
  const label=sidebarLink||link;
  // Join the English and Nepali parts of a menu label with a space ("Cash & Bank Book बैंक नगदी किताब").
  const labelText=node=>[...node.childNodes].map(n=>n.nodeType===3?n.textContent:labelText(n)).join(' ');
+ $('moduleWorkspaceTitle').toggleAttribute('data-keep-nepali',!!label.closest('#salaryMenu,#accountingMenu')); // these two are worked in Nepali
  $('moduleWorkspaceTitle').textContent=labelText(label.querySelector('strong')||label).trim().replace(/\s+/g,' ').slice(0,120);
 }
 function showWorkspace(destination,link,member,{authorization}={}){
@@ -1102,7 +1103,7 @@ $('forgotPasswordForm').onsubmit=async event=>{
 // Automatically connect, without authenticating or opening any school data.
 queueMicrotask(()=>$('dashboardConnect').click());
 
-function clearResultSummary(){$('dashboardResultSummary').hidden=true;$('dashboardResultBars').replaceChildren();$('dashboardResultStatus').textContent='Work Progress मा Class र Term छान्नुहोस्।';$('dashboardResultPanel').dataset.waiting='';for(const node of document.querySelectorAll('[data-result-total]'))node.textContent='—';}
+function clearResultSummary(){$('dashboardResultSummary').hidden=true;$('dashboardResultBars').replaceChildren();$('dashboardResultStatus').textContent='Work Progress मा Class र Exam Type छान्नुहोस्।';$('dashboardResultPanel').dataset.waiting='';for(const node of document.querySelectorAll('[data-result-total]'))node.textContent='—';}
 function clearAttendanceSummary(){clearResultSummary();$('dashboardAttendanceDate').textContent='';$('attendanceDailySummary').hidden=true;$('attendanceSummaryStatus').textContent='';for(const node of document.querySelectorAll('[data-attendance-total]'))node.textContent='—';}
 function resetWorkProgress(){workRequest++;clearAttendanceSummary();$('markProgressRows').replaceChildren();$('attendanceProgressRows').replaceChildren();$('progressStatus').textContent='कक्षा र परीक्षा छानेर प्रगति हेर्नुहोस्।';$('progressLoad').disabled=false;}
 $('sidebarLogout').onclick=()=>$('dashboardLogout').click();
@@ -1145,7 +1146,7 @@ $('progressLoad').onclick=async()=>{
    $('attendanceDailySummary').hidden=false;
    $('attendanceSummaryStatus').textContent='छानिएको दिनको अभिलेख मात्र। प्रविष्टि नभएका विद्यार्थीलाई अनुपस्थित मानिएको छैन।';
   }else $('attendanceSummaryStatus').textContent='विद्यालयभरको हाजिरी सारांश पुष्टि हुन सकेन। कक्षागत अवस्था तल हेर्नुहोस्।';
-  $('progressStatus').textContent='जाँचिएको मिति: '+date+'। देखिएका अभिलेख आधिकारिक नतिजा प्रकाशन होइनन्।';
+  $('progressStatus').textContent=(term?'':'अङ्कको प्रगति हेर्न Exam Type छान्नुहोस्। ')+'जाँचिएको मिति: '+date+'। देखिएका अभिलेख आधिकारिक नतिजा प्रकाशन होइनन्।';
  }catch(e){try{check();$('progressStatus').textContent='प्रगति पुष्टि भएन। '+neError(e)}catch{}}
  finally{try{check();$('progressLoad').disabled=false}catch{}}
 };

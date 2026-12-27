@@ -1,3 +1,4 @@
+import {askForExam,ASK_EXAM_FIRST} from './exam-choice.mjs';
 // Student ID cards, teacher ID cards and terminal exam admit cards (School Admin only).
 // Reads students, staff and subjects; writes only two kinds of small settings documents:
 // school_settings/id_cards (chosen design) and school_settings/admit_{year}_{term} (exam routine).
@@ -75,7 +76,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
  const actor={uid:member.uid,schoolId:member.schoolId,role:member.role,active:true},session=()=>{if(!live())throw Error('School session changed')};
  const ref=(...p)=>api.doc(db,...base,...p),get=async(...p)=>{const s=await api.getDocFromServer(ref(...p));session();return s.exists()?s.data():null};
  const lang=()=>$('language').value,ne=()=>lang()==='ne',key=id=>(tab==='teacher'?'t:':'s:')+id;
- for(const [v,n] of MAIN_TERMS)$('term').add(new Option(n,v));
+ for(const [v,n] of MAIN_TERMS)$('term').add(new Option(n,v));askForExam($('term'));const yearBox=root.querySelector('.exam-year');
  $('classId').add(new Option('— छान्नुहोस् —',''));for(const c of SCHOOL_CLASSES)$('classId').add(new Option('कक्षा '+className(c,true),c));
  $('valid').value=year+'-12-30';
  // Exam time and notice are kept once per card language. null in English = not written yet, so a ready wording is offered.
@@ -154,9 +155,10 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
   records=[];subjects=[];assignments=null;routine=null;dirty=false;$('people').hidden=$('routineBox').hidden=$('previewSection').hidden=true;$('list').replaceChildren();$('pages').replaceChildren();
   for(const b of root.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===tab));
   $('language').value=languages[mode==='admit'?'admit':'card'];for(const x of root.querySelectorAll('.admitOnly'))x.hidden=mode!=='admit';
-  $('termBox').hidden=mode!=='admit';$('numberBox').hidden=!simple();$('routineBox').hidden=true;$('classBox').hidden=mode==='teacher';$('designBox').hidden=mode==='admit';
+  $('termBox').hidden=yearBox.hidden=mode!=='admit';$('numberBox').hidden=!simple();$('routineBox').hidden=true;$('classBox').hidden=mode==='teacher';$('designBox').hidden=mode==='admit';
   for(const x of root.querySelectorAll('#details .id'))x.hidden=mode==='admit';$('saveChoice').hidden=mode==='admit';
   if(!ready)return;if(mode!=='admit')drawDesigns();
+  if(mode==='admit'&&!term){say(ASK_EXAM_FIRST);return}
   if(mode!=='teacher'&&!klass){say('कक्षा छान्नुहोस्।');return}
   say('विवरण ल्याइँदैछ…');
   try{
@@ -198,7 +200,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
   if(await save($('saveRoutine'),()=>{plan=readRoutine(true);return api.setDoc(ref('school_settings',admitDocId(year,term)),{...stamp(),year,term,classes:{[klass]:plan}},{merge:true})},'✓ कक्षा '+className(klass,true)+' को परीक्षा तालिका Save भयो।'))dirty=false;
  };
  const leave=()=>!dirty||doc.defaultView.confirm('परीक्षा तालिका Save भएको छैन। नराखी जाने?');
- let shown={classId:'',term:'1st',form:'simple'};
+ let shown={classId:'',term:'',form:'simple'};
  for(const b of root.querySelectorAll('[data-tab]'))b.onclick=()=>{if(b.dataset.tab!==tab&&leave()){tab=b.dataset.tab;void open()}};
  for(const id of ['classId','term','form'])$(id).onchange=()=>{if(!leave()){$(id).value=shown[id];return}shown={classId:$('classId').value,term:$('term').value,form:$('form').value};void open()};
  $('number').onchange=()=>preview();

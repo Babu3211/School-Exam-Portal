@@ -81,11 +81,13 @@ export async function loadDashboardWork({schoolId,uid,role,classId,term,date,rea
  if(role!=='school_admin')throw Error('School Admin required');
  const check=async()=>{assertSession();const s=await verifySchoolSession({schoolId,uid,readDocument});assertSession();if(s.role!==role)throw Error('Role changed');return s};
  await check();
+ // No Exam Type chosen yet: only the attendance of the day, which belongs to no examination.
+ const chosen=!!term;if(!chosen)term='1st';
  const registry=await readDocument('schools/'+schoolId);assertSession();
  const manifests=registry?.rosterManifestMode==='ready'?await Promise.all(SCHOOL_CLASSES.map(async cls=>{const m=await readDocument('schools/'+schoolId+'/class_roster_manifests/'+cls);assertSession();return m})): [];
  const [subjects,allMarks,drafts,settings,attendance]=await Promise.all([
- list('subjects',[['class',classId]],100),withResults?list('marks',[['class',classId],['term',term]],3000):[],
- list('class_mark_drafts',[['classId',classId],['examId',term]],100),list('mark_settings',[['classId',classId],['examId',term]],100),list('attendance',[['date',date]],3000)]);
+ chosen?list('subjects',[['class',classId]],100):[],chosen&&withResults?list('marks',[['class',classId],['term',term]],3000):[],
+ chosen?list('class_mark_drafts',[['classId',classId],['examId',term]],100):[],chosen?list('mark_settings',[['classId',classId],['examId',term]],100):[],list('attendance',[['date',date]],3000)]);
  await check();
  const ledgerEvidence=await readLedgerProgress({schoolId,classId,term,subjects,settings,readDocument,assertSession});
  const open=withResults?[]:subjects.filter(s=>s.class===classId&&s.active===true&&idOk(s.id)&&!Object.hasOwn(ledgerEvidence,s.id)&&!drafts.some(d=>d.id===classId+'_'+s.id+'_'+term));

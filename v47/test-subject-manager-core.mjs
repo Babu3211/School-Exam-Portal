@@ -32,3 +32,17 @@ assert.deepEqual(deleteBatches(['a'],['b','c','d'],2),[['a','b'],['c','d']]);
 assert.match(countsText({marks:3,saves:0}),/अङ्क/);
 assert.deepEqual(defaultSubjectMarks('3','Nepali'),{theoryFullMarks:0,practicalFullMarks:0});
 console.log('PASS subject manager core');
+{
+ const {firstTermCopies}=await import('./subject-manager-core.mjs'),schoolId='12345678';
+ const subject=(id,c,name,active=true)=>({id,schoolId,class:c,name,active}),first=(s,components,examId='1st')=>({id:s.class+'_'+s.id+'_'+examId,schoolId,classId:s.class,subjectId:s.id,examId,active:true,components});
+ const nep=subject('nep','4','Nepali'),eng=subject('eng','4','English'),sci=subject('sci','8','Science and Technology'),phy=subject('phy','11','Physics'),ecd=subject('play','ECD','Play'),off=subject('off','8','Old',false);
+ const count=n=>[{key:'count',name:'No. of Learning Achievement',fullMarks:n},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:n*4}];
+ const parts=[{key:'theory',name:'Theory',fullMarks:75},{key:'practical',name:'Practical',fullMarks:25}];
+ const settings=[first(nep,count(9)),first(eng,count(12)),first(eng,count(7),'2nd'),first(phy,parts),first(ecd,[{key:'a',name:'Oral',fullMarks:20}]),first(off,parts),{...first(sci,[]),components:partTemplates('8',sci.name,'1st').map((p,i)=>({key:'c'+i,...p}))}];
+ const {copies,failed}=firstTermCopies({schoolId,term:'2nd',subjects:[nep,eng,sci,phy,ecd,off],settings}),of=id=>copies.find(c=>c.subject.id===id)?.data;
+ assert.deepEqual(failed,[]);assert.deepEqual(copies.map(c=>c.subject.id).sort(),['nep','phy','play','sci'],'only what Second Term lacks; an inactive subject stays out');
+ assert.equal(of('nep').id,'4_nep_2nd');assert.deepEqual(of('nep').components.map(c=>c.fullMarks),[9,36]);assert.deepEqual(of('phy').components.map(c=>[c.name,c.fullMarks]),[['Theory',75],['Practical',25]]);assert.deepEqual(of('play').components.map(c=>c.fullMarks),[20]);
+ assert.deepEqual(of('sci').components.map(c=>c.fullMarks),partTemplates('8',sci.name,'1st').map(c=>c.fullMarks),'the same full marks as First Term');
+ assert.throws(()=>firstTermCopies({schoolId,term:'final',subjects:[],settings:[]}));
+ console.log('PASS First Term copied to a later term: missing subjects only, same full marks, every class');
+}

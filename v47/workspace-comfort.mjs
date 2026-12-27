@@ -15,7 +15,7 @@ export function searchMenu(links,query){
  const words=menuText(query).split(' ').filter(Boolean);if(!words.length)return [];
  const seen=new Set(),found=[];
  for(const link of links){
-  const label=menuText(link.label),all=label+' '+menuText(KEYWORDS[pageName(link.href)]);
+  const label=menuText(link.label),all=label+' '+menuText(link.also)+' '+menuText(KEYWORDS[pageName(link.href)]);
   if(seen.has(link.href+'|'+label)||!words.every(w=>all.includes(w)))continue;seen.add(link.href+'|'+label);
   found.push({link,score:label.startsWith(words[0])?0:words.every(w=>label.includes(w))?1:2});
  }
@@ -52,7 +52,7 @@ export function installWorkspaceComfort(doc=document,win=window){
  box.append(input,results);nav.before(box);
  const clear=()=>{input.value='';show()};
  const show=()=>{
-  const list=allowed().map(a=>({el:a,href:a.getAttribute('href'),label:a.textContent.replace(/^[^\p{L}\p{N}]+/u,'').trim(),group:a.closest('details')?.querySelector('summary')?.textContent.replace(/^[^\p{L}\p{N}]+/u,'').replace(/[⌄⌃]/g,'').trim()??''}));
+  const list=allowed().map(a=>({el:a,href:a.getAttribute('href'),also:a.title,label:a.textContent.replace(/^[^\p{L}\p{N}]+/u,'').trim(),group:a.closest('details')?.querySelector('summary')?.textContent.replace(/^[^\p{L}\p{N}]+/u,'').replace(/[⌄⌃]/g,'').trim()??''}));
   const typed=!!menuText(input.value),found=searchMenu(list,input.value).slice(0,8);
   results.replaceChildren(...found.map(x=>{const b=doc.createElement('button');b.type='button';b.textContent=x.label;if(x.group){const s=doc.createElement('small');s.textContent=x.group;b.append(s)}b.onclick=()=>{clear();x.el.click()};return b}));
   if(typed&&!found.length){const p=doc.createElement('p');p.textContent='यो नामको मेनु भेटिएन।';results.append(p)}

@@ -95,6 +95,22 @@ export function suggestFromOtherTerms({schoolId,classId,subject,term,own}){
  }
  return null;
 }
+// First Term's settings for a later term, every class together. Only what the later term does not have yet is
+// listed, so nothing already set there (or typed marks) can change. Final has its own Theory paper and is not copied.
+export const COPY_TERMS=Object.freeze(['2nd','3rd']);
+export function firstTermCopies({schoolId,term,subjects,settings}){
+ if(!COPY_TERMS.includes(term))throw Error('Unsupported term');
+ const has=new Set(settings.filter(s=>s.examId===term).map(s=>s.classId+'_'+s.subjectId)),byId=new Map(subjects.map(s=>[s.id,s])),copies=[],failed=[];
+ for(const first of settings){
+  const subject=byId.get(first.subjectId),classId=first.classId;
+  if(first.examId!=='1st'||first.active===false||!subject||subject.active===false||subject.class!==classId||has.has(classId+'_'+subject.id))continue;
+  const hint=suggestFromOtherTerms({schoolId,classId,subject,term,own:[first]});
+  const [a,b,more]=first.components??[]; // Classes 1–5 with other part names: count and count × 4 are still the same marks
+  try{copies.push({subject,classId,data:buildSettings({schoolId,classId,subjectId:subject.id,examId:term,achievements:hint?.achievements??(b&&!more&&b.fullMarks===a.fullMarks*4?a.fullMarks:undefined),parts:hint?.parts??first.components.map(c=>({name:c.name,fullMarks:c.fullMarks}))})})}
+  catch{failed.push('Class '+classId+' '+subject.name)}
+ }
+ return {copies,failed};
+}
 export function newSubjectId(classId,name,existing){
  const base=('c'+String(classId)+'_'+String(name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')).slice(0,60)||'c'+classId+'_subject';
  let id=base,i=2;while(existing.has(id))id=base+'_'+i++;

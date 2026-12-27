@@ -1,3 +1,4 @@
+import {ASK_EXAM_FIRST} from './exam-choice.mjs';
 import {isLedgerClass,isUpperClass} from './class-scope.mjs';
 import {WALL_LANGUAGES} from './wall-statement.mjs';
 import {v46LedgerHeadingHtml,V46_LEDGER_HEADING_CSS,simplifyLedgerTable} from './v46-ledger-layout.mjs';
@@ -134,7 +135,7 @@ let wallBox=null;
 if(wall&&compact&&mode!=='sheet'&&reportMode==='grade'){
  const doc=$('ledgerArea').ownerDocument;wallBox=doc.createElement('section');wallBox.id='wallResult';
  const title=doc.createElement('h2'),note=doc.createElement('p');title.textContent='Wall Result — भित्तामा टाँस्ने नतिजा';
- note.id='wallStatus';note.setAttribute('role','status');note.textContent='विद्यार्थीको नाम र GPA, A4 पानामा। माथि Class र Term छान्नुहोस्।';
+ note.id='wallStatus';note.setAttribute('role','status');note.textContent='विद्यार्थीको नाम र GPA, A4 पानामा। माथि Class र Exam Type छान्नुहोस्।';
  wallBox.append(title,note);$('ledgerArea').before(wallBox);
  const all=extraButton('wallAll','सबै कक्षा Print',note,()=>printWallResult(true)),one=extraButton('wallClass','यो कक्षा Print',note,()=>printWallResult(false));all.disabled=one.disabled=false;
  const row=doc.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:8px';row.append(one,all);
@@ -393,6 +394,7 @@ async function hasSavedClassDraft({member,klass,term,check}){
 }
 $('load').onclick=async()=>{
  if(loading||busy||!actor)return;
+ if(!$('term').value){clearReview();$('term').focus();status(ASK_EXAM_FIRST);return}
  if(compact&&automaticSource&&!reviewedAvailable()&&actor.role==='school_admin'&&/^(?:[1-9]|10)$/.test($('schoolClass').value)&&['1st','2nd','3rd','final'].includes($('term').value)){
   clearReview();const member=actor,klass=$('schoolClass').value,term=$('term').value,seq=sessionSeq,review=reviewSeq;
   const check=()=>{assertCurrent(seq,review,member,klass,term);if(!automaticSource)throw Error('Report source changed')};

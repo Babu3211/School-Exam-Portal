@@ -166,7 +166,7 @@ assert.match(ui,/\$\('historicalReference'\)\.onclick=\(\)=>\{[\s\S]*?if\(!actor
 for(const page of ['mark-entry-ledger.html','mark-ledger.html','grade-ledger.html','grade-sheet.html','native-grade-report-view.mjs'])assert.match(get('./'+page),/>Load Previous Marks<\/button>/);
 const marks=get('./marks-entry-console.mjs');
 assert.doesNotMatch(marks,/Development preview only; mark saving is disabled/);
-assert.match(marks,/पूर्ण विषयका अङ्क जाँचेर Save गर्नुहोस्। आधिकारिक प्रकाशन बन्द छ/);
+assert.match(marks,/पूर्ण विषयका अङ्क जाँचेर Save गर्नुहोस्। नतिजा प्रकाशन Online Result Publish बाट हुन्छ/);
 
 
  // Standalone and dashboard-native review controls must stay in parity.

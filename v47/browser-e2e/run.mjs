@@ -1485,13 +1485,13 @@ try{
       assert.equal(await native.locator('#save').isDisabled(),true);
      }
      if(route==='subjects.html')await native.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
-     if(route==='exams.html')assert.equal(await native.locator('#term').inputValue(),'1st');
+     if(route==='exams.html')assert.equal(await native.locator('#term').inputValue(),'','No exam is chosen beforehand');
     }
     await page.goto(origin+'/marks-entry.html?classId=2#settingsCreateArea');
     const settings=page.locator('#nativeMarksEntry');
     await settings.locator('#settingsCreateArea').waitFor({state:'visible'});
     assert.equal(await settings.locator('#schoolClass').inputValue(),'2');
-    assert.equal(await settings.locator('#term').inputValue(),'1st');
+    assert.equal(await settings.locator('#term').inputValue(),'','No exam is chosen beforehand');
     assert.equal(await settings.locator('#classSaveArea').isVisible(),false);
     for(const [route,ready] of [['attendance.html','work'],['primary-assessment.html','referenceArea']]){
      await page.goto(origin+'/'+route);
@@ -1519,7 +1519,7 @@ try{
     assert.equal(await module.locator('#schoolId').inputValue(),school.sid);
     assert.equal(await module.locator('#password').inputValue(),'');
     assert.equal(await module.locator('#draftTerm').inputValue(),'','No term is chosen beforehand');
-    assert.deepEqual(await module.locator('.teacher-filters select').evaluateAll(nodes=>nodes.map(x=>x.id)),['classId','draftTerm','subjectId']);
+    assert.deepEqual(await module.locator('.teacher-filters select').evaluateAll(nodes=>nodes.map(x=>x.id)),['classId','examYear','draftTerm','subjectId']);
     assert.equal(await module.locator('#loadTeacherDraft').textContent(),'Show Students');
     // Work is revealed after authentication, before the asynchronous duty
     // lookup replaces the initial ECD placeholder with the assigned class.
@@ -1672,7 +1672,7 @@ try{
     console.log('PASS phone Marks Entry 320/375/390/430: two aligned mode buttons, 2x2 action grid, accessible file control, no premature footer or horizontal overflow');
 
 
-    assert.equal(await marks.locator('.marks-filters label:visible').count(),2);
+    assert.equal(await marks.locator('.marks-filters label:visible').count(),3,'Class, Academic Year, Exam Type');
     assert.equal(await marks.locator('#saveClassDraft').textContent(),'Save');
     await marks.locator('#v46SingleSubjectMode').click();
     assert.equal(await marks.locator('#classSaveArea').isVisible(),true);
@@ -1917,7 +1917,8 @@ try{
      const exams=page.locator('#nativeExams');
      await exams.locator('#work').waitFor({state:'visible'});
      await exams.locator('#message').filter({hasText:'परीक्षा अवधि:'}).waitFor({state:'visible'});
-     assert.equal(await exams.locator('#create').isDisabled(),false);
+     assert.equal(await exams.locator('#create').isDisabled(),true,'Adding waits for the chosen exam');
+     await exams.locator('#term').selectOption({index:1});assert.equal(await exams.locator('#create').isDisabled(),false);
      assert.equal(await exams.locator('#schoolId').inputValue(),school.sid);
      assert.equal(await page.locator('#nativeMarksEntry').count(),0);
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
@@ -2582,7 +2583,7 @@ try{
       assert.equal(await view.locator('#load').isVisible(),true);
       assert.equal(await view.locator('#historicalReference').isVisible(),false);
       assert.equal(await view.locator('#reportSource').isVisible(),false);
-      assert.equal(await view.locator('.report-filters select:visible').count(),2);
+      assert.equal(await view.locator('.report-filters select:visible').count(),3,'Class, Academic Year, Exam Type');assert.equal(await view.locator('#examYear').inputValue(),'2083');assert.equal(await view.locator('#term').inputValue(),'','No exam is chosen beforehand');
       assert.equal(await view.locator('#reportCurrentSource,#reportSavedSource').count(),route==='grade-sheet'?1:0);
       assert.equal(await view.locator('#cancel').isVisible(),false);
       assert.equal(await view.locator('#progress').textContent(),'');
@@ -2607,12 +2608,12 @@ try{
         await page.setViewportSize({width,height:812});
         const layout=await view.evaluate(el=>{
          const r=el.shadowRoot,rect=e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,right:b.right}},$=id=>r.getElementById(id);
-         return {tabs:[...r.querySelectorAll('.report-tabs a')].map(rect),filters:[$('schoolClass'),$('term')].map(rect),source:rect($('reportSource')),load:rect($('load')),cancel:rect($('cancel')),scope:rect($('reportArea')),pageFits:document.documentElement.scrollWidth<=innerWidth+2};
+         return {tabs:[...r.querySelectorAll('.report-tabs a')].map(rect),filters:[$('schoolClass'),$('examYear')].map(rect),term:rect($('term')),source:rect($('reportSource')),load:rect($('load')),cancel:rect($('cancel')),scope:rect($('reportArea')),pageFits:document.documentElement.scrollWidth<=innerWidth+2};
         });
         const pair=(a,b)=>Math.abs(a.y-b.y)<2&&Math.abs(a.w-b.w)<2&&Math.abs(a.h-b.h)<2&&b.x-a.right>=6;
         assert.ok(pair(...layout.tabs.slice(0,2))&&pair(...layout.tabs.slice(2)),route+' '+width+' '+JSON.stringify(layout));
         assert.ok(layout.tabs.every(b=>b.h>=44&&b.right<=width+1),route+' touch targets '+width);
-        assert.ok(pair(...layout.filters)&&layout.source.w===0&&layout.cancel.w===0&&layout.load.h>=44&&layout.load.right<=layout.scope.right+1&&layout.pageFits,route+' filters '+width+' '+JSON.stringify(layout));
+        assert.ok(pair(...layout.filters)&&Math.abs(layout.term.x-layout.filters[0].x)<2&&layout.term.y>layout.filters[0].y&&layout.term.h>=44&&layout.source.w===0&&layout.cancel.w===0&&layout.load.h>=44&&layout.load.right<=layout.scope.right+1&&layout.pageFits,route+' filters '+width+' '+JSON.stringify(layout));
        }
       }finally{if(reportViewport)await page.setViewportSize(reportViewport)}
       console.log('PASS aligned phone report tabs/actions and class/term/source filters 320/375/390/430: '+route+' '+role);
@@ -3148,9 +3149,10 @@ try{
    // No exam mutation: exercise the actual shared-session module.
    await page.goto(origin+'/exams.html?schoolId='+school.sid);
    await wait(page,()=>!document.getElementById('work').hidden&&document.getElementById('message').textContent.startsWith('परीक्षा अवधि:'));
-   assert.equal(await page.locator('#create').isDisabled(),role!=='school_admin');
+   assert.equal(await page.locator('#create').isDisabled(),true,'No exam is chosen beforehand');
    assert.equal(await page.locator('#term').isDisabled(),role!=='school_admin');
-   assert.equal(await page.locator('#term').inputValue(),'1st');
+   assert.equal(await page.locator('#term').inputValue(),'');
+   if(role==='school_admin'){await page.locator('#term').selectOption('1st');assert.equal(await page.locator('#create').isDisabled(),false)}
    assert.match(await page.locator('#examRoleNotice').textContent(),role==='school_admin'?/School Admin/:/Read-only/);
    const marksLink=new URL(await page.locator('#examMarksLink').getAttribute('href'));
    assert.equal(marksLink.searchParams.get('schoolId'),school.sid);

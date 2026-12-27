@@ -525,11 +525,11 @@ function editChange(i){
  changeIndex=i;const c=i<0?{month:book.settings.fromMonth,day:'',rank:'',scale:'',gradeCount:0,gradeRate:'',incentive:0}:timeline.changes[i];
  const rank=P('rank');fillTypes(rank);if(c.rank&&!book.scales[c.rank])rank.add(new Option(c.rank,c.rank));
  for(const k of ['month','day','rank','scale','gradeCount','gradeRate','incentive'])P(k).value=c[k];
- $('changeAdd').textContent=i<0?'यो परिवर्तन थप्ने':'यो परिवर्तन सच्याउने';$('changeNew').hidden=i<0;$('promoteError').textContent='';
+ $('changeAdd').textContent=i<0?'Add':'Update';$('changeNew').hidden=i<0;$('promoteError').textContent='';
  renderChanges();
 }
 function renderChanges(){
- $('changeRows').innerHTML='<li>सुरुमा: '+esc(rateText(timeline.start))+'</li>'+timeline.changes.map((c,i)=>'<li'+(i===changeIndex?' class="dirty"':'')+'><b>'+esc(dateText(c))+'</b>: '+esc(rateText(c))+' <button type="button" class="light" data-change-edit="'+i+'">सच्याउने</button><button type="button" class="danger" data-change-remove="'+i+'">हटाउने</button></li>').join('');
+ $('changeRows').innerHTML='<li>सुरुमा: '+esc(rateText(timeline.start))+'</li>'+timeline.changes.map((c,i)=>'<li'+(i===changeIndex?' class="dirty"':'')+'><b>'+esc(dateText(c))+'</b>: '+esc(rateText(c))+' <button type="button" class="light" data-change-edit="'+i+'">Edit</button><button type="button" class="danger" data-change-remove="'+i+'">Delete</button></li>').join('');
  const row=calculateBook({...book,staff:[{...withRateTimeline(staffById(promoteId),timeline),included:true}]}).rows[0];
  $('promotePreview').innerHTML=row.rateSplit?'<b>'+esc(periodText(book.settings.fromMonth,book.settings.toMonth))+':</b> '+esc(splitText(row))+'<br>'+row.rateSplit.perMonth.map(m=>esc(NEPALI_MONTHS[m.month-1])+' ग्रेडसहित तलब: '+(m.parts.length>1?m.parts.map(p=>money(p.calc.gradeInclusiveBasic)+' × '+toNepaliDigits(p.days)+'/३०').join(' + ')+' = ':'')+'<b>'+money(m.gradeInclusiveBasic)+'</b>').join('<br>'):'<span class="hint">छानिएको अवधिमा ('+esc(periodText(book.settings.fromMonth,book.settings.toMonth))+') एउटै दर को तलब लाग्छ।</span>';
  $('promotePaid').textContent=timeline.changes.some(c=>changeInPaidPeriod(book,c.month))?'यो मितिपछिको कुनै महिनाको तलब भुक्तानी भइसकेको छ। त्यो महिनाको फरक रकम (बक्यौता) आफैं थपिँदैन; छुट्टै मिलाउनुहोस्।':'';

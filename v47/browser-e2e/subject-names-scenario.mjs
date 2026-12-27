@@ -25,8 +25,10 @@ export async function runSubjectNames({login,open,db,sid,base}){
  // Examinations: the added First Term shows its subjects, class by class, and they can be corrected there.
  await open(p,'./exams.html');
  const exams=p.locator('#nativeExams'),panel=exams.locator('#examSubjects');
- await panel.locator('#cls:enabled').waitFor();
- assert.deepEqual(await panel.locator('.exam-picks button').allTextContents(),['First Term'],'only the added examination');
+ await panel.locator('.exam-picks button').first().waitFor();
+ assert.deepEqual(await panel.locator('.exam-picks button').allTextContents(),['First Term 2083'],'only the added examination');
+ assert.equal(await panel.locator('#cls').count(),0,'no examination is open beforehand');assert.equal(await exams.locator('#term').inputValue(),'');assert.equal(await exams.locator('#examYear').inputValue(),'2083');
+ await panel.locator('.exam-picks button').click();await panel.locator('#cls:enabled').waitFor();
  await panel.locator('#cls').selectOption('4');await panel.getByRole('cell',{name:'Mathematics',exact:true}).waitFor();
  const row=t=>panel.locator('.exam-table tbody tr').filter({hasText:t}),key=(r,name)=>r.getByRole('button',{name,exact:true});
  assert.equal(await panel.locator('.exam-table tbody tr').count(),4);
@@ -49,6 +51,21 @@ export async function runSubjectNames({login,open,db,sid,base}){
  await exams.locator('#term').selectOption('final');await exams.locator('#create:enabled').click();
  await panel.locator('.exam-picks button',{hasText:'Final Term'}).click();await panel.locator('h2',{hasText:'Final Term'}).waitFor();await settle(panel);
  assert.equal(await panel.locator('#cls').inputValue(),'4','the class stays');
+ assert.equal(await panel.locator('#copyFirstTerm').count(),0,'Final has its own Theory paper');
+ // Second Term gets First Term's subjects with one button; what it already has is never touched.
+ const own=db.doc(base+'/mark_settings/4_n4_nep_2nd'),had={...(await db.doc(base+'/mark_settings/4_n4_nep_1st').get()).data(),id:'4_n4_nep_2nd',examId:'2nd',components:[{key:'count',name:'No. of Learning Achievement',fullMarks:7},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:28}]};await own.set(had);
+ await exams.locator('#term').selectOption('2nd');await exams.locator('#create:enabled').click();
+ await panel.locator('.exam-picks button',{hasText:'Second Term'}).click();await panel.locator('h2',{hasText:'Second Term'}).waitFor();await settle(panel);
+ const firsts=(await db.collection(base+'/mark_settings').where('examId','==','1st').get()).docs.map(d=>d.data()),seconds=async()=>(await db.collection(base+'/mark_settings').where('examId','==','2nd').get()).docs.map(d=>d.data());
+ await panel.locator('#copyFirstTerm').click();await panel.locator('#status').filter({hasText:'मा थपिए'}).waitFor();await settle(panel);
+ const marksOf=l=>Object.fromEntries(l.map(d=>[d.classId+d.subjectId,d.components.map(c=>c.fullMarks).join()])),want={...marksOf(firsts),['4n4_nep']:'7,28'};
+ assert.deepEqual(marksOf(await seconds()),want,'every First Term subject, same full marks');assert.deepEqual((await own.get()).data(),had,'an existing setting stays');
+ assert.deepEqual(marksOf((await db.collection(base+'/mark_settings').where('examId','==','1st').get()).docs.map(d=>d.data())),marksOf(firsts),'First Term unchanged');
+ await p.screenshot({path:shots+'/second-term-copied.png'});
+ await panel.locator('#copyFirstTerm').click();await panel.locator('#status').filter({hasText:'पहिल्यै छन्'}).waitFor();await settle(panel);
+ await row('English').locator('input').fill('15');await key(row('English'),'Save').click();await panel.locator('#status').filter({hasText:'सेटिङ Save भयो'}).waitFor();await settle(panel);assert.equal(marksOf(await seconds())['4n4_eng'],'15,60');assert.deepEqual(await full(),[14,56],'First Term keeps its own');
+ await key(row('English'),'Delete').click();await panel.locator('tr.missing').filter({hasText:'English'}).waitFor();await settle(panel);assert.equal(marksOf(await seconds())['4n4_eng'],undefined);
+ await key(row('English'),'Add').click();await row('English').and(panel.locator('tr:not(.missing)')).waitFor();await settle(panel);assert.equal(marksOf(await seconds())['4n4_eng'],'14,56');
  assert.deepEqual(a.errors,[]);
  console.log('PASS Examinations: subjects of an added examination are shown, added and corrected; saved marks stay protected');
 
@@ -73,7 +90,7 @@ export async function runSubjectNames({login,open,db,sid,base}){
  console.log('PASS subject names: all classes corrected to English with one button, 40 optional choices followed, unknown name asked');
 
  // One table for the examination: all subjects of Class 9 added together, two changed and saved together.
- await settle(manager);await manager.locator('#cls').selectOption('9');await manager.locator('#examTable h2',{hasText:'Class 9'}).waitFor();await settle(manager);
+ await settle(manager);await manager.locator('#cls').selectOption('9');await manager.locator('#examTable [data-term=final]').waitFor();await settle(manager);assert.equal(await manager.locator('#examTable [aria-pressed=true]').count(),0,'no examination is open beforehand');
  await manager.locator('#examTable [data-term=final]').click();await manager.locator('#examTable h2',{hasText:'Final Term'}).waitFor();
  await manager.locator('#addAllSettings').click();await manager.locator('#status').filter({hasText:'३ विषयको Final Term सेटिङ Save भयो'}).waitFor();await settle(manager);
  const boxes=manager.locator('.exam-table tbody tr');for(const n of [0,1])await boxes.nth(n).locator('input').first().fill('6');
@@ -86,16 +103,16 @@ export async function runSubjectNames({login,open,db,sid,base}){
  // Marks Entry: nothing is chosen beforehand, and nothing opens until a term is chosen.
  await settle(manager);await open(p,'./marks-entry.html');
  const marks=p.locator('#nativeMarksEntry');await marks.locator('#work').waitFor();
- assert.equal(await marks.locator('#term').inputValue(),'');assert.equal(await marks.locator('#term option:checked').textContent(),'Select Term');
+ assert.equal(await marks.locator('#term').inputValue(),'');assert.equal(await marks.locator('#term option:checked').textContent(),'Select Exam Type');
  await marks.locator('#schoolClass').selectOption('4');assert.equal(await marks.locator('#term').inputValue(),'','changing the class chooses no term');
- await marks.locator('#v46GridLoad:enabled').click();await marks.locator('#v46GridStatus').filter({hasText:'पहिले Term छान्नुहोस्'}).waitFor();
+ await marks.locator('#v46GridLoad:enabled').click();await marks.locator('#v46GridStatus').filter({hasText:'पहिले Exam Type छान्नुहोस्'}).waitFor();
  await p.screenshot({path:shots+'/marks-entry-computer.png'});
  for(const t of await marks.locator('#term option').allTextContents())assert.ok(!nepali.test(t),t);
  await marks.locator('#term').selectOption('1st');await marks.locator('#v46GridLoad:enabled').click();
- await marks.locator('#v46GridStatus').filter({hasNotText:'पहिले Term'}).waitFor();
+ await marks.locator('#v46GridStatus').filter({hasNotText:'पहिले Exam Type'}).waitFor();
  assert.deepEqual(a.errors,[]);await a.context.close();
  const m=await login('dw-admin'),q=m.page;await open(q,'./exams.html');
- const small=q.locator('#nativeExams #examSubjects');await small.locator('#cls:enabled').waitFor();await small.locator('#cls').selectOption('4');await small.getByRole('cell',{name:'Mathematics',exact:true}).waitFor();await settle(small);
+ const small=q.locator('#nativeExams #examSubjects');await small.locator('.exam-picks button').first().click();await small.locator('#cls:enabled').waitFor();await small.locator('#cls').selectOption('4');await small.getByRole('cell',{name:'Mathematics',exact:true}).waitFor();await settle(small);
  await small.scrollIntoViewIfNeeded();assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'fits a phone');
  const table=await small.locator('#examTable .tw').evaluate(box=>{const rows=[...box.querySelectorAll('tbody tr')],at=()=>rows[0].querySelector('.name').getBoundingClientRect();box.scrollLeft=9999;const name=at(),b=box.getBoundingClientRect(),last=rows[0].querySelector('td:last-child').getBoundingClientRect();
   return {rows:rows.every(r=>getComputedStyle(r).display==="table-row"&&r.offsetHeight<=70)||rows.map(r=>r.offsetHeight+" "+r.innerText),heads:!!box.querySelector('thead').offsetHeight,moves:box.scrollLeft>0,name:name.left>=b.left-1&&name.right<b.right,buttons:last.right<=b.right+1}});
