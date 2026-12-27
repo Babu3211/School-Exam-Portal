@@ -71,8 +71,9 @@ function lazyNativeMount(load){
  fn.warm=warm;return fn;
 }
 let nativeViewsWarmed=false;
-// Start right after the login screen is ready, while the user types credentials.
-setTimeout(()=>warmNativeViews(),0);
+// While the user types credentials. The login screen itself comes first: it is ready sooner when it does not share
+// a slow connection with these files (see dashboardConnect; the timer is for a connection that does not answer).
+setTimeout(()=>warmNativeViews(),6000);
 function warmNativeViews(){
  if(nativeViewsWarmed)return;nativeViewsWarmed=true;
  // Daily work first (Mark Entry, Teacher entry, reports); readiness is observable for acceptance tests.
@@ -1029,7 +1030,7 @@ $('dashboardConnect').onclick=async()=>{if(busy||auth)return;busy=true;$('dashbo
  authSdk.onAuthStateChanged(auth,user=>{if(verified&&user?.uid!==verified.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र परिवर्तन भयो। फेरि प्रमाणित गर्नुहोस्।')}else if(pendingSessionRecovery&&user?.uid!==pendingSessionRecovery.uid){sessionStorage.removeItem(SCHOOL_SELECTION_KEY);clear();message('Login सत्र उपलब्ध छैन। फेरि Login गर्नुहोस्।')}});
  message($('rememberedSchool').hidden?'विद्यालयको IEMIS ID, इमेल र पासवर्ड राख्नुहोस्।':'इमेल र पासवर्ड राख्नुहोस्। विद्यालय परिवर्तन गर्न Change School थिच्नुहोस्।');await restoreVerifiedSchool();
  // Pictures only after the session check, so they never delay or disturb sign-in.
- schoolBranding.connect({db,api});
+ schoolBranding.connect({db,api});warmNativeViews();
  }catch(e){message('जडान असफल: '+neError(e));$('dashboardConnect').disabled=false;$('dashboardConnect').hidden=false}finally{$('dashboardLoginForm').hidden=false;busy=false;finishLoginProgress()}};
 $('dashboardLoginForm').onsubmit=async(event)=>{event.preventDefault();if(busy||!auth)return;busy=true;$('dashboardLogin').disabled=true;$('changeSchool').disabled=true;
  const fields=['dashboardSchool','dashboardEmail','dashboardPassword','dashboardTrustedDevice','dashboardPasswordToggle'];

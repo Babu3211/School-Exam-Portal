@@ -18,6 +18,12 @@ try {
   await refused(names(other)); await refused(names(nobody)); await refused(f.getDoc(f.doc(admin, B))); await refused(f.setDoc(f.doc(admin, 'v47_super_admins/trial_admin_a'), {active: true}));
   await refused(f.updateDoc(f.doc(viewer, A + '/members/trial_viewer_a'), {role: 'school_admin'})); await refused(f.updateDoc(f.doc(teacher, A + '/members/trial_teacher_a'), {role: 'school_admin'})); await refused(f.getDoc(f.doc(boss, 'smss_trial/seeded')));
   assert.equal((await f.getDocs(f.query(f.collection(boss, 'schools'), f.limit(10)))).size, 2); await refused(f.getDocs(f.query(f.collection(admin, 'schools'), f.limit(10))));
+  { // several reads in one request: every one passes the Rules by itself; long answers and files travel compressed
+    const token = u.getAuth(admin.app).currentUser.token_, ask = async (reads, t) => fetch(base() + '/__smss/batch', {method: 'POST', headers: {'Content-Type': 'application/json', ...(t ? {Authorization: 'Bearer ' + t} : {})}, body: JSON.stringify({reads})}), list = c => ['query', {query: {collection: c + '/students', filters: [{field: ['class'], op: '==', value: '8'}], orders: [], limit: 100}}], r = await ask([['get', {paths: [A]}], ['get', {paths: [B]}], list(A), list(B), ['commit', {writes: []}]], token), {answers} = await r.json();
+    assert.equal(r.headers.get('content-encoding'), 'gzip'); assert.equal(answers[0].ok[0].path, A); assert.equal(answers[2].ok.docs.length, 40); assert.deepEqual([answers[1], answers[3], answers[4]].map(x => x.error.code), ['permission-denied', 'permission-denied', 'invalid-argument']);
+    assert.ok((await (await ask([['get', {paths: [A]}], list(A)])).json()).answers.every(x => x.error.code === 'permission-denied')); assert.equal((await ask([], token)).status, 400); assert.equal((await ask(Array(61).fill(['get', {paths: [A]}]), token)).status, 400);
+    for (const e of ['br', 'gzip', 'identity']) { const f = await fetch(base() + '/dashboard-layout.css', {headers: {'Accept-Encoding': e}}); assert.equal(f.headers.get('content-encoding'), e === 'identity' ? null : e); assert.match(await f.text(), /menu-icons\.webp/); }
+  }
   await assert.rejects(enter('admin.x', pw.admin), e => e.code === 'auth/invalid-credential');
   // forgotten password, through the login screen's own function
   { const {readFileSync, existsSync, rmSync} = await import('node:fs'), app = a.initializeApp({}, 'forgot'); await u.sendPasswordResetEmail(u.getAuth(app), 'nobody@example.invalid'); await new Promise(r => setTimeout(r, 500)); assert.equal(existsSync(dir + '/mail.txt'), false);

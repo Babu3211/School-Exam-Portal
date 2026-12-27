@@ -89,14 +89,21 @@ export function mountNativeSchoolReport({host,connection,member,isCurrent,naviga
  }
  // GPA comes from the same verified loader as the Grade Ledger, so both always show the same result.
  async function loadResults(){
-  const mine=++resultRequest,term=termSelect.value,source=data,out=[],closed=[];results=[];resultTable.replaceChildren();if(!term||!source?.saves)return;
+  const mine=++resultRequest,term=termSelect.value,source=data;results=[];resultTable.replaceChildren();if(!term||!source?.saves)return;
   const check=()=>{if(!live()||mine!==resultRequest||source!==data)throw Error('School session changed')};
   const actor={uid:member.uid,schoolId:member.schoolId,role:member.role,active:true},classes=[...new Set([...source.saves.keys()].filter(id=>id.endsWith('_'+term)).map(id=>id.split('_')[0]))].sort((a,b)=>a-b);
-  for(const classNo of classes){
-   resultStatus.textContent=classLabel(classNo)+' को नतिजा हेरिँदैछ… ('+(out.length+closed.length+1)+'/'+classes.length+')';
-   try{const r=await loadSparkReviewedSaveReport({configuredGrade:true,db,api,auth,actor,schoolId:member.schoolId,classNo,term,assertCurrent:check});check();out.push(resultRow(classNo,wallResultRows(r)));results=[...out];resultTable.replaceChildren(table(RESULT_HEADERS,out))}
-   catch(e){if(!live()||mine!==resultRequest||source!==data)return;closed.push(classLabel(classNo)+': '+neError(e))}
-  }
+  // All classes side by side (their reads travel together); the table always keeps the order of the classes.
+  let next=0,done=0;const rowOf=new Map(),shut=new Map(),progress=()=>{resultStatus.textContent='नतिजा हेरिँदैछ… ('+done+'/'+classes.length+')'};progress();
+  await Promise.all(Array.from({length:12},async()=>{
+   while(next<classes.length){
+    const classNo=classes[next++];
+    try{const r=await loadSparkReviewedSaveReport({configuredGrade:true,db,api,auth,actor,schoolId:member.schoolId,classNo,term,assertCurrent:check});check();rowOf.set(classNo,resultRow(classNo,wallResultRows(r)));results=classes.filter(c=>rowOf.has(c)).map(c=>rowOf.get(c));resultTable.replaceChildren(table(RESULT_HEADERS,results))}
+    catch(e){if(!live()||mine!==resultRequest||source!==data)return;shut.set(classNo,classLabel(classNo)+': '+neError(e))}
+    done++;progress();
+   }
+  }));
+  if(!live()||mine!==resultRequest||source!==data)return;
+  const closed=classes.filter(c=>shut.has(c)).map(c=>shut.get(c));
   resultStatus.textContent=closed.length?'नतिजा नखुलेका — '+closed.join('; '):'';
  }
  async function load(){
