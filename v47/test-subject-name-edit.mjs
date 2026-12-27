@@ -7,19 +7,20 @@ function fixture({students=[{id:'s1',data:{schoolId,class:'9',optionalSubject1:'
   ['schools/'+schoolId+'/members/'+uid,{uid,schoolId,role:'school_admin',active:true}],
   ['schools/'+schoolId+'/subjects/'+subjectId,{id:subjectId,schoolId,class:'9',active:true,name:'Optional I Math',theoryFullMarks:75,practicalFullMarks:25}]
  ]);
+ for(const row of students)docs.set('schools/'+schoolId+'/students/'+row.id,{...row.data});
  const writes=[];
  const api={
   doc:(_db,...parts)=>({path:parts.join('/')}),
   collection:(_db,...parts)=>({path:parts.join('/')}),
   where:(field,op,value)=>({field,op,value}),
   query:(collection,...filters)=>({collection,filters}),
+  getDocsFromServer:async ref=>{
+   const rows=ref.collection.path.endsWith('/subjects')?subjects:students,filter=ref.filters[0];
+   return {docs:rows.filter(row=>row.data[filter.field]===filter.value).map(row=>({id:row.id,data:()=>row.data}))};
+  },
   runTransaction:async(_db,fn)=>fn({
    get:async ref=>{
-    if(ref.collection){
-     const rows=ref.collection.path.endsWith('/subjects')?subjects:students;
-     const filter=ref.filters[0];
-     return {docs:rows.filter(row=>row.data[filter.field]===filter.value).map(row=>({id:row.id,ref:{path:ref.collection.path+'/'+row.id},data:()=>row.data}))};
-    }
+    if(ref.collection)throw Error('A browser transaction cannot read a query');
     const data=docs.get(ref.path);
     return {exists:()=>!!data,data:()=>data};
    },
@@ -53,5 +54,10 @@ const run=async (f,name='Optional I Mathematics')=>updateSchoolSubjectName({...f
  const f=fixture({students});
  await assert.rejects(()=>run(f),/४५० भन्दा बढी/);
  assert.equal(f.writes.length,0);
+}
+{
+ const f=fixture();f.docs.get('schools/'+schoolId+'/students/s1').optionalSubject1='Optional I Account';
+ await assert.rejects(()=>run(f),/भर्खरै बदलियो/);
+ assert.equal(f.writes.length,0,'a choice changed meanwhile is never overwritten');
 }
 console.log('PASS subject rename preserves identity, migrates elective choices atomically, and blocks ambiguous/oversized changes');

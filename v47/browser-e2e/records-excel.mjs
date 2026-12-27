@@ -146,7 +146,7 @@ try{
  await s.locator('#students tr').filter({hasText:'Yam Lama'}).waitFor();assert.deepEqual(await seen(),['1 1 Asha Rai','2 2 Binod Thapa','3 3 Chandra Magar','4 4 Dawa Sherpa','5 5 Eka Rai','6 6 Yam Lama']);
  await edit('Yam Lama');await box.fill('हातले लेखेको');await s.locator('#editName').fill('Yam Lamaa');assert.equal(await box.inputValue(),'हातले लेखेको');await s.locator('#cancelStudentEdit').click();
  // Students registered earlier without a Nepali name: all at once, after a look.
- const names=s.locator('#nepaliNamesAction');assert.equal(await names.textContent(),'नेपाली नाम बनाउने (२)');await names.click();
+ const names=s.locator('#nepaliNamesAction');assert.equal(await names.textContent(),'Make Nepali Names (2)');await names.click();
  const made=s.locator('.nepali-names input');assert.deepEqual(await made.evaluateAll(l=>l.map(i=>i.value)),[nepaliName('Asha Rai'),nepaliName('Binod Thapa')]);
  await made.nth(1).fill('विनोद थापा');await wide();await p.screenshot({path:shots+'/nepali-names-phone.png'});await s.locator('.save-names').click();
  await s.locator('#message').filter({hasText:'2 विद्यार्थीको नेपाली नाम सुरक्षित भयो।'}).waitFor();assert.equal(await names.isVisible(),false);

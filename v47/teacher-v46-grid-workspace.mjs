@@ -43,9 +43,10 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  const ready=createReadyGridData();let prepareTimer;
  const selected=()=>[...subject.options].filter(o=>o.value).map(o=>o.value);
  const dirty=()=>!!grid&&(recovery||[...grid.drafts.values()].some(d=>d.dirty));
- const checkMode=()=>preferAll&&teacherGridEligible(filters[0].value,filters[1].value);
+ // Until a Term is chosen the page already looks the way it will after the choice.
+ const eligible=()=>teacherGridEligible(filters[0].value,filters[1].value||'1st'),checkMode=()=>preferAll&&eligible();
  const sync=()=>{
-  const useGrid=checkMode();const waiting=refresh.disabled;all.disabled=busy||waiting||!teacherGridEligible(filters[0].value,filters[1].value);one.disabled=busy||waiting;
+  const useGrid=checkMode();const waiting=refresh.disabled;all.disabled=busy||waiting||!eligible();one.disabled=busy||waiting;
   mode.hidden=waiting&&!grid;
   all.setAttribute('aria-pressed',String(useGrid));one.setAttribute('aria-pressed',String(!useGrid));
   panel.hidden=!useGrid;single.hidden=useGrid;subjectLabel.hidden=useGrid;
@@ -62,7 +63,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  };
  // Mode changes cannot hide or discard an unsaved draft without confirmation.
  const switchMode=wantAll=>{
-  if(busy||refresh.disabled||entryController.hasPendingOperation?.()||wantAll&&!teacherGridEligible(filters[0].value,filters[1].value)||wantAll===checkMode())return;
+  if(busy||refresh.disabled||entryController.hasPendingOperation?.()||wantAll&&!eligible()||wantAll===checkMode())return;
   if((dirty()||entryController.hasPendingChanges?.())&&!window.confirm('असुरक्षित अङ्क हटाउने?'))return;
   if(wantAll&&entryController.discardLocalDraft?.()!==true)return;
   clear();preferAll=wantAll;sync();schedulePreparation();

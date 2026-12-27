@@ -17,6 +17,15 @@ export async function updateSchoolSubjectName({db,api,auth,actor,schoolId,subjec
  check();
  const school=api.doc(db,'schools',schoolId),member=api.doc(db,'schools',schoolId,'members',uid),ref=api.doc(db,'schools',schoolId,'subjects',subjectId);
  let migratedStudents=0;
+ // A browser transaction reads single documents only, never a query. The two lists are read first, and every record
+ // that will change is read again inside the transaction, so a choice changed meanwhile stops the whole correction.
+ const migrate=requiresElectiveNameMigration(classId,expectedName,clean),oldSlot=electiveSlotForSubject(expectedName);
+ let subjectSnapshot,studentSnapshot;
+ if(migrate){
+  if(typeof api.collection!=='function'||typeof api.query!=='function'||typeof api.where!=='function'||typeof api.getDocsFromServer!=='function')throw Error('Safe elective migration query unavailable');
+  const list=name=>api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,name),api.where('class','==',classId)));
+  [subjectSnapshot,studentSnapshot]=await Promise.all([list('subjects'),oldSlot?list('students'):null]);
+ }
  await api.runTransaction(db,async tx=>{
   check();
   const [ss,ms,ps]=await Promise.all([school,member,ref].map(r=>tx.get(r)));
@@ -25,12 +34,8 @@ export async function updateSchoolSubjectName({db,api,auth,actor,schoolId,subjec
   if(!ps.exists()||p?.schoolId!==schoolId||p.class!==classId||p.active!==true||p.name!==expectedName)throw Error('Subject changed; reload before editing');
   if(clean===p.name)return;
   check();
-  const oldSlot=electiveSlotForSubject(p.name),newSlot=electiveSlotForSubject(clean);
-  const migrate=requiresElectiveNameMigration(classId,p.name,clean);
+  const newSlot=electiveSlotForSubject(clean);
   if(migrate){
-   if(typeof api.collection!=='function'||typeof api.query!=='function'||typeof api.where!=='function')throw Error('Safe elective migration query unavailable');
-   const subjectsQuery=api.query(api.collection(db,'schools',schoolId,'subjects'),api.where('class','==',classId));
-   const subjectSnapshot=await tx.get(subjectsQuery);
    if(!Array.isArray(subjectSnapshot.docs)||subjectSnapshot.docs.length>100)throw Error('Subject catalogue requires review before rename');
    const subjectRows=subjectSnapshot.docs.map(d=>({id:d.id,data:d.data()}));
    if(subjectRows.some(x=>!x.data||x.data.schoolId!==schoolId||x.data.class!==classId))throw Error('Unverified subject catalogue');
@@ -38,8 +43,6 @@ export async function updateSchoolSubjectName({db,api,auth,actor,schoolId,subjec
    if(oldSlot){
     const oldMatches=subjectRows.filter(x=>x.data.active===true&&electiveSlotForSubject(x.data.name)===oldSlot&&normalized(x.data.name)===normalized(p.name));
     if(oldMatches.length!==1||oldMatches[0].id!==subjectId)throw Error('पुरानो ऐच्छिक विषयको नाम दोहोरिएको छ; पहिले duplicate सच्याउनुहोस्।');
-    const studentsQuery=api.query(api.collection(db,'schools',schoolId,'students'),api.where('class','==',classId));
-    const studentSnapshot=await tx.get(studentsQuery);
     if(!Array.isArray(studentSnapshot.docs)||studentSnapshot.docs.length>1500)throw Error('विद्यार्थी सूचीको सुरक्षित सीमा नाघ्यो।');
     const changes=[];
     for(const studentDoc of studentSnapshot.docs){
@@ -55,9 +58,11 @@ export async function updateSchoolSubjectName({db,api,auth,actor,schoolId,subjec
      const patch={};
      if(newSlot)patch[newSlot]=clean;
      if(!newSlot||newSlot!==oldSlot)patch[oldSlot]='';
-     changes.push({ref:studentDoc.ref,patch});
+     changes.push({ref:api.doc(db,'schools',schoolId,'students',studentDoc.id),patch,seen:d});
     }
     if(changes.length>450)throw Error('४५० भन्दा बढी विद्यार्थीको छनोट बदलिनुपर्ने भएकाले सुरक्षित रूपमा एकैपटक Update गर्न सकिँदैन।');
+    const current=await Promise.all(changes.map(x=>tx.get(x.ref)));
+    if(current.some((x,i)=>!x.exists()||['schoolId','class','optionalSubject1','optionalSubject2'].some(k=>x.data()[k]!==changes[i].seen[k])))throw Error('विद्यार्थीको विवरण भर्खरै बदलियो। पेज फेरि खोलेर नाम बदल्नुहोस्।');
     check();
     for(const change of changes)tx.update(change.ref,change.patch);
     migratedStudents=changes.length;

@@ -130,7 +130,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  const clear=()=>{clearTimeout(prepareTimer);ready.invalidate();seq++;reviewedSchool=null;missing.hidden=true;missing.textContent='';body.removeEventListener('input',onGridChange);body.removeEventListener('change',onGridChange);grid?.destroy();grid=null;delete savedActions.dataset.scopeKey;save.disabled=true;search.value='';file.value='';reviewStatus.textContent='';syncExcel();};
  const filters=[$('schoolClass'),$('term')];
  let previous=filters.map(f=>f.value);
- const supportsIemisGrid=()=>/^(?:[1-9]|1[0-2])$/.test($('schoolClass').value)&&Object.hasOwn(gridTerms,$('term').value);
+ const supportsIemisGrid=()=>/^(?:[1-9]|1[0-2])$/.test($('schoolClass').value)&&($('term').value===''||Object.hasOwn(gridTerms,$('term').value));
  const syncWorkspaceMode=()=>{
   const supported=supportsIemisGrid();
   if(!supported&&grid)clear();
@@ -227,6 +227,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
  schedulePreparation();
  load.onclick=async()=>{
   if(busy||disposed)return;
+  if(!$('term').value){status.textContent='पहिले Term छान्नुहोस्।';$('term').focus();return}
   if(grid&&[...grid.drafts.values()].some(d=>d.dirty)&&!window.confirm('असुरक्षित सम्पादन हटाएर पुनः लोड गर्ने?'))return;
   clearTimeout(prepareTimer);if(grid)clear();
   previous=filters.map(f=>f.value);const n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);setBusy(true);

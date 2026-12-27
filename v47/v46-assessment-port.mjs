@@ -27,7 +27,12 @@ export const CHANGES=Object.freeze([
  // The owner wants one short word while something opens.
  {from:'विद्यार्थीको प्रतिवेदन लोड हुँदैछ…',to:'Loading…'},{from:'फाराम लोड हुँदै…',to:'Loading…',times:2},
  // V47 asks before the page is left with unsaved marks.
- {from:'  function matrixSource(){\n',to:'  if(!embedded)setLeaveGuard(allowMatrixChange);\n  function matrixSource(){\n'}
+ {from:'  function matrixSource(){\n',to:'  if(!embedded)setLeaveGuard(allowMatrixChange);\n  function matrixSource(){\n'},
+ // Owner's rule of 2026-12-27: subject names on the screen are in English. CDC's own printed forms keep their wording.
+ {from:"const label = mode==='en' ? en : mode==='ne' ? ne : ne+' / '+en;",to:'const label = en;'},
+ {from:"const mode=subjectLanguage(key);\n      const label = en;",to:'const label = en;'},
+ {from:"put(['Class '+grade,mode==='ne'?ne:mode==='en'?en:ne+' / '+en,",to:"put(['Class '+grade,en,"},
+ {from:"[key,subjectLanguage(key)==='ne'?ne:subjectLanguage(key)==='en'?en:ne+' / '+en]",to:'[key,en]'}
 ]);
 export function portV46Assessment(html){
  const a=html.indexOf(FIRST),b=html.indexOf(LAST);

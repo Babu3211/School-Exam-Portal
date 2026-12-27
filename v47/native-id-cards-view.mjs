@@ -15,6 +15,7 @@ import {toNepaliDigits} from './salary-book-store.mjs';
 import {openPrintable} from './print-preview.mjs';
 import {bsToday} from './bs-today.mjs';
 import {designsFor,idCardDesign,idCardHtml,idCardCss,idCardPages,PAGE_CSS,pageRule,fitCards,nepaliDate} from './id-card-designs.mjs';
+import {MAIN_TERMS} from './subject-manager-core.mjs';
 import {ADMIT_TERMS,admitDocId,cleanExamDate,englishTime,studentSubjects,examRows,admitCardHtml,simpleAdmitHtml,admitCss,admitPages,fitAdmits} from './admit-card.mjs';
 const NE_CLASS={ECD:'ई.सी.डी.',LKG:'एल.के.जी.',UKG:'यू.के.जी.'};
 export const className=(c,ne)=>ne?NE_CLASS[c]??toNepaliDigits(c):c;
@@ -74,7 +75,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
  const actor={uid:member.uid,schoolId:member.schoolId,role:member.role,active:true},session=()=>{if(!live())throw Error('School session changed')};
  const ref=(...p)=>api.doc(db,...base,...p),get=async(...p)=>{const s=await api.getDocFromServer(ref(...p));session();return s.exists()?s.data():null};
  const lang=()=>$('language').value,ne=()=>lang()==='ne',key=id=>(tab==='teacher'?'t:':'s:')+id;
- for(const [v,n] of ADMIT_TERMS)$('term').add(new Option(n,v));
+ for(const [v,n] of MAIN_TERMS)$('term').add(new Option(n,v));
  $('classId').add(new Option('— छान्नुहोस् —',''));for(const c of SCHOOL_CLASSES)$('classId').add(new Option('कक्षा '+className(c,true),c));
  $('valid').value=year+'-12-30';
  // Exam time and notice are kept once per card language. null in English = not written yet, so a ready wording is offered.

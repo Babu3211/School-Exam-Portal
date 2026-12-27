@@ -87,7 +87,7 @@ try{
  await view.screenshot({path:shots+'/student-page.png'});
  assert.equal(await pdf(await printed(),'student-a4'),2);
  await view.locator('#paper').selectOption('pvc');assert.equal(await pdf(await printed(),'student-pvc'),12);await view.locator('#paper').selectOption('a4');
- await view.locator('#list input[value=s01]').uncheck();assert.match(await view.locator('#print').textContent(),/११ जनाको/);
+ await view.locator('#list input[value=s01]').uncheck();assert.match(await view.locator('#print').textContent(),/Print 11 ID Cards/);
  await view.locator('#designs button[data-design=id-4]').click();await view.locator('#phone').fill('01-5550000');await view.locator('#saveChoice').click();await status.filter({hasText:'Save भयो'}).waitFor();
  const saved=(await db.doc(base+'/school_settings/id_cards').get()).data();assert.equal(saved.student,'id-4');assert.equal(saved.schoolId,sid);assert.equal(JSON.stringify(saved).includes('data:'),false,'no photo is stored');
  assert.deepEqual([...new Set(wrong)],[]);

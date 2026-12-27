@@ -1,3 +1,4 @@
+import {englishSubjectName,hasNepaliText} from './subject-english-name.mjs';
 import {validateConfiguredMarkComponents} from './configured-mark-preflight.mjs';
 import {primarySubjectKey} from './primary-assessment-teacher-worksheet.mjs';
 import {iemisSubjectKey} from './iemis-ledger.js';
@@ -40,6 +41,8 @@ const hasLegacyValue=v=>v!==undefined&&v!==null&&v!=='';
 // suggestions only; the administrator sees the original label before saving.
 export function legacySettingsSubjectKey(label,grade){
  if(typeof label!=='string'||!label.trim())return null;
+ // A subject renamed from Nepali to English keeps the marks saved under its earlier name.
+ if(hasNepaliText(label))label=englishSubjectName(label)??label;
  // Narrow migration-only aliases from the bilingual saved Settings inventory.
  // Never change the frozen IEMIS grading/display helpers or stored names.
  const normalized=label.normalize('NFC').trim().toLowerCase().replace(/[(),]/g,' ').replace(/\s+/g,' ').trim();

@@ -48,7 +48,7 @@ const section=(r,id)=>r.sections.find(s=>s.id===id);
 {
  // A late student is "to fill in"; a save that no longer fits its settings is "does not match".
  const d=good();d.students.push(student('c','6','3'));d.manifests=new Map([roster('6',['a','b','c'],2)]);
- let r=buildSchoolReport(d);assert.deepEqual(find(r,'विद्यार्थीको अङ्क छुटेको').items,['कक्षा 6, पहिलो परीक्षा, Mathematics: Student c']);assert.equal(find(r,'Save भएको अङ्क').state,'ok');
+ let r=buildSchoolReport(d);assert.deepEqual(find(r,'विद्यार्थीको अङ्क छुटेको').items,['कक्षा 6, First Term, Mathematics: Student c']);assert.equal(find(r,'Save भएको अङ्क').state,'ok');
  d.saves.set('6_m_1st',save('6','m','1st',['a','b'],1,60));r=buildSchoolReport(d);assert.equal(find(r,'Save भएको अङ्क').state,'bad');
  // Classes 11/12: only the students who take the subject are expected.
  const u=good();u.students=[student('a','11','1'),student('b','11','2')];u.subjects[0].class='11';u.settings=[setting('11','m','1st')];u.manifests=new Map([roster('11',['a','b'])]);u.electives=new Map([['11_m',{schoolId,classId:'11',subjectId:'m',classVersion:1,version:1,ids:['a']}]]);u.saves=new Map([['11_m_1st',save('11','m','1st',['a'])]]);u.attendance=[];

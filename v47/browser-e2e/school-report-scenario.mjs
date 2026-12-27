@@ -7,11 +7,11 @@ export async function runSchoolReport({page:p,db,base,open}){
  const before=await all();
  await open(p,'./school-report.html');const v=p.locator('#nativeSchoolReport');await v.locator('#body').waitFor();
  const area=id=>v.locator('[data-area='+id+']'),students=area('students');
- assert.equal(await v.locator('.area[open]').count(),0,'The page opens as a short list');assert.match(await students.locator('.pill.bad').textContent(),/नमिलेको/);
+ assert.equal(await v.locator('.area[open]').count(),0,'The page opens as a short list');assert.match(await students.locator('.pill.bad').textContent(),/not right/);
  await students.locator('summary').first().click();
  const check=students.locator('details.bad',{hasText:'भर्ना नम्बर एकभन्दा बढी'});await check.locator('summary').click();
  assert.match(await check.locator('li').first().textContent(),/A-2: Synthetic Student 1 .*रोल 1\), Synthetic Student 2 .*रोल 2\)/,'old roll numbers in the records do not count');
- assert.match(await students.textContent(),/कक्षा 7400040/);await students.locator('.rights summary').click();assert.ok(await students.locator('.rights li').count()>3);
+ assert.match(await students.textContent(),/Class 7400040/);await students.locator('.rights summary').click();assert.ok(await students.locator('.rights li').count()>3);
  for(const s of await v.locator('.area:not([open])>summary').all().then(l=>l.reverse()))await s.click();
  const size=p.viewportSize();
  for(const width of [360,1280]){await p.setViewportSize({width,height:800});await p.waitForTimeout(150);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No sideways page scroll at '+width)}

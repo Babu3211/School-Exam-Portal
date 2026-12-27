@@ -8798,8 +8798,7 @@ function openCdcAssessment(context = null) {
     const registered = cl ? (context ? context.subjectsFor(cl) : ledgerSubjectsForClass(cl,entryClassGroup(cl))) : [];
     const curriculum = Number(cl)<=3 ? cdcPrimarySubjects : cdcUpperPrimarySubjects;
     const subjects = curriculum.flatMap(([key,ne,en])=>{
-      const mode=subjectLanguage(key);
-      const label = mode==='en' ? en : mode==='ne' ? ne : ne+' / '+en;
+      const label = en;
       const matches = registered.filter(subject=>cdcAssessmentSubjectKey(subject)===key);
       const assigned = matches.find(subject=>readOnly||cdcTeacherAssignment(currentUserRole,cl,subject));
       if(assigned) return [[assigned,label]];
@@ -8854,7 +8853,7 @@ function openCdcAssessment(context = null) {
         const rows=cdcThemeMarkRows(grade,key,year),known=rows.filter(row=>row.count!==null),review=known.filter(row=>['review','curriculum','guideCounts'].includes(row.status)).length;
         const total=known.reduce((sum,row)=>sum+row.count,0);
         const status=!rows.length?label('स्रोत सूची बाँकी','No source catalogue'):known.length!==rows.length?label('आंशिक सूची','Partial catalogue'):label('सूचीकृत — अन्तिम प्रमाणीकरण बाँकी','Mapped — final verification pending');
-        const tr=put(['Class '+grade,mode==='ne'?ne:mode==='en'?en:ne+' / '+en,rows.length?digits(known.length)+' / '+digits(rows.length):'—',known.length?digits(total):'—',known.length?digits(known.reduce((sum,row)=>sum+row.fullMark,0)):'—',status+(review?' ('+digits(review)+' '+label('समीक्षा फाराम','review forms')+')':'')]);
+        const tr=put(['Class '+grade,en,rows.length?digits(known.length)+' / '+digits(rows.length):'—',known.length?digits(total):'—',known.length?digits(known.reduce((sum,row)=>sum+row.fullMark,0)):'—',status+(review?' ('+digits(review)+' '+label('समीक्षा फाराम','review forms')+')':'')]);
         tr.dataset.cdcCoverageClass=grade;tr.dataset.cdcCoverageSubject=key;
         allKnown+=known.length;allThemes+=rows.length;if(!rows.length)unlisted++;
       }
@@ -8864,7 +8863,7 @@ function openCdcAssessment(context = null) {
   function refreshThemeSummarySubjects(){
     const previous=field('summarySubject').value,grade=Number(field('summaryClass').value);
     const list=grade<=3?cdcPrimarySubjects:cdcUpperPrimarySubjects;
-    options('summarySubject',list.map(([key,ne,en])=>[key,subjectLanguage(key)==='ne'?ne:subjectLanguage(key)==='en'?en:ne+' / '+en]));
+    options('summarySubject',list.map(([key,ne,en])=>[key,en]));
     if(list.some(([key])=>key===previous))field('summarySubject').value=previous;
     renderThemeSummary();
   }

@@ -3,11 +3,14 @@
 import {nebParts} from './neb-subject-catalog.mjs';
 import {prepareNewSubjectExamSettings} from './create-subject-exam-settings.mjs';
 import {iemisSubjectKey} from './iemis-ledger.js';
+import {legacySettingsSubjectKey} from './preview-v46-mark-settings-migration.mjs';
+import {englishSubjectName} from './subject-english-name.mjs';
+import {isEnglishSubjectName} from './subject-validation.mjs';
 import {iemisEntrySchema} from './iemis-entry.js';
 import {laterTermSettingsForm} from './later-term-settings-form.mjs';
 
-export const MAIN_TERMS=Object.freeze([['1st','पहिलो परीक्षा'],['2nd','दोस्रो परीक्षा'],['3rd','तेस्रो परीक्षा'],['final','वार्षिक परीक्षा']]);
-export const EXTRA_TERMS=Object.freeze([['weekly','साप्ताहिक'],['monthly','मासिक']]);
+export const MAIN_TERMS=Object.freeze([['1st','First Term'],['2nd','Second Term'],['3rd','Third Term'],['final','Final Term']]);
+export const EXTRA_TERMS=Object.freeze([['weekly','Weekly'],['monthly','Monthly']]);
 export const termLabel=t=>[...MAIN_TERMS,...EXTRA_TERMS].find(x=>x[0]===t)?.[1]??t;
 export const isPrimaryClass=c=>/^[1-5]$/.test(String(c));
 const COUNT='No. of Learning Achievement',OBTAINED='Obtained Learning Achievement';
@@ -105,7 +108,14 @@ export function defaultSubjectMarks(classId,name){
  return {theoryFullMarks:a.fullMarks,practicalFullMarks:b?.fullMarks??0};
 }
 // Renaming breaks the name match old (V46) marks use in reports; allow only same key.
-export function renameKeepsOldMarks(oldName,newName){return iemisSubjectKey(oldName)===iemisSubjectKey(newName)}
+export function renameKeepsOldMarks(oldName,newName,classId){
+ if(iemisSubjectKey(oldName)===iemisSubjectKey(newName))return true;
+ const key=legacySettingsSubjectKey(oldName,classId);return !!key&&key===legacySettingsSubjectKey(newName,classId);
+}
+// Subjects still named in Nepali, with the English name to offer ('' when it is not known).
+export function nepaliNamedSubjects(subjects){
+ return subjects.filter(s=>s.active===true&&!isEnglishSubjectName(s.name)).map(s=>({...s,english:englishSubjectName(s.name)??''}));
+}
 // Split deletes into batches; the first batch must contain the anchor (subject or setting).
 export function deleteBatches(anchor,dependents,size=450){
  const all=[...anchor,...dependents];const out=[];

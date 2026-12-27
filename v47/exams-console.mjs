@@ -7,7 +7,7 @@ import {partitionSchoolExams,availableSchoolExamTerms} from './exam-history.mjs'
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {createSchoolExamTerm} from './exam-term-service.mjs';
-export function mountExams({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
+export function mountExams({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true,onTerms=()=>{}}={}){
 let disposed=false,unsubscribe=null,connecting=false;
 const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id),status=message=>{if(active())$('message').textContent=message};
@@ -39,7 +39,7 @@ async function loadTerms(){
  await reverifyRole();
  if(current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid)return;
  const {configured,history}=partitionSchoolExams(requested,snap.docs);
- availableTerms=availableSchoolExamTerms(configured);syncTermAction();
+ availableTerms=availableSchoolExamTerms(configured);syncTermAction();onTerms(configured.map(row=>row.id));
  for(const row of configured){const li=document.createElement('li');li.textContent=row.label;
   if(actor.role==='school_admin'){const remove=document.createElement('button');remove.type='button';remove.textContent='Delete review';remove.className='record-delete-review';remove.onclick=()=>{if(!active()||busy||current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid||actor?.role!=='school_admin')return;showProtectedRecordReview({root,anchor:$('terms'),operation:'Delete',recordLabel:row.label,reason:'यस Term का Settings, Draft, Ledger र पुराना नतिजाको सम्बन्ध सुरक्षित राख्नुपर्ने भएकाले परीक्षा अवधि सीधा हटाउन मिल्दैन।',loadImpact:signal=>requestPermanentDeleteReview({auth,schoolId:requested,kind:'exam',targetId:row.id,signal,assertCurrent:()=>{if(!active()||current!==epoch||schoolId!==requested||auth?.currentUser?.uid!==uid||actor?.role!=='school_admin')throw Error('School session changed')}})});};li.append(remove);}
   $('terms').append(li)}

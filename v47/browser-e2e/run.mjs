@@ -1479,7 +1479,7 @@ try{
      assert.equal(new URL(page.url()).searchParams.has('schoolId'),false);
      assert.equal(new URL(page.url()).pathname,'/index.html');
      if(route==='marks-entry.html'){
-      assert.equal(await native.locator('#term').inputValue(),'1st');
+      assert.equal(await native.locator('#term').inputValue(),'','No term is chosen beforehand');
       assert.equal(await native.locator('#v46GridLoad').textContent(),'Show Students');
       assert.equal(await native.locator('#v46GridSave').textContent(),'Save');
       assert.equal(await native.locator('#save').isDisabled(),true);
@@ -1518,7 +1518,7 @@ try{
     assert.equal(await page.locator('#verifiedSidebar').isVisible(),true);
     assert.equal(await module.locator('#schoolId').inputValue(),school.sid);
     assert.equal(await module.locator('#password').inputValue(),'');
-    assert.equal(await module.locator('#draftTerm').inputValue(),'1st');
+    assert.equal(await module.locator('#draftTerm').inputValue(),'','No term is chosen beforehand');
     assert.deepEqual(await module.locator('.teacher-filters select').evaluateAll(nodes=>nodes.map(x=>x.id)),['classId','draftTerm','subjectId']);
     assert.equal(await module.locator('#loadTeacherDraft').textContent(),'Show Students');
     // Work is revealed after authentication, before the asynchronous duty
@@ -1629,7 +1629,7 @@ try{
     const marks=page.locator('#nativeMarksEntry');
     const module=page.frameLocator('#moduleWorkspaceFrame');
     await marks.locator('#work').waitFor({state:'visible'});
-    assert.equal(await marks.locator('#term').inputValue(),'1st');
+    assert.equal(await marks.locator('#term').inputValue(),'','No term is chosen beforehand');
     assert.equal(await marks.locator('#schoolClass').inputValue(),'1');
     assert.equal(await marks.locator('#loadClassMarks').textContent(),'Show Students');
     assert.equal(await marks.locator('#v46AllSubjectsMode').getAttribute('aria-pressed'),'true');
@@ -2107,7 +2107,7 @@ try{
      await review.getByRole('status').filter({hasText:'मेटिने अभिलेख'}).waitFor();
      assert.match(await review.textContent(),/स्थायी रूपमा मेटिन्छन्/);
      assert.equal(await review.getByRole('button',{name:'सधैँका लागि मेटाउनुहोस्',exact:true}).isDisabled(),true);
-     await review.getByRole('button',{name:'रद्द',exact:true}).click();assert.equal(await review.count(),0);
+     await review.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(await review.count(),0);
 
      const mobileList=await studentView.locator('#students').evaluate(body=>{
       const table=body.closest('table'),wrapper=table.parentElement;
@@ -2258,7 +2258,7 @@ try{
       if(await teacherCard.count()){
        assert.equal(await view.locator('.member-menu-row[data-for="alpha-teacher"]').isVisible(),false);
        await teacherCard.locator('.member-menu-button').click();
-       assert.deepEqual(await view.locator('.member-menu-row[data-for="alpha-teacher"] button').allTextContents(),['निष्क्रिय गर्नुहोस्','वित्तीय जिम्मेवारी','हटाउने']);
+       assert.deepEqual(await view.locator('.member-menu-row[data-for="alpha-teacher"] button').allTextContents(),['Deactivate','Finance Role','Remove']);
        assert.equal(await view.locator('#exportSchoolSnapshot').isVisible(),false);
       }
       await mkdir('v47-dashboard-visual-artifacts',{recursive:true});
