@@ -1,16 +1,22 @@
 // Packs V47's normal public build for the hosting. Only Firebase's library address changes; no screen file is edited in the repository.
-import {readdirSync, readFileSync, writeFileSync, mkdirSync} from 'node:fs'; import {extname} from 'node:path'; import {gzipSync} from 'node:zlib'; import {createHash} from 'node:crypto'; import {execFileSync} from 'node:child_process';
+import {readdirSync, readFileSync, writeFileSync, mkdirSync} from 'node:fs'; import {extname} from 'node:path'; import {gzipSync, brotliCompressSync, constants as Z} from 'node:zlib'; import {createRequire} from 'node:module'; import {createHash} from 'node:crypto'; import {execFileSync} from 'node:child_process';
 const out = process.argv[2], CDN = 'https://www.gstatic.com/firebasejs/11.10.0/', SDK = '/__sdk/', dist = 'v47/dist/'; mkdirSync(out, {recursive: true});
 const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.webp': 'image/webp'};
 const files = {}, used = new Set(), stray = [];
 // Every release gets its own folder name, so phones may keep its files for good and never mix two releases.
 const raw = {}, build = execFileSync('git', ['rev-parse', '--short', 'HEAD']).toString().trim(), V = `/v/${build}/`;
-const add = (name, body) => { const type = TYPES[extname(name)]; if (!type) throw Error('Unknown file type ' + name); raw[name] = body; const gzip = gzipSync(body, {level: 9}); files[name] = {type, tag: '"' + createHash('sha256').update(body).digest('hex').slice(0, 24) + '"', gzip: gzip.toString('base64')}; };
+// Smaller files for slow phones: spaces and comments leave the code (names and order stay), and text is also packed with Brotli.
+// V46's IEMIS importer files stay exactly as they are.
+const {transformSync} = (() => { for (const p of [process.cwd() + '/x.js', '/opt/npm-tools/x.js']) try { return createRequire(p)('esbuild'); } catch {} throw Error('missing esbuild'); })();
+const slim = (name, body) => /iemis|service-worker/.test(name) || !/\.(mjs|js|css)$/.test(name) ? body : Buffer.from(transformSync(body.toString('utf8'), {loader: name.endsWith('.css') ? 'css' : 'js', minifyWhitespace: true, legalComments: 'none', charset: 'utf8', target: 'esnext'}).code);
+const add = (name, body) => { const type = TYPES[extname(name)]; if (!type) throw Error('Unknown file type ' + name); body = slim(name, body); raw[name] = body; const gzip = gzipSync(body, {level: 9}), br = body.length > 1000 && !/^(image|font)\/(?!svg)/.test(type) ? brotliCompressSync(body, {params: {[Z.BROTLI_PARAM_QUALITY]: 11, [Z.BROTLI_PARAM_SIZE_HINT]: body.length}}) : null; files[name] = {type, tag: '"' + createHash('sha256').update(body).digest('hex').slice(0, 24) + '"', gzip: gzip.toString('base64'), ...(br && br.length < gzip.length ? {br: br.toString('base64')} : {})}; };
 for (const e of readdirSync(dist, {recursive: true, withFileTypes: true})) {
   if (!e.isFile()) continue; const path = (e.parentPath + '/' + e.name).replace(/\/+/g, '/'), name = path.slice(path.indexOf(dist) + dist.length); let body = readFileSync(path);
   if (/\.(html|mjs|js)$/.test(name)) { let t = body.toString('utf8'); if (t.includes(CDN)) { used.add(name); t = t.replaceAll(CDN, V + '__sdk/'); } if (/gstatic\.com\/firebasejs|firestore\.googleapis|identitytoolkit/.test(t)) stray.push(name);
     if (name === 'pwa-install.mjs') { const old = "host==='127.0.0.1'||"; if (t.split(old).length !== 2) throw Error('pwa-install.mjs changed'); t = t.replace(old, old + "host==='smss.babukrishnakhanal.com.np'||"); }
     if (name.endsWith('.html')) t = t.replace(/<link rel="preconnect" href="https:\/\/www\.gstatic\.com"[^>]*>/, '').replace(/(["'])\.\/([\w./-]+\.(?:mjs|js|css|png))(\?[^"'<>]*)?\1/g, (m, q, f, query = '') => f.startsWith('icon') || f.startsWith('apple') || f.includes('service-worker') ? m : `${q}${V}${f}${query}${q}`);
+    // The first page names at once the library files and the one .js file it would otherwise find only step by step.
+    if (name === 'index.html') { const early = ['iemis-ledger.js', ...['app-client', 'auth-client', 'firestore-client', 'firestore', 'transport', 'values'].map(n => `__sdk/${n}.js`)].map(n => `<link rel="modulepreload" href="${V}${n}">`).join(''); if (t.split('</head>').length !== 2) throw Error('index.html changed'); t = t.replace('</head>', () => early + '</head>'); }
     body = Buffer.from(t); }
   add(name, body);
 }

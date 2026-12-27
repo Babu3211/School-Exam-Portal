@@ -21,3 +21,7 @@
 - Menu "IEMIS Importer" (School Admin): V46's two pages, unchanged. `v47/build-iemis-connector.mjs` copies V46's files into the build at their old paths and changes only the address; never fork them. The V47 part is only `v47/iemis-saved-marks.mjs` (reads the Main Ledger) and `v47/iemis-connect.mjs` (session and names the apps ask for).
 - Apps: `.github/workflows/iemis-apps.yml`. Android's importer comes from tag `v46-mobile-v1.0.133`, Windows and the extension from this branch: they had different Fill code in V46, so do not merge them. Publish by pushing to `ops/iemis-apps-release`, only when the owner approves.
 - IEMIS's own Save is always pressed by the person. Test: `hosting/test/test-iemis-importer.mjs`.
+
+## Speed (since 2083-09-12 B.S.)
+- Reads asked for at the same moment go as one `batch` request (`togetherReads` in `hosting/firestore-client.mjs`, `together` in `hosting/service.mjs`); every read still passes the Rules by itself. So ask for records side by side (`Promise.all`), never one after another in a loop.
+- `hosting/build-release.mjs` strips spaces and comments and packs files with Brotli; the IEMIS files stay as they are. `menu-icons.webp` keeps one address in every release.
