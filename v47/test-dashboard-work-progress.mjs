@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readLedgerProgress,summarizeDashboardWork} from './dashboard-work-progress.mjs';
-const schoolId='12345678',date='2026-11-29',base={schoolId,classId:'6',term:'1st',date,manifests:[{schoolId,classId:'6',ids:['p1','p2']}],subjects:[{schoolId,id:'math',class:'6',name:'Math',active:true}],marks:[],drafts:[],settings:[],attendance:[]};
+const schoolId='12345678',date='2026-11-29',base={schoolId,classId:'6',term:'1st',date,manifests:[{schoolId,classId:'6',ids:['p1','p2']}],subjects:[{schoolId,id:'math',class:'6',name:'Math',active:true}],drafts:[],settings:[],attendance:[]};
 let r=summarizeDashboardWork(base);
 assert.equal(r.markRows[0].state,'pending');assert.equal(r.attendanceRows.find(x=>x.label==='Class 6').state,'pending');
 const attendance=['p1','p2'].map(studentId=>({schoolId,studentId,class:'6',date,present:true}));
@@ -8,7 +8,6 @@ r=summarizeDashboardWork({...base,attendance});assert.equal(r.attendanceRows.fin
 r=summarizeDashboardWork({...base,attendance:[attendance[0]]});assert.equal(r.attendanceRows.find(x=>x.label==='Class 6').state,'pending');
 r=summarizeDashboardWork({...base,attendance:[attendance[0],attendance[0]]});assert.equal(r.attendanceRows.find(x=>x.label==='Class 6').state,'unknown');
 assert.throws(()=>summarizeDashboardWork({...base,attendance:[{...attendance[0],schoolId:'99999999'}]}),/scope/);
-r=summarizeDashboardWork({...base,marks:[{schoolId,class:'6',subjectId:'math',term:'1st',academicYear:'2083',studentId:'p1',examId:'old'}]});assert.equal(r.markRows[0].state,'unknown');
 console.log('PASS dashboard progress: no marks publication claim, attendance roster completeness, cross-school refusal');
 
 const cfg={id:'6_math_1st',settingsId:'6_math_1st',schoolId,classId:'6',subjectId:'math',examId:'1st',active:true,components:[{key:'th',name:'Theory',fullMarks:50}]};
@@ -86,7 +85,7 @@ await assert.rejects(readLedgerProgress({schoolId,classId:'6',term:'midterm',sub
 console.log('PASS dashboard progress supports First, Second, optional Third and Final terms; invalid scopes refused');
 
 {
- // The automatic Home load reads old marks only for subjects not yet in the Main Ledger.
+ // The Home load never reads old V46 marks; a subject not saved here is simply not entered yet.
  const {loadDashboardWork}=await import('./dashboard-work-progress.mjs');
  const subjects=[...base.subjects,{schoolId,id:'eng',class:'6',name:'English',active:true}],settings=[cfg,{...cfg,id:'6_eng_1st',settingsId:'6_eng_1st',subjectId:'eng'}];
  const old=['math','eng'].map(subjectId=>({id:'p1_'+subjectId,schoolId,class:'6',subjectId,term:'1st',academicYear:'2083',studentId:'p1',examId:'old'}));
@@ -98,10 +97,11 @@ console.log('PASS dashboard progress supports First, Second, optional Third and 
   return {result,reads};
  };
  const full=await load(true),auto=await load(false);
- assert.deepEqual(full.reads,[1]);assert.deepEqual(auto.reads,[1],'Main Ledger subject needs no old marks');
+ assert.deepEqual(full.reads,[]);assert.deepEqual(auto.reads,[],'old marks are not read');
+ assert.deepEqual(auto.result.markRows.map(r=>r.state),['complete','pending']);
  assert.deepEqual(auto.result.markRows,full.result.markRows);assert.deepEqual(auto.result.attendanceRows,full.result.attendanceRows);
  assert.equal(auto.result.resultSummary,null);
- console.log('PASS Home load: same progress rows, old marks read only for subjects outside the Main Ledger');
+ console.log('PASS Home load: same progress rows, old marks never read');
 }
 
 {

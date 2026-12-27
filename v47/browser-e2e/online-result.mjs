@@ -330,7 +330,7 @@ try{
  await act('removeAll','सबै नतिजा Online बाट हटाइयो');assert.deepEqual((await catalog()).versions,{});assert.match(await page.locator('#overview').textContent(),/छैन/);
  assert.deepEqual(a.errors,[]);
  console.log('PASS withdraw chosen students, a whole class and everything; others stay; one student can be published again alone');
- // Earlier (V46) marks fill the form unchanged; one button saves every complete subject to the Main Ledger.
+ // Marks from V46 stay out of the form; one button saves every complete subject to the Main Ledger.
  {
   const list=['Hari Magar','Isha Lama','Jeevan Rai'].map((n,i)=>({id:'c4s0'+(i+1),schoolId:sid,class:'4',active:true,rollNo:i+1,name:n,nameEnglish:n})),batch=db.batch();
   for(const {id,...rest} of list)batch.set(db.doc(base+'/students/'+id),rest);
@@ -352,6 +352,17 @@ try{
   await p.evaluate(()=>document.querySelector('#verifiedSidebar a[href="./marks-entry.html"]').click());
   const marks=p.locator('#nativeMarksEntry');await marks.locator('#schoolClass').selectOption('4');await marks.locator('#term').selectOption('1st');
   await marks.locator('#v46GridLoad:enabled').click();
+  await marks.locator('[data-grid-all-subjects]').check();
+  const cells=marks.locator('#v46GridBody input[data-grid-key]:enabled');
+  assert.ok((await cells.evaluateAll(all=>all.map(x=>x.value))).every(v=>v===''),'old V46 marks are not filled in');
+  const shown=(await marks.locator('.iemis-subject-picker label:has([data-grid-subject])').allTextContents()).map(x=>x.trim());
+  for(const [j,name] of ['Nepali','English','Mathematics'].entries())for(let i=0;i<3;i++){
+   const at='[data-grid-si="'+i+'"][data-grid-sj="'+shown.indexOf(name)+'"]';
+   if(j===2&&i===2)continue; // Mathematics stays incomplete
+   if(j===1&&i===2){await marks.locator('#v46GridBody input[data-grid-absent]'+at).check();continue}
+   await marks.locator('#v46GridBody input[data-grid-key="count"]'+at).fill('10');
+   await marks.locator('#v46GridBody input[data-grid-key="obtained"]'+at).fill(String(score(i,j)));
+  }
   try{await marks.locator('#v46GridSaveAll:enabled').filter({hasText:'तयार 2 विषय'}).waitFor()}
   catch(e){console.log('Save-all state (synthetic): '+JSON.stringify(await marks.evaluate(h=>{const r=h.shadowRoot,b=r.getElementById('v46GridSaveAll');return {button:b.textContent,hidden:b.hidden,disabled:b.disabled,status:r.getElementById('v46GridStatus').textContent,missing:r.getElementById('v46GridMissingSettings').textContent,cells:[...r.querySelectorAll('#v46GridBody input[data-grid-key]')].map(x=>x.value).join(',')}})));throw e}
   const fits=await marks.locator('#v46GridSaveAll').evaluate(b=>{const r=b.getBoundingClientRect();return r.height>=44&&r.right<=innerWidth});assert.ok(fits);
@@ -366,7 +377,7 @@ try{
   assert.deepEqual((await db.collection(base+'/marks').get()).docs.map(d=>JSON.stringify(d.data())).sort(),oldBefore,'earlier marks stay untouched');
   await marks.locator('#v46GridSaveAll').waitFor({state:'hidden'});
   assert.deepEqual(a.errors,[]);
-  console.log('PASS earlier marks: every complete subject saved with one button, incomplete subject named and left, original records unchanged');
+  console.log('PASS typed marks: old V46 marks not filled in, every complete subject saved with one button, incomplete subject named and left, original records unchanged');
  }
  // Students page: a corrected name stays the same student everywhere; a deleted student leaves nothing behind.
  {

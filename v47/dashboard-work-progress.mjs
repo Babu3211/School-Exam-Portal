@@ -5,11 +5,11 @@ import {prepareLegacyAttendance} from './legacy-attendance-history.mjs';
 import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 const idOk=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
-export function summarizeDashboardWork({schoolId,classId,term,date,manifests,subjects,marks,drafts,settings,attendance,ledgerEvidence={}}){
+export function summarizeDashboardWork({schoolId,classId,term,date,manifests,subjects,drafts,settings,attendance,ledgerEvidence={}}){
  validateSchoolId(schoolId);
  if(!/^(?:[1-9]|1[0-2])$/.test(classId)||!['1st','2nd','3rd','final'].includes(term))throw Error('Invalid scope');
  validateAttendance({date,class:classId,studentId:'probe',present:true});
- for(const rows of [subjects,marks,drafts,settings,attendance])if(!Array.isArray(rows)||rows.some(r=>r.schoolId!==schoolId))throw Error('Invalid school scope');
+ for(const rows of [subjects,drafts,settings,attendance])if(!Array.isArray(rows)||rows.some(r=>r.schoolId!==schoolId))throw Error('Invalid school scope');
  const roster=cls=>{const m=manifests.find(r=>r.classId===cls);if(!m||m.schoolId!==schoolId||!Array.isArray(m.ids)||m.ids.length>1500||m.ids.some(x=>!idOk(x))||new Set(m.ids).size!==m.ids.length)return null;return m.ids};
  const selected=roster(classId);
  const markRows=subjects.filter(s=>s.class===classId&&s.active===true).map(s=>{
@@ -18,12 +18,9 @@ export function summarizeDashboardWork({schoolId,classId,term,date,manifests,sub
   const draft=drafts.find(d=>d.id===id),cfg=settings.find(d=>d.id===id);
   if(selected?.length&&Object.hasOwn(ledgerEvidence,s.id))return {label:s.name,state:'complete',message:'Mark Ledger मा Save भयो'};
   if(draft&&cfg&&selected?.length){try{const {id:ignored,...stored}=draft;verifyStoredCompleteClassDraft({schoolId,classId,subjectId:s.id,examId:term,settings:{...cfg,settingsId:id},expectedStudentIds:selected,stored});return {label:s.name,state:'complete',message:'अङ्क पूरा छ'}}catch{return {label:s.name,state:'unknown',message:'अङ्क फेरि जाँच्नुहोस्'}}}
-  const history=marks.filter(m=>m.class===classId&&m.subjectId===s.id&&m.term===term&&String(m.academicYear)==='2083');
   if(!selected?.length)return {label:s.name,state:'unknown',message:'विद्यार्थी सूची छैन'};
   if(draft)return {label:s.name,state:'unknown',message:'पूर्णाङ्क सेटिङ जाँच्नुहोस्'};
-  const seen=new Set(history.map(m=>m.studentId));
-  if(seen.size!==history.length||history.some(m=>!selected.includes(m.studentId))||new Set(history.map(m=>m.examId)).size>1)return {label:s.name,state:'unknown',message:'अङ्क र विद्यार्थी सूची मिलेन — जाँच्नुहोस्'};
-  return {label:s.name,state:history.length?'unknown':'pending',message:history.length?seen.size+'/'+selected.length+' विद्यार्थीको अङ्क छ — Marks Entry मा Save गर्न बाँकी':'अङ्क राखिएको छैन'};
+  return {label:s.name,state:'pending',message:'अङ्क राखिएको छैन'};
  });
  // The same date query returns V47 individual entries and intact V46 batches.
  // Validate legacy batch totals with the existing historical reader. Daily and
@@ -73,9 +70,7 @@ export function summarizeDashboardWork({schoolId,classId,term,date,manifests,sub
  }).filter(Boolean);
  return {markRows,attendanceRows,attendanceSummary:attendanceVerified?Object.freeze({...attendanceTotals,date,readOnly:true}):null};
 }
-// Old marks (one document for each student and subject) are read only for subjects that are in
-// neither the Main Ledger nor a Draft. withResults:false is the automatic Home load: it leaves
-// the result summary, made from the Main Ledger alone, for the "View Progress" button.
+// Progress of what is entered in this portal: the Main Ledger and saved drafts. Marks from V46 are not read.
 export async function loadDashboardWork({schoolId,uid,role,classId,term,date,readDocument,list,assertSession,withResults=true}){
  if(role!=='school_admin')throw Error('School Admin required');
  const check=async()=>{assertSession();const s=await verifySchoolSession({schoolId,uid,readDocument});assertSession();if(s.role!==role)throw Error('Role changed');return s};
@@ -90,10 +85,7 @@ export async function loadDashboardWork({schoolId,uid,role,classId,term,date,rea
  await check();
  const saves=await readLedgerSaves({schoolId,classId,term,subjects,settings,readDocument,assertSession});
  const ledgerEvidence=savedEvidence(saves);
- const open=subjects.filter(s=>s.class===classId&&s.active===true&&idOk(s.id)&&!Object.hasOwn(ledgerEvidence,s.id)&&!drafts.some(d=>d.id===classId+'_'+s.id+'_'+term));
- const marks=(await Promise.all(open.map(s=>list('marks',[['class',classId],['term',term],['subjectId',s.id]],3000)))).flat();
- await check();
- const result=summarizeDashboardWork({schoolId,classId,term,date,manifests:manifests.filter(Boolean),subjects,marks,drafts,settings,attendance,ledgerEvidence});
+ const result=summarizeDashboardWork({schoolId,classId,term,date,manifests:manifests.filter(Boolean),subjects,drafts,settings,attendance,ledgerEvidence});
  const resultSummary=withResults?summarizeSavedResult({classId,subjects,settings,term,saves,ids:manifests.find(m=>m?.classId===classId&&m.schoolId===schoolId)?.ids??[]}):null;
  await check();
  return {...result,resultSummary};
