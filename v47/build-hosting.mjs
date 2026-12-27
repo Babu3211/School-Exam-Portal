@@ -70,6 +70,9 @@ if([...assets].some(name=>accountingPublic.has(name)))await mkdir(new URL('accou
 const savePresentation='save-control-presentation.mjs';
 if(!available.has(savePresentation))throw Error('Missing shared Save presentation');
 assets.add(savePresentation);
+// Added to the module pages by hosting/build-release.mjs.
+if(!available.has('page-door.mjs'))throw Error('Missing page door');
+assets.add('page-door.mjs');
 // Search discovery files are not linked from any page, so list them explicitly.
 for(const name of ['robots.txt','sitemap.xml']){
  if(!available.has(name))throw Error('Missing search discovery file '+name);

@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {portalPageURL,readAcademicWorkspaceHint,dashboardAcademicURL} from './academic-workspace-route.mjs';
+import {searchMenu} from './workspace-comfort.mjs';
+const at='https://portal.invalid/demo/',go=p=>portalPageURL(at+p)?.replace(at,'');
+assert.equal(go('students.html'),'index.html?workspace=students.html');assert.equal(go('salary.html?schoolId=12345#scale'),'index.html?workspace=salary.html%23scale');
+assert.equal(go('marks-entry.html?classId=2&term=bad#settingsCreateArea'),'index.html?workspace=marks-entry.html%23settingsCreateArea&classId=2');
+assert.equal(go('school-login.html'),'index.html');assert.equal(go('student-import-preview.html'),'index.html?workspace=students.html');for(const p of ['index.html','result.html','admin.html','about.html','x.html',''])assert.equal(portalPageURL(at+p),null,p);
+for(const [v,ok] of [['salary.html#scale',true],['../admin.html',false],['admin.html',false],['students.html#a b',false],['https://x.invalid/',false],['students.html#a#b',false]])assert.equal(!!readAcademicWorkspaceHint(at+'index.html?workspace='+encodeURIComponent(v)),ok,v);
+assert.equal(dashboardAcademicURL(at+'students.html'),null,'the pages themselves keep their own rule');
+const links=[['./attendance.html','Attendance'],['./grade-ledger.html','Grade Ledger'],['./grade-sheet.html','Grade Sheet'],['./students.html','Student Information'],['./students.html','Student Excel']].map(([href,label])=>({href,label}));
+const find=q=>searchMenu(links,q).map(l=>l.label);
+assert.deepEqual(find('हाजिरी'),['Attendance']);assert.deepEqual(find('GRADE sh'),['Grade Sheet']);assert.deepEqual(find('grade'),['Grade Ledger','Grade Sheet']);assert.deepEqual(find('  '),[]);assert.deepEqual(find('zzz'),[]);assert.equal(find('विद्यार्थी')[0],'Student Information');
+console.log('PASS portal addresses and menu search');

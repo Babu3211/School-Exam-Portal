@@ -272,7 +272,7 @@ function reportSelectionHelp(){
   if(!previous)$('sheetPreviousOptions').open=false;
   $('sheetSourceNotice').textContent=source==='legacy'?'पुराना सुरक्षित अङ्क':isUpperSecondary()?'NEB Term अभिलेख':'सम्बन्धित Class र Term का सुरक्षित अङ्क';
  }
- if(isUpperSecondary()&&!nebSourceAllowed(source)){$('progress').textContent='कक्षा ११/१२ का लागि NEB समीक्षा मात्र। हाल समर्थित Term र School Admin आवश्यक छन्; IEMIS वा V46 Historical स्रोत प्रयोग हुँदैन।';return;}
+ if(isUpperSecondary()&&!nebSourceAllowed(source)){$('progress').textContent='कक्षा ११/१२ का लागि NEB समीक्षा मात्र। हाल समर्थित Term र School Admin आवश्यक छन्; IEMIS वा पुरानो स्रोत प्रयोग हुँदैन।';return;}
  if(compact){$('progress').textContent='';return;}
  const hint=source==='sparkReviewedSave'?'विद्यालयभित्र समीक्षा गरी सुरक्षित अङ्क मात्र। आधिकारिक प्रकाशन होइन।':source==='nebPrivateDraft'?'NEB निजी Term समीक्षा मात्र। दर्ता प्रमाणित वा GPA होइन।':source==='legacy'?'पहिले राखिएको अङ्क मात्र।':source==='draft'||source==='reviewedDraft'||source==='configuredDraft'||source==='configuredGradeDraft'?'Save गरेको अङ्क मात्र।':'प्रकाशित अङ्क मात्र।';
  $('progress').textContent=hint+' कक्षा '+$('schoolClass').value+' / '+$('term').value+' — Load Complete Class Preview थिच्नुहोस्।';
@@ -416,7 +416,7 @@ $('load').onclick=async()=>{
  const check=()=>{assertCurrent(seq,review,member,klass,term);if($('reportSource').value!==source||source==='legacy'&&(($('legacyExam').value||null)!==selectedExamId||(simpleSheet||$('individualReview')?.checked===true)!==individualOnly||(partialScope&&$('partialHistorical').checked===true)!==partialMarksOnly))throw Error('Report source changed')};
  let retryPrevious=false;
  loading=true;$('load').disabled=true;$('cancel').disabled=false;
- $('progress').textContent=compact?'अङ्क जाँच हुँदैछ…':'कक्षा '+klass+' / '+term+' — छानिएको '+(source==='legacy'?'V46 Historical Reference':'V47 अभिलेख')+' जाँच हुँदैछ…';
+ $('progress').textContent=compact?'अङ्क जाँच हुँदैछ…':'कक्षा '+klass+' / '+term+' — छानिएको '+(source==='legacy'?'Previous Marks':'Saved Marks')+' जाँच हुँदैछ…';
  try{
   await verifyAgain(member,seq,review,klass,term);
   const configuredGrade=['configuredGradeDraft','configuredGradeCommitted'].includes(source)||source==='sparkReviewedSave'&&reportMode==='grade';
@@ -583,7 +583,7 @@ $('load').onclick=async()=>{
   for(const st of data.students){const option=document.createElement('option');option.value=st.id;option.textContent=String(st.nameEnglish??st.name??st.id);$('student').append(option)}
   $('student').disabled=false;$('previewSheet').disabled=false;$('sheetArea').hidden=false;refreshPairOptions();showSheet();
   if(data.summary?.complete===false)$('progress').textContent+=' — अपूर्ण विषयका Marks, Grade र GPA खाली राखिएका छन्।';
-  status(simpleSheet?'':compact?(source==='legacy'?'पहिले राखिएको अङ्क तयार छ।':'अङ्क तयार छ।'):(configuredGrade?'विद्यालयको Assessment Settings अनुसार V47 अङ्क':source==='sparkCommitted'?'V47 को प्रमाणित प्रकाशन अभिलेख':source==='reviewedDraft'?'V47 का पुनः प्रमाणित निजी समीक्षा अभिलेख':source==='draft'?'V47 का निजी सुरक्षित मस्यौदा':source==='committed'?'V47 का प्रकाशित अङ्क':'V46 IEMIS का शीर्षकगत अङ्क')+' बाट read-only पूर्वावलोकन तयार भयो। यो आधिकारिक नतिजा होइन।');
+  status(simpleSheet?'':compact?(source==='legacy'?'पहिले राखिएको अङ्क तयार छ।':'अङ्क तयार छ।'):(configuredGrade?'विद्यालयको Assessment Settings अनुसार V47 अङ्क':source==='sparkCommitted'?'V47 को प्रमाणित प्रकाशन अभिलेख':source==='reviewedDraft'?'V47 का पुनः प्रमाणित निजी समीक्षा अभिलेख':source==='draft'?'निजी सुरक्षित मस्यौदा':source==='committed'?'प्रकाशित अङ्क':'पुराना शीर्षकगत अङ्क')+' बाट read-only पूर्वावलोकन तयार भयो। यो आधिकारिक नतिजा होइन।');
  }catch(e){
   // Only an Admin's explicit daily Grade Sheet load may choose Previous Marks
   // when ALL configured current reviewed Saves are verified absent, and no

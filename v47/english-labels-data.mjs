@@ -368,7 +368,7 @@ CDC निर्देशिका र विषयक्षेत्र वि�
 बन्द गर्ने|Close
 सबै विद्यार्थीको प्रतिवेदन एकैपटक हेर्ने|View Reports of All Students
 प्रिन्ट गर्ने|Print
-स्थानीय पाठ्यक्रम र पुराना V# अभिलेख|Local Curriculum and Old V# Records
+स्थानीय पाठ्यक्रम र पहिलेका अभिलेख|Local Curriculum and Earlier Records
 CDC विद्यार्थी मूल्याङ्कन|CDC Student Assessment
 विद्यार्थी मूल्याङ्कन अभिलेख|Student Assessment Records
 निर्देशिका र थप जानकारी|Guide and More Information
@@ -377,7 +377,7 @@ CDC विद्यार्थी मूल्याङ्कन|CDC Student As
 पहिले जारी भएका प्रमाणपत्र हेर्नुहोस्|View Issued Certificates
 ढाँचा छान्नुहोस्|Choose a Design
 विद्यालयको Excel ढाँचा (तेर्सो)|School's Excel Form (landscape)
-V# को पहिलेको ढाँचा (तेर्सो)|Earlier V# Form (landscape)
+पहिलेको ढाँचा (तेर्सो)|Earlier Form (landscape)
 शास्त्रीय नीलो (तेर्सो)|Classic Blue (landscape)
 राजसी सुनौलो (तेर्सो)|Royal Gold (landscape)
 आधुनिक (तेर्सो)|Modern (landscape)
@@ -468,7 +468,7 @@ School Settings खोल्ने|Open School Settings
 रोल #|Roll #
 अनलाइन नतिजा|Online Result
 प्रकाशन गरिएको छैन|Not published
-पुराना अङ्कका अभिलेख (V#)|Old Mark Records (V#)
+पुराना अङ्कका अभिलेख|Old Mark Records
 अङ्कका Draft|Mark Drafts
 हाजिरीका अभिलेख|Attendance Records
 पुराना प्रमाणपत्र|Old Certificates

@@ -2,7 +2,7 @@ name: V47 on own hosting - all checks (invented data)
 # Never touches Firebase or the live portal. Checks only: placing on the hosting is separate.
 on:
   push:
-    branches: [ops/hosting-server, ops/hosting-speed, smss-v47-multischool-work]
+    branches: [ops/hosting-server, ops/hosting-speed, 'ci/**', smss-v47-multischool-work]
 permissions:
   contents: read
 jobs:
@@ -32,6 +32,8 @@ jobs:
         if: matrix.part == 'rules'
         env: {WITH_ACCOUNTING: '1'}
         run: |
+          node v47/test-workspace-comfort.mjs
+          node v47/test-dashboard-access.mjs
           node hosting/test/test-accounts.mjs
           node hosting/test/test-storage.mjs
           SMSS_TEST_PG= node hosting/test/test-storage.mjs

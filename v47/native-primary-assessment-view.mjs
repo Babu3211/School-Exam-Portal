@@ -13,9 +13,9 @@ export function mountNativePrimaryAssessment({host,connection,member,isCurrent,n
  const main=document.createElement('main');main.innerHTML=VIEW_MARKUP;
  const printArea=document.createElement('article');printArea.id='portfolioPrint';printArea.hidden=true;
  const work=document.createElement('div');work.id='cdcWork';
- const more=document.createElement('details');more.id='cdcMore';const moreTitle=document.createElement('summary');moreTitle.textContent='स्थानीय पाठ्यक्रम र पुराना V47 अभिलेख';more.append(moreTitle,main);more.hidden=true;
+ const more=document.createElement('details');more.id='cdcMore';const moreTitle=document.createElement('summary');moreTitle.textContent='स्थानीय पाठ्यक्रम र पहिलेका अभिलेख';more.append(moreTitle,main);more.hidden=true;
  const all=document.createElement('details');all.id='cdcAll';const allTitle=document.createElement('summary');allTitle.textContent='सबै विद्यार्थीको प्रतिवेदन एकैपटक हेर्ने / प्रिन्ट गर्ने';all.append(allTitle);all.hidden=true;
- style.textContent+=V46_CSS+WORKSPACE_CSS+' :is(#cdcMore,#cdcAll){margin:18px 0 0;border-top:1px solid #dce5f0;padding-top:8px}#cdcMore>summary,#cdcAll>summary{cursor:pointer;color:#17466e;font-weight:600;min-height:44px;padding:10px 0}#cdcMore #teacherWorksheet{display:none!important}';
+ style.textContent+=V46_CSS+WORKSPACE_CSS+' :is(#cdcMore,#cdcAll){margin:18px 0 0;border-top:1px solid #dce5f0;padding-top:8px}#cdcMore>summary,#cdcAll>summary{cursor:pointer;color:#17466e;font-weight:600;min-height:44px;padding:10px 0}#cdcMore #teacherWorksheet{display:none!important}#cdcWork label:has(>[data-cdc="themePick"]){display:grid;gap:6px;margin:12px 0;font-weight:650;color:#17466e;font-size:14px}#cdcWork [data-cdc="themePick"]{width:100%;max-width:560px;min-height:44px;border:1px solid #b8c9dc;border-radius:9px;background:#fff;color:#18344d;font:inherit;padding:8px 10px}';
  root.append(style,work,all,more,printArea);host.replaceChildren(element);
  arrangePrimary(root);
  let disposed=false,dispose=null,printClone=null,printStyle=null;

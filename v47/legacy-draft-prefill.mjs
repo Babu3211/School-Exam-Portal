@@ -71,5 +71,5 @@ export function legacyDraftPrefillStatus(result,rosterCount){
   'Saved Draft retained':'पहिले सुरक्षित Draft यथावत् छ।'
  };
  const remaining=rosterCount-result.loaded;
- return 'V46 बाट '+result.loaded+' विद्यार्थीको अङ्क भरियो। कक्षामा कुल '+rosterCount+' विद्यार्थी। '+remaining+' विद्यार्थीको अङ्क भर्न बाँकी। '+result.skipped+' पुराना अभिलेख स्वतः भरिएनन्। '+(result.reason?(reasons[result.reason]??'पुराना अभिलेख जाँच आवश्यक छ।')+' ':'')+(remaining?'खाली कोठामा प्रमाणित अङ्क मात्र भर्नुहोस्; अनुपस्थित भएको अनुमान नगर्नुहोस्। ':'')+'अङ्क सुरक्षित वा प्रकाशित भएको छैन।';
+ return 'पुराना अभिलेखबाट '+result.loaded+' विद्यार्थीको अङ्क भरियो। कक्षामा कुल '+rosterCount+' विद्यार्थी। '+remaining+' विद्यार्थीको अङ्क भर्न बाँकी। '+result.skipped+' पुराना अभिलेख स्वतः भरिएनन्। '+(result.reason?(reasons[result.reason]??'पुराना अभिलेख जाँच आवश्यक छ।')+' ':'')+(remaining?'खाली कोठामा प्रमाणित अङ्क मात्र भर्नुहोस्; अनुपस्थित भएको अनुमान नगर्नुहोस्। ':'')+'अङ्क सुरक्षित वा प्रकाशित भएको छैन।';
 }

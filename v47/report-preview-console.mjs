@@ -82,7 +82,7 @@ $('login').onclick=()=>{
    name.textContent=label;count.textContent=String(rows[key].length);tr.append(name,count);$('counts').append(tr);
   }
   const audit=auditV46ReportReferences(rows);
-  $('audit').textContent=audit.valid?'Mark references: no missing, unchecked or duplicate entries ('+audit.checkedMarks+' marks inspected).':'Mark references: '+audit.missing.length+' unresolved, '+audit.unchecked.length+' unchecked fields, '+audit.duplicates.length+' duplicate entries across '+audit.checkedMarks+' marks. Review V46 data before enabling results.';
+  $('audit').textContent=audit.valid?'Mark references: no missing, unchecked or duplicate entries ('+audit.checkedMarks+' marks inspected).':'Mark references: '+audit.missing.length+' unresolved, '+audit.unchecked.length+' unchecked fields, '+audit.duplicates.length+' duplicate entries across '+audit.checkedMarks+' marks. Review these marks before publishing.';
   reportRole=bridge.role;
   reportRows={...rows,verifiedUid:credential.user.uid};
   const examSelect=$('summaryExam');examSelect.replaceChildren(new Option('Select class first',''));

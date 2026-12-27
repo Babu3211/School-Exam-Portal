@@ -56,6 +56,6 @@ export async function exportLegacyAttendance(args){
  const headers=['School ID','Original Batch ID','Date (AD)','Academic Year','Class','Section','Attendance Type','Subject','Student ID','Student Name','Roll No','Status','Remark','Batch Total','Batch Present','Batch Absent','Batch Leave'];
  const rows=selectLegacyAttendance(data,args.filters).map(({batch:b,student:s})=>[data.schoolId,b.id,b.date,b.academicYear,b.className,b.section,b.attendanceType,b.subject,s.studentId,s.studentName,s.rollNo,s.status,s.remark,b.totalStudents,b.presentCount,b.absentCount,b.leaveCount]);
  if(!rows.length)throw Error('No matching saved V46 attendance');
- const blob=excelWorkbook(headers,rows,{sheetName:'V46 attendance'});
+ const blob=excelWorkbook(headers,rows,{sheetName:'Previous attendance'});
  args.assertCurrent();return Object.freeze({blob,filename:'V46-attendance-'+data.schoolId+'-'+data.date+'.xlsx',count:rows.length});
 }

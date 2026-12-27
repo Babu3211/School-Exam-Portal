@@ -60,7 +60,7 @@ function showText(node){
  const twin=parent.parentElement;
  if(['SMALL','SPAN'].includes(parent.tagName)&&twin?.closest('.portal-submenu')&&/[A-Za-z]{3}/.test([...twin.childNodes].filter(n=>n!==parent).map(n=>n.textContent).join(''))){
   if(!parent.closest(NEPALI_MENUS)){node.data='';return}
-  for(const other of twin.childNodes)if(other.nodeType===3)other.data='';
+  for(const other of twin.childNodes)if(other.nodeType===3&&other.data.trim()){if(!twin.title)twin.title=other.data.trim();other.data=''} // the menu search still finds the English name
   return;
  }
  if(parent.closest(NEPALI_MENUS))return;
