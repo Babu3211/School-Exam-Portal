@@ -1,0 +1,19 @@
+name: V47 - walk through the demo school (looks only)
+on:
+  push:
+    branches: [audit/v47-walk]
+permissions: {contents: write}
+jobs:
+  walk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm install --no-package-lock --no-audit --no-fund --no-save --ignore-scripts playwright@1.52.0 && npx playwright install --with-deps chromium
+      - run: PAGES="$(cd v47 && ls *.html | tr '\n' ' ')" node v47/diagnostics/walk-demo.mjs
+      - name: Keep pictures of the invented school on a side branch
+        run: |
+          git config user.name walk && git config user.email walk@users.noreply.github.com
+          git checkout -q --orphan audit/v47-walk-result && git rm -rfq --cached . && git add -f walk && git commit -qm "Demo walk" && git push -qf origin audit/v47-walk-result
