@@ -96,7 +96,8 @@ try{
  assert.equal(await p.locator('a[href="./teacher-draft-review.html"]').count(),0,'Marks Review is in no menu');
  await goto('online-result-publish.html');
  const page=p.locator('#nativeOnlineResult'),status=page.locator('#status');await page.locator('#classId:enabled').waitFor();
- const open=async c=>{await page.locator('#classId').selectOption('');await page.locator('#classId').selectOption(c);await page.locator('#publish').waitFor()};
+ assert.equal(await page.locator('#term').inputValue(),'','no exam is chosen beforehand');assert.equal(await page.locator('#examYear').inputValue(),'2083');await page.locator('#term').selectOption('1st');
+ const open=async c=>{if(!await page.locator('#term').inputValue())await page.locator('#term').selectOption('1st');await page.locator('#classId').selectOption('');await page.locator('#classId').selectOption(c);await page.locator('#publish').waitFor()};
  const act=async(id,want)=>{await page.locator('#'+id).click();await status.filter({hasText:want}).waitFor();await page.locator('#classId:enabled').waitFor();return status.textContent()};
  const only=async(...ids)=>{for(const id of await page.locator('#students input[value]:checked').evaluateAll(x=>x.map(e=>e.value)))await page.locator('#students input[value='+id+']').uncheck();for(const id of ids)await page.locator('#students input[value='+id+']').check()};
  const versionOf=async id=>(await catalog()).versions[id];

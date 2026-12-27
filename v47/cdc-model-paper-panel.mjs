@@ -1,3 +1,4 @@
+import {ASK_EXAM,ASK_EXAM_FIRST} from './exam-choice.mjs';
 /** "CDC model question paper" panel on the Question Paper page.
  * Makes a new paper in the browser, shows it, prints it and saves it as Word. Nothing is
  * written to the school's database; only the numbers of used questions stay in this browser,
@@ -37,8 +38,8 @@ export function mountCdcModelPanel({host,permits,context,verify,catalog=CDC_MODE
  const historyKey=p=>'smss_cdc_model_paper_'+context().schoolId+'_'+p.grade+'_'+p.key;
  const read=key=>{try{const v=JSON.parse(storage.getItem(key)||'{}');return v&&typeof v==='object'?v:{}}catch{return {}}};
  const keep=(key,v)=>{try{storage.setItem(key,JSON.stringify(v))}catch{/* private browsing: the next set may repeat a question */}};
- const examName=()=>$('Term').value||$('Exam').value.trim(),taught=()=>$('Taught').checked;
- $('Term').append(...TERMS.map(x=>option(x,x)),option('','अर्को नाम लेख्ने'));$('Term').value=TERMS.at(-1);
+ const examName=()=>$('Term').value.trim()||$('Exam').value.trim(),taught=()=>$('Taught').checked;
+ {const ask=option(' ',ASK_EXAM);ask.disabled=ask.hidden=true;$('Term').append(ask,...TERMS.map(x=>option(x,x)),option('','अर्को नाम लेख्ने'));$('Term').value=' ';}
  // Topics of the chosen class and subject. The ticks are remembered for each exam.
  const topicKey=p=>historyKey(p)+'_topics',ticks=()=>[...$('Topics').querySelectorAll('input')],chosen=()=>ticks().filter(x=>x.checked).map(x=>x.value);
  function keepTopics(){if(topicsOf)keep(topicKey(topicsOf),{...read(topicKey(topicsOf)),[examName()]:{topics:chosen(),marks:$('Marks').value}});}
@@ -105,6 +106,7 @@ export function mountCdcModelPanel({host,permits,context,verify,catalog=CDC_MODE
   finally{busy=false;$('Generate').disabled=false}
  };
  $('Generate').onclick=()=>guarded(async()=>{
+  if($('Term').value===' '){$('Term').focus();clear(ASK_EXAM_FIRST);return}
   const p=entry();if(!p)return;
   clear('प्रश्नपत्र बन्दै छ…');const mine=run,same=await verify(p.grade,p.key),spec=(await p.load()).default,more=taught()&&p.more?(await p.more()).default[p.grade]:[];
   same();if(mine!==run)return;

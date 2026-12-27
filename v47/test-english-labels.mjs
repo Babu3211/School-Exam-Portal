@@ -10,4 +10,6 @@ for(const ne of ['पहिले Term छान्नुहोस्।','न�
 for(const ne of ['तालिका Save भयो','Result Code मिलेन','नयाँ password राखियो'])assert.equal(englishLabel(ne),null,ne);
 const seen=new Set();for(const line of LABELS.trim().split('\n')){assert.equal(line.split('|').length,2,line);const [ne,en]=line.split('|');assert.ok(/[\u0900-\u097f]/.test(ne)&&en&&!/[\u0900-\u097f]/.test(en),line);assert.equal((ne.match(/#/g)??[]).length>=(en.match(/#/g)??[]).length,true,line);assert.ok(!seen.has(ne),'twice: '+ne);seen.add(ne)}
 for(const page of ['index.html','admin.html','result.html'])assert.match(readFileSync(new URL(page,import.meta.url),'utf8'),/english-labels\.mjs"><\/script><script/);
+// Salary Setup and Accounting are worked in Nepali, as the owner asked (2083-09-12 B.S.).
+assert.match(readFileSync(new URL('./native-page-view.mjs',import.meta.url),'utf8'),/\['salary\.html','accounts\.html'\]\.includes\(file\)\)element\.toggleAttribute\('data-keep-nepali',true\)/);
 console.log('PASS fixed words of the screen in English; guidance, names and unknown words untouched');

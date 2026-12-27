@@ -114,6 +114,8 @@ try{
  const menu=href=>q.evaluate(h=>document.querySelector('#verifiedSidebar a[href="'+h+'"]').click(),href),address=q.url();
  for(const [href,work,panel] of [['./salary.html#staff','salaryWork','staff'],['./accounts.html#home','accountsWork','home']]){
   await menu(href);const page=q.locator('#nativePage');await page.locator('#'+work).waitFor();await page.locator('[data-panel='+panel+']').waitFor();
+  // These two are worked in Nepali: menu, title and headings.
+  assert.match(await q.locator('#moduleWorkspaceTitle').textContent(),/^[\u0900-\u097f ]+$/);assert.match(await q.locator('#verifiedSidebar a[href="'+href+'"]').textContent(),/^[\u0900-\u097f ]+$/);assert.ok((await page.locator('th,button,h2').allTextContents()).filter(t=>/[\u0900-\u097f]/.test(t)).length>5,'Nepali labels');assert.doesNotMatch((await page.locator('button').allTextContents()).join('|'),/(?:^|\|)(?:थप्ने|हटाउने|सच्याउने|सेभ[^|]*)(?=\||$)/,'Save, Add, Edit, Delete and Update stay in English');
   assert.equal(await q.locator('#moduleWorkspaceFrame').count(),0);
   for(const id of ['signOutTop','logout','login','password','schoolTitle'])assert.equal(await page.locator('#'+id).isVisible(),false,href+' '+id);
   assert.equal(await q.locator('#sidebarLogout').count(),1);assert.equal(q.url(),address,'the portal address stays');

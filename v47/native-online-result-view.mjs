@@ -1,3 +1,4 @@
+import {askForExam,ASK_EXAM_FIRST} from './exam-choice.mjs';
 // Manage Exam → Online Result Publish (School Admin only). Pick a term and class,
 // tick students (or keep all), publish once. Reads one class at a time, only when
 // it is chosen; publishing itself stays in online-result-publish.mjs and the Rules.
@@ -61,6 +62,7 @@ export function mountNativeOnlineResult({host,connection,member,isCurrent,author
  const say=(t,k='')=>{$('status').textContent=t;$('status').className=k};
  const actor={uid:member.uid,schoolId:member.schoolId,role:member.role,active:true},base={db,api,auth,actor,schoolId:member.schoolId,year};
  for(const [v,t] of TERMS)$('term').add(new Option(t,v));
+ askForExam($('term'));
  $('classId').add(new Option('— छान्नुहोस् —',''));for(const c of CLASSES)$('classId').add(new Option('Class '+c,c));
  const asked=destination?.searchParams;if(TERMS.some(t=>t[0]===asked?.get('term')))$('term').value=asked.get('term');
  if(member.role!=='school_admin'){root.querySelector('main').textContent='Online Result School Admin ले मात्र प्रकाशन गर्न मिल्छ।';return ()=>{disposed=true;element.remove()}}
@@ -83,8 +85,8 @@ export function mountNativeOnlineResult({host,connection,member,isCurrent,author
   for(const o of $('classId').options)if(o.value)o.textContent='Class '+o.value+(version(o.value)?' ✓ Online':'');
   const picked=!!$('classId').value;$('classPick').hidden=picked;$('otherClass').hidden=!picked;$('otherClass').disabled=busy;
   for(const b of $('classes').children){const on=!!version(b.dataset.class);b.disabled=busy;b.className=on?'live':'';b.textContent='कक्षा '+nepali(b.dataset.class)+(on?' ✓ Online':'')}
-  $('overview').textContent=catalog===undefined?'':live.length?'अहिले Online मा: कक्षा '+live.map(nepali).join(', '):'अहिले कुनै कक्षाको नतिजा Online मा छैन।';
-  $('removeAll').disabled=busy||!live.length;
+  $('overview').textContent=catalog===undefined||!$('term').value?'':live.length?'अहिले Online मा: कक्षा '+live.map(nepali).join(', '):'अहिले कुनै कक्षाको नतिजा Online मा छैन।';
+  $('removeAll').disabled=busy||!live.length;if(!$('term').value)$('publishAll').disabled=true;
  }
  function show(){
   const states=studentStates(report),ready=states.filter(s=>s.ready).length,missing=report.missingSubjectNames??[];
@@ -102,7 +104,7 @@ export function mountNativeOnlineResult({host,connection,member,isCurrent,author
  const load=(classNo,term,check,onProgress=()=>{})=>loadSparkReviewedSaveReport({configuredMarks:false,configuredGrade:true,db,api,auth,actor,schoolId:member.schoolId,classNo,term,assertCurrent:check,onProgress});
  async function open(){
   const mine=++request,classNo=$('classId').value,term=$('term').value;report=null;online=new Set();$('students').replaceChildren();$('work').hidden=true;say('');
-  if(!classNo){sync();return}
+  if(!classNo||!term){sync();if(!term)say(ASK_EXAM_FIRST);return}
   sync();const check=()=>{session();if(mine!==request)throw Error('Selection changed')};
   say('कक्षा '+nepali(classNo)+' को अङ्क जाँचिँदैछ…');
   try{if(!await enforceSchoolIdle(auth,authSdk))throw Error('Login expired');check();if(catalog===undefined)await readCatalog();const data=await load(classNo,term,check);check();report=data;await readOnline();check();say('');show()}

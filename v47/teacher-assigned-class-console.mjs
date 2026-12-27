@@ -117,7 +117,7 @@ async function loadAssignedSubjects(chooseInitialClass){
   }
   setDutyClasses(assignedClasses,classId);
   if(!assignedClasses.length){message('School Admin ले कुनै सक्रिय कक्षा वा विषय तोक्नुभएको छैन।');return;}
-  if(!examId){message('पहिले Exam Term छान्नुहोस्।');return;}
+  if(!examId){message('पहिले Exam Type छान्नुहोस्।');return;}
   await verifyLive();
   const subjects=duties.filter(d=>d.classId===classId&&d.subjectId!=='attendance').map(d=>d.subjectId);
   const verified=[];let missingSettings=0;

@@ -103,7 +103,7 @@ td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;b
 <p class="hint">पुरानै २६-स्तम्भ Teacher_Master ढाँचा। <button id="downloadTemplate" class="light">नमुना Excel</button></p>
 <input id="excelFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
 <div id="importPreview" hidden><p id="importSummary" class="status"></p><div class="scroll"><table><thead><tr><th>क्र.सं.</th><th>नाम</th><th>English</th><th>दर्जा</th><th>स्केल</th><th>क.सं.%</th><th>ना.ल.को</th></tr></thead><tbody id="importRows"></tbody></table></div>
-<button id="importReplace">यी विवरणले कर्मचारी सूची बदल्ने</button><button id="importAppend" class="light">थप्ने मात्र</button><button id="importCancel" class="light">रद्द</button>
+<button id="importReplace">यी विवरणले कर्मचारी सूची बदल्ने</button><button id="importAppend" class="light">Add</button><button id="importCancel" class="light">रद्द</button>
 <p class="hint">ल्याएपछि <b>Save गर्नुहोस्</b> थिच्दा मात्र सुरक्षित हुन्छ।</p></div>
 <h3>३. Backup</h3><button id="exportBackup" class="light">Backup (.json) डाउनलोड</button><button id="exportStaffExcel" class="light">कर्मचारी विवरण Excel</button></div>
 </section>
@@ -141,7 +141,7 @@ td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;b
 <label>नयाँ ग्रेड संख्या<input name="gradeCount" type="number" min="0" max="60" step="1"></label><label>नयाँ ग्रेड दर<input name="gradeRate" type="number" min="0" step="0.01"></label>
 <label>नयाँ प्रोत्साहन भत्ता<input name="incentive" type="number" min="0" step="0.01"></label></div>
 <p id="promoteError" class="err" role="alert"></p>
-<button type="button" id="changeAdd" class="light">यो परिवर्तन थप्ने</button><button type="button" id="changeNew" class="light" hidden>सच्याउन छोड्ने</button>
+<button type="button" id="changeAdd" class="light">Add</button><button type="button" id="changeNew" class="light" hidden>सच्याउन छोड्ने</button>
 <p id="promotePreview"></p><p id="promotePaid" class="dirty"></p>
 <button value="save" id="promoteSave">ठीक छ</button><button value="cancel" class="light" formnovalidate>रद्द</button></form></dialog>
 

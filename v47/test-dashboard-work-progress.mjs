@@ -78,6 +78,7 @@ import {readFileSync} from 'node:fs';
 const dashboardHtml=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const progressTerm=dashboardHtml.split('<select id="progressTerm">')[1]?.split('</select>')[0]??'';
 const progressOptions=[...progressTerm.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map(m=>m[1]);
+assert.match(progressTerm,/^<option value="" selected disabled hidden>Select Exam Type</,'no exam is chosen beforehand');
 assert.deepEqual(progressOptions,['1st','2nd','3rd','final']);
 for(const term of ['1st','2nd','3rd','final']) assert.doesNotThrow(()=>summarizeDashboardWork({...base,term}));
 assert.throws(()=>summarizeDashboardWork({...base,term:'midterm'}),/Invalid scope/);
