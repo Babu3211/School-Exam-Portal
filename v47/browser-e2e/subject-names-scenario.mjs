@@ -97,7 +97,9 @@ export async function runSubjectNames({login,open,db,sid,base}){
  const m=await login('dw-admin'),q=m.page;await open(q,'./exams.html');
  const small=q.locator('#nativeExams #examSubjects');await small.locator('#cls:enabled').waitFor();await small.locator('#cls').selectOption('4');await small.getByRole('cell',{name:'Mathematics',exact:true}).waitFor();await settle(small);
  await small.scrollIntoViewIfNeeded();assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'fits a phone');
- assert.ok(await small.getByRole('button',{name:'Edit Name'}).first().evaluate(b=>b.getBoundingClientRect().right<=innerWidth),'the buttons show without moving the table');
+ const table=await small.locator('#examTable .tw').evaluate(box=>{const rows=[...box.querySelectorAll('tbody tr')],at=()=>rows[0].querySelector('.name').getBoundingClientRect();box.scrollLeft=9999;const name=at(),b=box.getBoundingClientRect(),last=rows[0].querySelector('td:last-child').getBoundingClientRect();
+  return {rows:rows.every(r=>getComputedStyle(r).display==="table-row"&&r.offsetHeight<=70)||rows.map(r=>r.offsetHeight+" "+r.innerText),heads:!!box.querySelector('thead').offsetHeight,moves:box.scrollLeft>0,name:name.left>=b.left-1&&name.right<b.right,buttons:last.right<=b.right+1}});
+ assert.deepEqual(table,{rows:true,heads:true,moves:true,name:true,buttons:true},'a table on the phone: one low row for a subject, moved sideways, the name stays');
  await q.waitForTimeout(2500);await small.scrollIntoViewIfNeeded();await small.screenshot({path:shots+'/exam-subjects-phone.png'});assert.deepEqual(m.errors,[]);await m.context.close();
  console.log('PASS Marks Entry waits for a term; Examinations subjects fit a phone');
 }

@@ -63,9 +63,9 @@ function render(){
  // (1) The subjects of the class, (2) their full marks in one examination.
  const th=(...h)=>el('tr',{},...h.map(x=>el('th',{},x)));
  const btn=(label,cls,fn)=>el('button',{type:'button',class:cls,onclick:fn},label);
- const subjTable=el('table',{class:'v46'},el('thead',{},th('S.N.','Subject','Credit Hour','Action')));
+ const subjTable=el('table',{class:'v46 subject-table'},el('thead',{},th('S.N.','Subject','Credit Hour','Action')));
  const sb=el('tbody');subjTable.append(sb);
- subjects.forEach((s,i)=>sb.append(el('tr',{},el('td',{},String(i+1)),el('td',{},s.name+(s.active===false?' (Inactive)':'')),el('td',{},String(s.creditHour??'—')),el('td',{},el('div',{class:'row'},btn('Edit','light',()=>openSubject(s)),btn('Delete','danger',()=>run('विषय मेटाउँदै',()=>deleteSubject(s))))))));
+ subjects.forEach((s,i)=>sb.append(el('tr',{},el('td',{},String(i+1)),el('td',{class:'name'},s.name+(s.active===false?' (Inactive)':'')),el('td',{},String(s.creditHour??'—')),el('td',{},el('div',{class:'row'},btn('Edit','light',()=>openSubject(s)),btn('Delete','danger',()=>run('विषय मेटाउँदै',()=>deleteSubject(s))))))));
  if(!subjects.length)sb.append(el('tr',{},el('td',{colspan:'4',class:'meta'},'यो कक्षामा विषय छैन। "+ New Subject" थिच्नुहोस्।')));
  if(!examOnly)list.append(el('div',{class:'card'},el('h2',{},'Class '+cls+' Subjects'),isUpperClass(cls)?upperSubjectButtons({el,db,api,actor,schoolId,view,run,load,status,editor,closeEditor}):'',el('div',{class:'tw'},subjTable)));
  if(subjects.length)list.append(examTable());
@@ -80,11 +80,11 @@ function examTable(){
  const saveAll=btn('Update All','',()=>saveRows(rows.filter(r=>r.st&&r.dirty()))),addAll=btn('Add All','light',()=>saveRows(rows.filter(r=>!r.st)));
  saveAll.id='saveAllSettings';addAll.id='addAllSettings';
  const refresh=()=>{const changed=rows.filter(r=>r.st&&r.dirty()).length,missing=rows.filter(r=>!r.st).length;saveAll.textContent=changed>1?'Update All ('+changed+')':'Update All';saveAll.hidden=changed<2;addAll.textContent='Add All ('+missing+')';addAll.hidden=missing<2};
- const tb=el('tbody');
+ const tb=el('tbody'),columns=[],lines=[];
  for(const [i,s] of subjects.entries()){
   const own=settings.filter(x=>x.subjectId===s.id),st=own.find(x=>x.examId===term)||null,closed=!!st&&locked.get(st.id);
   const hint=st?null:suggestFromOtherTerms({schoolId,classId:cls,subject:s,term,own});
-  const row={s,term,st,parts:[]},sum=el('b',{class:'sum'}),cell=el('div',{class:'marks'});
+  const row={s,term,st,parts:[]},sum=el('b',{class:'sum'}),cells=new Map();
   const count=primaryAchievements(st)?.count??hint?.achievements??'';
   const values=primary?[{name:'Learning Achievements',fullMarks:count}]:st?.components??hint?.parts??partTemplates(cls,s.name,term);
   const save=btn(st?'Save':'Add','',()=>saveRows([row]));save.dataset.row='save';
@@ -94,9 +94,12 @@ function examTable(){
   for(const v of values){
    const input=el('input',{type:'number',inputmode:'decimal',min:primary?'1':'0.5',step:primary?'1':'any',value:v.fullMarks,'aria-label':s.name+' — '+v.name});
    input.disabled=closed;input.oninput=changed;input.onkeydown=e=>{if(e.key==='Enter'&&!save.hidden){e.preventDefault();save.click()}};
-   row.parts.push({name:v.name,input,was:String(v.fullMarks)});cell.append(el('label',{},el('span',{},v.name),input));
+   row.parts.push({name:v.name,input,was:String(v.fullMarks)});
+   // The same part of every subject stands in one column; a part named twice in one subject gets a second column.
+   let key=v.name;while(cells.has(key))key+=' ';
+   cells.set(key,[input]);if(!columns.includes(key))columns.push(key);
   }
-  if(other)cell.append(el('small',{class:'meta'},st.components.map(c=>c.name+' '+c.fullMarks).join(', ')));
+  if(other)cells.get('Learning Achievements').push(el('small',{class:'meta'},st.components.map(c=>c.name+' '+c.fullMarks).join(', ')));
   row.dirty=()=>row.parts.some(x=>x.input.value!==x.was);
   row.read=()=>primary?{achievements:row.parts[0].input.value}:{parts:row.parts.map(x=>({name:x.name,fullMarks:x.input.value}))};
   const acts=el('div',{class:'row'});
@@ -106,14 +109,15 @@ function examTable(){
   if(st)acts.append(btn('Delete','danger',()=>run('सेटिङ मेटाउँदै',()=>deleteSetting(s,st))));
   const before=closed?null:typed.get(s.id);if(before?.length===row.parts.length)row.parts.forEach((x,n)=>{x.input.value=before[n]});
   row.closed=closed;rows.push(row);changed();
-  tb.append(el('tr',{class:st?undefined:'missing','data-subject':s.id},el('td',{class:'sn'},String(i+1)),el('td',{class:'name'},s.name),el('td',{},cell),el('td',{class:'tot'},sum),el('td',{},acts)));
+  tb.append(el('tr',{class:st?undefined:'missing','data-subject':s.id},el('td',{class:'sn'},String(i+1)),el('td',{class:'name'},s.name),el('td',{class:'tot'},sum),el('td',{},acts)));lines.push(cells);
  }
+ for(const [i,tr] of [...tb.children].entries())tr.querySelector('.tot').before(...columns.map(c=>lines[i].has(c)?el('td',{class:'mark'},...lines[i].get(c)):el('td',{class:'mark none'},'—')));
  refresh();
  const picks=el('div',{class:'picks',role:'group','aria-label':'Exam Term'});
  if(!examOnly)for(const [t,label] of [...MAIN_TERMS,...EXTRA_TERMS])picks.append(el('button',{type:'button','aria-pressed':String(t===term),'data-term':t,onclick:()=>{if(busy||t===term||!mayDiscard())return;term=t;rows=[];closeEditor();render()}},label));
  return el('div',{class:'card',id:'examTable'},el('h2',{},termLabel(term)+' — Class '+cls+' Full Marks'),examOnly?'':picks,
   el('p',{class:'meta'},(primary?'सिकाइ उपलब्धि संख्या लेख्नुहोस्, पूर्णाङ्क (संख्या × 4) आफैँ आउँछ। ':'')+(rows.some(r=>!r.st)?'पहेँलो विषय यो परीक्षामा अझै थपिएको छैन। अङ्क जाँचेर Add थिच्नुहोस्। ':'')+(rows.some(r=>r.closed)?'अङ्क Save भइसकेको विषयको पूर्णाङ्क बदल्न मिल्दैन; अङ्क सच्याउन Marks Entry खोल्नुहोस्।':'')),
-  el('div',{class:'tw'},el('table',{class:'v46 exam-table'},el('thead',{},el('tr',{},...['S.N.','Subject','Full Marks','Total','Action'].map(h=>el('th',{},h)))),tb)),
+  el('div',{class:'tw'},el('table',{class:'v46 exam-table'},el('thead',{},el('tr',{},el('th',{class:'sn'},'S.N.'),el('th',{class:'name'},'Subject'),...columns.map(h=>el('th',{class:'mark'},h.trim())),el('th',{class:'tot'},'Total'),el('th',{},'Action'))),tb)),
   el('div',{class:'row table-actions'},addAll,saveAll));
 }
 const unsaved=()=>rows.some(r=>r.dirty());
