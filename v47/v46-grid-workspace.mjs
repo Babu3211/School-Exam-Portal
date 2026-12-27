@@ -9,7 +9,6 @@ import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {readElectiveSubjectRoster,selectSubjectDraftRoster,subjectDraftLoadedContext} from './elective-roster-display.mjs';
-import {isUpperClass} from './class-scope.mjs';
 import {verifyStoredCompleteClassDraft,verifyStoredCompleteClassDraftFor} from './restore-complete-class-draft.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {completeClassDraftId,CLASS_DRAFT_FORMAT} from './complete-class-draft-document.mjs';
@@ -25,8 +24,6 @@ import {enforceSchoolIdle} from './school-firebase-client.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {neError,confirmSaveReview} from './nepali-feedback.mjs';
-import {loadAdminLegacyMarks,createLegacyGridStudentReader} from './assigned-legacy-marks.mjs';
-import {prepareLegacyDraftPrefill} from './legacy-draft-prefill.mjs';
 import {iemisEntryValues} from './iemis-entry.js';
 
 // Keep the V46 subject order while overlapping at most two independent reads.
@@ -164,8 +161,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     readAdminGridDraftInventory({db,api,schoolId,classId,examId,check})
    ]);check();
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in roster');
-   const studentReader=createLegacyGridStudentReader({db,api,actor,schoolId,classId,term:examId,assertCurrent:check,roster});
-   const scopes=[],skipped=[];let historicalCount=0,historyReview=0;
+   const scopes=[],skipped=[];
    // Main Mark Ledger (saved by Admin or an assigned Teacher): shown in the grid when present,
    // so Admin always sees the current saved marks. Read only when the school uses the shared ledger.
    const ledgerOn=school?.sparkReviewedClassSavesEnabled===true&&school?.rosterManifestMode==='ready'&&roster.mode==='ready';
@@ -180,9 +176,8 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     const scoped=selectSubjectDraftRoster(roster,elective);
     const stored=draftInventory.get(settingsId);
     const restored=stored?verifyStoredCompleteClassDraftFor({...context,settings,expectedStudentIds:scoped.studentIds,stored}):null;
-    // A current saved Draft always takes precedence. Otherwise display only
-    // historical entries whose original year, components and roster are verified.
-    // Never synthesize missing values or save during load.
+    // Only marks saved here are shown: the Main Ledger first, then a saved Draft.
+    // A subject with neither opens empty. Never save during load.
     let mainLedger=null;
     if(ledgerOn){
      const ledgerSnap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',settingsId));check();
@@ -191,24 +186,18 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
       mainLedger=verifyReviewedClassSnapshot({schoolId,...context,manifest:await classManifest(),settings,saved:ledgerSnap.data(),elective:electiveDoc});
      }
     }
-    let entries=restored?.entries??[],loadedCount=0,needsReview=false;
+    let entries=restored?.entries??[];
     // The Main Ledger holds the latest saved marks (Admin's own Save ends there; a Teacher saves only there).
     if(mainLedger)entries=mainLedger.entries;
-    else if(!restored&&!isUpperClass(classId)){
-     const history=await loadAdminLegacyMarks({db,api,actor,schoolId,classId,subjectId:sub.id,term:examId,assertCurrent:check,studentReader});check();
-     const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:scoped.studentIds});
-     entries=prefill.entries;loadedCount=prefill.loaded;
-     needsReview=!!(prefill.reason||prefill.skipped);
-    }
-    return {scope:{name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0,inLedger:!!mainLedger},loadedCount,needsReview};
+    return {scope:{name:sub.name,context,settings,schema,studentIds:scoped.studentIds,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map(entries.map(row=>[row.studentId,row])),revision:restored?.revision??0,inLedger:!!mainLedger}};
    },check);
    for(const item of loaded){
     if(item.skipped!==undefined){skipped.push(item.skipped);continue}
-    scopes.push(item.scope);historicalCount+=item.loadedCount;if(item.needsReview)historyReview++;
+    scopes.push(item.scope);
    }
    if(scopes.length){assertDistinctGridSubjects(scopes);if(roster.count*scopes.length>12000)throw Error('Class grid too large; use subject-specific entry');}
    await verify(check);check();
-   return {inventory,roster,scopes,skipped,historicalCount,historyReview,school};
+   return {inventory,roster,scopes,skipped,school};
  }
  const gridKey=(classId,examId)=>JSON.stringify([seq,actor.uid,schoolId,classId,examId]);
  function schedulePreparation(){
@@ -233,7 +222,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   previous=filters.map(f=>f.value);const n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);setBusy(true);
   try{
    status.textContent='Loading…';
-   const {inventory,roster,scopes,skipped,historicalCount,historyReview,school}=await ready.take(gridKey(classId,examId),()=>prepareGrid(classId,examId,check));check();
+   const {inventory,roster,scopes,skipped,school}=await ready.take(gridKey(classId,examId),()=>prepareGrid(classId,examId,check));check();
    await verify(check);reviewedSchool=school;
    // Only configured subjects are selectable. Keep an actionable Settings notice separate from the picker.
    const names=inventory.unconfiguredSubjects.map(s=>s.name);
@@ -248,7 +237,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    // The current edit is now in the draft before checking review eligibility.
    body.addEventListener('input',onGridChange);
    body.addEventListener('change',onGridChange);
-   status.textContent=roster.count+' विद्यार्थी · '+scopes.length+' विषय'+(historyReview?' · '+historyReview+' विषयका अङ्क भर्न बाँकी।':'');
+   status.textContent=roster.count+' विद्यार्थी · '+scopes.length+' विषय';
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='IEMIS Grid खोल्न सकिएन: '+neError(e)}}
   finally{setBusy(false)}
  };

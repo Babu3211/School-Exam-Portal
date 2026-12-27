@@ -748,7 +748,7 @@ try{
   await legacy.set(original);
   // Capture the baseline after seeding the synthetic legacy record. The
   // Admin internal Save assertion must measure only writes performed by Save,
-  // not the fixture deliberately created for legacy prefill coverage.
+  // not the old V46 record that must stay out of the form.
   const marksBeforeSnapshot=await db.collection(root+'/marks').get();
   const marksBeforeIds=marksBeforeSnapshot.docs.map(doc=>doc.id).sort();
   const teacherSession=await newSession();
@@ -770,8 +770,10 @@ try{
    await page.locator('#loadTeacherDraft').click();
    await wait(page,()=>document.querySelectorAll('#teacherDraftRows tr').length===1||document.getElementById('teacherDraftStatus').textContent.includes('खोल्न सकिएन'));
    assert.equal(await page.locator('#teacherDraftRows tr').count(),1,'Teacher direct Main Ledger load: '+await page.locator('#teacherDraftStatus').textContent()+'; browser errors: '+errors.join('; '));
-   assert.equal(await page.locator('#teacherDraftRows input[data-component="count"]').inputValue(),'5');
-   assert.equal(await page.locator('#teacherDraftRows input[data-component="got"]').inputValue(),'18');
+   for(const [key,value] of [['count','5'],['got','18']]){
+    const input=page.locator('#teacherDraftRows input[data-component="'+key+'"]');
+    assert.equal(await input.inputValue(),'','An old V46 mark is not filled in');await input.fill(value);
+   }
    assert.deepEqual(await page.locator('#teacherDraftHeader th').allTextContents(),['Student','Absent','LA','Full Marks','Obtained LA']);
    assert.equal(await page.locator('#teacherDraftRows [data-derived-full-marks]').textContent(),'20');
    const sampleDownload=page.waitForEvent('download',{timeout:30000});
@@ -1168,36 +1170,6 @@ try{
     assert.equal(await page.locator('#classSaveArea').isVisible(),true);
     await page.locator('#loadClassMarks').click();
     await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
-    // Exercise the V46-compatible prefill service in the synthetic fallback only.
-    // The user-facing Admin IEMIS workspace remains the single V46-style grid.
-    const prefillPath=root+'/marks/browser_admin_prefill',foreignPrefillPath='schools/'+schools[1].sid+'/marks/browser_admin_prefill';
-    const matching={...original,term:'1st',termKey:'first',examId:'1st',scores:[{name:'Assessment',fullMarks:137.5,obtained:0},{name:'Project',fullMarks:62.5,obtained:62.5}],totalFullMarks:200,totalObtained:62.5};
-    const mismatch={...matching,scores:[{name:'Assessment',fullMarks:138,obtained:0},matching.scores[1]],totalFullMarks:200.5};
-    const foreignMark={...matching,schoolId:schools[1].sid,scores:[{name:'Assessment',fullMarks:137.5,obtained:137.5},matching.scores[1]],totalObtained:200};
-    assert.equal((await db.doc(prefillPath).get()).exists,false);
-    assert.equal((await db.doc(foreignPrefillPath).get()).exists,false);
-    try{
-     await db.doc(prefillPath).set(mismatch);await db.doc(foreignPrefillPath).set(foreignMark);
-     await page.locator('#prefillAdminLegacy').click();
-     await wait(page,()=>document.getElementById('adminLegacyStatus').textContent.includes('0 विद्यार्थीको अङ्क भरियो'));
-     assert.match(await page.locator('#adminLegacyStatus').textContent(),/कक्षामा कुल 1 विद्यार्थी। 1 विद्यार्थीको अङ्क भर्न बाँकी। 1 पुराना अभिलेख/);
-     assert.equal(await assessment.inputValue(),'');assert.equal(await project.inputValue(),'');
-     await db.doc(prefillPath).set(matching);
-     await assessment.fill('17');
-     await page.locator('#prefillAdminLegacy').click();
-     assert.match(await page.locator('#adminLegacyStatus').textContent(),/फाराममा पहिले नै अङ्क छन्/);
-     assert.equal(await assessment.inputValue(),'17');assert.equal(await project.inputValue(),'');
-     await assessment.fill('');
-     await page.locator('#prefillAdminLegacy').click();
-     await wait(page,()=>document.getElementById('adminLegacyStatus').textContent.includes('1 विद्यार्थीको अङ्क भरियो'));
-     assert.match(await page.locator('#adminLegacyStatus').textContent(),/कक्षामा कुल 1 विद्यार्थी। 0 विद्यार्थीको अङ्क भर्न बाँकी/);
-     assert.equal(await assessment.inputValue(),'0');assert.equal(await project.inputValue(),'62.5');
-     assert.equal(await page.locator('#saveClassDraft').isDisabled(),true);
-     assert.equal((await db.doc(customDraftPath).get()).exists,false);
-     assert.deepEqual((await db.doc(prefillPath).get()).data(),matching);
-     assert.deepEqual((await db.doc(foreignPrefillPath).get()).data(),foreignMark);
-     console.log('PASS Admin V46 prefill browser: mismatched maxima refused, edits preserved, zero and decimal marks restored, no Draft created, foreign school unchanged');
-    }finally{await Promise.all([prefillPath,foreignPrefillPath].map(p=>db.doc(p).delete()))}
     const sampleDownload=page.waitForEvent('download',{timeout:30000});await page.locator('#downloadClassTemplateExcel').click();const sample=await sampleDownload;
     const sampleBytes=(await readFile(await sample.path())).toString();assert.match(sampleBytes,/137.5/);assert.match(sampleBytes,/62.5/);
     await assessment.fill('138');await project.fill('62.5');await page.locator('#inspectClassMarks').click();
@@ -1340,7 +1312,6 @@ try{
    await page.locator('#loadClassMarks').click();
    await wait(page,()=>!document.getElementById('inspectClassMarks').disabled);
    assert.match(await page.locator('#classDraftStatus').textContent(),/Teacher Main Mark Ledger values loaded/);
-   assert.equal(await page.locator('#prefillAdminLegacy').isDisabled(),true,'Teacher Main Mark Ledger values cannot be overwritten by legacy V46 prefill');
    await page.locator('#inspectClassMarks').click();
    await wait(page,()=>!document.getElementById('downloadClassReviewExcel').disabled);
    const primaryReviewDownload=page.waitForEvent('download',{timeout:30000});
@@ -4101,9 +4072,8 @@ try{
     assert.equal(await sheet.locator('#saveSheetJpeg').isDisabled(),true);
     assert.equal(await sheet.locator('#sheetFrame').getAttribute('srcdoc'),null);
     assert.deepEqual((await saved.get()).data(),ledger1);
-    // Synthetic live-source regression: a pending current draft must block
-    // automatic historical selection; zero current saves AND drafts may select
-    // the clearly labeled historical source, never fabricate a Grade Sheet.
+    // Old marks are never opened by themselves: with nothing saved in the Main
+    // Ledger, with or without a Draft, the Grade Sheet says where to save them.
     try{
      await sheet.locator('#term').selectOption('final');
      await saved.delete();
@@ -4112,20 +4082,18 @@ try{
      await sheet.locator('#progress').waitFor({state:'visible'});
      await sheet.locator('#load:enabled').waitFor({state:'visible',timeout:30000});
      const blockedProgress=await sheet.locator('#progress').textContent();
-     assert.match(blockedProgress,/रिपोर्ट खुलेन:/,'Pending current draft must block historical fallback; actual Grade Sheet status: '+blockedProgress);
+     assert.match(blockedProgress,/रिपोर्ट खुलेन:/,'A Draft alone opens no Grade Sheet; actual Grade Sheet status: '+blockedProgress);
      assert.equal(await sheet.locator('#reportSource').inputValue(),'sparkReviewedSave');
      assert.equal(await sheet.locator('#reportErrorDetail').isVisible(),false,'No first-missing-subject detail is expected when the reviewed-save source is entirely missing');
      assert.equal(await sheet.locator('#printSheet').isDisabled(),true);
      await draft.delete();
      await sheet.locator('#reportCurrentSource').click();
-     await sheet.locator('#historicalReference[aria-pressed=true]').waitFor({state:'visible'});
-     await sheet.locator('#load:enabled').waitFor({state:'visible'});
-     assert.equal(await sheet.locator('#reportSource').inputValue(),'legacy');
-     await sheet.locator('#printSheet:enabled').waitFor({state:'visible'});
-     const historicalHtml=await sheet.locator('#sheetFrame').getAttribute('srcdoc');
-     assert.ok(historicalHtml,'Historical Grade Sheet should render for configured subjects even when no marks exist');
-     assert.match(historicalHtml,/Missing/);
-     assert.match(historicalHtml,/GPA\)?: Missing/);
+     await sheet.locator('#progress').filter({hasText:'रिपोर्ट खुलेन:'}).waitFor({state:'visible'});
+     await sheet.locator('#load:enabled').waitFor({state:'visible',timeout:30000});
+     assert.equal(await sheet.locator('#reportSource').inputValue(),'sparkReviewedSave','Nothing saved never opens old marks');
+     assert.match(await sheet.locator('#progress').textContent(),/Marks Entry मा/);
+     assert.doesNotMatch(await sheet.locator('#progress').textContent(),/Previous Marks|पुराना/);
+     assert.equal(await sheet.locator('#printSheet').isDisabled(),true);
      assert.equal((await db.collection(base+'/marks').get()).size,0);
     }finally{await draft.set(stored1);await saved.set(ledger1)}
     assert.deepEqual(sheetSession.errors,[]);
