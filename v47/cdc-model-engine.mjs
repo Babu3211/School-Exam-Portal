@@ -52,17 +52,20 @@ export function buildPaper(spec,options={}){
  // uniqueTags: one textbook lesson (or task type) may appear only once in a paper.
  const {seed=Date.now(),recent={}}=options;
  if(!spec.uniqueTags)return compose(spec,seed,recent,seed);
- for(let i=0;i<4000;i++){const p=compose(spec,seed,i<2000?recent:{},(Number(seed)>>>0)+i*104729);if(p)return p;}
+ // First avoid every used variant, then only the last paper's, then accept a repeat.
+ const last=Object.fromEntries(Object.entries(recent).map(([k,v])=>[k,v.slice(-1)]));
+ for(let i=0;i<4000;i++){const p=compose(spec,seed,i<400?recent:last,(Number(seed)>>>0)+i*104729,i<1200);if(p)return p;}
  throw Error('CDC lesson repetition ('+spec.key+')');
 }
-function compose(spec,seed,recent,start){
+function compose(spec,seed,recent,start,strict){
  const t=tools(seededRandom(start)),sections=[],tags=new Set();let index=0;
  for(const s of spec.sections){
   const questions=s.slots.map(slot=>{
    const used=new Set(recent[index]||[]),all=slot.v.map((_,i)=>i);
    const open=spec.uniqueTags?all.filter(i=>!slot.v[i].tag?.some(x=>tags.has(x))):all;
-   if(!open.length){index++;return null;}
-   const free=open.filter(i=>!used.has(i)),choice=t.pick(free.length?free:open);
+   const free=open.filter(i=>!used.has(i));
+   if(!open.length||(strict&&!free.length&&all.length>1)){index++;return null;}
+   const choice=t.pick(free.length?free:open);
    slot.v[choice].tag?.forEach(x=>tags.add(x));
    return build(slot,index++,choice,t);
   });
@@ -78,7 +81,7 @@ export const paperQuestions=paper=>paper.sections.flatMap(s=>s.questions);
 export function nextRecent(spec,paper,recent={}){
  const slots=spec.sections.flatMap(s=>s.slots),out={};
  for(const q of paperQuestions(paper)){
-  const list=[...new Set([...(recent[q.index]||[]),q.variant])];
+  const list=[...(recent[q.index]||[]).filter(i=>i!==q.variant),q.variant];
   out[q.index]=list.length>=slots[q.index].v.length?[q.variant]:list;
  }
  return out;

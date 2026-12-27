@@ -13,7 +13,7 @@ for(const entry of CDC_MODEL_PAPERS){
  const seen=new Set();let recent={},previous=null,repeated=0,slots=0;
  for(let seed=1;seed<=SETS;seed++){
   const paper=buildPaper(spec,{seed,recent});checkPaper(spec,paper);
-  const list=paperQuestions(paper),words=list.map(q=>JSON.stringify([q.ne,q.en,q.passage,q.parts,q.choose,q.either,q.table]));assert.equal(list.length,spec.sections.reduce((n,s)=>n+s.slots.length,0));
+  const list=paperQuestions(paper),words=list.map(q=>JSON.stringify([q.ne,q.en,q.lines,q.passage,q.parts,q.choose,q.either,q.table]));assert.equal(list.length,spec.sections.reduce((n,s)=>n+s.slots.length,0));
   recent=nextRecent(spec,paper,recent);seen.add(words.join());
   if(previous)words.forEach((w,i)=>{slots++;if(w===previous[i])repeated++;});
   previous=words;
