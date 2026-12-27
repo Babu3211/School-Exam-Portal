@@ -43,6 +43,7 @@ import {prepareConfiguredClassPublication} from './configured-class-publication-
 import {prepareNewSubjectExamSettings,createNewSubjectExamSettings} from './create-subject-exam-settings.mjs';
 import {buildClassMarksReviewPackage} from './class-marks-review-package.mjs';
 import {verifyClassMarksReviewPackage} from './verify-class-marks-review-package.mjs';
+import {ASK_EXAM_FIRST} from './exam-choice.mjs';
 export function mountMarksEntry({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true,initialClass=!connection&&location.hash==='#settingsCreateArea'?new URLSearchParams(location.search).get('classId'):null}={}){
 let disposed=false,unsubscribe=null,connecting=false,disposeStandaloneGrid=null;
 const active=()=>!disposed&&isCurrent();
@@ -194,7 +195,7 @@ $('login').onclick=async()=>{if(!active()||busy||!auth)return;reset();const atte
  status(readOnly?'अङ्क हेर्न मात्र मिल्छ।':'कक्षा, परीक्षा र विषय छान्नुहोस्।')}catch(e){if(active()&&attempt===epoch){reset();try{if(!connection)await authSdk.signOut(auth)}catch{}status('लगइन असफल: '+neError(e))}}finally{if(active())lock(false)}};
 $('logout').onclick=async()=>{if(!active()||busy||connection)return;lock(true);reset();try{await authSdk.signOut(auth);status('सफलतापूर्वक लगआउट भयो।')}catch(e){status('लगआउट असफल: '+neError(e))}finally{lock(false)}};
 let setupSubjectMode=false;
-async function loadOptions(collection,element,label,setup=false){if(busy||!actor)return;if(collection==='subjects'&&!$('term').value){status('पहिले Term छान्नुहोस्।');return}if(collection==='subjects'){if(connection&&!canDiscardLocalMarks())return;invalidateClassMarks();clearSubjectSettingsEditor()}const request=++optionRequest,attempt=epoch,schoolClass=$('schoolClass').value,uid=actor.uid,selectedSchoolId=schoolId;if(!auth?.currentUser?.uid||auth.currentUser.uid!==uid){status('प्रमाणीकरण परिवर्तन भयो। फेरि लगइन गर्नुहोस्।');return}lock(true);try{
+async function loadOptions(collection,element,label,setup=false){if(busy||!actor)return;if(collection==='subjects'&&!setup&&!$('term').value){status(ASK_EXAM_FIRST);return}if(collection==='subjects'){if(connection&&!canDiscardLocalMarks())return;invalidateClassMarks();clearSubjectSettingsEditor()}const request=++optionRequest,attempt=epoch,schoolClass=$('schoolClass').value,uid=actor.uid,selectedSchoolId=schoolId;if(!auth?.currentUser?.uid||auth.currentUser.uid!==uid){status('प्रमाणीकरण परिवर्तन भयो। फेरि लगइन गर्नुहोस्।');return}lock(true);try{
  let rows=[];
  if(collection==='subjects'){
   // Use the same fresh, school/class-scoped catalogue as Subject Management.
@@ -242,6 +243,7 @@ $('schoolClass').onchange=()=>{optionRequest++;invalidateClassMarks();clearSetti
 $('studentId').onchange=()=>lock(false);
 $('save').onclick=()=>status('व्यक्तिगत अङ्क सुरक्षित गर्ने सुविधा बन्द छ। सम्पूर्ण कक्षाको अङ्क प्रयोग गर्नुहोस्।');
 $('readSavedSettings').onclick=async()=>{
+ if(!$('term').value){$('savedSettingsSummary').textContent=ASK_EXAM_FIRST;return}
  if(busy||actor?.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value)return;
  const member=actor,attempt=epoch,request=optionRequest,selectedSchoolId=schoolId,classId=$('schoolClass').value,subjectId=$('subjectId').value,examId=$('term').value;
  const check=()=>{if(epoch!==attempt||optionRequest!==request||actor!==member||auth?.currentUser?.uid!==member.uid||schoolId!==selectedSchoolId||classId!==$('schoolClass').value||subjectId!==$('subjectId').value||examId!==$('term').value)throw Error('Session or selection changed')};
@@ -303,6 +305,7 @@ $('previewLaterTermSettings').onclick=()=>{
  $('laterTermSettingsNotice').textContent=examId+' का आफ्नै स्वतन्त्र Subject Assessment Settings बनाउनुहोस्। First Term बाट कुनै शीर्षक वा पूर्णाङ्क प्रतिलिपि हुँदैन। Add Component प्रयोग गरी आवश्यक शीर्षक र पूर्णाङ्क आफैँ राख्नुहोस्; Create अघि सबै जाँच गर्नुहोस्।';
 };
 $('createExamSettings').onclick=async()=>{
+ if(!$('term').value){$('settingsCreateResult').textContent=ASK_EXAM_FIRST;return}
  if(busy||actor?.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value)return;
  const attempt=epoch,uid=actor.uid,selectedSchoolId=schoolId,classId=$('schoolClass').value,subjectId=$('subjectId').value,examId=$('term').value;
  const output=$('settingsCreateResult');output.textContent='';
@@ -332,6 +335,7 @@ $('createExamSettings').onclick=async()=>{
 };
 
 async function readLegacyClassPreview(){
+ if(!$('term').value)throw Error(ASK_EXAM_FIRST);
   if(['2nd','3rd','final'].includes($('term').value))throw new Error('Second, Third र Final Term का Settings स्वतन्त्र रूपमा राख्नुहोस्। First Term को पुरानो Settings समीक्षा यहाँ प्रयोग हुँदैन।');
  const member=actor,attempt=epoch,request=optionRequest,selectedSchoolId=schoolId,classId=$('schoolClass').value,examId=$('term').value;
  const check=()=>{if(!member||member.role!=='school_admin'||epoch!==attempt||optionRequest!==request||actor!==member||auth?.currentUser?.uid!==member.uid||schoolId!==selectedSchoolId||classId!==$('schoolClass').value||examId!==$('term').value)throw Error('Session or selection changed')};
@@ -419,7 +423,7 @@ function invalidateClassMarks(){$('prefillAdminLegacy').disabled=true;$('adminLe
 $('term').onchange=()=>{clearSettingsAudit();invalidateClassMarks();$('primaryAchievementCount').value='';if(!setupSubjectMode){optionRequest++;subjectsLoaded=false;loadedSubjectClass=null;$('subjectId').replaceChildren();$('subjectScopeNotice').textContent='नयाँ Term का configured subjects लोड गर्नुहोस्।';}clearSubjectSettingsEditor();lock(false)};
 $('subjectId').onchange=()=>{optionRequest++;invalidateClassMarks();clearSubjectSettingsEditor();lock(false)};
 $('loadClassMarks').onclick=async()=>{
- if(!$('term').value){status('पहिले Term छान्नुहोस्।');return}
+ if(!$('term').value){status(ASK_EXAM_FIRST);return}
  if(busy||actor?.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value){status('पहिले सक्रिय कक्षाका विषय लोड गर्नुहोस्।');return}
  if(!auth?.currentUser?.uid||auth.currentUser.uid!==actor.uid){status('प्रमाणीकरण परिवर्तन भयो। फेरि लगइन गर्नुहोस्।');return}
  if(connection&&!canDiscardLocalMarks())return;
@@ -889,6 +893,7 @@ if(requestedSchool)queueMicrotask(()=>{if(active())$('connect').click()});
 
 async function runEntrySettingsAudit(exportExcel=false){
  if(busy||actor?.role!=='school_admin')return;
+ if(!$('term').value){$('auditEntrySettingsStatus').textContent=ASK_EXAM_FIRST;return}
  const member=actor,attempt=epoch,classId=$('schoolClass').value,examId=$('term').value;
  const check=()=>{if(attempt!==epoch||actor!==member||auth.currentUser?.uid!==member.uid||$('schoolClass').value!==classId||$('term').value!==examId)throw Error('Settings audit scope changed')};
  clearSettingsAudit();lock(true);$('auditEntrySettingsStatus').textContent='कक्षाका परीक्षा सेटिङ जाँच हुँदैछन्…';

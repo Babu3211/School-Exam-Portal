@@ -25,8 +25,10 @@ export async function runSubjectNames({login,open,db,sid,base}){
  // Examinations: the added First Term shows its subjects, class by class, and they can be corrected there.
  await open(p,'./exams.html');
  const exams=p.locator('#nativeExams'),panel=exams.locator('#examSubjects');
- await panel.locator('#cls:enabled').waitFor();
- assert.deepEqual(await panel.locator('.exam-picks button').allTextContents(),['First Term'],'only the added examination');
+ await panel.locator('.exam-picks button').first().waitFor();
+ assert.deepEqual(await panel.locator('.exam-picks button').allTextContents(),['First Term 2083'],'only the added examination');
+ assert.equal(await panel.locator('#cls').count(),0,'no examination is open beforehand');assert.equal(await exams.locator('#term').inputValue(),'');assert.equal(await exams.locator('#examYear').inputValue(),'2083');
+ await panel.locator('.exam-picks button').click();await panel.locator('#cls:enabled').waitFor();
  await panel.locator('#cls').selectOption('4');await panel.getByRole('cell',{name:'Mathematics',exact:true}).waitFor();
  const row=t=>panel.locator('.exam-table tbody tr').filter({hasText:t}),key=(r,name)=>r.getByRole('button',{name,exact:true});
  assert.equal(await panel.locator('.exam-table tbody tr').count(),4);
@@ -73,7 +75,7 @@ export async function runSubjectNames({login,open,db,sid,base}){
  console.log('PASS subject names: all classes corrected to English with one button, 40 optional choices followed, unknown name asked');
 
  // One table for the examination: all subjects of Class 9 added together, two changed and saved together.
- await settle(manager);await manager.locator('#cls').selectOption('9');await manager.locator('#examTable h2',{hasText:'Class 9'}).waitFor();await settle(manager);
+ await settle(manager);await manager.locator('#cls').selectOption('9');await manager.locator('#examTable [data-term=final]').waitFor();await settle(manager);assert.equal(await manager.locator('#examTable [aria-pressed=true]').count(),0,'no examination is open beforehand');
  await manager.locator('#examTable [data-term=final]').click();await manager.locator('#examTable h2',{hasText:'Final Term'}).waitFor();
  await manager.locator('#addAllSettings').click();await manager.locator('#status').filter({hasText:'३ विषयको Final Term सेटिङ Save भयो'}).waitFor();await settle(manager);
  const boxes=manager.locator('.exam-table tbody tr');for(const n of [0,1])await boxes.nth(n).locator('input').first().fill('6');
@@ -86,16 +88,16 @@ export async function runSubjectNames({login,open,db,sid,base}){
  // Marks Entry: nothing is chosen beforehand, and nothing opens until a term is chosen.
  await settle(manager);await open(p,'./marks-entry.html');
  const marks=p.locator('#nativeMarksEntry');await marks.locator('#work').waitFor();
- assert.equal(await marks.locator('#term').inputValue(),'');assert.equal(await marks.locator('#term option:checked').textContent(),'Select Term');
+ assert.equal(await marks.locator('#term').inputValue(),'');assert.equal(await marks.locator('#term option:checked').textContent(),'Select Exam Type');
  await marks.locator('#schoolClass').selectOption('4');assert.equal(await marks.locator('#term').inputValue(),'','changing the class chooses no term');
- await marks.locator('#v46GridLoad:enabled').click();await marks.locator('#v46GridStatus').filter({hasText:'पहिले Term छान्नुहोस्'}).waitFor();
+ await marks.locator('#v46GridLoad:enabled').click();await marks.locator('#v46GridStatus').filter({hasText:'पहिले Exam Type छान्नुहोस्'}).waitFor();
  await p.screenshot({path:shots+'/marks-entry-computer.png'});
  for(const t of await marks.locator('#term option').allTextContents())assert.ok(!nepali.test(t),t);
  await marks.locator('#term').selectOption('1st');await marks.locator('#v46GridLoad:enabled').click();
- await marks.locator('#v46GridStatus').filter({hasNotText:'पहिले Term'}).waitFor();
+ await marks.locator('#v46GridStatus').filter({hasNotText:'पहिले Exam Type'}).waitFor();
  assert.deepEqual(a.errors,[]);await a.context.close();
  const m=await login('dw-admin'),q=m.page;await open(q,'./exams.html');
- const small=q.locator('#nativeExams #examSubjects');await small.locator('#cls:enabled').waitFor();await small.locator('#cls').selectOption('4');await small.getByRole('cell',{name:'Mathematics',exact:true}).waitFor();await settle(small);
+ const small=q.locator('#nativeExams #examSubjects');await small.locator('.exam-picks button').first().click();await small.locator('#cls:enabled').waitFor();await small.locator('#cls').selectOption('4');await small.getByRole('cell',{name:'Mathematics',exact:true}).waitFor();await settle(small);
  await small.scrollIntoViewIfNeeded();assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'fits a phone');
  const table=await small.locator('#examTable .tw').evaluate(box=>{const rows=[...box.querySelectorAll('tbody tr')],at=()=>rows[0].querySelector('.name').getBoundingClientRect();box.scrollLeft=9999;const name=at(),b=box.getBoundingClientRect(),last=rows[0].querySelector('td:last-child').getBoundingClientRect();
   return {rows:rows.every(r=>getComputedStyle(r).display==="table-row"&&r.offsetHeight<=70)||rows.map(r=>r.offsetHeight+" "+r.innerText),heads:!!box.querySelector('thead').offsetHeight,moves:box.scrollLeft>0,name:name.left>=b.left-1&&name.right<b.right,buttons:last.right<=b.right+1}});

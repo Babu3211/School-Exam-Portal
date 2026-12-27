@@ -15,7 +15,7 @@ const examsTermSelect=examsHtml.match(/<select id="term">([\s\S]*?)<\/select>/)?
 assert.ok(examsTermSelect,"Exam Management term selector must exist");
 const examOptions=[...examsTermSelect.matchAll(/<option value="([^"]+)"(?: selected)?>[^<]*<\/option>/g)].map(match=>match[1]);
 const defaults=[...examsTermSelect.matchAll(/<option value="([^"]+)" selected>/g)].map(match=>match[1]);
-assert.deepEqual(defaults,["1st"],"First Term must be the single initial selection");
+assert.deepEqual(defaults,[],"No exam is chosen beforehand");
 const newExamTerms=['1st','2nd','3rd','final'];
 assert.deepEqual(examOptions,newExamTerms,'New Exam Management dropdown must expose First, Second, optional Third and Final terms');
 assert.ok(newExamTerms.every(term=>EXAM_TERMS.includes(term)),'New terms must remain supported by the shared catalogue');
@@ -23,7 +23,7 @@ const {VIEW_MARKUP}=await import('./native-exams-view.mjs');
 const nativeSelect=VIEW_MARKUP.match(/<select id="term">([\s\S]*?)<\/select>/)?.[1];
 assert.ok(nativeSelect,'Native Exam Management selector must exist');
 assert.deepEqual([...nativeSelect.matchAll(/<option value="([^"]+)"(?: selected)?>[^<]*<\/option>/g)].map(match=>match[1]),newExamTerms,'Native and standalone new exam selectors must match');
-assert.deepEqual([...nativeSelect.matchAll(/<option value="([^"]+)" selected>/g)].map(match=>match[1]),['1st'],'Native default must be First Term');
+assert.deepEqual([...nativeSelect.matchAll(/<option value="([^"]+)" selected>/g)].map(match=>match[1]),[],'No exam is chosen beforehand');
 const examHistory=readFileSync(new URL('./exam-history.mjs',import.meta.url),'utf8');
 assert.ok(examsJs.includes("import {partitionSchoolExams,availableSchoolExamTerms} from './exam-history.mjs'"),'Exam Management must use scoped term and history partition');
 assert.ok(examHistory.includes("term-catalog.mjs")&&examHistory.includes('EXAM_TERMS'),'Exam Management must share term catalog');

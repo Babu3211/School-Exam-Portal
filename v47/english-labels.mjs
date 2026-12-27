@@ -47,6 +47,8 @@ export function englishLabel(value){
 }
 // Papers that are printed as they stand on the screen, the cards' own pictures, names and typed text.
 const KEEP='[data-keep-nepali],#sheetHost,#letterHost,#epfHost,#insuranceHost,#citHost,#tdsHost,#pdfDialog canvas,#reportHost,#regHost,#entryPreview,.mini,#pages,.cert,.sheet,.paper,.wall,#cdcAssessmentDialog table,#cdcAssessmentDialog .cdc-form,#cdcReportHub table,#cdcModelResult .paper,#cdcModelPaper,#sourceList,#wordList,#loginSchoolIdentity,#dashboardSchoolNepali,#dashboardSchoolAddress,textarea,script,style,[contenteditable]';
+// Salary Setup and Accounting stay in Nepali: their pages are left as they are, and their menus say the Nepali name.
+const NEPALI_PAGES='[data-keep-nepali]',NEPALI_MENUS='#salaryMenu,#accountingMenu';
 const MESSAGE='[role=status],[role=alert],[aria-live]:not(ul):not(table):not(tbody):not(section):not(div)';
 function showText(node){
  if(!NEPALI.test(node.data))return;
@@ -56,7 +58,12 @@ function showText(node){
  if(parent.tagName==='OPTION'&&!parent.hasAttribute('value'))parent.setAttribute('value',parent.textContent.replace(/\s+/g,' ').trim());
  // The menu shows "English<small>Nepali</small>": the same words are not said twice.
  const twin=parent.parentElement;
- if(['SMALL','SPAN'].includes(parent.tagName)&&twin?.closest('.portal-submenu')&&/[A-Za-z]{3}/.test([...twin.childNodes].filter(n=>n!==parent).map(n=>n.textContent).join(''))){node.data='';return}
+ if(['SMALL','SPAN'].includes(parent.tagName)&&twin?.closest('.portal-submenu')&&/[A-Za-z]{3}/.test([...twin.childNodes].filter(n=>n!==parent).map(n=>n.textContent).join(''))){
+  if(!parent.closest(NEPALI_MENUS)){node.data='';return}
+  for(const other of twin.childNodes)if(other.nodeType===3)other.data='';
+  return;
+ }
+ if(parent.closest(NEPALI_MENUS))return;
  node.data=/^\s*/.exec(node.data)[0]+english+/\s*$/.exec(node.data)[0];
 }
 function showHint(el){const hint=el.getAttribute('placeholder'),english=hint&&!el.closest(KEEP)?englishLabel(hint):null;if(english!==null&&english!==hint)el.setAttribute('placeholder',english)}
@@ -79,6 +86,6 @@ if(typeof document!=='undefined'&&!globalThis.__v47EnglishLabels){
  globalThis.__v47EnglishLabels=true;
  // Every page of the portal lives in its own shadow root; each one is followed from the moment it is made.
  const attach=Element.prototype.attachShadow;
- Element.prototype.attachShadow=function(options){const root=attach.call(this,options);installEnglishLabels(root);return root};
+ Element.prototype.attachShadow=function(options){const root=attach.call(this,options);if(!this.matches(NEPALI_PAGES))installEnglishLabels(root);return root};
  installEnglishLabels(document.documentElement);
 }

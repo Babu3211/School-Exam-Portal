@@ -1,3 +1,4 @@
+import {askOption,ASK_EXAM_FIRST} from './exam-choice.mjs';
 // "सम्पूर्ण रिपोर्ट": one page with everything the school has recorded, and what matches or does not (School Admin only).
 // Reads only. It never corrects anything; every finding links to the page where the Admin can correct it.
 import {neError} from './nepali-feedback.mjs';
@@ -84,12 +85,12 @@ export function mountNativeSchoolReport({host,connection,member,isCurrent,naviga
   resultBox.remove();$('areas').replaceChildren(...report.areas.map(areaRow));
   $('excel').disabled=!report.checks.some(c=>c.state==='bad'||c.state==='todo');
   $('when').textContent='मिति: '+bsToday()+', '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' बजेको अवस्था।';
-  termSelect.replaceChildren(...MAIN_TERMS.filter(([t])=>report.started.includes(t)).map(([t,n])=>new Option(n,t)));
-  if(report.started.length)termSelect.value=report.started.at(-1);
+  const chosen=termSelect.value;termSelect.replaceChildren(askOption(doc),...MAIN_TERMS.filter(([t])=>report.started.includes(t)).map(([t,n])=>new Option(n,t)));
+  termSelect.value=report.started.includes(chosen)?chosen:'';
  }
  // GPA comes from the same verified loader as the Grade Ledger, so both always show the same result.
  async function loadResults(){
-  const mine=++resultRequest,term=termSelect.value,source=data;results=[];resultTable.replaceChildren();if(!term||!source?.saves)return;
+  const mine=++resultRequest,term=termSelect.value,source=data;results=[];resultTable.replaceChildren();if(!term)resultStatus.textContent=ASK_EXAM_FIRST;if(!term||!source?.saves)return;
   const check=()=>{if(!live()||mine!==resultRequest||source!==data)throw Error('School session changed')};
   const actor={uid:member.uid,schoolId:member.schoolId,role:member.role,active:true},classes=[...new Set([...source.saves.keys()].filter(id=>id.endsWith('_'+term)).map(id=>id.split('_')[0]))].sort((a,b)=>a-b);
   // All classes side by side (their reads travel together); the table always keeps the order of the classes.

@@ -1,3 +1,4 @@
+import {EXAM_YEAR} from './exam-choice.mjs';
 // Subject Manager page: School Admin adds/edits/deletes subjects and per-exam settings.
 // Firestore Rules are the authority (edit only before class marks are saved; deletes cascade).
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
@@ -75,13 +76,13 @@ function examTable(){
  const {cls,subjects,settings,locked}=view,primary=isPrimaryClass(cls);
  // Typed and not yet saved marks stay in their boxes when the table is read again.
  const typed=new Map(rows.filter(r=>r.dirty()).map(r=>[r.s.id,r.parts.map(x=>x.input.value)]));rows=[];
- term=examOnly??term??'1st';
+ term=examOnly??term;
  const btn=(label,cls,fn)=>el('button',{type:'button',class:cls,onclick:fn},label);
  const saveAll=btn('Update All','',()=>saveRows(rows.filter(r=>r.st&&r.dirty()))),addAll=btn('Add All','light',()=>saveRows(rows.filter(r=>!r.st)));
  saveAll.id='saveAllSettings';addAll.id='addAllSettings';
  const refresh=()=>{const changed=rows.filter(r=>r.st&&r.dirty()).length,missing=rows.filter(r=>!r.st).length;saveAll.textContent=changed>1?'Update All ('+changed+')':'Update All';saveAll.hidden=changed<2;addAll.textContent='Add All ('+missing+')';addAll.hidden=missing<2};
  const tb=el('tbody'),columns=[],lines=[];
- for(const [i,s] of subjects.entries()){
+ for(const [i,s] of term?subjects.entries():[]){
   const own=settings.filter(x=>x.subjectId===s.id),st=own.find(x=>x.examId===term)||null,closed=!!st&&locked.get(st.id);
   const hint=st?null:suggestFromOtherTerms({schoolId,classId:cls,subject:s,term,own});
   const row={s,term,st,parts:[]},sum=el('b',{class:'sum'}),cells=new Map();
@@ -113,9 +114,10 @@ function examTable(){
  }
  for(const [i,tr] of [...tb.children].entries())tr.querySelector('.tot').before(...columns.map(c=>lines[i].has(c)?el('td',{class:'mark'},...lines[i].get(c)):el('td',{class:'mark none'},'—')));
  refresh();
- const picks=el('div',{class:'picks',role:'group','aria-label':'Exam Term'});
+ const picks=el('div',{class:'picks',role:'group','aria-label':'Exam Type'});
  if(!examOnly)for(const [t,label] of [...MAIN_TERMS,...EXTRA_TERMS])picks.append(el('button',{type:'button','aria-pressed':String(t===term),'data-term':t,onclick:()=>{if(busy||t===term||!mayDiscard())return;term=t;rows=[];closeEditor();render()}},label));
- return el('div',{class:'card',id:'examTable'},el('h2',{},termLabel(term)+' — Class '+cls+' Full Marks'),examOnly?'':picks,
+ if(!term)return el('div',{class:'card',id:'examTable'},el('h2',{},'Class '+cls+' Full Marks'),picks,el('p',{class:'meta'},'पूर्णाङ्क हेर्न वा राख्न माथिको परीक्षा थिच्नुहोस्।'));
+ return el('div',{class:'card',id:'examTable'},el('h2',{},termLabel(term)+' '+EXAM_YEAR+' — Class '+cls+' Full Marks'),examOnly?'':picks,
   el('p',{class:'meta'},(primary?'सिकाइ उपलब्धि संख्या लेख्नुहोस्, पूर्णाङ्क (संख्या × 4) आफैँ आउँछ। ':'')+(rows.some(r=>!r.st)?'पहेँलो विषय यो परीक्षामा अझै थपिएको छैन। अङ्क जाँचेर Add थिच्नुहोस्। ':'')+(rows.some(r=>r.closed)?'अङ्क Save भइसकेको विषयको पूर्णाङ्क बदल्न मिल्दैन; अङ्क सच्याउन Marks Entry खोल्नुहोस्।':'')),
   el('div',{class:'tw'},el('table',{class:'v46 exam-table'},el('thead',{},el('tr',{},el('th',{class:'sn'},'S.N.'),el('th',{class:'name'},'Subject'),...columns.map(h=>el('th',{class:'mark'},h.trim())),el('th',{class:'tot'},'Total'),el('th',{},'Action'))),tb)),
   el('div',{class:'row table-actions'},addAll,saveAll));

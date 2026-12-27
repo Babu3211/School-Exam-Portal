@@ -25,11 +25,14 @@ main>h1,main>p:has(>a[href="./index.html"]),#loginArea,#signOutTop,.bar:has(>div
 .bar:has(>div>#schoolTitle){justify-content:flex-start}
 button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}}`;
 export function mountNativePage({host,connection,member,isCurrent,authorization=Promise.resolve(true),destination}){
- const element=document.createElement('div');element.id='nativePage';element.textContent='Loading…';host.replaceChildren(element);
+ const file=destination.pathname.split('/').at(-1),element=document.createElement('div');element.id='nativePage';
+ // The owner's rule: Salary Setup and Accounting are worked in Nepali; every other page shows English labels.
+ if(['salary.html','accounts.html'].includes(file))element.toggleAttribute('data-keep-nepali',true);
+ element.textContent='Loading…';host.replaceChildren(element);
  // A page that is ready at once must not flash this word first.
  element.animate?.([{opacity:0},{opacity:0}],{duration:250});
  let disposed=false,view=null,hash=destination.hash;const active=()=>!disposed&&isCurrent();
- void Promise.all([preparePage(destination.pathname.split('/').at(-1)),authorization]).then(([page,allowed])=>{
+ void Promise.all([preparePage(file),authorization]).then(([page,allowed])=>{
   if(allowed!==true||!active())return;
   const root=element.attachShadow({mode:'open'}),style=document.createElement('style');
   style.textContent=page.style+SHELL_STYLE+desktopLayoutStyle;

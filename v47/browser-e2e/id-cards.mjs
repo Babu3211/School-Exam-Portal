@@ -103,7 +103,7 @@ try{
 
  // Admit cards: a routine per exam and class; each student's own optional subject.
  p.on('dialog',d=>d.accept());
- await link('admit');await view.locator('#classId').selectOption('10');await view.locator('#print:enabled').waitFor();
+ await link('admit');await view.locator('#classId').selectOption('10');assert.equal(await view.locator('#term').inputValue(),'','no exam is chosen beforehand');assert.equal(await view.locator('#examYear').inputValue(),'2083');await view.locator('#term').selectOption('1st');await view.locator('#print:enabled').waitFor();
  // The school's own Excel form is the one that opens: English, four on a landscape page, no routine to fill in.
  {const form=i=>view.locator('#pages .xadmit').nth(i).textContent();
   assert.equal(await view.locator('#language').inputValue(),'en');assert.equal(await view.locator('#routineBox').isVisible(),false);assert.equal(await view.locator('#pages .page.quarters').count(),3);
@@ -139,7 +139,7 @@ try{
 
  // Phone: no sideways page scroll. A teacher sees no link.
  {const s=await login('id-admin',{viewport:{width:390,height:800},isMobile:true,hasTouch:true,deviceScaleFactor:2}),v=s.page.locator('#nativeIdCards');
-  for(const [tab,klass] of [['student','10'],['admit','10'],['teacher','']]){await s.page.locator('#verifiedSidebar a[href="./id-cards.html#'+tab+'"]').evaluate(a=>a.click());if(klass)await v.locator('#classId').selectOption(klass);await v.locator('#print:enabled').waitFor();assert.ok(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'phone width '+tab);await v.screenshot({path:shots+'/phone-'+tab+'.png'})}
+  for(const [tab,klass] of [['student','10'],['admit','10'],['teacher','']]){await s.page.locator('#verifiedSidebar a[href="./id-cards.html#'+tab+'"]').evaluate(a=>a.click());if(tab==='admit')await v.locator('#term').selectOption('1st');if(klass)await v.locator('#classId').selectOption(klass);await v.locator('#print:enabled').waitFor();assert.ok(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'phone width '+tab);await v.screenshot({path:shots+'/phone-'+tab+'.png'})}
   assert.deepEqual(s.errors,[]);await s.context.close()}
  {const s=await login('id-teacher',{viewport:{width:1280,height:900}});assert.equal(await s.page.locator('#verifiedSidebar a[href^="./id-cards.html"]:not([aria-disabled=true])').count(),0);await s.context.close()}
  console.log('PASS phone fit; teachers have no access');
