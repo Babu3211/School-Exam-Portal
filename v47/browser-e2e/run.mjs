@@ -4101,9 +4101,8 @@ try{
     assert.equal(await sheet.locator('#saveSheetJpeg').isDisabled(),true);
     assert.equal(await sheet.locator('#sheetFrame').getAttribute('srcdoc'),null);
     assert.deepEqual((await saved.get()).data(),ledger1);
-    // Synthetic live-source regression: a pending current draft must block
-    // automatic historical selection; zero current saves AND drafts may select
-    // the clearly labeled historical source, never fabricate a Grade Sheet.
+    // Old marks are never opened by themselves: with nothing saved in the Main
+    // Ledger, with or without a Draft, the Grade Sheet says where to save them.
     try{
      await sheet.locator('#term').selectOption('final');
      await saved.delete();
@@ -4112,20 +4111,18 @@ try{
      await sheet.locator('#progress').waitFor({state:'visible'});
      await sheet.locator('#load:enabled').waitFor({state:'visible',timeout:30000});
      const blockedProgress=await sheet.locator('#progress').textContent();
-     assert.match(blockedProgress,/रिपोर्ट खुलेन:/,'Pending current draft must block historical fallback; actual Grade Sheet status: '+blockedProgress);
+     assert.match(blockedProgress,/रिपोर्ट खुलेन:/,'A Draft alone opens no Grade Sheet; actual Grade Sheet status: '+blockedProgress);
      assert.equal(await sheet.locator('#reportSource').inputValue(),'sparkReviewedSave');
      assert.equal(await sheet.locator('#reportErrorDetail').isVisible(),false,'No first-missing-subject detail is expected when the reviewed-save source is entirely missing');
      assert.equal(await sheet.locator('#printSheet').isDisabled(),true);
      await draft.delete();
      await sheet.locator('#reportCurrentSource').click();
-     await sheet.locator('#historicalReference[aria-pressed=true]').waitFor({state:'visible'});
-     await sheet.locator('#load:enabled').waitFor({state:'visible'});
-     assert.equal(await sheet.locator('#reportSource').inputValue(),'legacy');
-     await sheet.locator('#printSheet:enabled').waitFor({state:'visible'});
-     const historicalHtml=await sheet.locator('#sheetFrame').getAttribute('srcdoc');
-     assert.ok(historicalHtml,'Historical Grade Sheet should render for configured subjects even when no marks exist');
-     assert.match(historicalHtml,/Missing/);
-     assert.match(historicalHtml,/GPA\)?: Missing/);
+     await sheet.locator('#progress').filter({hasText:'रिपोर्ट खुलेन:'}).waitFor({state:'visible'});
+     await sheet.locator('#load:enabled').waitFor({state:'visible',timeout:30000});
+     assert.equal(await sheet.locator('#reportSource').inputValue(),'sparkReviewedSave','Nothing saved never opens old marks');
+     assert.match(await sheet.locator('#progress').textContent(),/Marks Entry मा/);
+     assert.doesNotMatch(await sheet.locator('#progress').textContent(),/Previous Marks|पुराना/);
+     assert.equal(await sheet.locator('#printSheet').isDisabled(),true);
      assert.equal((await db.collection(base+'/marks').get()).size,0);
     }finally{await draft.set(stored1);await saved.set(ledger1)}
     assert.deepEqual(sheetSession.errors,[]);

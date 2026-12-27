@@ -40,18 +40,18 @@ console.log('PASS dashboard progress shows subjects saved in the Main Ledger; no
 }
 
 {
- const {summarizeHistoricalResult}=await import('./dashboard-work-progress.mjs');
- const m={schoolId,class:'6',term:'1st',academicYear:'2083',examId:'old',subjectId:'math',studentId:'p1',totalObtained:35,totalFullMarks:50};
- const args={...base,examId:'old',marks:[m,{...m,studentId:'p2',isAbsent:true}]};
- const result=summarizeHistoricalResult(args);
- assert.equal(result.records,2);assert.equal(result.included,1);assert.equal(result.excluded,1);assert.equal(result.percent,70);assert.equal(result.official,false);
- assert.deepEqual(result.subjects,[{label:'Math',percent:70}]);
- assert.equal(summarizeHistoricalResult({...args,marks:[m,m]}),null);
- assert.equal(summarizeHistoricalResult({...args,marks:[{...m,examId:'other'}]}),null);
- assert.equal(summarizeHistoricalResult({...args,marks:[{...m,schoolId:'99999999'}]}),null);
- assert.equal(summarizeHistoricalResult({...args,marks:[{...m,totalObtained:99}]}).percent,null);
- assert.equal(summarizeHistoricalResult({...args,marks:[{...m,assessmentType:'learning-achievement'}]}).included,0);
- console.log('PASS scoped historical result totals: no official grades, absent and achievement excluded, duplicate/foreign exams rejected');
+ const {summarizeSavedResult}=await import('./dashboard-work-progress.mjs');
+ const settings=[{...cfg,components:[{key:'th',name:'Theory',fullMarks:40},{key:'in',name:'Internal',fullMarks:10}]}];
+ const entry=(studentId,th,inn,isAbsent=false)=>({studentId,isAbsent,values:{th,in:inn}});
+ const run=(entries,classId='6')=>summarizeSavedResult({classId,term:'1st',subjects:base.subjects,settings,ids:['p1','p2'],saves:entries?{math:{draft:{entries}}}:{}});
+ const result=run([entry('p1',30,5),{studentId:'p2',isAbsent:true,values:{}}]);
+ assert.deepEqual(result,{records:2,included:1,excluded:1,obtained:35,full:50,percent:70,subjects:[{label:'Math',percent:70}],official:false});
+ assert.deepEqual(run({p1:{isAbsent:false,values:{th:30,in:5}},p2:{isAbsent:true,values:{}}}),result,'a Teacher Save is a map by student');
+ assert.equal(run([entry('p1',30,5),entry('left',40,10)]).percent,70,'a student who left is not counted');
+ assert.equal(run(null),null,'nothing saved, no summary');
+ assert.equal(run([entry('p1',99,5)]).percent,null,'marks above the full marks are not counted');
+ assert.equal(summarizeSavedResult({classId:'5',term:'1st',subjects:base.subjects,settings:[{...settings[0],id:'5_math_1st'}],ids:['p1'],saves:{math:{draft:{entries:[entry('p1',30,5)]}}}}).included,0);
+ console.log('PASS result totals from the Main Ledger only: absent, invalid and achievement entries excluded');
 }
 
 {
@@ -98,10 +98,10 @@ console.log('PASS dashboard progress supports First, Second, optional Third and 
   return {result,reads};
  };
  const full=await load(true),auto=await load(false);
- assert.deepEqual(full.reads,[2]);assert.deepEqual(auto.reads,[1],'Main Ledger subject needs no old marks');
+ assert.deepEqual(full.reads,[1]);assert.deepEqual(auto.reads,[1],'Main Ledger subject needs no old marks');
  assert.deepEqual(auto.result.markRows,full.result.markRows);assert.deepEqual(auto.result.attendanceRows,full.result.attendanceRows);
  assert.equal(auto.result.resultSummary,null);
- console.log('PASS automatic Home load: same progress rows, old marks read only for subjects outside the Main Ledger');
+ console.log('PASS Home load: same progress rows, old marks read only for subjects outside the Main Ledger');
 }
 
 {
