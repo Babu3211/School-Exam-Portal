@@ -148,7 +148,7 @@ async function loadCatalog(){
    $('catalogRows').append(row);
   });
   const legacyNames=rows.filter(s=>s.active===true&&!isEnglishSubjectName(s.name)).length;
-  $('catalogStatus').textContent='Class '+klass+' · '+rows.length+' subjects · '+rows.filter(s=>s.active===true).length+' active'+(rows.length?'':' — यस कक्षामा विषय भेटिएन।')+(legacyNames?' · '+legacyNames+' subject name(s) require an English/Roman correction in Subject Settings. पुराना नाम स्वतः परिवर्तन हुँदैनन्।':'');
+  $('catalogStatus').textContent='Class '+klass+' · '+rows.length+' subjects · '+rows.filter(s=>s.active===true).length+' active'+(rows.length?'':' — यस कक्षामा विषय भेटिएन।')+(legacyNames?' · '+legacyNames+' subject name(s) अझै नेपालीमा छन्। Assessment Settings मा "सबै नाम English मा मिलाउनुहोस्" थिच्नुहोस्।':'');
  }catch(e){if(current()){$('catalogRows').replaceChildren();$('catalogStatus').textContent='विषय सूची उपलब्ध भएन: '+neError(e)}}
  finally{if(current())$('refreshCatalog').disabled=false}
 }

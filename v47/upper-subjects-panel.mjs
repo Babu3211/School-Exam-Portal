@@ -3,11 +3,11 @@ import {NEB_SUBJECT_GROUPS,nebKey,nebParts} from './neb-subject-catalog.mjs';
 import {planUpperRosters,upperRosterRef,upperRosterIds} from './upper-subject-roster.mjs';
 import {loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {createSchoolSubject} from './subject-create-service.mjs';
-import {buildSettings,defaultSubjectMarks,newSubjectId,np} from './subject-manager-core.mjs';
+import {MAIN_TERMS,buildSettings,defaultSubjectMarks,newSubjectId,np} from './subject-manager-core.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {rollOrSymbol} from './v46-ledger-layout.mjs';
 import {byStudentName} from './class-roll.mjs';
-const TERMS=[['1st','पहिलो त्रैमासिक'],['2nd','दोस्रो त्रैमासिक'],['3rd','तेस्रो त्रैमासिक'],['final','वार्षिक']];
+const TERMS=MAIN_TERMS;
 // ctx: {el,db,api,actor,schoolId,view,run,load,status,editor,closeEditor}
 export function upperSubjectButtons(ctx){
  const {el,view,run}=ctx;

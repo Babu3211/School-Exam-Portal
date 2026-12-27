@@ -194,7 +194,7 @@ $('login').onclick=async()=>{if(!active()||busy||!auth)return;reset();const atte
  status(readOnly?'अङ्क हेर्न मात्र मिल्छ।':'कक्षा, परीक्षा र विषय छान्नुहोस्।')}catch(e){if(active()&&attempt===epoch){reset();try{if(!connection)await authSdk.signOut(auth)}catch{}status('लगइन असफल: '+neError(e))}}finally{if(active())lock(false)}};
 $('logout').onclick=async()=>{if(!active()||busy||connection)return;lock(true);reset();try{await authSdk.signOut(auth);status('सफलतापूर्वक लगआउट भयो।')}catch(e){status('लगआउट असफल: '+neError(e))}finally{lock(false)}};
 let setupSubjectMode=false;
-async function loadOptions(collection,element,label,setup=false){if(busy||!actor)return;if(collection==='subjects'){if(connection&&!canDiscardLocalMarks())return;invalidateClassMarks();clearSubjectSettingsEditor()}const request=++optionRequest,attempt=epoch,schoolClass=$('schoolClass').value,uid=actor.uid,selectedSchoolId=schoolId;if(!auth?.currentUser?.uid||auth.currentUser.uid!==uid){status('प्रमाणीकरण परिवर्तन भयो। फेरि लगइन गर्नुहोस्।');return}lock(true);try{
+async function loadOptions(collection,element,label,setup=false){if(busy||!actor)return;if(collection==='subjects'&&!$('term').value){status('पहिले Term छान्नुहोस्।');return}if(collection==='subjects'){if(connection&&!canDiscardLocalMarks())return;invalidateClassMarks();clearSubjectSettingsEditor()}const request=++optionRequest,attempt=epoch,schoolClass=$('schoolClass').value,uid=actor.uid,selectedSchoolId=schoolId;if(!auth?.currentUser?.uid||auth.currentUser.uid!==uid){status('प्रमाणीकरण परिवर्तन भयो। फेरि लगइन गर्नुहोस्।');return}lock(true);try{
  let rows=[];
  if(collection==='subjects'){
   // Use the same fresh, school/class-scoped catalogue as Subject Management.
@@ -419,6 +419,7 @@ function invalidateClassMarks(){$('prefillAdminLegacy').disabled=true;$('adminLe
 $('term').onchange=()=>{clearSettingsAudit();invalidateClassMarks();$('primaryAchievementCount').value='';if(!setupSubjectMode){optionRequest++;subjectsLoaded=false;loadedSubjectClass=null;$('subjectId').replaceChildren();$('subjectScopeNotice').textContent='नयाँ Term का configured subjects लोड गर्नुहोस्।';}clearSubjectSettingsEditor();lock(false)};
 $('subjectId').onchange=()=>{optionRequest++;invalidateClassMarks();clearSubjectSettingsEditor();lock(false)};
 $('loadClassMarks').onclick=async()=>{
+ if(!$('term').value){status('पहिले Term छान्नुहोस्।');return}
  if(busy||actor?.role!=='school_admin'||!subjectsLoaded||loadedSubjectClass!==$('schoolClass').value||!$('subjectId').value){status('पहिले सक्रिय कक्षाका विषय लोड गर्नुहोस्।');return}
  if(!auth?.currentUser?.uid||auth.currentUser.uid!==actor.uid){status('प्रमाणीकरण परिवर्तन भयो। फेरि लगइन गर्नुहोस्।');return}
  if(connection&&!canDiscardLocalMarks())return;
