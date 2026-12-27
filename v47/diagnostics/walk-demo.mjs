@@ -10,9 +10,9 @@ const settle=async p=>{await p.waitForLoadState('networkidle',{timeout:12000}).c
 // Only what is really shown; closed boxes are opened first.
 const shown=p=>p.evaluate(()=>{const root=document.querySelector('#moduleWorkspace:not([hidden])')??document.querySelector('main')??document.body,lines=[];
  const see=e=>e.checkVisibility?.({opacityProperty:true,visibilityProperty:true});
- const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);for(let n;n=w.nextNode();){const e=n.parentElement;if(!e||/^(SCRIPT|STYLE)$/.test(e.tagName))continue;const t=n.data.replace(/\s+/g,' ').trim();if(t&&(e.tagName==='OPTION'||see(e)))lines.push(t)}
+ const nodes=[],walk=r=>{const w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT);for(let n;n=w.nextNode();)nodes.push(n);for(const e of r.querySelectorAll('*'))if(e.shadowRoot)walk(e.shadowRoot)};walk(root);for(const n of nodes){const e=n.parentElement;if(!e||/^(SCRIPT|STYLE)$/.test(e.tagName))continue;const t=n.data.replace(/\s+/g,' ').trim();if(t&&(e.tagName==='OPTION'||see(e)))lines.push(t)}
  return {lines,wide:document.documentElement.scrollWidth-innerWidth,url:location.pathname+location.hash,heading:root.querySelector('h1,h2')?.textContent?.trim()??'',active:[...document.querySelectorAll('#verifiedSidebar [aria-current],#verifiedSidebar .active')].map(x=>x.textContent.trim().slice(0,40))}});
-const openAll=p=>p.evaluate(()=>{for(const d of document.querySelectorAll('main details:not([open])'))d.open=true});
+const openAll=p=>p.evaluate(()=>{const walk=r=>{for(const d of r.querySelectorAll('details:not([open])'))d.open=true;for(const e of r.querySelectorAll('*'))if(e.shadowRoot)walk(e.shadowRoot)};walk(document.querySelector('main'))});
 for(const [size,width,height,roles] of [['desktop',1280,900,['school_admin','teacher','viewer']],['phone',390,844,['school_admin','teacher']]]){
  const page=await (await browser.newContext({viewport:{width,height}})).newPage();let errors=[];
  page.on('pageerror',e=>errors.push('error: '+e.message.slice(0,160)));page.on('console',m=>{if(m.type()==='error')errors.push('console: '+m.text().slice(0,160))});page.on('response',r=>{if(r.status()>=400)errors.push('http '+r.status()+' '+new URL(r.url()).pathname.slice(0,90))});
