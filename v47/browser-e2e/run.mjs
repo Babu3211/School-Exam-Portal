@@ -2217,12 +2217,15 @@ try{
      const question=page.locator('#nativeQuestionPaper');
      await question.locator('#resourceArea').waitFor({state:'visible'});
      assert.equal(await question.locator('#sourceList').isVisible(),false,'Long CDC list stays closed until asked for');
+     assert.equal(await question.locator('#cdcModelGenerate').isVisible(),true,'The paper maker is the page');
+     assert.equal(await question.locator('#tidyGrade9Grid').isVisible(),false,'Older tools wait behind one line');
+     await question.locator('#tidyOther > summary').click();
      await question.locator('#tidyGrade9Grid > summary').click();
      await question.locator('#grade9GridLibrary details').first().waitFor({state:'visible'});
      assert.equal(await page.locator('#moduleWorkspaceFrame').count(),0);
      assert.equal(await question.locator('#password').isVisible(),false);
      assert.equal(await question.locator('#schoolId').inputValue(),school.sid);
-     assert.match(await question.locator('main > .warn').textContent(),/वास्तविक परीक्षाको प्रश्नपत्र होइन/);
+     assert.match(await question.locator('#tidyOther > .warn').textContent(),/वास्तविक परीक्षाको प्रश्नपत्र होइन/);
      await page.setViewportSize({width:390,height:844});
      assert.equal(await question.locator('#resourceArea').isVisible(),true);
      await page.setViewportSize({width:1280,height:800});
@@ -3675,6 +3678,7 @@ try{
    assert.equal(await q.locator('#preview8').isDisabled(),true);
    assert.equal(await q.locator('#preview10').isDisabled(),true);
    assert.equal(await q.locator('#tidyMathPractice').isVisible(),false,'No empty heading for work this teacher does not have');
+   await q.locator('#tidyOther > summary').click();
    await q.locator('#tidyCurriculum > summary').click();
    await q.locator('#grade9CurriculumTopics input:not([disabled])').first().check();
    await q.locator('#grade9CurriculumMarks').fill('1');
