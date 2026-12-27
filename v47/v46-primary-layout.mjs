@@ -83,7 +83,7 @@ export function arrangePrimary(root){
  const annualExport=toolbar(['annualReviewPrint','annualReviewWord','annualReviewExcel'],['PDF','Word','Excel']);
  details('cdcAnnualExports','Export Annual Progress',[annualExport]);
  annualTable.after(migratedHeading,get('annualMigratedStatus'),migratedTable);
- details('cdcMigratedPanel','V46 — Historical Records',[migratedHeading,get('annualMigratedStatus'),migratedTable]);migratedHeading.remove();
+ details('cdcMigratedPanel','Earlier Records',[migratedHeading,get('annualMigratedStatus'),migratedTable]);migratedHeading.remove();
  const review=details('cdcTeacherReview','Teacher Draft Review',range(reviewHeading,reviewTable));
  reviewHeading.remove();
  group(['adminDraftLoad','adminDraftTeacher','adminDraftSubject','adminDraftOpen','adminDraftTheme']);

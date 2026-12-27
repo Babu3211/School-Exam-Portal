@@ -59,7 +59,7 @@ export async function readEntrySettingsCoverage({db,api,auth,actor,schoolId,clas
 
 export function entrySettingsAuditWorkbook(result){
  if(result?.writeAuthorized!==false||result.iemisVerified!==false||!/^\d{5,20}$/.test(result.schoolId)||!auditClass.test(result.classId)||!Object.hasOwn(terms,result.examId)||!Array.isArray(result.rows)||result.rows.length>300)throw Error('Invalid read-only audit result');
- const headers=['Notice','School ID','Class','Term','Subject ID','Subject','Status','Optional V46 reference','Saved V47 settings'];
+ const headers=['Notice','School ID','Class','Term','Subject ID','Subject','Status','Earlier reference','Saved settings'];
  const rows=result.rows.map(r=>['Saved settings validation; reference only — NOT verified against live IEMIS',result.schoolId,result.classId,result.examId,r.subjectId,r.subject,r.status,r.expected,r.configured]);
  return {blob:excelWorkbook(headers,rows,{sheetName:'Settings audit'}),filename:'V47-SETTINGS-AUDIT-'+result.schoolId+'-'+result.classId+'-'+result.examId+'.xlsx'};
 }
@@ -90,7 +90,7 @@ export async function readAllTermSettingsCoverage({db,api,auth,actor,schoolId,cl
 }
 export function allTermSettingsAuditWorkbook(result){
  if(result?.writeAuthorized!==false||result.iemisVerified!==false||!/^\d{5,20}$/.test(result.schoolId)||!auditClass.test(result.classId)||!Array.isArray(result.reports)||result.reports.length!==4||result.reports.some((r,i)=>r.schoolId!==result.schoolId||r.classId!==result.classId||r.examId!==Object.keys(terms)[i]||r.writeAuthorized!==false||r.iemisVerified!==false||!Array.isArray(r.rows)||r.rows.length>300))throw Error('Invalid all-term audit result');
- const headers=['Notice','School ID','Class','Term','Subject ID','Subject','Status','Optional V46 reference','Saved V47 settings'];
+ const headers=['Notice','School ID','Class','Term','Subject ID','Subject','Status','Earlier reference','Saved settings'];
  const rows=result.reports.flatMap(r=>r.rows.map(v=>['Saved settings validation; reference only — NOT verified against live IEMIS',r.schoolId,r.classId,r.examId,v.subjectId,v.subject,v.status,v.expected,v.configured]));
  return {blob:excelWorkbook(headers,rows,{sheetName:'All term settings'}),filename:'V47-SETTINGS-AUDIT-'+result.schoolId+'-'+result.classId+'-ALL-TERMS.xlsx'};
 }

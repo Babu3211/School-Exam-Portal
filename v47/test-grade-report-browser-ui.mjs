@@ -134,7 +134,7 @@ assert.match(ui,/admin\?'configuredDraft':'configuredCommitted'/);
 assert.match(ui,/selectSettingsReportSource\(\);resetExamSelection\(\);/);
 assert.match(ui,/schoolClass'\)\.onchange=\(\)=>\{if\(actor&&\(compact&&automaticSource\|\|\$\('reportSource'\)\.value!=='legacy'\|\|isUpperSecondary\(\)\)\)selectSettingsReportSource\(\)/);
 assert.match(ui,/function reportSelectionHelp\(\)/);
-assert.match(ui,/source==='legacy'\?'V46 Historical Reference':'V47 अभिलेख'/);
+assert.match(ui,/source==='legacy'\?'Previous Marks':'Saved Marks'/);
 console.log('PASS Settings-based report source default; historical reference explicit and role gates retained');
 
 assert.match(ui,/configuredClass=isLedgerClass\(/);
@@ -163,7 +163,7 @@ assert.match(read,/if\(partialMarksOnly===true\)/);
 
 // Explicit historical action loads the selected class/term with the existing guarded loader.
 assert.match(ui,/\$\('historicalReference'\)\.onclick=\(\)=>\{[\s\S]*?if\(!actor\|\|busy\|\|loading\)return;[\s\S]*?\$\('reportSource'\)\.value='legacy';[\s\S]*?void \$\('load'\)\.onclick\(\);/);
-for(const page of ['mark-entry-ledger.html','mark-ledger.html','grade-ledger.html','grade-sheet.html','native-grade-report-view.mjs'])assert.match(get('./'+page),/>Load Saved V46 Marks<\/button>/);
+for(const page of ['mark-entry-ledger.html','mark-ledger.html','grade-ledger.html','grade-sheet.html','native-grade-report-view.mjs'])assert.match(get('./'+page),/>Load Previous Marks<\/button>/);
 const marks=get('./marks-entry-console.mjs');
 assert.doesNotMatch(marks,/Development preview only; mark saving is disabled/);
 assert.match(marks,/पूर्ण विषयका अङ्क जाँचेर Save गर्नुहोस्। आधिकारिक प्रकाशन बन्द छ/);

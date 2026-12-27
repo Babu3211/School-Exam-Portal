@@ -124,7 +124,7 @@ assert.match(dailyMenu,/<a data-school-module data-required-role="school_admin"[
 for(const id of ['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))??[]).length,1);
 const originalOrder=['dashboardClassAnalytics','dashboardCurrentAttendance','recentActivityCard','schoolMapSection','dashboardResultPanel','assessmentOverview','schoolWorkProgress','dashboardAnalytics'];
 assert.ok(originalOrder.every((id,i)=>i===0||html.indexOf('id="'+id+'"')>html.indexOf('id="'+originalOrder[i-1]+'"')),'V46 panel order followed by V47 additional panels');
-assert.equal((html.match(/class="module-icon icon-/g)??[]).length,16);
+assert.equal((html.match(/class="module-icon icon-/g)??[]).length,15);
 // Preserve the original academic navigation and access checks. Finance now has
 // two mutually exclusive native disclosures instead of two single links.
 const financeGroups=[

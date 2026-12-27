@@ -364,7 +364,7 @@ async function readLegacyClassPreview(){
   }
   const snap=await api.getDocFromServer(api.doc(db,'schools',selectedSchoolId,'mark_settings',candidate.settings.id));check();
   if(snap.exists()){row.status='Existing — protected';rows.push(row);continue}
-  rows.push({...row,status:'Ready',source:'V46 सामान्य Settings बाट '+examId+' का लागि स्वतन्त्र समीक्षा — '+candidate.sourceSubject+' ('+candidate.sourceScope+(candidate.equivalentSources?' — समान प्रमाणित स्रोत, Admin समीक्षा आवश्यक':'')+')',sourceId:candidate.sourceId,sourceIds:candidate.sourceIds??[candidate.sourceId],settings:candidate.settings});
+  rows.push({...row,status:'Ready',source:'पहिलेका सामान्य Settings बाट '+examId+' का लागि स्वतन्त्र समीक्षा — '+candidate.sourceSubject+' ('+candidate.sourceScope+(candidate.equivalentSources?' — समान प्रमाणित स्रोत, Admin समीक्षा आवश्यक':'')+')',sourceId:candidate.sourceId,sourceIds:candidate.sourceIds??[candidate.sourceId],settings:candidate.settings});
  }
  await verify();check();return rows;
 }
@@ -880,7 +880,7 @@ $('inspectIemisSchema').onclick=()=>{
   const classNo=Number($('schoolClass').value);
   const schema=iemisEntrySchema(classNo,$('iemisTerm').value,$('iemisSubject').value.trim());
   for(const component of schema){const tr=document.createElement('tr');for(const value of [component.label,component.readonly?'Calculated':component.max??'Based on count']){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}tbody.append(tr)}
-  $('iemisSchemaStatus').textContent='V46 IEMIS component reference only; Save/Publish disabled.';
+  $('iemisSchemaStatus').textContent='IEMIS component reference only; Save/Publish disabled.';
  }catch(error){$('iemisSchemaStatus').textContent=neError(error)}
 };
 

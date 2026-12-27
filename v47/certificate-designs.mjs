@@ -8,7 +8,7 @@ export const CERTIFICATE_KINDS=Object.freeze({transfer:'Transfer Certificate',ch
 export const CONDUCTS=Object.freeze(['excellent','good','satisfactory']);
 export const CERTIFICATE_DESIGNS=Object.freeze([
  {id:'excel',name:'विद्यालयको Excel ढाँचा',page:'landscape',photo:true},
- {id:'original',name:'V47 को पहिलेको ढाँचा',page:'landscape'},
+ {id:'original',name:'पहिलेको ढाँचा',page:'landscape'},
  {id:'classic',name:'शास्त्रीय नीलो',page:'landscape'},
  {id:'gold',name:'राजसी सुनौलो',page:'landscape'},
  {id:'modern',name:'आधुनिक',page:'landscape'},

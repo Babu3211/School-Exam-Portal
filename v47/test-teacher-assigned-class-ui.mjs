@@ -167,7 +167,7 @@ assert.ok(native.includes("work.append($('loadAssignments'))"));
 assert.ok(native.includes("compatibility.hidden=true;compatibility.inert=true"));
 assert.ok(native.includes("$('loadAssignments').textContent='Refresh'"));
 assert.ok(!native.includes("details('More options'"));
-assert.ok(!native.includes("details('Saved V46 Marks (Read-only)'"));
+assert.ok(!native.includes("details('Previous Marks (Read-only)'"));
 assert.ok(native.includes("details('Excel Import / Export'"));
 console.log('PASS compact teacher presentation; primary derived FM, blank/absent, Excel refresh and unchanged component count');
 

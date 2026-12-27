@@ -123,7 +123,7 @@ export function reviewOperatingDays(attendance,rawDays,rawSource,asOf){
  return Object.freeze({operatingDays,source,complete,percentage:complete?attendance.present/operatingDays*100:null});
 }
 export function annualOperatingDaysText(a){return a?'School operating days (Admin supplied): '+a.operatingDays+'; Register: '+a.source+'; Attendance percentage (review): '+(a.percentage===null?'Pending — incomplete/conflicting records':a.percentage.toFixed(2)+'%')+'.':'School operating days not supplied.';}
-export function annualAttendanceText(a){return 'V46/V47 daily attendance review: '+a.present+' present, '+a.absent+' absent, '+a.leave+' leave, '+a.recorded+' recorded days; '+a.conflicts+' conflicting dates excluded; '+a.duplicates+' duplicate entries ignored. School operating days require separate register verification.';}
+export function annualAttendanceText(a){return 'Daily attendance review: '+a.present+' present, '+a.absent+' absent, '+a.leave+' leave, '+a.recorded+' recorded days; '+a.conflicts+' conflicting dates excluded; '+a.duplicates+' duplicate entries ignored. School operating days require separate register verification.';}
 
 export const upperAnnualSubjects=Object.freeze([['nepali','नेपाली',5],['english','English',5],['mathematics','गणित / Mathematics',5],['science','विज्ञान तथा प्रविधि / Science and Technology',5],['socialstudies','सामाजिक अध्ययन तथा मानवमूल्य शिक्षा',5],['healthphysicalcreativeart','स्वास्थ्य, शारीरिक तथा सिर्जनात्मक कला / Health, Physical and Creative Arts',3],['hamrodhunibeshi','मातृभाषा वा स्थानीय विषय वा अन्य',4]].map(Object.freeze));
 // CDC 2076 Annex 2, PDF pp.13–14 (applicable 2083); annual curriculum hours, not weekly periods.

@@ -333,7 +333,7 @@ $('loadTeacherDraft').onclick=async()=>{
   let prefill=null;
   if(!restored&&['1st','2nd','3rd','final'].includes(examId)&&/^(?:[1-9]|10)$/.test(classId)){
    const assertCurrent=()=>{if(current!==draftEpoch||request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id||classId!==$('classId').value||subjectId!==$('subjectId').value||examId!==$('draftTerm').value)throw Error('Teacher Draft selection changed')};
-   stage='V46 मूल अङ्क';
+   stage='पुराना अङ्क';
    const history=await loadAssignedLegacyMarks({db,api,actor,schoolId:id,classId,subjectId,term:examId,assertCurrent});
    prefill=prepareLegacyDraftPrefill({history,settings,studentIds:roster.studentIds});
    await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate});

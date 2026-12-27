@@ -26,7 +26,7 @@ export function upperAssessmentGrade(percent){
  return Object.freeze({letter,point});
 }
 export function formatCombinedAchievement(result,ne=false){
- const label=ne?'संयुक्त समीक्षा (V46 सारांश)':'Combined review (V46 summary)';
+ const label=ne?'संयुक्त समीक्षा':'Combined review';
  return label+': '+formatAssessmentStagePercentage(result,ne)+' · '+(result.grade?result.grade.letter:(ne?'ग्रेड बाँकी':'Grade pending'));
 }
 
