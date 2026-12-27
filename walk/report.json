@@ -1,0 +1,3133 @@
+[
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "⚡Home",
+  "href": "#dashboard-top",
+  "heading": "Namuna Secondary School (Demo)",
+  "active": [],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "🏫School Profile",
+  "href": "./school-settings.html",
+  "heading": "🏫 School Profile",
+  "active": [
+   "🏫School Profile"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Teacher & Staff Information",
+  "href": "./staff.html",
+  "heading": "Teacher & Staff Information",
+  "active": [
+   "Teacher & Staff Information"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": [
+   "http 403 /demo/__smss/commit",
+   "console: Failed to load resource: the server responded with a status of 403 ()"
+  ]
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Teacher ID Card",
+  "href": "./id-cards.html#teacher",
+  "heading": "Teacher ID Card",
+  "active": [
+   "Teacher ID Card"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Student Information",
+  "href": "./students.html",
+  "heading": "Student Information",
+  "active": [
+   "Student Information"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Student ID Card",
+  "href": "./id-cards.html#student",
+  "heading": "Student ID Card",
+  "active": [
+   "Student ID Card"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Attendance",
+  "href": "./attendance.html",
+  "heading": "Attendance",
+  "active": [
+   "Attendance"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "Show Students",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Subject Management",
+  "href": "./subjects.html",
+  "heading": "Subject Management",
+  "active": [
+   "Subject Management"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [
+   "Legacy subject credit-hour repair"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Examinations",
+  "href": "./exams.html",
+  "heading": "Examinations",
+  "active": [
+   "Examinations"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Assessment Settings",
+  "href": "./subject-manager.html",
+  "heading": "Assessment Settings",
+  "active": [
+   "Assessment Settings"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Assessment Settings (detailed form)",
+  "href": "./marks-entry.html#settingsCreateArea",
+  "heading": "Assessment Settings (detailed form)",
+  "active": [
+   "Assessment Settings (detailed form)"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Term स्थिति canonical Settings ID मा आधारित छ। खाली देखिएको Term पनि Create गर्दा पुनः जाँच हुन्छ।"
+  ],
+  "pressed": "Load Subjects",
+  "after": [
+   "Term स्थिति canonical Settings ID मा आधारित छ। खाली देखिएको Term पनि Create गर्दा पुनः जाँच हुन्छ।"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Question Paper",
+  "href": "./question-paper.html",
+  "heading": "Question Paper",
+  "active": [
+   "Question Paper"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [
+   "Class 6, 7, 8 · 2078 · Specification grid and model questions · Official legacy supplementary",
+   "Legacy-font grid across first pages; current edition and exact question distribution require verification.",
+   "Legacy-font table on page 2; compare current revised curriculum before exact approval.",
+   "Original government PDF: Full marks 50, 2 hours; 7 units, 25 questions; MCQ 10×1, short 10×2, long 5×4; 20/30/30/20 cognitive distribution. Exact row grid bundled for V46 dev, no real student data mod",
+   "Direct government PDF URL identified in public directory audit run 45419593407. Filename suggests Grade 9 Accounting specification grid 2081; content, numerical rows and applicability must be checked "
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Admit Card",
+  "href": "./id-cards.html#admit",
+  "heading": "Admit Card",
+  "active": [
+   "Admit Card"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Marks Entry",
+  "href": "./marks-entry.html",
+  "heading": "Marks Entry",
+  "active": [
+   "Marks Entry"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "Show Students",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Assessment (Class 1–5)",
+  "href": "./primary-assessment.html",
+  "heading": "Assessment (Class 1–5)",
+  "active": [
+   "Assessment (Class 1–5)"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Mark Entry Ledger",
+  "href": "./mark-entry-ledger.html",
+  "heading": "Mark Entry Ledger",
+  "active": [
+   "Mark Entry Ledger"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "View Ledger",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Mark Ledger",
+  "href": "./mark-ledger.html",
+  "heading": "Mark Ledger",
+  "active": [
+   "Mark Ledger"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "View Ledger",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Grade Ledger",
+  "href": "./grade-ledger.html",
+  "heading": "Grade Ledger",
+  "active": [
+   "Grade Ledger"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "View Ledger",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Grade Sheet",
+  "href": "./grade-sheet.html",
+  "heading": "Grade Sheet",
+  "active": [
+   "Grade Sheet"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "View Grade Sheet",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Wall Result",
+  "href": "./grade-ledger.html#wall",
+  "heading": "Wall Result",
+  "active": [
+   "Wall Result"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Online Result Publish",
+  "href": "./online-result-publish.html",
+  "heading": "Online Result Publish",
+  "active": [
+   "Online Result Publish"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Transfer & Character Certificate",
+  "href": "./certificate-make.html",
+  "heading": "Transfer & Character Certificate",
+  "active": [
+   "Transfer & Character Certificate"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Marks Importer Mobile",
+  "href": "./iemis-mobile.html",
+  "heading": "Marks Importer Mobile",
+  "active": [
+   "Marks Importer Mobile"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Mark Importer Desktop",
+  "href": "./iemis-importer.html",
+  "heading": "Mark Importer Desktop",
+  "active": [
+   "Mark Importer Desktop"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Replace Existing Values (Preview only)"
+  ],
+  "after": [
+   "Replace Existing Values (Preview only)"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Reports & Excel",
+  "href": "./report-preview.html",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Primary Annual Reports (1–5)",
+  "href": "./primary-assessment.html#portfolioArea",
+  "heading": "Primary Annual Reports (1–5)",
+  "active": [
+   "Primary Annual Reports (1–5)"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Full Report",
+  "href": "./school-report.html",
+  "heading": "Full Report",
+  "active": [
+   "Full Report"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Teacher & Staff Main Data",
+  "href": "./salary.html#staff",
+  "heading": "Teacher & Staff Main Data",
+  "active": [
+   "Teacher & Staff Main Data"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Salary Scale Setup",
+  "href": "./salary.html#scale",
+  "heading": "Salary Scale Setup",
+  "active": [
+   "Salary Scale Setup"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Excel Import",
+  "href": "./salary.html#reference-import",
+  "heading": "Excel Import",
+  "active": [
+   "Excel Import"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Paid Days",
+  "href": "./salary.html#paid-period",
+  "heading": "Paid Days",
+  "active": [
+   "Paid Days"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Advance Deduction",
+  "href": "./salary.html#monthly-advance",
+  "heading": "Advance Deduction",
+  "active": [
+   "Advance Deduction"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Salary Calculation",
+  "href": "./salary.html#monthly",
+  "heading": "Salary Calculation",
+  "active": [
+   "Salary Calculation"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Salary Sheet",
+  "href": "./salary.html#salary-sheet",
+  "heading": "Salary Sheet",
+  "active": [
+   "Salary Sheet"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Bank Letter",
+  "href": "./salary.html#bank-letter",
+  "heading": "Bank Letter",
+  "active": [
+   "Bank Letter"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Provident Fund",
+  "href": "./salary.html#restricted-epfFatwari",
+  "heading": "Provident Fund",
+  "active": [
+   "Provident Fund"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Citizen Investment Trust",
+  "href": "./salary.html#reference-cit",
+  "heading": "Citizen Investment Trust",
+  "active": [
+   "Citizen Investment Trust"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Teacher Insurance",
+  "href": "./salary.html#restricted-insuranceFatwari",
+  "heading": "Teacher Insurance",
+  "active": [
+   "Teacher Insurance"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Social Security Tax",
+  "href": "./salary.html#reference-tds",
+  "heading": "Social Security Tax",
+  "active": [
+   "Social Security Tax"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Backup / Restore",
+  "href": "./salary.html#reference-backup",
+  "heading": "Backup / Restore",
+  "active": [
+   "Backup / Restore"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Accounts Home",
+  "href": "./accounts.html#home",
+  "heading": "Accounts Home",
+  "active": [
+   "Accounts Home"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Budget & Settings",
+  "href": "./accounts.html#settings",
+  "heading": "Budget & Settings",
+  "active": [
+   "Budget & Settings"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Income Voucher",
+  "href": "./accounts.html#entry-income",
+  "heading": "Income Voucher",
+  "active": [
+   "Income Voucher"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Expense Voucher",
+  "href": "./accounts.html#entry-expense",
+  "heading": "Expense Voucher",
+  "active": [
+   "Expense Voucher"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Salary Voucher",
+  "href": "./accounts.html#payroll",
+  "heading": "Salary Voucher",
+  "active": [
+   "Salary Voucher"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Voucher List",
+  "href": "./accounts.html#review",
+  "heading": "Voucher List",
+  "active": [
+   "Voucher List"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Bank Reconciliation",
+  "href": "./accounts.html#bank",
+  "heading": "Bank Reconciliation",
+  "active": [
+   "Bank Reconciliation"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Reports & Ledgers",
+  "href": "./accounts.html#reports",
+  "heading": "Reports & Ledgers",
+  "active": [
+   "Reports & Ledgers"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Audit Reports",
+  "href": "./accounts.html#audit",
+  "heading": "Audit Reports",
+  "active": [
+   "Audit Reports"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Student Excel",
+  "href": "./students.html",
+  "heading": "Student Information",
+  "active": [
+   "Student Information",
+   "Student Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Staff Excel",
+  "href": "./staff.html",
+  "heading": "Teacher & Staff Information",
+  "active": [
+   "Teacher & Staff Information",
+   "Staff Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "School Settings",
+  "href": "./school-settings.html",
+  "heading": "🏫 School Profile",
+  "active": [
+   "🏫School Profile",
+   "School Settings"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Users & Roles",
+  "href": "./school-admin.html",
+  "heading": "Users & Roles",
+  "active": [
+   "Users & Roles"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [
+   "प्रमाणित School Admin ले यस विद्यालयका विद्यार्थी, Staff, विषय, Exam, Attendance, Marks, Examination Settings, सदस्य र Draft को अधिकतम २०,००० अभिलेख Excel (.xlsx) मा जाँचका लागि निकाल्न सक्छ। यसमा Pas"
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "School Gallery",
+  "href": "./school-archive.html#gallery",
+  "heading": "School Gallery",
+  "active": [
+   "School Gallery"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "Super Admin Login",
+  "href": "./admin.html",
+  "heading": "SMSS Exam Portal",
+  "active": [],
+  "at": "/demo/admin.html",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": [],
+  "leftPortal": "/demo/admin.html"
+ },
+ {
+  "size": "desktop",
+  "role": "school_admin",
+  "menu": "❔Help & Guide",
+  "href": "#dashboardHelp",
+  "heading": "Namuna Secondary School (Demo)",
+  "active": [],
+  "at": "/demo/index.html#dashboardHelp",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "teacher",
+  "menu": "⚡Home",
+  "href": "#dashboard-top",
+  "heading": "Namuna Secondary School (Demo)",
+  "active": [],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "teacher",
+  "menu": "Attendance",
+  "href": "./attendance.html",
+  "heading": "Attendance",
+  "active": [
+   "Attendance"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [],
+  "errors": [
+   "http 403 /demo/__smss/commit",
+   "console: Failed to load resource: the server responded with a status of 403 ()"
+  ]
+ },
+ {
+  "size": "desktop",
+  "role": "teacher",
+  "menu": "Question Paper",
+  "href": "./question-paper.html",
+  "heading": "Question Paper",
+  "active": [
+   "Question Paper"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [
+   "Class 6, 7, 8 · 2078 · Specification grid and model questions · Official legacy supplementary",
+   "Legacy-font grid across first pages; current edition and exact question distribution require verification.",
+   "Legacy-font table on page 2; compare current revised curriculum before exact approval.",
+   "Original government PDF: Full marks 50, 2 hours; 7 units, 25 questions; MCQ 10×1, short 10×2, long 5×4; 20/30/30/20 cognitive distribution. Exact row grid bundled for V46 dev, no real student data mod",
+   "Direct government PDF URL identified in public directory audit run 45419593407. Filename suggests Grade 9 Accounting specification grid 2081; content, numerical rows and applicability must be checked "
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "teacher",
+  "menu": "Marks Entry",
+  "href": "./marks-entry.html",
+  "heading": "Marks Entry",
+  "active": [
+   "Marks Entry"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "teacher",
+  "menu": "Assessment (Class 1–5)",
+  "href": "./primary-assessment.html",
+  "heading": "Assessment (Class 1–5)",
+  "active": [
+   "Assessment (Class 1–5)"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "teacher",
+  "menu": "❔Help & Guide",
+  "href": "#dashboardHelp",
+  "heading": "Namuna Secondary School (Demo)",
+  "active": [],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "⚡Home",
+  "href": "#dashboard-top",
+  "heading": "Namuna Secondary School (Demo)",
+  "active": [],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "🏫School Profile",
+  "href": "./school-settings.html",
+  "heading": "🏫 School Profile",
+  "active": [
+   "🏫School Profile"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Teacher & Staff Information",
+  "href": "./staff.html",
+  "heading": "Teacher & Staff Information",
+  "active": [
+   "Teacher & Staff Information"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": [
+   "http 403 /demo/__smss/commit",
+   "console: Failed to load resource: the server responded with a status of 403 ()"
+  ]
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Student Information",
+  "href": "./students.html",
+  "heading": "Student Information",
+  "active": [
+   "Student Information"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Attendance",
+  "href": "./attendance.html",
+  "heading": "Attendance",
+  "active": [
+   "Attendance"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "Show Students",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Subject Management",
+  "href": "./subjects.html",
+  "heading": "Subject Management",
+  "active": [
+   "Subject Management"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Examinations",
+  "href": "./exams.html",
+  "heading": "Examinations",
+  "active": [
+   "Examinations"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Question Paper",
+  "href": "./question-paper.html",
+  "heading": "Question Paper",
+  "active": [
+   "Question Paper"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [
+   "Class 6, 7, 8 · 2078 · Specification grid and model questions · Official legacy supplementary",
+   "Legacy-font grid across first pages; current edition and exact question distribution require verification.",
+   "Legacy-font table on page 2; compare current revised curriculum before exact approval.",
+   "Original government PDF: Full marks 50, 2 hours; 7 units, 25 questions; MCQ 10×1, short 10×2, long 5×4; 20/30/30/20 cognitive distribution. Exact row grid bundled for V46 dev, no real student data mod",
+   "Direct government PDF URL identified in public directory audit run 45419593407. Filename suggests Grade 9 Accounting specification grid 2081; content, numerical rows and applicability must be checked "
+  ],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Marks Entry",
+  "href": "./marks-entry.html",
+  "heading": "Marks Entry",
+  "active": [
+   "Marks Entry"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Assessment (Class 1–5)",
+  "href": "./primary-assessment.html",
+  "heading": "Assessment (Class 1–5)",
+  "active": [
+   "Assessment (Class 1–5)"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Mark Entry Ledger",
+  "href": "./mark-entry-ledger.html",
+  "heading": "Mark Entry Ledger",
+  "active": [
+   "Mark Entry Ledger"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "View Ledger",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Mark Ledger",
+  "href": "./mark-ledger.html",
+  "heading": "Mark Ledger",
+  "active": [
+   "Mark Ledger"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "View Ledger",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Grade Ledger",
+  "href": "./grade-ledger.html",
+  "heading": "Grade Ledger",
+  "active": [
+   "Grade Ledger"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "View Ledger",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Grade Sheet",
+  "href": "./grade-sheet.html",
+  "heading": "Grade Sheet",
+  "active": [
+   "Grade Sheet"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "View Grade Sheet",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Wall Result",
+  "href": "./grade-ledger.html#wall",
+  "heading": "Wall Result",
+  "active": [
+   "Wall Result"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Certificates & Transcript",
+  "href": "./school-archive.html",
+  "heading": "Certificates & Transcript",
+  "active": [
+   "Certificates & Transcript"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Reports & Excel",
+  "href": "./report-preview.html",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Teacher & Staff Main Data",
+  "href": "./salary.html#staff",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Salary Scale Setup",
+  "href": "./salary.html#scale",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Excel Import",
+  "href": "./salary.html#reference-import",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Paid Days",
+  "href": "./salary.html#paid-period",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Advance Deduction",
+  "href": "./salary.html#monthly-advance",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Salary Calculation",
+  "href": "./salary.html#monthly",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Salary Sheet",
+  "href": "./salary.html#salary-sheet",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Bank Letter",
+  "href": "./salary.html#bank-letter",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Provident Fund",
+  "href": "./salary.html#restricted-epfFatwari",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Citizen Investment Trust",
+  "href": "./salary.html#reference-cit",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Teacher Insurance",
+  "href": "./salary.html#restricted-insuranceFatwari",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Social Security Tax",
+  "href": "./salary.html#reference-tds",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Backup / Restore",
+  "href": "./salary.html#reference-backup",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Accounts Home",
+  "href": "./accounts.html#home",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Budget & Settings",
+  "href": "./accounts.html#settings",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Income Voucher",
+  "href": "./accounts.html#entry-income",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Expense Voucher",
+  "href": "./accounts.html#entry-expense",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Salary Voucher",
+  "href": "./accounts.html#payroll",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Voucher List",
+  "href": "./accounts.html#review",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Bank Reconciliation",
+  "href": "./accounts.html#bank",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Reports & Ledgers",
+  "href": "./accounts.html#reports",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Audit Reports",
+  "href": "./accounts.html#audit",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Student Excel",
+  "href": "./students.html",
+  "heading": "Student Information",
+  "active": [
+   "Student Information",
+   "Student Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Staff Excel",
+  "href": "./staff.html",
+  "heading": "Teacher & Staff Information",
+  "active": [
+   "Teacher & Staff Information",
+   "Staff Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "School Gallery",
+  "href": "./school-archive.html#gallery",
+  "heading": "School Gallery",
+  "active": [
+   "School Gallery"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "Super Admin Login",
+  "href": "./admin.html",
+  "heading": "SMSS Exam Portal",
+  "active": [],
+  "at": "/demo/admin.html",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": [],
+  "leftPortal": "/demo/admin.html"
+ },
+ {
+  "size": "desktop",
+  "role": "viewer",
+  "menu": "❔Help & Guide",
+  "href": "#dashboardHelp",
+  "heading": "Namuna Secondary School (Demo)",
+  "active": [],
+  "at": "/demo/index.html#dashboardHelp",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "⚡Home",
+  "href": "#dashboard-top",
+  "heading": "Namuna Secondary School (Demo)",
+  "active": [],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "🏫School Profile",
+  "href": "./school-settings.html",
+  "heading": "🏫 School Profile",
+  "active": [
+   "🏫School Profile"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Teacher & Staff Information",
+  "href": "./staff.html",
+  "heading": "Teacher & Staff Information",
+  "active": [
+   "Teacher & Staff Information"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": [
+   "http 403 /demo/__smss/commit",
+   "console: Failed to load resource: the server responded with a status of 403 ()"
+  ]
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Teacher ID Card",
+  "href": "./id-cards.html#teacher",
+  "heading": "Teacher ID Card",
+  "active": [
+   "Teacher ID Card"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Student Information",
+  "href": "./students.html",
+  "heading": "Student Information",
+  "active": [
+   "Student Information"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Student ID Card",
+  "href": "./id-cards.html#student",
+  "heading": "Student ID Card",
+  "active": [
+   "Student ID Card"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Attendance",
+  "href": "./attendance.html",
+  "heading": "Attendance",
+  "active": [
+   "Attendance"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "Show Students",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Subject Management",
+  "href": "./subjects.html",
+  "heading": "Subject Management",
+  "active": [
+   "Subject Management"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [
+   "Legacy subject credit-hour repair"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Examinations",
+  "href": "./exams.html",
+  "heading": "Examinations",
+  "active": [
+   "Examinations"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Assessment Settings",
+  "href": "./subject-manager.html",
+  "heading": "Assessment Settings",
+  "active": [
+   "Assessment Settings"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Assessment Settings (detailed form)",
+  "href": "./marks-entry.html#settingsCreateArea",
+  "heading": "Assessment Settings (detailed form)",
+  "active": [
+   "Assessment Settings (detailed form)"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Term स्थिति canonical Settings ID मा आधारित छ। खाली देखिएको Term पनि Create गर्दा पुनः जाँच हुन्छ।"
+  ],
+  "pressed": "Load Subjects",
+  "after": [
+   "Term स्थिति canonical Settings ID मा आधारित छ। खाली देखिएको Term पनि Create गर्दा पुनः जाँच हुन्छ।"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Question Paper",
+  "href": "./question-paper.html",
+  "heading": "Question Paper",
+  "active": [
+   "Question Paper"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [
+   "Class 6, 7, 8 · 2078 · Specification grid and model questions · Official legacy supplementary",
+   "Legacy-font grid across first pages; current edition and exact question distribution require verification.",
+   "Legacy-font table on page 2; compare current revised curriculum before exact approval.",
+   "Original government PDF: Full marks 50, 2 hours; 7 units, 25 questions; MCQ 10×1, short 10×2, long 5×4; 20/30/30/20 cognitive distribution. Exact row grid bundled for V46 dev, no real student data mod",
+   "Direct government PDF URL identified in public directory audit run 45419593407. Filename suggests Grade 9 Accounting specification grid 2081; content, numerical rows and applicability must be checked "
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Admit Card",
+  "href": "./id-cards.html#admit",
+  "heading": "Admit Card",
+  "active": [
+   "Admit Card"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Marks Entry",
+  "href": "./marks-entry.html",
+  "heading": "Marks Entry",
+  "active": [
+   "Marks Entry"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "Show Students",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Assessment (Class 1–5)",
+  "href": "./primary-assessment.html",
+  "heading": "Assessment (Class 1–5)",
+  "active": [
+   "Assessment (Class 1–5)"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Mark Entry Ledger",
+  "href": "./mark-entry-ledger.html",
+  "heading": "Mark Entry Ledger",
+  "active": [
+   "Mark Entry Ledger"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "View Ledger",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Mark Ledger",
+  "href": "./mark-ledger.html",
+  "heading": "Mark Ledger",
+  "active": [
+   "Mark Ledger"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "View Ledger",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Grade Ledger",
+  "href": "./grade-ledger.html",
+  "heading": "Grade Ledger",
+  "active": [
+   "Grade Ledger"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "View Ledger",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Grade Sheet",
+  "href": "./grade-sheet.html",
+  "heading": "Grade Sheet",
+  "active": [
+   "Grade Sheet"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "pressed": "View Grade Sheet",
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Wall Result",
+  "href": "./grade-ledger.html#wall",
+  "heading": "Wall Result",
+  "active": [
+   "Wall Result"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Online Result Publish",
+  "href": "./online-result-publish.html",
+  "heading": "Online Result Publish",
+  "active": [
+   "Online Result Publish"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Transfer & Character Certificate",
+  "href": "./certificate-make.html",
+  "heading": "Transfer & Character Certificate",
+  "active": [
+   "Transfer & Character Certificate"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Marks Importer Mobile",
+  "href": "./iemis-mobile.html",
+  "heading": "Marks Importer Mobile",
+  "active": [
+   "Marks Importer Mobile"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Mark Importer Desktop",
+  "href": "./iemis-importer.html",
+  "heading": "Mark Importer Desktop",
+  "active": [
+   "Mark Importer Desktop"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Replace Existing Values (Preview only)"
+  ],
+  "after": [
+   "Replace Existing Values (Preview only)"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Reports & Excel",
+  "href": "./report-preview.html",
+  "heading": "Reports & Excel",
+  "active": [
+   "Reports & Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Primary Annual Reports (1–5)",
+  "href": "./primary-assessment.html#portfolioArea",
+  "heading": "Primary Annual Reports (1–5)",
+  "active": [
+   "Primary Annual Reports (1–5)"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Full Report",
+  "href": "./school-report.html",
+  "heading": "Full Report",
+  "active": [
+   "Full Report"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Teacher & Staff Main Data",
+  "href": "./salary.html#staff",
+  "heading": "Teacher & Staff Main Data",
+  "active": [
+   "Teacher & Staff Main Data"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Salary Scale Setup",
+  "href": "./salary.html#scale",
+  "heading": "Salary Scale Setup",
+  "active": [
+   "Salary Scale Setup"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Excel Import",
+  "href": "./salary.html#reference-import",
+  "heading": "Excel Import",
+  "active": [
+   "Excel Import"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Paid Days",
+  "href": "./salary.html#paid-period",
+  "heading": "Paid Days",
+  "active": [
+   "Paid Days"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Advance Deduction",
+  "href": "./salary.html#monthly-advance",
+  "heading": "Advance Deduction",
+  "active": [
+   "Advance Deduction"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Salary Calculation",
+  "href": "./salary.html#monthly",
+  "heading": "Salary Calculation",
+  "active": [
+   "Salary Calculation"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Salary Sheet",
+  "href": "./salary.html#salary-sheet",
+  "heading": "Salary Sheet",
+  "active": [
+   "Salary Sheet"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Bank Letter",
+  "href": "./salary.html#bank-letter",
+  "heading": "Bank Letter",
+  "active": [
+   "Bank Letter"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Provident Fund",
+  "href": "./salary.html#restricted-epfFatwari",
+  "heading": "Provident Fund",
+  "active": [
+   "Provident Fund"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Citizen Investment Trust",
+  "href": "./salary.html#reference-cit",
+  "heading": "Citizen Investment Trust",
+  "active": [
+   "Citizen Investment Trust"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Teacher Insurance",
+  "href": "./salary.html#restricted-insuranceFatwari",
+  "heading": "Teacher Insurance",
+  "active": [
+   "Teacher Insurance"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Social Security Tax",
+  "href": "./salary.html#reference-tds",
+  "heading": "Social Security Tax",
+  "active": [
+   "Social Security Tax"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Backup / Restore",
+  "href": "./salary.html#reference-backup",
+  "heading": "Backup / Restore",
+  "active": [
+   "Backup / Restore"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Accounts Home",
+  "href": "./accounts.html#home",
+  "heading": "Accounts Home",
+  "active": [
+   "Accounts Home"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Budget & Settings",
+  "href": "./accounts.html#settings",
+  "heading": "Budget & Settings",
+  "active": [
+   "Budget & Settings"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Income Voucher",
+  "href": "./accounts.html#entry-income",
+  "heading": "Income Voucher",
+  "active": [
+   "Income Voucher"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Expense Voucher",
+  "href": "./accounts.html#entry-expense",
+  "heading": "Expense Voucher",
+  "active": [
+   "Expense Voucher"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Salary Voucher",
+  "href": "./accounts.html#payroll",
+  "heading": "Salary Voucher",
+  "active": [
+   "Salary Voucher"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Voucher List",
+  "href": "./accounts.html#review",
+  "heading": "Voucher List",
+  "active": [
+   "Voucher List"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Bank Reconciliation",
+  "href": "./accounts.html#bank",
+  "heading": "Bank Reconciliation",
+  "active": [
+   "Bank Reconciliation"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Reports & Ledgers",
+  "href": "./accounts.html#reports",
+  "heading": "Reports & Ledgers",
+  "active": [
+   "Reports & Ledgers"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Audit Reports",
+  "href": "./accounts.html#audit",
+  "heading": "Audit Reports",
+  "active": [
+   "Audit Reports"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [
+   "Loading…"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Student Excel",
+  "href": "./students.html",
+  "heading": "Student Information",
+  "active": [
+   "Student Information",
+   "Student Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Staff Excel",
+  "href": "./staff.html",
+  "heading": "Teacher & Staff Information",
+  "active": [
+   "Teacher & Staff Information",
+   "Staff Excel"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "School Settings",
+  "href": "./school-settings.html",
+  "heading": "🏫 School Profile",
+  "active": [
+   "🏫School Profile",
+   "School Settings"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Users & Roles",
+  "href": "./school-admin.html",
+  "heading": "Users & Roles",
+  "active": [
+   "Users & Roles"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [
+   "प्रमाणित School Admin ले यस विद्यालयका विद्यार्थी, Staff, विषय, Exam, Attendance, Marks, Examination Settings, सदस्य र Draft को अधिकतम २०,००० अभिलेख Excel (.xlsx) मा जाँचका लागि निकाल्न सक्छ। यसमा Pas"
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "School Gallery",
+  "href": "./school-archive.html#gallery",
+  "heading": "School Gallery",
+  "active": [
+   "School Gallery"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "Super Admin Login",
+  "href": "./admin.html",
+  "heading": "SMSS Exam Portal",
+  "active": [],
+  "at": "/demo/admin.html",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": [],
+  "leftPortal": "/demo/admin.html"
+ },
+ {
+  "size": "phone",
+  "role": "school_admin",
+  "menu": "❔Help & Guide",
+  "href": "#dashboardHelp",
+  "heading": "Namuna Secondary School (Demo)",
+  "active": [],
+  "at": "/demo/index.html#dashboardHelp",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "teacher",
+  "menu": "⚡Home",
+  "href": "#dashboard-top",
+  "heading": "Namuna Secondary School (Demo)",
+  "active": [],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "teacher",
+  "menu": "Attendance",
+  "href": "./attendance.html",
+  "heading": "Attendance",
+  "active": [
+   "Attendance"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [
+   "Loading…"
+  ],
+  "after": [],
+  "errors": [
+   "http 403 /demo/__smss/commit",
+   "console: Failed to load resource: the server responded with a status of 403 ()"
+  ]
+ },
+ {
+  "size": "phone",
+  "role": "teacher",
+  "menu": "Question Paper",
+  "href": "./question-paper.html",
+  "heading": "Question Paper",
+  "active": [
+   "Question Paper"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [
+   "Class 6, 7, 8 · 2078 · Specification grid and model questions · Official legacy supplementary",
+   "Legacy-font grid across first pages; current edition and exact question distribution require verification.",
+   "Legacy-font table on page 2; compare current revised curriculum before exact approval.",
+   "Original government PDF: Full marks 50, 2 hours; 7 units, 25 questions; MCQ 10×1, short 10×2, long 5×4; 20/30/30/20 cognitive distribution. Exact row grid bundled for V46 dev, no real student data mod",
+   "Direct government PDF URL identified in public directory audit run 45419593407. Filename suggests Grade 9 Accounting specification grid 2081; content, numerical rows and applicability must be checked "
+  ],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "teacher",
+  "menu": "Marks Entry",
+  "href": "./marks-entry.html",
+  "heading": "Marks Entry",
+  "active": [
+   "Marks Entry"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "teacher",
+  "menu": "Assessment (Class 1–5)",
+  "href": "./primary-assessment.html",
+  "heading": "Assessment (Class 1–5)",
+  "active": [
+   "Assessment (Class 1–5)"
+  ],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "phone",
+  "role": "teacher",
+  "menu": "❔Help & Guide",
+  "href": "#dashboardHelp",
+  "heading": "Namuna Secondary School (Demo)",
+  "active": [],
+  "at": "/demo/",
+  "wide": 0,
+  "first": [],
+  "after": [],
+  "errors": []
+ },
+ {
+  "size": "address",
+  "href": "about.html",
+  "at": "/demo/about.html",
+  "heading": "SMSS Exam Portal: online exam result and grade sheet",
+  "shell": false,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "accounts.html",
+  "at": "/demo/index.html",
+  "heading": "Accounts Home",
+  "shell": true,
+  "after": [
+   "Loading…"
+  ]
+ },
+ {
+  "size": "address",
+  "href": "admin-console.html",
+  "at": "/demo/admin-console.html",
+  "heading": "SMSS Exam Portal",
+  "shell": false,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "admin.html",
+  "at": "/demo/admin.html",
+  "heading": "SMSS Exam Portal",
+  "shell": false,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "assignments.html",
+  "at": "/demo/index.html",
+  "heading": "Subject Assignments",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "attendance.html",
+  "at": "/demo/index.html",
+  "heading": "Attendance",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "certificate-make.html",
+  "at": "/demo/index.html",
+  "heading": "Transfer & Character Certificate",
+  "shell": true,
+  "after": [
+   "Loading…"
+  ]
+ },
+ {
+  "size": "address",
+  "href": "computer-marks.html",
+  "at": "/demo/index.html",
+  "heading": "Class 9–10 Computer",
+  "shell": true,
+  "after": [
+   "Legacy fixed-limit save disabled"
+  ]
+ },
+ {
+  "size": "address",
+  "href": "exams.html",
+  "at": "/demo/index.html",
+  "heading": "Examinations",
+  "shell": true,
+  "after": [
+   "Loading…"
+  ]
+ },
+ {
+  "size": "address",
+  "href": "grade-ledger.html",
+  "at": "/demo/index.html",
+  "heading": "Grade Ledger",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "grade-sheet.html",
+  "at": "/demo/index.html",
+  "heading": "Grade Sheet",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "id-cards.html",
+  "at": "/demo/index.html",
+  "heading": "Teacher ID Card",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "iemis-importer.html",
+  "at": "/demo/index.html",
+  "heading": "Mark Importer Desktop",
+  "shell": true,
+  "after": [
+   "Replace Existing Values (Preview only)"
+  ]
+ },
+ {
+  "size": "address",
+  "href": "iemis-mobile.html",
+  "at": "/demo/index.html",
+  "heading": "Marks Importer Mobile",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "index.html",
+  "at": "/demo/index.html",
+  "heading": "Namuna Secondary School (Demo)",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "ledger-exceptions.html",
+  "at": "/demo/index.html",
+  "heading": "Missing Marks Review",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "mark-entry-ledger.html",
+  "at": "/demo/index.html",
+  "heading": "Mark Entry Ledger",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "mark-ledger.html",
+  "at": "/demo/index.html",
+  "heading": "Mark Ledger",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "marks-entry.html",
+  "at": "/demo/index.html",
+  "heading": "Marks Entry",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "marks-preview.html",
+  "at": "/demo/index.html",
+  "heading": "Raw Marks",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "online-result-publish.html",
+  "at": "/demo/index.html",
+  "heading": "Online Result Publish",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "primary-assessment.html",
+  "at": "/demo/index.html",
+  "heading": "Assessment (Class 1–5)",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "question-paper.html",
+  "at": "/demo/index.html",
+  "heading": "Question Paper",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "records.html",
+  "at": "/demo/index.html",
+  "heading": "Academic Records",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "report-preview.html",
+  "at": "/demo/index.html",
+  "heading": "Reports & Excel",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "result.html",
+  "at": "/demo/result.html",
+  "heading": "Student Result",
+  "shell": false,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "salary.html",
+  "at": "/demo/index.html",
+  "heading": "Teacher & Staff Main Data",
+  "shell": true,
+  "after": [
+   "Loading…"
+  ]
+ },
+ {
+  "size": "address",
+  "href": "school-admin.html",
+  "at": "/demo/index.html",
+  "heading": "Users & Roles",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "school-archive.html",
+  "at": "/demo/index.html",
+  "heading": "Certificates & Transcript",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "school-login.html",
+  "at": "/demo/index.html",
+  "heading": "Namuna Secondary School (Demo)",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "school-report.html",
+  "at": "/demo/index.html",
+  "heading": "Full Report",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "school-settings.html",
+  "at": "/demo/index.html",
+  "heading": "🏫 School Profile",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "staff.html",
+  "at": "/demo/index.html",
+  "heading": "Teacher & Staff Information",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "student-import-preview.html",
+  "at": "/demo/index.html",
+  "heading": "Student Information",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "students.html",
+  "at": "/demo/index.html",
+  "heading": "Student Information",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "subject-manager.html",
+  "at": "/demo/index.html",
+  "heading": "Assessment Settings",
+  "shell": true,
+  "after": [
+   "Loading…"
+  ]
+ },
+ {
+  "size": "address",
+  "href": "subjects.html",
+  "at": "/demo/index.html",
+  "heading": "Subject Management",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "teacher-assigned-class.html",
+  "at": "/demo/index.html",
+  "heading": "Namuna Secondary School (Demo)",
+  "shell": true,
+  "after": []
+ },
+ {
+  "size": "address",
+  "href": "teacher-draft-review.html",
+  "at": "/demo/index.html",
+  "heading": "Namuna Secondary School (Demo)",
+  "shell": true,
+  "after": []
+ }
+]
