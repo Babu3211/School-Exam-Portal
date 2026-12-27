@@ -8,7 +8,7 @@ const FONT='<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="
 const run=(text,{b,i,u,va,size=22}={})=>`<w:r><w:rPr>${FONT}${b?'<w:b/><w:bCs/>':''}${i?'<w:i/><w:iCs/>':''}<w:sz w:val="${size}"/><w:szCs w:val="${size-2}"/>${u?'<w:u w:val="single"/>':''}${va?`<w:vertAlign w:val="${va}"/>`:''}${/[\u0900-\u097f]/.test(text)?'<w:cs/>':''}</w:rPr><w:t xml:space="preserve">${xml(text)}</w:t></w:r>`;
 const flat=list=>list.map(x=>x.t==='text'?x.v:x.t==='frac'?'('+flat(x.n)+')/('+flat(x.d)+')':x.t==='sup'?flat(x.c).replace(/[0-9]/g,d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]):flat(x.c)).join('');
 function runs(text,cv,o){
- return tokens(text).map(x=>x.t==='text'?run(cv(x.v),o):x.t==='frac'?`<m:oMath><m:f><m:num><m:r><m:t>${xml(flat(x.n))}</m:t></m:r></m:num><m:den><m:r><m:t>${xml(flat(x.d))}</m:t></m:r></m:den></m:f></m:oMath>`:x.t==='u'?run(cv(flat(x.c)),{...o,u:true}):run(cv(flat(x.c)),{...o,va:x.t==='sup'?'superscript':'subscript'})).join('');
+ return tokens(text).map(x=>x.t==='text'?run(cv(x.v),o):x.t==='frac'?`<m:oMath><m:f><m:num><m:r><m:t>${xml(flat(x.n))}</m:t></m:r></m:num><m:den><m:r><m:t>${xml(flat(x.d))}</m:t></m:r></m:den></m:f></m:oMath>`:x.t==='u'?run(cv(flat(x.c)),{...o,u:true}):x.t==='b'?run(cv(flat(x.c)),{...o,b:true}):run(cv(flat(x.c)),{...o,va:x.t==='sup'?'superscript':'subscript'})).join('');
 }
 const RIGHT=10100;
 const para=(inner,{jc='',left=0,hang=0,keep=false,after=40,brk=false}={})=>`<w:p><w:pPr>${keep?'<w:keepNext/>':''}${brk?'<w:pageBreakBefore/>':''}<w:tabs><w:tab w:val="left" w:pos="${left}"/><w:tab w:val="right" w:pos="${RIGHT}"/></w:tabs><w:spacing w:after="${after}" w:line="276" w:lineRule="auto"/><w:ind w:left="${left}"${hang?` w:hanging="${hang}"`:''}/>${jc?`<w:jc w:val="${jc}"/>`:''}</w:pPr>${inner}</w:p>`;

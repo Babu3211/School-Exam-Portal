@@ -4,7 +4,7 @@ import {neDigits,paperQuestions,gridSummary,LEVELS} from './cdc-model-engine.mjs
 import {drawFigure} from './cdc-model-figures.mjs';
 const KA=['क','ख','ग','घ','ङ','च','छ'],A=['अ','आ','इ','ई','उ'],EN='abcdefghijklmnop',RO=['i','ii','iii','iv','v','vi'];
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-/** [[a|b]], ^{x}, _{x}, __x__ → token tree (nesting allowed). */
+/** [[a|b]], ^{x}, _{x}, __underline__, ~~bold~~ → token tree (nesting allowed). */
 export function tokens(s){
  s=String(s??'');let i=0;
  const read=stop=>{const out=[];let buf='';const flush=()=>{if(buf){out.push({t:'text',v:buf});buf='';}};
@@ -13,6 +13,7 @@ export function tokens(s){
    if(s.startsWith('^{',i)||s.startsWith('_{',i)){const t=s[i]==='^'?'sup':'sub';flush();i+=2;out.push({t,c:read('}')});}
    else if(s.startsWith('[[',i)){flush();i+=2;const n=read('|');out.push({t:'frac',n,d:read(']]')});}
    else if(s.startsWith('__',i)&&stop!=='__'){flush();i+=2;out.push({t:'u',c:read('__')});}
+   else if(s.startsWith('~~',i)&&stop!=='~~'){flush();i+=2;out.push({t:'b',c:read('~~')});}
    else buf+=s[i++];
   }
   flush();return out;};
@@ -36,10 +37,10 @@ export function paperBlocks(spec,paper,{lang=spec.lang}={}){
   if(s.instrNe)B.push({k:'p',cls:'instr',ne:showNe?s.instrNe:undefined,en:showEn?s.instrEn:undefined,marks:showNe?neDigits(s.calc):s.calc});
   if(s.numbering==='restart')n=0;else if(s.numbering?.startsWith('start:'))n=Number(s.numbering.slice(6))-1;
   // One numbered question whose items are a, b, c … (Class 10 Science, Section A and B).
-  let inner=0;if(s.asOne){n++;B.push({k:'p',cls:'q',num:n+'.',ne:showNe?s.asOne.ne:undefined,en:showEn?s.asOne.en:undefined,marks:s.asOne.calc});}
+  let inner=0;if(s.asOne){n++;B.push({k:'p',cls:'q',num:n+'.',ne:showNe?s.asOne.ne:undefined,en:showEn?s.asOne.en:undefined,marks:s.asOne.capital&&showNe?neDigits(s.asOne.calc):s.asOne.calc});}
   for(const q of s.questions){
    if(!s.asOne)n++;
-   const num=s.asOne?EN[inner++]+'.':(showNe&&spec.lang==='ne'?neDigits(n):n)+'.';
+   const num=s.asOne?(s.asOne.capital?`(${'ABCDEFGHIJ'[inner++]})`:EN[inner++]+'.'):(showNe&&spec.lang==='ne'?neDigits(n):n)+'.';
    const end=q.mark?(showNe&&spec.lang!=='en'?neDigits(q.mark):q.mark):spec.marksAtEnd?String(q.marks):'';
    const marks=end?markText(end):'';
    const figs=[].concat(q.fig||[]).filter(Boolean),side=figs.length===1&&!['chain','web'].includes(figs[0].type);
@@ -60,7 +61,8 @@ export function paperBlocks(spec,paper,{lang=spec.lang}={}){
     const level=spec.showPartMarks?`[${x.m}${x.l==='H'?'HA':x.l}]`:'';
     const pm=level||(x.mark?`(${x.mark})`:q.subs&&!q.mark?`(${showNe?neDigits(x.m):x.m})`:'');
     const o={num:x.letter?x.letter+'.':spec.lang==='en'?'A.':lab(i),marks:pm,cls:x.letter||x.items?'task':'part'};
-    if(!used&&!q.passageTitle){B.push({k:'p',cls:'q lead',num:num,ne:showNe?lab(0)+' '+x.ne:undefined,en:showEn?(showNe?'':lab(0)+' ')+(x.en||''):undefined,marks:pm||marks});used=true;}
+    const one=q.parts.length===1?'':lab(0)+' ';
+    if(!used&&!q.passageTitle){B.push({k:'p',cls:'q lead',num:num,ne:showNe?one+x.ne:undefined,en:showEn?(showNe?'':one)+(x.en||''):undefined,marks:pm||marks});used=true;}
     else p({...o,num:spec.lang==='en'&&!x.letter?'':o.num},x);
     if(x.table)B.push({k:'table',...x.table});
     lines(x.lines,2,x.ask?'extract':'line');
@@ -76,7 +78,7 @@ export function paperBlocks(spec,paper,{lang=spec.lang}={}){
    if(q.options){
     // "नेपाली (English)" options keep only the chosen language in a one-language paper.
     const one=o=>{o=Array.isArray(o)?(both?o[0]+' ('+o[1]+')':showNe?o[0]:o[1]):String(o);if(both)return o;const m=/^([^(]*[\u0900-\u097f][^(]*)\((.+)\)$/.exec(o);return m?(showNe?m[1]:m[2]).trim():o;};
-    B.push({k:'opts',list:q.options.map((o,i)=>[(spec.optionLabels==='roman'?RO[i]:'ABCD'[i])+'.',one(o)])});}
+    B.push({k:'opts',list:q.options.map((o,i)=>[s.asOne?.capital?`(${EN[i]})`:(spec.optionLabels==='roman'?RO[i]:'ABCD'[i])+'.',one(o)])});}
    B.push({k:'gap'});
   }
  }
@@ -89,9 +91,9 @@ export function answerBlocks(spec,paper){
   if(s.numbering==='restart')n=0;else if(s.numbering?.startsWith('start:'))n=Number(s.numbering.slice(6))-1;
   let inner=0;if(s.asOne)n++;
   for(const q of s.questions){
-   if(!s.asOne)n++;const num=s.asOne?n+'. '+EN[inner++]+'.':(spec.lang==='ne'?neDigits(n):n)+'.',key=spec.lang==='en'?'en':'ne';
+   if(!s.asOne)n++;const num=s.asOne?n+'. '+(s.asOne.capital?`(${'ABCDEFGHIJ'[inner++]})`:EN[inner++]+'.'):(spec.lang==='ne'?neDigits(n):n)+'.',key=spec.lang==='en'?'en':'ne';
    const row=(label,text,m)=>B.push({k:'p',cls:'ans',num:label,[key]:text,marks:m?`[${m}]`:''});
-   if(q.options)row(num,spec.optionLabels==='roman'?RO['ABCD'.indexOf(q.correct)]:q.correct);
+   if(q.options)row(num,s.asOne?.capital?`(${q.correct.toLowerCase()})`:spec.optionLabels==='roman'?RO['ABCD'.indexOf(q.correct)]:q.correct);
    if(q.a)row(num,q.a,q.options||q.parts||q.either?'':q.marks);
    q.parts?.forEach((x,i)=>row((i?'':num+' ')+(x.letter?x.letter+'.':spec.lang==='en'?'':spec.partLabels==='roman'?RO[i]+'.':`(${KA[i]})`),x.a,x.m));
    q.either?.forEach((x,i)=>row((i?'':num+' ')+(q.label?`(${KA[i]})`:i?'अथवा':''),x.a,q.marks));
@@ -130,7 +132,7 @@ export function blocksHtml(blocks,cv=x=>x){
   if(b.k==='group')return `<h3>${two(b)}</h3>`;
   if(b.k==='fig')return `<div class="figs${b.side?' side':''}">${b.f.map(f=>`<figure>${drawFigure(f)}${f.cap?`<figcaption>(${esc(f.cap)})</figcaption>`:''}</figure>`).join('')}</div>`;
   if(b.k==='table')return `<table class="${b.plain?'plain':''}">${b.cap?`<caption>${h(b.cap)}</caption>`:''}${b.head?`<thead><tr>${b.head.map(x=>`<th>${h(x)}</th>`).join('')}</tr></thead>`:''}<tbody>${b.rows.map(r=>`<tr>${r.map(x=>`<td>${h(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  if(b.k==='opts'){const short=b.list.every(x=>x[1].length<34);return `<div class="opts${short?' two':''}">${b.list.map(x=>`<div><b>${x[0]}</b> ${h(x[1])}</div>`).join('')}</div>`;}
+  if(b.k==='opts'){const short=b.list.every(x=>x[1].length<34);return `<div class="opts${short?b.list.length===3?' three':' two':''}">${b.list.map(x=>`<div><b>${x[0]}</b> ${h(x[1])}</div>`).join('')}</div>`;}
   return `<div class="p ${b.cls||''} i${b.ind||0}${b.num?' n':''}">${b.num?`<span class="num">${esc(b.num)}</span>`:''}<span class="tx">${two(b)}</span>${b.marks?`<span class="mk">${esc(b.marks)}</span>`:''}</div>`;
  }).join('\n');
 }
@@ -138,7 +140,7 @@ export const PAPER_CSS=`@page{size:A4;margin:14mm 14mm 14mm 16mm}*{box-sizing:bo
 header{text-align:center;margin-bottom:6px}header h1{font-size:16pt;margin:0}header h2{font-size:13pt;margin:0}header .row{display:flex;justify-content:space-between;font-weight:700;text-align:left}header .row span:last-child{text-align:right}header .all{font-style:italic;text-align:left;border-top:1px solid #000;margin-top:3px;padding-top:2px}
 h3{text-align:center;font-size:12.5pt;margin:10px 0 2px;break-after:avoid}.p{display:flex;gap:6px;align-items:baseline;break-inside:avoid}.p .tx{flex:1;text-align:justify}.p .num{flex:0 0 auto;min-width:22px}.p .mk{flex:0 0 auto;font-weight:700;white-space:nowrap;align-self:flex-end}.q>.num{font-weight:700}.q,.task,.ptitle,.instr2{break-after:avoid}
 .part,.task{padding-left:26px}.task .tx,.task .num{font-weight:700}.part.i1{padding-left:46px}.line,.cont{padding-left:28px}.i2{padding-left:50px}.cont{padding-left:56px}.passage{padding-left:28px}.verse,.extract{padding-left:60px}.by{padding-left:60%}.ptitle{font-weight:700}.ptitle .tx{text-align:center}.clues{padding-left:28px;font-style:italic}.instr{font-weight:700;break-after:avoid}.instr2{font-weight:700;padding-left:28px}.time{justify-content:flex-end;font-weight:700}.time .tx{text-align:right}.or{justify-content:center;font-weight:700}.or .tx{text-align:center}
-.gap{height:5px;clear:right}.opts{padding-left:28px;break-inside:avoid}.opts.two{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}.opts b{font-weight:400;display:inline-block;min-width:20px}
+.gap{height:5px;clear:right}.opts{padding-left:28px;break-inside:avoid}.opts.two{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}.opts.three{display:grid;grid-template-columns:1fr 1fr 1fr;column-gap:14px}.opts b{font-weight:400;display:inline-block;min-width:20px}
 table{border-collapse:collapse;margin:4px auto 6px;font-size:10.5pt;break-inside:avoid}th,td{border:1px solid #000;padding:2px 9px;text-align:left}table.plain{width:88%}table.plain th,table.plain td{border:0;padding:1px 9px}caption{font-weight:700}
 .figs{display:flex;gap:18px;justify-content:center;align-items:flex-end;flex-wrap:wrap;break-inside:avoid}.figs.side{float:right;margin:0 0 4px 12px}figure{margin:0;text-align:center}figure svg{max-width:100%;height:auto}figcaption{font-size:10pt}
 .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.15;font-size:.92em;margin:0 2px}.fr>span:first-child{border-bottom:1px solid #000;padding:0 3px}.fr>span{padding:0 3px}sup,sub{line-height:0;font-size:.72em}

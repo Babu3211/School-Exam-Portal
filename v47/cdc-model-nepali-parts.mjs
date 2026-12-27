@@ -11,7 +11,7 @@ export const match=(tatsam,tadbhav,agantuk)=>t=>{
 };
 export const spelling=(spell,wrong)=>t=>{const w=t.shuffle(spell).slice(0,2).map(x=>[x[0],t.shuffle(x)]),s=t.pick(wrong),l=['अ','आ','इ','ई'];
  return {subs:true,parts:[
-  {m:1,ne:'दिइएका शब्द समूहबाट शुद्ध शब्द छानी लेख्नुहोस् :',lines:w.map((x,i)=>'('+(i+1)+')  '+x[1].map((y,j)=>'('+l[j]+') '+y).join('     ')),a:w.map(x=>x[0]).join('; ')},
+  {m:1,ne:'दिइएका शब्द समूहबाट शुद्ध शब्द छानी लेख्नुहोस् :',lines:w.map((x,i)=>'('+'कख'[i]+')  '+x[1].map((y,j)=>'('+l[j]+') '+y).join('     ')),a:w.map(x=>x[0]).join('; ')},
   {m:2,ne:'दिइएको वाक्यलाई शुद्ध पारी लेख्नुहोस् :',lines:[s[0]],a:s[1]}]};};
 export const find=(p,...x)=>Q('दिइएको अनुच्छेदबाट उपयुक्त शब्द पहिचान गरी खाली ठाउँ भर्नुहोस् :',x.map(y=>y[1]).join('; '),{passage:p,lines:x.map((y,i)=>'('+'कखगघ'[i]+')  '+y[0]+' ............... हो ।')});
 export const use=(p,a)=>Q('दिइएको अनुच्छेदबाट एउटा उखान वा टुक्का र एउटा पारिभाषिक शब्द पहिचान गरी तिनलाई वाक्यमा प्रयोग गर्नुहोस् :',a+'; दुवैको फरक वाक्यमा सही प्रयोग (पहिचान ½ + प्रयोग ½ प्रत्येक)',{passage:p});

@@ -17,7 +17,7 @@ export const basicScience=(grade,{source,gridYear,units,groups,heads,mcqs,very,s
   ['vs',very,'8 × 1 = 8',8,'तलका प्रश्नको अति छोटो उत्तर लेख्नुहोस् ।','Write very short answers to the following questions.'],
   ['short',short,'8 × 2 = 16',16,'तलका प्रश्नको छोटो उत्तर लेख्नुहोस् ।','Write short answers to the following questions.'],
   ['long',long,'4 × 4 = 16',16,'तलका प्रश्नको लामो उत्तर लेख्नुहोस् ।','Write long answers to the following questions.']]
-  .map(([,slots,calc,marks,instrNe,instrEn],i)=>({ne:heads[i][0],en:heads[i][1],headNe:heads[i][2],headEn:heads[i][3],instrNe,instrEn,calc,marks,numbering:i===1&&grade===6?'restart':'continue',slots}))});
+  .map(([,slots,calc,marks,instrNe,instrEn],i)=>({ne:heads[i][0],en:heads[i][1],headNe:heads[i][2],headEn:heads[i][3],instrNe,instrEn,calc,marks,...(grade===6?{}:i?{headNe:undefined,instrNe:heads[i][2],instrEn:'('+heads[i][3]+')'}:{asOne:{ne:instrNe,en:instrEn,calc,capital:true},instrNe:undefined}),numbering:i===1&&grade===6?'restart':'continue',slots}))});
 const type=[['बहुवैकल्पिक प्रश्नहरू','Multiple Choice Questions'],['अति छोटो उत्तर आउने प्रश्नहरू','Very Short Answer Questions'],['छोटो उत्तर आउने प्रश्नहरू','Short Answer Questions'],['लामो उत्तर आउने प्रश्नहरू','Long Answer Questions']];
 export const groupHeads=type.map((x,i)=>['समूह ('+'कखगघ'[i]+')','Group '+'ABCD'[i],...x]);
 export const sectionHeads=[['खण्ड क','Section A','वस्तुगत प्रश्न','Objective Questions'],['खण्ड ख','Section B','अति छोटो प्रश्न','Very Short Questions'],['खण्ड ग','Section C','छोटो प्रश्न','Short Questions'],['खण्ड घ','Section D','लामो प्रश्न','Long Questions']];
