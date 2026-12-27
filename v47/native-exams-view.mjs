@@ -6,7 +6,7 @@ import {MAIN_TERMS,EXTRA_TERMS} from './subject-manager-core.mjs';
 // itself, limited to that examination, so a subject is seen, added and corrected in one place with the same checks.
 function mountExamSubjects({root,connection,member,isCurrent}){
  const panel=document.createElement('section');panel.id='examSubjects';panel.hidden=true;
- const heading=document.createElement('h3');heading.textContent='परीक्षाका विषय र पूर्णाङ्क';
+ const heading=document.createElement('h3');heading.textContent='Exam Subjects and Full Marks';
  const picks=document.createElement('div');picks.className='exam-picks';picks.setAttribute('role','group');picks.setAttribute('aria-label','Exam Term');
  const host=document.createElement('div');panel.append(heading,picks,host);root.getElementById('terms').after(panel);
  let close=null,shown='',classId='1';
@@ -19,9 +19,9 @@ function mountExamSubjects({root,connection,member,isCurrent}){
  };
  return {update(ids){
   const terms=[...MAIN_TERMS,...EXTRA_TERMS].filter(([t])=>ids.includes(t));panel.hidden=!terms.length;
-  picks.replaceChildren(...terms.map(([t,label])=>{const b=document.createElement('button');b.type='button';b.dataset.exam=t;b.textContent=label;b.onclick=()=>{if(shown!==t&&isCurrent())show(t)};b.setAttribute('aria-pressed',String(t===shown));return b}));
+  picks.replaceChildren(...terms.map(([t,label])=>{const b=document.createElement('button');b.type='button';b.dataset.exam=t;b.textContent=label;b.onclick=()=>{if(shown!==t&&isCurrent()&&close?.mayLeave?.()!==false)show(t)};b.setAttribute('aria-pressed',String(t===shown));return b}));
   if(terms.length&&!terms.some(([t])=>t===shown))show(terms[0][0]);
- },dispose(){close?.();close=null;panel.remove()}};
+ },mayLeave:()=>close?.mayLeave?.()!==false,dispose(){close?.();close=null;panel.remove()}};
 }
 export function mountNativeExams({host,connection,member,isCurrent,navigate,authorization=Promise.resolve(true)}){
  const element=document.createElement('div');element.id='nativeExams';
@@ -45,5 +45,6 @@ export function mountNativeExams({host,connection,member,isCurrent,navigate,auth
   if(member.role==='school_admin')subjects=mountExamSubjects({root,connection,member,isCurrent:()=>!disposed&&isCurrent()});
   dispose=mountExams({root,connection,requestedSchool:member.schoolId,expectedRole:member.role,isCurrent,onTerms:ids=>subjects?.update(ids)});
  }).catch(()=>{if(!disposed&&isCurrent())root.getElementById('message').textContent='परीक्षा कार्यक्षेत्र खोल्न सकिएन। मेनुबाट फेरि खोल्नुहोस्।';});
- return ()=>{disposed=true;subjects?.dispose();dispose?.();element.remove();};
+ const leave=()=>{disposed=true;subjects?.dispose();dispose?.();element.remove();};
+ leave.mayLeave=()=>!isCurrent()||subjects?.mayLeave()!==false;return leave;
 }

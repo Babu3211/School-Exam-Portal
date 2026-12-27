@@ -11,7 +11,7 @@ import {isEnglishSubjectName} from './subject-validation.mjs';
 import {updateSchoolSubjectName} from './subject-name-edit.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
 import {neError} from './nepali-feedback.mjs';
-import {MAIN_TERMS,EXTRA_TERMS,termLabel,isPrimaryClass,primaryAchievements,settingsSummary,buildSettings,partTemplates,suggestFromOtherTerms,newSubjectId,defaultSubjectMarks,renameKeepsOldMarks,deleteBatches,countsText,np,nepaliNamedSubjects} from './subject-manager-core.mjs';
+import {MAIN_TERMS,EXTRA_TERMS,termLabel,isPrimaryClass,primaryAchievements,buildSettings,partTemplates,suggestFromOtherTerms,newSubjectId,defaultSubjectMarks,renameKeepsOldMarks,deleteBatches,countsText,np,nepaliNamedSubjects} from './subject-manager-core.mjs';
 
 // This page's own Nepali reasons are shown as they are; anything else is translated.
 const said=e=>hasNepaliText(e?.message)?e.message:neError(e);
@@ -19,9 +19,9 @@ export function mountSubjectManager({root=document,connection=null,requestedScho
 let disposed=false;const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id);
 const status=t=>{$('status').textContent=t};
-let auth,authSdk,db,api,schoolId,actor,busy=false,view=null,nepaliNames=[];
+let auth,authSdk,db,api,schoolId,actor,busy=false,view=null,nepaliNames=[],rows=[];
 // Inside Examinations the page shows one examination: its subjects and their full marks, class by class.
-const examOnly=[...MAIN_TERMS,...EXTRA_TERMS].find(([t])=>t===new URLSearchParams(search).get('examId'))?.[0]??null;
+let term=null;const examOnly=[...MAIN_TERMS,...EXTRA_TERMS].find(([t])=>t===new URLSearchParams(search).get('examId'))?.[0]??null;
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props)){if(k==='onclick')e.onclick=v;else if(k==='class')e.className=v;else if(v!==undefined)e.setAttribute(k,v)}for(const k of kids)e.append(k);return e};
 const ref=(...p)=>api.doc(db,'schools',schoolId,...p);
 const col=c=>api.collection(db,'schools',schoolId,c);
@@ -51,7 +51,7 @@ async function load(){
  view={cls,subjects,settings,locked};
  render();
  if(!examOnly&&!nepaliNames.checked)await findNepaliNames();
- status(subjects.length?'कक्षा '+cls+': '+np(subjects.length)+' विषय।':'कक्षा '+cls+' मा विषय छैन। "+ नयाँ विषय" थिच्नुहोस्।');
+ status(subjects.length?'कक्षा '+cls+': '+np(subjects.length)+' विषय।':'कक्षा '+cls+' मा विषय छैन। "+ New Subject" थिच्नुहोस्।');
 }
 function render(){
  const {cls,subjects,settings,locked}=view,list=$('list');list.replaceChildren();
@@ -59,51 +59,79 @@ function render(){
  const ids=new Set(subjects.map(s=>s.id));
  const orphan=[...new Set(settings.filter(s=>!ids.has(s.subjectId)).map(s=>s.subjectId))];
  $('cleanup').hidden=!orphan.length||!!examOnly;$('cleanup').replaceChildren();
- if(orphan.length&&!examOnly)$('cleanup').append('मेटिएका विषयका केही अभिलेख बाँकी छन्। ',el('button',{type:'button',class:'danger',onclick:()=>run('बाँकी अभिलेख सफा गर्दै',async()=>{for(const id of orphan)await cascadeSubject({id,name:'(मेटिएको विषय)',class:cls},true);await load()})},'सफा गर्नुहोस्'));
- // V46 layout: (1) class subjects table, (2) Assessment Settings form, (3) saved settings table.
+ if(orphan.length&&!examOnly)$('cleanup').append('मेटिएका विषयका केही अभिलेख बाँकी छन्। ',el('button',{type:'button',class:'danger',onclick:()=>run('बाँकी अभिलेख सफा गर्दै',async()=>{for(const id of orphan)await cascadeSubject({id,name:'(मेटिएको विषय)',class:cls},true);await load()})},'Clean up'));
+ // (1) The subjects of the class, (2) their full marks in one examination.
  const th=(...h)=>el('tr',{},...h.map(x=>el('th',{},x)));
  const btn=(label,cls,fn)=>el('button',{type:'button',class:cls,onclick:fn},label);
- const subjTable=el('table',{class:'v46'},el('thead',{},th('S.N.','विषय','Credit Hour','कार्य')));
+ const subjTable=el('table',{class:'v46'},el('thead',{},th('S.N.','Subject','Credit Hour','Action')));
  const sb=el('tbody');subjTable.append(sb);
- subjects.forEach((s,i)=>sb.append(el('tr',{},el('td',{},np(i+1)),el('td',{},s.name+(s.active===false?' (निष्क्रिय)':'')),el('td',{},np(s.creditHour??'—')),el('td',{},el('div',{class:'row'},btn('सम्पादन','light',()=>openSubject(s)),btn('मेटाउनुहोस्','danger',()=>run('विषय मेटाउँदै',()=>deleteSubject(s))))))));
- if(!subjects.length)sb.append(el('tr',{},el('td',{colspan:'4',class:'meta'},'यो कक्षामा विषय छैन। "+ नयाँ विषय" थिच्नुहोस्।')));
- if(!examOnly)list.append(el('div',{class:'card'},el('h2',{},'१. कक्षा '+cls+' का विषय'),isUpperClass(cls)?upperSubjectButtons({el,db,api,actor,schoolId,view,run,load,status,editor,closeEditor}):'',el('div',{class:'tw'},subjTable)));
- // Assessment Settings form (V46): choose subject and examination, then fill the parts.
- if(subjects.length&&!examOnly){
-  const subSel=el('select',{});for(const s of subjects)subSel.append(el('option',{value:s.id},s.name));
-  const termSel=el('select',{});for(const [t,label] of [...MAIN_TERMS,...EXTRA_TERMS])termSel.append(el('option',{value:t},label));
-  const open=()=>{const s=subjects.find(x=>x.id===subSel.value);if(!s)return;const own=settings.filter(x=>x.subjectId===s.id);const st=own.find(x=>x.examId===termSel.value)||null;
-   if(st&&locked.get(st.id)){status(s.name+' — '+termLabel(st.examId)+': अङ्क सेभ भइसकेकाले पूर्णाङ्क बदल्न मिल्दैन।');return}
-   openSettings(s,termSel.value,st,own)};
-  list.append(el('div',{class:'card'},el('h2',{},'२. Assessment Settings — मूल्याङ्कन सेटिङ'),
-   el('p',{class:'meta'},isPrimaryClass(cls)?'कक्षा १–५: सिकाइ उपलब्धि संख्या राख्नुहोस्। Full Marks = संख्या × ४ हुन्छ।':'विषय र परीक्षा छानेर मूल्याङ्कनका भाग र पूर्णाङ्क राख्नुहोस्। Marks Entry मा यही सेटिङ लागू हुन्छ।'),
-   el('div',{class:'bar'},el('label',{},'विषय ',subSel),el('label',{},'परीक्षा ',termSel),btn('सेटिङ भर्नुहोस् / सम्पादन','',open))));
- }
- // Saved settings table (V46 "सुरक्षित गरिएको मूल्याङ्कन सेटिङ").
- const setTable=el('table',{class:'v46'},el('thead',{},examOnly?th('विषय','कार्य','मूल्याङ्कन भागहरू','जम्मा पूर्णाङ्क'):th('विषय','परीक्षा','मूल्याङ्कन भागहरू','जम्मा पूर्णाङ्क','कार्य')));
- const tb=el('tbody');setTable.append(tb);
- // For one examination the term stands in the heading, and the buttons come next to the name so a phone shows them.
- const line=(cls,name,label,parts,total,acts)=>el('tr',{class:cls},el('td',{},name),...(examOnly?[acts,parts,total]:[el('td',{},label),parts,total,acts]));
- const nameButton=s=>examOnly?[btn('नाम','light',()=>openSubject(s))]:[];
- for(const s of subjects){
-  const own=settings.filter(x=>x.subjectId===s.id);
-  // The school uses 1st, 2nd and Final; 3rd and extra exams show only when configured.
-  const terms=[...MAIN_TERMS,...EXTRA_TERMS].filter(([t])=>examOnly?t===examOnly:['1st','2nd','final'].includes(t)||own.some(x=>x.examId===t));
-  for(const [t,label] of terms){
-   const st=own.find(x=>x.examId===t);
-   if(!st){tb.append(line('missing',s.name,label,el('td',{class:'meta'},'सेटिङ छैन'),el('td',{},'—'),el('td',{},el('div',{class:'row'},btn('+ थप्नुहोस्','',()=>openSettings(s,t,null,own)),...nameButton(s)))));continue}
-   const p=primaryAchievements(st),parts=p?'सिकाइ उपलब्धि '+np(p.count):st.components.map(c=>c.name+' '+np(c.fullMarks)).join(', ');
-   const total=p?p.full:st.components.reduce((n,c)=>n+Number(c.fullMarks||0),0);
-   const acts=el('div',{class:'row'});
-   if(locked.get(st.id))acts.append(el('span',{class:'lock'},'अङ्क सेभ भइसकेको'));else acts.append(btn('सम्पादन','light',()=>openSettings(s,t,st,own)));
-   acts.append(...nameButton(s));
-   if(!examOnly)acts.append(btn('मेटाउनुहोस्','danger',()=>run('सेटिङ मेटाउँदै',()=>deleteSetting(s,st))));
-   tb.append(line(undefined,s.name,label,el('td',{},parts),el('td',{},np(total)),el('td',{},acts)));
+ subjects.forEach((s,i)=>sb.append(el('tr',{},el('td',{},String(i+1)),el('td',{},s.name+(s.active===false?' (Inactive)':'')),el('td',{},String(s.creditHour??'—')),el('td',{},el('div',{class:'row'},btn('Edit','light',()=>openSubject(s)),btn('Delete','danger',()=>run('विषय मेटाउँदै',()=>deleteSubject(s))))))));
+ if(!subjects.length)sb.append(el('tr',{},el('td',{colspan:'4',class:'meta'},'यो कक्षामा विषय छैन। "+ New Subject" थिच्नुहोस्।')));
+ if(!examOnly)list.append(el('div',{class:'card'},el('h2',{},'Class '+cls+' Subjects'),isUpperClass(cls)?upperSubjectButtons({el,db,api,actor,schoolId,view,run,load,status,editor,closeEditor}):'',el('div',{class:'tw'},subjTable)));
+ if(subjects.length)list.append(examTable());
+}
+// One table for one class and one examination: every subject with its full marks in boxes, saved from the table itself.
+function examTable(){
+ const {cls,subjects,settings,locked}=view,primary=isPrimaryClass(cls);
+ // Typed and not yet saved marks stay in their boxes when the table is read again.
+ const typed=new Map(rows.filter(r=>r.dirty()).map(r=>[r.s.id,r.parts.map(x=>x.input.value)]));rows=[];
+ term=examOnly??term??'1st';
+ const btn=(label,cls,fn)=>el('button',{type:'button',class:cls,onclick:fn},label);
+ const saveAll=btn('Update All','',()=>saveRows(rows.filter(r=>r.st&&r.dirty()))),addAll=btn('Add All','light',()=>saveRows(rows.filter(r=>!r.st)));
+ saveAll.id='saveAllSettings';addAll.id='addAllSettings';
+ const refresh=()=>{const changed=rows.filter(r=>r.st&&r.dirty()).length,missing=rows.filter(r=>!r.st).length;saveAll.textContent=changed>1?'Update All ('+changed+')':'Update All';saveAll.hidden=changed<2;addAll.textContent='Add All ('+missing+')';addAll.hidden=missing<2};
+ const tb=el('tbody');
+ for(const [i,s] of subjects.entries()){
+  const own=settings.filter(x=>x.subjectId===s.id),st=own.find(x=>x.examId===term)||null,closed=!!st&&locked.get(st.id);
+  const hint=st?null:suggestFromOtherTerms({schoolId,classId:cls,subject:s,term,own});
+  const row={s,term,st,parts:[]},sum=el('b',{class:'sum'}),cell=el('div',{class:'marks'});
+  const count=primaryAchievements(st)?.count??hint?.achievements??'';
+  const values=primary?[{name:'Learning Achievements',fullMarks:count}]:st?.components??hint?.parts??partTemplates(cls,s.name,term);
+  const save=btn(st?'Save':'Add','',()=>saveRows([row]));save.dataset.row='save';
+  const changed=()=>{const marks=row.parts.map(x=>Number(x.input.value)||0);sum.textContent=String(primary?(marks[0]||0)*4||'—':marks.reduce((a,b)=>a+b,0)||'—');if(st)save.hidden=!row.dirty();refresh()};
+  // A setting of Classes 1–5 kept in another form is shown as it is; typing a count replaces it.
+  const other=primary&&st&&!primaryAchievements(st);
+  for(const v of values){
+   const input=el('input',{type:'number',inputmode:'decimal',min:primary?'1':'0.5',step:primary?'1':'any',value:v.fullMarks,'aria-label':s.name+' — '+v.name});
+   input.disabled=closed;input.oninput=changed;input.onkeydown=e=>{if(e.key==='Enter'&&!save.hidden){e.preventDefault();save.click()}};
+   row.parts.push({name:v.name,input,was:String(v.fullMarks)});cell.append(el('label',{},el('span',{},v.name),input));
   }
+  if(other)cell.append(el('small',{class:'meta'},st.components.map(c=>c.name+' '+c.fullMarks).join(', ')));
+  row.dirty=()=>row.parts.some(x=>x.input.value!==x.was);
+  row.read=()=>primary?{achievements:row.parts[0].input.value}:{parts:row.parts.map(x=>({name:x.name,fullMarks:x.input.value}))};
+  const acts=el('div',{class:'row'});
+  if(closed)acts.append(el('span',{class:'lock',title:'अङ्क Save भइसकेकाले पूर्णाङ्क बदल्न मिल्दैन।'},'Marks saved'));else acts.append(save);
+  if(!primary&&!closed)acts.append(btn('Parts','light',()=>openSettings(s,term,st,own)));
+  if(examOnly)acts.append(btn('Edit Name','light',()=>openSubject(s)));
+  if(st)acts.append(btn('Delete','danger',()=>run('सेटिङ मेटाउँदै',()=>deleteSetting(s,st))));
+  const before=closed?null:typed.get(s.id);if(before?.length===row.parts.length)row.parts.forEach((x,n)=>{x.input.value=before[n]});
+  row.closed=closed;rows.push(row);changed();
+  tb.append(el('tr',{class:st?undefined:'missing','data-subject':s.id},el('td',{class:'sn'},String(i+1)),el('td',{class:'name'},s.name),el('td',{},cell),el('td',{class:'tot'},sum),el('td',{},acts)));
  }
- if(subjects.length)list.append(el('div',{class:'card'},el('h2',{},examOnly?termLabel(examOnly)+' — कक्षा '+cls+' का विषय र पूर्णाङ्क':'सुरक्षित गरिएको मूल्याङ्कन सेटिङ'),
-  examOnly&&settings.some(s=>s.examId===examOnly&&locked.get(s.id))?el('p',{class:'meta'},'अङ्क Save भइसकेको विषयको पूर्णाङ्क बदल्न मिल्दैन, किनभने Save भएको अङ्क र Grade बिग्रन्छ। अङ्क सच्याउन Marks Entry खोल्नुहोस्।'):'',
-  el('div',{class:'tw'},setTable)));
+ refresh();
+ const picks=el('div',{class:'picks',role:'group','aria-label':'Exam Term'});
+ if(!examOnly)for(const [t,label] of [...MAIN_TERMS,...EXTRA_TERMS])picks.append(el('button',{type:'button','aria-pressed':String(t===term),'data-term':t,onclick:()=>{if(busy||t===term||!mayDiscard())return;term=t;rows=[];closeEditor();render()}},label));
+ return el('div',{class:'card',id:'examTable'},el('h2',{},termLabel(term)+' — Class '+cls+' Full Marks'),examOnly?'':picks,
+  el('p',{class:'meta'},(primary?'सिकाइ उपलब्धि संख्या लेख्नुहोस्, पूर्णाङ्क (संख्या × 4) आफैँ आउँछ। ':'')+(rows.some(r=>!r.st)?'पहेँलो विषय यो परीक्षामा अझै थपिएको छैन। अङ्क जाँचेर Add थिच्नुहोस्। ':'')+(rows.some(r=>r.closed)?'अङ्क Save भइसकेको विषयको पूर्णाङ्क बदल्न मिल्दैन; अङ्क सच्याउन Marks Entry खोल्नुहोस्।':'')),
+  el('div',{class:'tw'},el('table',{class:'v46 exam-table'},el('thead',{},el('tr',{},...['S.N.','Subject','Full Marks','Total','Action'].map(h=>el('th',{},h)))),tb)),
+  el('div',{class:'row table-actions'},addAll,saveAll));
+}
+const unsaved=()=>rows.some(r=>r.dirty());
+const mayDiscard=()=>!unsaved()||window.confirm('बदलेको पूर्णाङ्क Save भएको छैन। Save नगरी अगाडि बढ्ने?');
+async function writeSetting(s,examId,existing,input){
+ const data=buildSettings({schoolId,classId:view.cls,subjectId:s.id,examId,previous:existing,...input}),r=ref('mark_settings',data.id);
+ if(existing)await api.updateDoc(r,{components:data.components});
+ else await api.runTransaction(db,async tx=>{const cur=await tx.get(r);if(cur.exists())throw Error('यो सेटिङ पहिले नै छ। फेरि लोड गर्नुहोस्।');tx.set(r,data)});
+}
+function saveRows(chosen){
+ if(!chosen.length)return;
+ if(chosen.some(r=>r.st)&&!window.confirm('पूर्णाङ्क बदल्दा यस परीक्षाका पुराना अङ्कको Grade पनि नयाँ पूर्णाङ्क अनुसार हिसाब हुन्छ। Save गर्ने?'))return;
+ return run('सेटिङ सेभ गर्दै',async()=>{
+  const failed=[];let done=0;
+  for(const row of chosen){try{await writeSetting(row.s,row.term,row.st,row.read());for(const x of row.parts)x.was=x.input.value;done++}catch(e){failed.push(row.s.name+': '+said(e))}}
+  if(done)await load();
+  status((done?np(done)+' विषयको '+termLabel(term)+' सेटिङ Save भयो।':'')+(failed.length?' Save भएनन् — '+failed.join(' · '):''));
+ });
 }
 function closeEditor(){$('editor').hidden=true;$('editor').replaceChildren()}
 function editor(title,...body){const e=$('editor');e.replaceChildren(el('h2',{},title),...body);e.hidden=false;e.scrollIntoView({behavior:'smooth',block:'start'})}
@@ -111,9 +139,9 @@ const field=(label,input)=>el('label',{},label,el('br'),input);
 
 function openSubject(s){
  const isNew=!s;const cls=view.cls;
- const name=el('input',{value:s?.name??'',maxlength:'160',placeholder:'जस्तै: Social Studies'});
+ const name=el('input',{value:s?.name??'',maxlength:'160',placeholder:'e.g. Social Studies'});
  const credit=el('input',{type:'number',min:'0.5',max:'100',step:'any',value:s?.creditHour??''});
- const save=el('button',{type:'button'},isNew?'विषय थप्नुहोस्':'परिवर्तन सेभ गर्नुहोस्');
+ const save=el('button',{type:'button'},isNew?'Add Subject':'Save');
  save.onclick=()=>run('सेभ गर्दै',async()=>{
   const n=name.value.trim(),c=Number(credit.value);
   if(n.length<2||n.length>160)throw Error('विषयको नाम २ देखि १६० अक्षरको हुनुपर्छ।');
@@ -136,8 +164,8 @@ function openSubject(s){
   nepaliNames=nepaliNames.filter(x=>x.id!==s?.id||!isEnglishSubjectName(n));nepaliNames.checked=true;
   closeEditor();await load();status(isNew?'नयाँ विषय थपियो। अब हरेक परीक्षाको सेटिङ थप्नुहोस्।':'विषय अद्यावधिक भयो।');
  });
- editor(isNew?'कक्षा '+cls+' — नयाँ विषय':'विषय सम्पादन — '+s.name,field('विषयको नाम',name),field('Credit Hour',credit),
-  el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'रद्द')));
+ editor(isNew?'Class '+cls+' — New Subject':'Edit Subject — '+s.name,field('Subject Name',name),field('Credit Hour',credit),
+  el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'Cancel')));
 }
 
 // ---- subject names in English ----
@@ -152,12 +180,12 @@ function nameNotice(){
  let box=$('nepaliNames');
  if(!box){box=el('div',{id:'nepaliNames',class:'warn'});$('cleanup').before(box)}
  box.hidden=!nepaliNames.length||!!examOnly;box.replaceChildren();
- if(!box.hidden)box.append(np(nepaliNames.length)+' विषयको नाम अझै नेपालीमा छ। ',el('button',{type:'button',id:'openEnglishNames',onclick:openEnglishNames},'सबै नाम English मा मिलाउनुहोस्'));
+ if(!box.hidden)box.append(np(nepaliNames.length)+' विषयको नाम अझै नेपालीमा छ। ',el('button',{type:'button',id:'openEnglishNames',onclick:openEnglishNames},'Change All to English'));
 }
 function openEnglishNames(){
- const inputs=nepaliNames.map(s=>[s,el('input',{value:s.english,maxlength:'160','aria-label':'कक्षा '+s.class+' '+s.name,placeholder:'English नाम लेख्नुहोस्'})]);
- const table=el('table',{class:'v46'},el('thead',{},el('tr',{},...['कक्षा','अहिलेको नाम','English नाम'].map(h=>el('th',{},h)))),el('tbody',{},...inputs.map(([s,i])=>el('tr',{},el('td',{},s.class),el('td',{},s.name),el('td',{},i)))));
- const save=el('button',{type:'button',id:'saveEnglishNames'},'सबै नाम सेभ गर्नुहोस्');
+ const inputs=nepaliNames.map(s=>[s,el('input',{value:s.english,maxlength:'160','aria-label':'Class '+s.class+' '+s.name,placeholder:'English name'})]);
+ const table=el('table',{class:'v46'},el('thead',{},el('tr',{},...['Class','Current Name','English Name'].map(h=>el('th',{},h)))),el('tbody',{},...inputs.map(([s,i])=>el('tr',{},el('td',{},s.class),el('td',{'data-keep-nepali':''},s.name),el('td',{},i)))));
+ const save=el('button',{type:'button',id:'saveEnglishNames'},'Save');
  save.onclick=()=>run('नाम मिलाउँदै',async()=>{
   const failed=[],same=(a,b)=>String(a).trim().toLowerCase()===String(b).trim().toLowerCase();let done=0,left=0;
   for(const [s,input] of inputs){
@@ -174,8 +202,8 @@ function openEnglishNames(){
   closeEditor();await findNepaliNames();await load();
   status(np(done)+' विषयको नाम English मा मिल्यो।'+(left?' '+np(left)+' विषयको नाम खाली छोडिएकाले बदलिएन।':'')+(failed.length?' यी बदलिएनन् — '+failed.join(' · '):''));
  });
- editor('विषयको नाम English मा',el('p',{class:'meta'},'नाम जाँच्नुहोस्, फरक भए सच्याउनुहोस्। अङ्क, पूर्णाङ्क र शिक्षकको जिम्मेवारी बदलिँदैन। खाली छोडेको विषय बदलिँदैन।'),el('div',{class:'tw'},table),
-  el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'रद्द')));
+ editor('Subject Names in English',el('p',{class:'meta'},'नाम जाँच्नुहोस्, फरक भए सच्याउनुहोस्। अङ्क, पूर्णाङ्क र शिक्षकको जिम्मेवारी बदलिँदैन। खाली छोडेको विषय बदलिँदैन।'),el('div',{class:'tw'},table),
+  el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'Cancel')));
 }
 
 function openSettings(s,term,existing,own=[]){
@@ -185,29 +213,26 @@ function openSettings(s,term,existing,own=[]){
  const body=[];let read;
  if(primary){
   const n=el('input',{type:'number',min:'1',max:'1250',step:'1',value:primaryAchievements(existing)?.count??hint?.achievements??''});
-  const show=()=>{const v=Number(n.value);total.textContent=Number.isSafeInteger(v)&&v>0?'पूर्णाङ्क: '+np(v*4):''};n.oninput=show;show();
-  body.push(field('सिकाइ उपलब्धि संख्या',n),total);read=()=>({achievements:n.value});
+  const show=()=>{const v=Number(n.value);total.textContent=Number.isSafeInteger(v)&&v>0?'Full Marks: '+v*4:''};n.oninput=show;show();
+  body.push(field('Learning Achievements',n),total);read=()=>({achievements:n.value});
  }else{
   const box=el('div');
-  const addRow=(p={name:'',fullMarks:''})=>{const r=el('div',{class:'part'},el('input',{value:p.name,placeholder:'भागको नाम (जस्तै Theory)',maxlength:'160'}),el('input',{type:'number',min:'0.5',step:'any',value:p.fullMarks,placeholder:'पूर्णाङ्क'}),el('button',{type:'button',class:'danger',onclick:()=>{r.remove();sum()}},'✕'));for(const i of r.querySelectorAll('input'))i.oninput=sum;box.append(r)};
+  const addRow=(p={name:'',fullMarks:''})=>{const r=el('div',{class:'part'},el('input',{value:p.name,placeholder:'Part name (e.g. Theory)',maxlength:'160'}),el('input',{type:'number',min:'0.5',step:'any',value:p.fullMarks,placeholder:'Full Marks'}),el('button',{type:'button',class:'danger',onclick:()=>{r.remove();sum()}},'✕'));for(const i of r.querySelectorAll('input'))i.oninput=sum;box.append(r)};
   const rows=()=>[...box.children].map(r=>{const [a,b]=r.querySelectorAll('input');return {name:a.value,fullMarks:b.value}});
-  const sum=()=>{const t=rows().reduce((n,p)=>n+(Number(p.fullMarks)||0),0);total.textContent='जम्मा पूर्णाङ्क: '+np(t)};
+  const sum=()=>{const t=rows().reduce((n,p)=>n+(Number(p.fullMarks)||0),0);total.textContent='Total Full Marks: '+t};
   for(const p of existing?.components??hint?.parts??partTemplates(cls,s.name,term))addRow(p);sum();
-  body.push(el('p',{class:'meta'},'भाग (Theory, Internal, Practical…) र तिनको पूर्णाङ्क। बढीमा ६ भाग।'),box,el('button',{type:'button',class:'light',onclick:()=>{if(box.children.length<6)addRow()}},'+ भाग थप्नुहोस्'),total);
+  body.push(el('p',{class:'meta'},'भाग (Theory, Internal, Practical…) र तिनको पूर्णाङ्क। बढीमा ६ भाग।'),box,el('button',{type:'button',class:'light',onclick:()=>{if(box.children.length<6)addRow()}},'+ Add Part'),total);
   read=()=>({parts:rows()});
  }
- const save=el('button',{type:'button'},'सेटिङ सेभ गर्नुहोस्');
+ const save=el('button',{type:'button'},'Save');
  save.onclick=()=>run('सेटिङ सेभ गर्दै',async()=>{
-  const data=buildSettings({schoolId,classId:cls,subjectId:s.id,examId:term,previous:existing,...read()});
-  const r=ref('mark_settings',data.id);
-  if(existing)await api.updateDoc(r,{components:data.components});
-  else await api.runTransaction(db,async tx=>{const cur=await tx.get(r);if(cur.exists())throw Error('यो सेटिङ पहिले नै छ। फेरि लोड गर्नुहोस्।');tx.set(r,data)});
+  await writeSetting(s,term,existing,read());
   closeEditor();await load();status(s.name+' — '+termLabel(term)+' को सेटिङ सेभ भयो।');
  });
- editor(s.name+' — '+termLabel(term)+(existing?' (सम्पादन)':' (नयाँ सेटिङ)'),
+ editor(s.name+' — '+termLabel(term)+(existing?' (Edit)':' (New)'),
   hint?el('p',{class:'meta'},termLabel(hint.from)+' को सेटिङबाट भरिएको छ। आवश्यक भए पूर्णाङ्क बदलेर सेभ गर्नुहोस्।'):(!existing&&!primary?el('p',{class:'meta'},'ढाँचाबाट भरिएको छ। आवश्यक भए बदल्नुहोस्।'):''),...body,
   existing?el('p',{class:'warn'},'पूर्णाङ्क बदल्दा यस परीक्षाका पुराना अङ्कको Grade पनि नयाँ पूर्णाङ्क अनुसार हिसाब हुन्छ।'):'',
-  el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'रद्द')));
+  el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'Cancel')));
 }
 
 // ---- cascade delete ----
@@ -229,6 +254,7 @@ async function commitBatches(groups){
  for(const g of groups){const b=api.writeBatch(db);for(const r of g)b.delete(r);await b.commit()}
 }
 function confirmTyped(title,c,name){
+ if(!Object.entries(c).some(([k,n])=>k!=='settings'&&n>0))return window.confirm(title+'? यसमा कुनै अङ्क छैन।');
  const typed=window.prompt(title+'\n\nयी सबै स्थायी रूपमा मेटिन्छन्, फर्काउन मिल्दैन:\n'+countsText(c)+'\n\nपक्का गर्न विषयको नाम ठ्याक्कै टाइप गर्नुहोस्:\n'+name);
  if(typed===null)return false;
  if(typed.trim()!==String(name).trim())throw Error('नाम मिलेन। केही मेटिएन।');
@@ -279,14 +305,15 @@ async function start(){
  bindVerifiedModuleActivity?.({uid:actor.uid,schoolId,role:'school_admin'},active);
  const hint=new URLSearchParams(search).get('classId');
  if(hint&&[...$('cls').options].some(o=>o.value===hint))$('cls').value=hint;
- if(examOnly){for(const n of root.querySelectorAll('main>h1,.help,#addSubject'))n.hidden=true}
+ if(examOnly){for(const n of root.querySelectorAll('main>h1,.help'))n.hidden=true}
  $('app').hidden=false;
- $('cls').onchange=()=>{closeEditor();run('Loading',load)};
- $('reload').onclick=()=>run('Loading',load);
+ let shownClass=$('cls').value;
+ $('cls').onchange=()=>{if(!mayDiscard()){$('cls').value=shownClass;return}shownClass=$('cls').value;rows=[];closeEditor();run('Loading',load)};
+ $('reload').onclick=()=>{if(mayDiscard()){rows=[];run('Loading',load)}};
  $('addSubject').onclick=()=>openSubject(null);
  await run('Loading',load);
 }
 start().catch(e=>{if(!active())return;status('खोल्न सकिएन: '+neError(e));$('signin').hidden=false});
-return {dispose(){disposed=true}};
+return {dispose(){disposed=true},mayLeave:()=>!busy&&mayDiscard()};
 }
 if(location.pathname.endsWith('/subject-manager.html'))mountSubjectManager();

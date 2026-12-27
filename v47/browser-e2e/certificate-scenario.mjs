@@ -11,7 +11,7 @@ export async function runCertificates({page:p,open,seed,snapshot,shot,school}){
  assert.equal(await p.locator('#f-exam').inputValue(),'Annual Examination');assert.equal(await p.locator('#f-conduct').inputValue(),'satisfactory');
  for(const id of ['excel','original','classic','gold','modern','wave','simple','letter','dhaka','table']){
   await p.locator('#design-'+id).click();
-  const seen=await p.locator('#preview .cert').evaluate(c=>{const i=c.querySelector('.inner');return {id:c.className,text:c.textContent,logos:c.querySelectorAll('img').length,over:c.querySelector('.signs').getBoundingClientRect().bottom-i.getBoundingClientRect().bottom+parseFloat(getComputedStyle(i).paddingBottom)*i.getBoundingClientRect().height/i.offsetHeight}});
+  const seen=await p.locator('#preview').evaluate(host=>{const c=host.querySelector('.cert'),i=c.querySelector('.inner');return {id:c.className,text:c.textContent,logos:c.querySelectorAll('img').length,over:c.querySelector('.signs').getBoundingClientRect().bottom-i.getBoundingClientRect().bottom+parseFloat(getComputedStyle(i).paddingBottom)*i.getBoundingClientRect().height/i.offsetHeight}});
   assert.ok(seen.id.includes('cert-'+id)&&seen.over<=1,id+' '+seen.over);assert.equal(seen.logos,1);
   assert.equal(seen.text.split(school).length-1,961,'Name in heading and watermark');assert.ok(seen.text.includes('Sita Kumari Rai')&&seen.text.includes('3.45')&&seen.text.includes('moral character'));
  }

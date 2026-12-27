@@ -27,22 +27,24 @@ export async function runSubjectNames({login,open,db,sid,base}){
  const exams=p.locator('#nativeExams'),panel=exams.locator('#examSubjects');
  await panel.locator('#cls:enabled').waitFor();
  assert.deepEqual(await panel.locator('.exam-picks button').allTextContents(),['First Term'],'only the added examination');
- await panel.locator('#cls').selectOption('4');await panel.getByRole('cell',{name:'गणित',exact:true}).waitFor();
- const row=t=>panel.locator('table.v46 tbody tr').filter({hasText:t});
- assert.equal(await panel.locator('table.v46 tbody tr').count(),4);
+ await panel.locator('#cls').selectOption('4');await panel.getByRole('cell',{name:'Mathematics',exact:true}).waitFor();
+ const row=t=>panel.locator('.exam-table tbody tr').filter({hasText:t}),key=(r,name)=>r.getByRole('button',{name,exact:true});
+ assert.equal(await panel.locator('.exam-table tbody tr').count(),4);
  assert.match(await panel.locator('.card h2').textContent(),/^First Term/);
- assert.equal(await row('गणित').getByRole('button',{name:'सम्पादन'}).count(),0,'saved marks keep their full marks');
- assert.equal(await panel.getByRole('button',{name:'मेटाउनुहोस्'}).count(),0,'nothing is deleted from here');
- await row('गणित').getByRole('button',{name:'नाम'}).click();
- await panel.locator('#editor input').first().fill('Mathematics');await panel.locator('#editor').getByRole('button',{name:/सेभ/}).click();
- await row('Mathematics').waitFor();await settle(panel);assert.equal(await name('n4_mat'),'Mathematics');
- await row('English').getByRole('button',{name:/थप्नुहोस्/}).click();
- await panel.locator('#editor input').first().waitFor();await p.screenshot({path:shots+'/exam-subjects-computer.png'});
- await panel.locator('#editor input').first().fill('12');await panel.locator('#editor').getByRole('button',{name:/सेभ/}).click();
- await row('English').getByRole('button',{name:'सम्पादन'}).waitFor();await settle(panel);
- assert.ok((await db.doc(base+'/mark_settings/4_n4_eng_1st').get()).exists);
- await row('English').getByRole('button',{name:'सम्पादन'}).click();await panel.locator('#editor input').first().fill('14');await panel.locator('#editor').getByRole('button',{name:/सेभ/}).click();
- await row('English').filter({hasText:'१४'}).waitFor();await settle(panel);
+ assert.equal(await key(row('Mathematics'),'Save').count(),0,'saved marks keep their full marks');assert.equal(await row('Mathematics').locator('input:enabled').count(),0);
+ await key(row('Mathematics'),'Edit Name').click();
+ await panel.locator('#editor input').first().fill('Mathematics');await key(panel.locator('#editor'),'Save').click();
+ await panel.locator('#status').filter({hasText:'विषय अद्यावधिक भयो'}).waitFor();await settle(panel);assert.equal(await name('n4_mat'),'Mathematics');
+ // Added, changed and deleted in the table itself; what is typed for another subject stays.
+ await row('नदी').locator('input').fill('9');await row('English').locator('input').fill('12');assert.equal(await row('English').locator('.sum').textContent(),'48');
+ await p.screenshot({path:shots+'/exam-subjects-computer.png'});
+ await key(row('English'),'Add').click();await row('English').and(panel.locator('tr:not(.missing)')).waitFor();await settle(panel);
+ const full=async()=>(await db.doc(base+'/mark_settings/4_n4_eng_1st').get()).data()?.components.map(c=>c.fullMarks);assert.deepEqual(await full(),[12,48]);
+ assert.equal(await row('नदी').locator('input').inputValue(),'9');await key(row('नदी'),'Add').click();await row('नदी').and(panel.locator('tr:not(.missing)')).waitFor();await settle(panel);
+ assert.equal(await key(row('English'),'Save').count(),0,'Save shows only after a change');
+ await row('English').locator('input').fill('14');await key(row('English'),'Save').click();await panel.locator('#status').filter({hasText:'सेटिङ Save भयो'}).waitFor();await settle(panel);assert.deepEqual(await full(),[14,56]);
+ await key(row('नदी'),'Delete').click();await panel.locator('tr.missing').filter({hasText:'नदी'}).waitFor();await settle(panel);assert.equal((await db.doc(base+'/mark_settings/4_n4_odd_1st').get()).exists,false);
+ assert.match(a.dialogs.at(-1),/कुनै अङ्क छैन/);
  // A newly added examination appears at once.
  await exams.locator('#term').selectOption('final');await exams.locator('#create:enabled').click();
  await panel.locator('.exam-picks button',{hasText:'Final Term'}).click();await panel.locator('h2',{hasText:'Final Term'}).waitFor();await settle(panel);
@@ -70,6 +72,17 @@ export async function runSubjectNames({login,open,db,sid,base}){
  assert.deepEqual(a.errors,[]);
  console.log('PASS subject names: all classes corrected to English with one button, 40 optional choices followed, unknown name asked');
 
+ // One table for the examination: all subjects of Class 9 added together, two changed and saved together.
+ await settle(manager);await manager.locator('#cls').selectOption('9');await manager.locator('#examTable h2',{hasText:'Class 9'}).waitFor();await settle(manager);
+ await manager.locator('#examTable [data-term=final]').click();await manager.locator('#examTable h2',{hasText:'Final Term'}).waitFor();
+ await manager.locator('#addAllSettings').click();await manager.locator('#status').filter({hasText:'३ विषयको Final Term सेटिङ Save भयो'}).waitFor();await settle(manager);
+ const boxes=manager.locator('.exam-table tbody tr');for(const n of [0,1])await boxes.nth(n).locator('input').first().fill('6');
+ await manager.evaluate(e=>e.shadowRoot.getElementById('examTable').scrollIntoView({block:'center'}));await p.screenshot({path:shots+'/assessment-settings-computer.png'});
+ await manager.locator('#saveAllSettings').click();await manager.locator('#status').filter({hasText:'२ विषयको'}).waitFor();
+ assert.equal((await db.collection(base+'/mark_settings').where('classId','==','9').get()).docs.filter(d=>d.data().components[0].fullMarks===6).length,2);
+ assert.deepEqual(a.errors,[]);
+ console.log('PASS Assessment Settings: one table for a class and examination, Add All and Update All');
+
  // Marks Entry: nothing is chosen beforehand, and nothing opens until a term is chosen.
  await settle(manager);await open(p,'./marks-entry.html');
  const marks=p.locator('#nativeMarksEntry');await marks.locator('#work').waitFor();
@@ -84,7 +97,7 @@ export async function runSubjectNames({login,open,db,sid,base}){
  const m=await login('dw-admin'),q=m.page;await open(q,'./exams.html');
  const small=q.locator('#nativeExams #examSubjects');await small.locator('#cls:enabled').waitFor();await small.locator('#cls').selectOption('4');await small.getByRole('cell',{name:'Mathematics',exact:true}).waitFor();await settle(small);
  await small.scrollIntoViewIfNeeded();assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'fits a phone');
- assert.ok(await small.getByRole('button',{name:'सम्पादन'}).first().evaluate(b=>b.getBoundingClientRect().right<=innerWidth),'the edit button shows without moving the table');
+ assert.ok(await small.getByRole('button',{name:'Edit Name'}).first().evaluate(b=>b.getBoundingClientRect().right<=innerWidth),'the buttons show without moving the table');
  await q.waitForTimeout(2500);await small.scrollIntoViewIfNeeded();await small.screenshot({path:shots+'/exam-subjects-phone.png'});assert.deepEqual(m.errors,[]);await m.context.close();
  console.log('PASS Marks Entry waits for a term; Examinations subjects fit a phone');
 }

@@ -106,7 +106,7 @@ try{
  await page.locator('#overview').filter({hasText:'अहिले कुनै कक्षाको नतिजा Online मा छैन'}).waitFor();
  // Every class is on the page as a button; a tap opens its student list, and another class can be chosen again.
  await mkdir(shots,{recursive:true});assert.equal(await page.locator('#classes button:enabled').count(),12);
- await page.locator('#classes button').filter({hasText:'कक्षा ६'}).click();await page.locator('#publish').waitFor();assert.equal(await page.locator('#students input[value]').count(),3);assert.equal(await page.locator('#classPick').isVisible(),false);
+ await page.locator('#classes button').filter({hasText:'Class 6'}).click();await page.locator('#publish').waitFor();assert.equal(await page.locator('#students input[value]').count(),3);assert.equal(await page.locator('#classPick').isVisible(),false);
  await page.locator('#otherClass').click();await page.locator('#classPick').waitFor();assert.equal(await page.locator('#work').isVisible(),false);
  await p.waitForFunction(()=>!document.elementFromPoint(innerWidth/2,innerHeight/2)?.closest('[id*=splash i],[class*=splash i]'));
  await p.setViewportSize({width:390,height:800});await page.screenshot({path:shots+'/publish-classes-phone.png'});await p.setViewportSize({width:1280,height:900});
@@ -406,8 +406,8 @@ try{
   await admin.createUser({uid:'or-second',email:email('or-second'),password});await db.doc(base+'/members/or-second').set({uid:'or-second',schoolId:sid,role:'teacher',active:true});
   await goto('school-admin.html');const users=p.locator('#nativeSchoolAdmin'),card=uid=>users.locator('.member-row[data-uid="'+uid+'"]');
   await card('or-teacher').waitFor();assert.equal(await card('or-teacher').locator('.member-name').textContent(),'Sita Synthetic Rai');assert.equal(await card('or-teacher').locator('.member-uid').count(),0);
-  assert.equal(await card('or-admin').locator('.member-name').textContent(),'तपाईंको खाता ('+email('or-admin')+')');
-  assert.match(await card('or-second').textContent(),/नाम नजोडिएको खाता.*UID: or-second/,'an account without any record keeps its UID');
+  assert.equal(await card('or-admin').locator('.member-name').textContent(),'Your account ('+email('or-admin')+')');
+  assert.match(await card('or-second').textContent(),/Account without a name.*UID: or-second/,'an account without any record keeps its UID');
   assert.ok((await users.locator('#assignmentUid').textContent()).includes('Sita Synthetic Rai'));assert.equal(await users.locator('#memberUid option').count(),1,'no account is offered for adding because of its old record');
   await p.setViewportSize({width:390,height:800});await p.screenshot({path:shots+'/users-roles-names-phone.png',fullPage:true});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await p.setViewportSize({width:1280,height:900});
   await goto('primary-assessment.html');const primary=p.locator('#nativePrimaryAssessment');
@@ -418,7 +418,7 @@ try{
   await primary.locator('#portfolioStudent option').first().waitFor({state:'attached'});
   await primary.locator('#adminDraftLoad:enabled').waitFor({state:'attached'});await primary.locator('#adminDraftLoad').evaluate(e=>e.click());
   await primary.locator('#adminDraftTeacher option').first().waitFor({state:'attached'});
-  assert.deepEqual(await primary.locator('#adminDraftTeacher option').evaluateAll(x=>x.map(o=>[o.textContent,o.value]).sort((a,b)=>a[1]<b[1]?-1:1)),[['नाम नजोडिएको खाता (…second)','or-second'],['Sita Synthetic Rai','or-teacher']]);
+  assert.deepEqual(await primary.locator('#adminDraftTeacher option').evaluateAll(x=>x.map(o=>[o.textContent,o.value]).sort((a,b)=>a[1]<b[1]?-1:1)),[['Account without a name (…second)','or-second'],['Sita Synthetic Rai','or-teacher']]);
   assert.deepEqual(a.errors,[]);
   console.log('PASS Users & Roles and the assessment review show the name of an account moved from V46; an unknown account keeps its UID');
  }

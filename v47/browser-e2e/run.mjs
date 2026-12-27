@@ -2107,7 +2107,7 @@ try{
      await review.getByRole('status').filter({hasText:'मेटिने अभिलेख'}).waitFor();
      assert.match(await review.textContent(),/स्थायी रूपमा मेटिन्छन्/);
      assert.equal(await review.getByRole('button',{name:'सधैँका लागि मेटाउनुहोस्',exact:true}).isDisabled(),true);
-     await review.getByRole('button',{name:'रद्द',exact:true}).click();assert.equal(await review.count(),0);
+     await review.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(await review.count(),0);
 
      const mobileList=await studentView.locator('#students').evaluate(body=>{
       const table=body.closest('table'),wrapper=table.parentElement;
@@ -2258,7 +2258,7 @@ try{
       if(await teacherCard.count()){
        assert.equal(await view.locator('.member-menu-row[data-for="alpha-teacher"]').isVisible(),false);
        await teacherCard.locator('.member-menu-button').click();
-       assert.deepEqual(await view.locator('.member-menu-row[data-for="alpha-teacher"] button').allTextContents(),['निष्क्रिय गर्नुहोस्','वित्तीय जिम्मेवारी','हटाउने']);
+       assert.deepEqual(await view.locator('.member-menu-row[data-for="alpha-teacher"] button').allTextContents(),['Deactivate','Finance Role','Remove']);
        assert.equal(await view.locator('#exportSchoolSnapshot').isVisible(),false);
       }
       await mkdir('v47-dashboard-visual-artifacts',{recursive:true});

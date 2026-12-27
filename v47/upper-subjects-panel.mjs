@@ -12,8 +12,8 @@ const TERMS=MAIN_TERMS;
 export function upperSubjectButtons(ctx){
  const {el,view,run}=ctx;
  return el('div',{class:'row upper-actions'},
-  el('button',{type:'button',id:'addNebSubjects',onclick:()=>openNebSubjects(ctx)},'+ कक्षा ११/१२ का विषय छानेर थप्नुहोस्'),
-  ...(view.subjects.length?[el('button',{type:'button',id:'chooseStudentSubjects',onclick:()=>run('विद्यार्थीको विषय खोल्दै',()=>openChoices(ctx))},'कुन विद्यार्थीले कुन विषय पढ्छ?')]:[]));
+  el('button',{type:'button',id:'addNebSubjects',onclick:()=>openNebSubjects(ctx)},'+ Choose Class 11/12 Subjects'),
+  ...(view.subjects.length?[el('button',{type:'button',id:'chooseStudentSubjects',onclick:()=>run('विद्यार्थीको विषय खोल्दै',()=>openChoices(ctx))},'Subjects of Each Student')]:[]));
 }
 function openNebSubjects({el,db,api,actor,schoolId,view,run,load,status,editor,closeEditor}){
  const cls=view.cls,have=new Set(view.subjects.map(s=>nebKey(s.name))),picks=[],terms=[];
@@ -21,8 +21,8 @@ function openNebSubjects({el,db,api,actor,schoolId,view,run,load,status,editor,c
   const box=el('input',{type:'checkbox'});picks.push([box,s]);
   return el('label',{class:'neb-pick'},box,el('span',{},s.name),el('small',{},'CH '+np(s.creditHour)+' · TH '+np(s.theory)+' / IN '+np(s.internal)));
  })));
- const termRow=el('fieldset',{class:'neb-group'},el('legend',{},'यी परीक्षाको पूर्णाङ्क पनि राख्ने'),...TERMS.map(([t,label])=>{const box=el('input',{type:'checkbox'});box.checked=t!=='3rd';terms.push([box,t]);return el('label',{class:'neb-pick'},box,el('span',{},label))}));
- const save=el('button',{type:'button',id:'saveNebSubjects'},'छानेका विषय थप्नुहोस्');
+ const termRow=el('fieldset',{class:'neb-group'},el('legend',{},'Also set full marks for these exams'),...TERMS.map(([t,label])=>{const box=el('input',{type:'checkbox'});box.checked=t!=='3rd';terms.push([box,t]);return el('label',{class:'neb-pick'},box,el('span',{},label))}));
+ const save=el('button',{type:'button',id:'saveNebSubjects'},'Add Selected');
  save.onclick=()=>run('विषय थप्दै',async()=>{
   const chosen=picks.filter(([b])=>b.checked).map(([,s])=>s),exams=terms.filter(([b])=>b.checked).map(([,t])=>t);
   if(!chosen.length)throw Error('कम्तीमा एउटा विषय छान्नुहोस्।');
@@ -35,10 +35,10 @@ function openNebSubjects({el,db,api,actor,schoolId,view,run,load,status,editor,c
     await api.runTransaction(db,async tx=>{if(!(await tx.get(r)).exists())tx.set(r,data)});
    }
   }
-  closeEditor();await load();status(np(chosen.length)+' विषय थपियो। सबै विद्यार्थीले नपढ्ने विषय भए "कुन विद्यार्थीले कुन विषय पढ्छ?" मा छान्नुहोस्।');
+  closeEditor();await load();status(np(chosen.length)+' विषय थपियो। सबै विद्यार्थीले नपढ्ने विषय भए "Subjects of Each Student" मा छान्नुहोस्।');
  });
- editor('कक्षा '+cls+' — विषय छान्नुहोस्',el('p',{class:'meta'},'CH = Credit Hour, TH = Theory, IN = Internal / Practical। थपेपछि पूर्णाङ्क र Credit Hour बदल्न मिल्छ। सूचीमा नभएको विषय "+ नयाँ विषय" बाट थप्नुहोस्।'),...body,termRow,
-  el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'रद्द')));
+ editor('Class '+cls+' — Choose Subjects',el('p',{class:'meta'},'CH = Credit Hour, TH = Theory, IN = Internal / Practical। थपेपछि पूर्णाङ्क र Credit Hour बदल्न मिल्छ। सूचीमा नभएको विषय "+ New Subject" बाट थप्नुहोस्।'),...body,termRow,
+  el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'Cancel')));
 }
 async function openChoices({el,db,api,actor,schoolId,view,run,load,status,editor,closeEditor}){
  const cls=view.cls,subjects=view.subjects.filter(s=>s.active===true);
@@ -48,9 +48,9 @@ async function openChoices({el,db,api,actor,schoolId,view,run,load,status,editor
  const existing=await read(),students=[...roster.students].sort(byStudentName);
  const boxes=new Map(subjects.map(s=>[s.id,new Map()])),counts=new Map();
  const count=s=>{counts.get(s.id).textContent=np([...boxes.get(s.id).values()].filter(b=>b.checked).length)};
- const table=el('table',{class:'v46 choices'}),head=el('tr',{},el('th',{},'विद्यार्थी'));
+ const table=el('table',{class:'v46 choices'}),head=el('tr',{},el('th',{},'Student'));
  for(const s of subjects){
-  const n=el('small'),all=el('button',{type:'button',class:'light all','aria-label':s.name+' सबैलाई',onclick:()=>{const list=[...boxes.get(s.id).values()],on=list.some(b=>!b.checked);for(const b of list)b.checked=on;count(s)}},'सबै');
+  const n=el('small'),all=el('button',{type:'button',class:'light all','aria-label':s.name+' सबैलाई',onclick:()=>{const list=[...boxes.get(s.id).values()],on=list.some(b=>!b.checked);for(const b of list)b.checked=on;count(s)}},'All');
   counts.set(s.id,n);head.append(el('th',{},el('span',{},s.name),n,all));
  }
  const tb=el('tbody');
@@ -77,5 +77,5 @@ async function openChoices({el,db,api,actor,schoolId,view,run,load,status,editor
   closeEditor();await load();status('कक्षा '+cls+' का विद्यार्थीको विषय सेभ भयो।');
  });
  editor('कक्षा '+cls+' — कुन विद्यार्थीले कुन विषय पढ्छ?',el('p',{class:'meta'},'पढ्ने विषयमा चिन्ह लगाउनुहोस्। सुरुमा सबैले सबै विषय पढ्ने मानिन्छ। Mark Entry, Ledger र Grade Sheet मा विद्यार्थीको आफ्नै विषय मात्र आउँछ।'),
-  el('div',{class:'tw'},table),el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'रद्द')));
+  el('div',{class:'tw'},table),el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'Cancel')));
 }
