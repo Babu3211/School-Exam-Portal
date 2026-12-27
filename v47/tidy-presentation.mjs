@@ -2,7 +2,7 @@
 // value and permission. Rarely used parts move behind one button; nothing is removed from a page.
 const LIST_ROUTES=['students','staff','subjects','exams','school-admin','assignments'];
 // Routine confirmations that need nothing from the user. Errors and every other message stay visible.
-const QUIET=[/^विद्यालय प्रमाणित भयो।$/,/^विद्यालयको विवरण प्रमाणित भयो।$/,/^\d+ सदस्य लोड भए।$/,/^School Admin — परीक्षा अवधि सिर्जना गर्न मिल्छ।$/,/^School Admin may edit this school profile\./,/^हेर्न मात्र मिल्ने प्रतिवेदनका विवरण लोड भए।/];
+const QUIET=[/^विद्यालय प्रमाणित भयो।$/,/^विद्यालयको विवरण प्रमाणित भयो।$/,/^\d+ सदस्य लोड भए।$/,/^स्रोत सूची खुल्यो।/,/^School Admin — परीक्षा अवधि सिर्जना गर्न मिल्छ।$/,/^School Admin may edit this school profile\./,/^हेर्न मात्र मिल्ने प्रतिवेदनका विवरण लोड भए।/];
 export const isQuietMessage=text=>QUIET.some(pattern=>pattern.test(String(text??'').replace(/\s+/g,' ').trim()));
 const shared=`@media screen{
  :host{background:transparent!important}
@@ -43,17 +43,19 @@ const byRoute={
  #tidyReportMore{border-top:1px solid #e1e8f0;margin-top:10px;padding-top:6px}
 }`,
  'question-paper':`@media screen{
- #resourceArea>details.tidy-more{border:1px solid #d8e2ee;border-radius:10px;margin:10px 0;padding:0 12px;background:#fff}
- #resourceArea>details.tidy-more>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;cursor:pointer;list-style:none;color:#145495;font-weight:700}
- #resourceArea>details.tidy-more>summary::-webkit-details-marker{display:none}
- #resourceArea>details.tidy-more>summary::after{content:"›";font-size:22px;line-height:1;transition:transform .15s}
- #resourceArea>details.tidy-more[open]>summary::after{transform:rotate(90deg)}
- #resourceArea>details.tidy-more>section{border:0;padding:0;margin:0 0 12px}
- #resourceArea>details.tidy-more>section>h3:first-child{display:none}
- #resourceArea>details.tidy-more:has(>section[hidden]){display:none}
+ #resourceArea details.tidy-more{border:1px solid #d8e2ee;border-radius:10px;margin:10px 0;padding:0 12px;background:#fff}
+ #resourceArea details.tidy-more>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;cursor:pointer;list-style:none;color:#145495;font-weight:700}
+ #resourceArea details.tidy-more>summary::-webkit-details-marker{display:none}
+ #resourceArea details.tidy-more>summary::after{content:"›";font-size:22px;line-height:1;transition:transform .15s}
+ #resourceArea details.tidy-more[open]>summary::after{transform:rotate(90deg)}
+ #tidyOther>details.tidy-more>section{border:0;padding:0;margin:0 0 12px}
+ #tidyOther>details.tidy-more>section>h3:first-child{display:none}
+ #tidyOther>details.tidy-more:has(>section[hidden]){display:none}
  #grade9CurriculumTopics label{display:flex;flex-direction:row;align-items:center;gap:8px}
  main>header{display:none}
- @media(max-width:700px){#resourceArea{padding:12px}}
+ #cdcModelArea{border:0;padding:0;margin:0;overflow:visible}#cdcModelArea h2{margin-top:0}#cdcModelStatus{scroll-margin-top:120px}
+ #resourceArea>#tidyOther{margin-top:28px}#practiceDutyNotice:empty{display:none}
+ @media(max-width:700px){#resourceArea{padding:14px}}
 }`
 };
 export function tidyStyle(route){return shared+(LIST_ROUTES.includes(route)?lists:'')+(byRoute[route]??'')}
@@ -87,6 +89,9 @@ const arrange={
   fold(doc,'Computer Science — Specification Grid (50 अङ्कको अभ्यास)',[$('computerGridArea')],'tidyComputerGrid');
   fold(doc,'Class 9 Optional Mathematics — अभ्यासपत्र (75 अङ्क)',[$('mathPracticeArea')],'tidyMathPractice');
   fold(doc,'Class 9 — विषय र Topic छानेर अभ्यासपत्र',[$('grade9CurriculumArea')],'tidyCurriculum');
+  // The page is the paper maker; sources and the older practice tools wait behind one closed line.
+  const notice=root.querySelector('main>.warn'),rest=[...area.children].slice([...area.children].indexOf($('practiceDutyNotice'))+1);
+  fold(doc,'अन्य सामग्री (CDC स्रोत र पुराना अभ्यास)',[...rest],'tidyOther').querySelector('summary').after(notice);
  }
 };
 // Runs once on a freshly rendered page, before its controller can receive data.
