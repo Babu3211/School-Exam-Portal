@@ -71,6 +71,7 @@ export function summarizeDashboardWork({schoolId,classId,term,date,manifests,sub
  return {markRows,attendanceRows,attendanceSummary:attendanceVerified?Object.freeze({...attendanceTotals,date,readOnly:true}):null};
 }
 // Progress of what is entered in this portal: the Main Ledger and saved drafts. Marks from V46 are not read.
+// withResults:false is the automatic Home load: it leaves the result summary for the "View Progress" button.
 export async function loadDashboardWork({schoolId,uid,role,classId,term,date,readDocument,list,assertSession,withResults=true}){
  if(role!=='school_admin')throw Error('School Admin required');
  const check=async()=>{assertSession();const s=await verifySchoolSession({schoolId,uid,readDocument});assertSession();if(s.role!==role)throw Error('Role changed');return s};
