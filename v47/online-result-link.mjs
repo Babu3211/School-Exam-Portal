@@ -4,8 +4,10 @@ import {assertIemisSchoolId} from './iemis-school-identity.mjs';
 const ORIGIN='https://smss.babukrishnakhanal.com.np';
 export function onlineResultLink(schoolId){
  assertIemisSchoolId(schoolId);
- // The free demo's own results stay inside the demo.
- return ORIGIN+(globalThis.location?.pathname?.startsWith('/demo/')?'/demo':'')+'/result/'+schoolId;
+ if(!globalThis.location?.pathname?.startsWith('/demo/'))return ORIGIN+'/result/'+schoolId;
+ // The free demo's own results stay inside the demo; the link names the copy, so it opens on another phone too.
+ let view='';try{view=JSON.parse(globalThis.localStorage.getItem('open')).view??''}catch{}
+ return ORIGIN+'/demo/result/'+schoolId+(/^[0-9a-f]{32}$/.test(view)?'?view='+view:'');
 }
 // School named by the opened address, or '' when it is missing or not a valid IEMIS ID.
 export function schoolFromAddress(location){
