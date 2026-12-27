@@ -155,7 +155,6 @@ export function renderGrade9GridLibrary(root,register){
    const link=make('a',src.kind==='curriculum'?'CDC curriculum (not Grid)':src.kind==='revision_notice'?'Ministry revision notice (not Grid)':src.url.toLowerCase().endsWith('.pdf')?'Open original PDF':'Open CDC source',p);
    link.href=src.url;link.target='_blank';link.rel='noopener noreferrer';
    make('span',' — '+src.version+' · '+src.status,p);
-   if(src.note)make('p',src.note,section);
   }
   if(!item.sources.length)make('p','No subject-specific official source registered.',section);
  }

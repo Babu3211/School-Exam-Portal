@@ -33,7 +33,7 @@ export function portalPageURL(href){
 }
 function anyHint(value){
  const [name,hash,...rest]=String(value??'').split('#');
- if(name==='marks-entry.html')return validHint(value);
+ if(routes.has(name)&&value!=='grade-ledger.html#wall')return validHint(value);
  return rest.length||!portalPages.has(name)||hash!==undefined&&!/^[A-Za-z][\w-]{0,40}$/.test(hash)?null:name+(hash?'#'+hash:'');
 }
 export function readAcademicWorkspaceHint(href){
