@@ -1,6 +1,6 @@
 /** Shared parts of the Class 6, 7 and 8 English papers: one CDC 2077/2080 grid (9 questions, 50 marks).
  * Every unseen text, clue set, letter topic and grammar item is original SMSS work. */
-import {S,five,askPart} from './cdc-model-english-parts.mjs';
+import {S,five,askPart,fromPools} from './cdc-model-english-parts.mjs';
 const abc='abcdefghij',key=l=>l.map((x,i)=>abc[i]+'. '+x).join('   ');
 /** Seen text 1: sentence completion. type = text type; one type is used only once in a paper. */
 export const complete=(type,what,title,passage,by,...q)=>({tag:[type],en:`Read the given ${what} and complete the sentences using the correct words/phrases.`,mark:five,passageTitle:title,passage,by,items:q.map(x=>x[0]),a:key(q.map(x=>x[1]))});
@@ -66,7 +66,7 @@ const ques=[['Mohan bought a bicycle.','yes/no question','Did Mohan buy a bicycl
 const speech=[['He said, "I am tired."','He said that he was tired.'],['She said, "I live in Palpa."','She said that she lived in Palpa.'],['Ramila says, "I have lost my pen."','Ramila says that she has lost her pen.'],['Father said to me, "I will buy you a watch."','Father told me that he would buy me a watch.'],['They said, "We won the match."','They said that they had won the match.'],['Hari says, "It is raining."','Hari says that it is raining.']].map(x=>[x[0]+' (Change into indirect speech.)',x[1]]);
 const voice=[['People speak Newari in Bhaktapur.','Newari is spoken in Bhaktapur.'],['Sita wrote this poem.','This poem was written by Sita.'],['The gardener waters the plants.','The plants are watered by the gardener.'],['They have built a new bridge.','A new bridge has been built (by them).'],['The cat caught a mouse.','A mouse was caught by the cat.'],['Farmers grow oranges in Gorkha.','Oranges are grown in Gorkha (by farmers).']].map(x=>[x[0]+' (Change into passive voice.)',x[1]]);
 const agree=[['Each of the students ............ a book. (has / have)','has'],['The boys in the garden ............ singing. (is / are)','are'],['My brother and I ............ going home. (am / are)','are'],['One of my friends ............ in Japan. (live / lives)','lives'],['The news ............ true. (is / are)','is'],['Rice and pulse ............ my favourite meal. (is / are)','is']].map(x=>[x[0].replace(/ \(([^)]*)\)$/,' ($1) (Choose the correct verb.)'),x[1]]);
-const rewrite=(...pools)=>t=>{const q=t.shuffle(pools.map(t.pick));return {en:'Rewrite the given sentences as indicated in the brackets.',mark:'5 × 0.5 = 2.5',items:q.map(x=>x[0]),a:key(q.map(x=>x[1]))};};
+const rewrite=(...pools)=>fromPools(pools,5,.5,(x,t)=>{const q=t.shuffle(x);return {en:'Rewrite the given sentences as indicated in the brackets.',items:q.map(x=>x[0]),a:key(q.map(x=>x[1]))};});
 const cl=(text,...gaps)=>{let i=0;if(gaps.length!==5||text.split('#').length!==6)throw Error('cloze needs five gaps');return {en:'Choose and copy the best answer for the numbered blanks below. Rewriting is not compulsory.',mark:'5 × 0.5 = 2.5',passage:text.replace(/#/g,()=>'('+abc[i]+') ............ ('+gaps[i++][0]+')'),a:key(gaps.map(x=>x[1]))};};
 const cloze7=[
  cl('Every morning, my grandfather goes for # walk. He is eighty years old, # he is very active. He is # than many young people of our village. He # smoke when he was young, but he gave it up. He often says, "If you eat healthy food, you # ill easily."',['a, an, the','a'],['so, but, because','but'],['strong, stronger, strongest','stronger'],['used to, use to, uses','used to'],['would not fall, will not fall, had not fallen','will not fall']),
@@ -90,7 +90,7 @@ const mcq6=[
  [['There are five ............ in the field.','ox, oxes, oxen','oxen'],['Two ............ are sitting in the park.','woman, women, womans','women'],['A ............ of birds flew over the house.','flock, class, bunch','flock']],
  [['You ............ respect your elders.','should, may, could','should'],['............ I come in, sir?','May, Must, Should','May'],['She ............ swim very well.','can, must, is','can']],
  [['My father ............ smoke, but now he does not.','used to, use to, uses to','used to'],['............ make a noise in the library.',"Don't, Doesn't, Not","Don't"],['Please ............ the door.','open, opens, opening','open']]];
-const ten=t=>{const q=mcq6.map(t.pick);return {en:'Choose the correct words from the brackets and copy the complete sentences.',mark:'10 × 0.5 = 5',items:q.map(x=>x[0]+' ('+x[1]+')'),a:key(q.map(x=>x[2]))};};
+const ten=fromPools(mcq6,10,.5,q=>{return {en:'Choose the correct words from the brackets and copy the complete sentences.',items:q.map(x=>x[0]+' ('+x[1]+')'),a:key(q.map(x=>x[2]))};});
 
 const pickOf=(grade,list)=>grade===6?list.slice(0,4):grade===7?list.slice(1,-1):list.slice(-4);
 export const basicEnglish=(grade,seen1,seen2)=>({key:`g${grade}-english`,grade,subject:'english',lang:'en',digits:'en',titleNe:'अङ्ग्रेजी',titleEn:'English',fullMarks:50,timeNe:'2 घण्टा',timeEn:'2 hours',allEn:'Candidates are required to give their answers according to the given instructions.',marksAtEnd:true,uniqueTags:true,

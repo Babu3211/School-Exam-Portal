@@ -15,7 +15,12 @@ export const poem=(title,lines,by,q)=>read(title,lines.join('\n'),by,mcqPart(q))
 export const write=(en,clues,a)=>({en,clues,a});
 export const guided='Format (1); use of all clues (2); language and accuracy (2)';
 
-export const grammar=(...pools)=>t=>{const q=pools.map(t.pick);return {en:'Reproduce the following sentences as instructed in the brackets.',mark:'6 × 1 = 6',items:q.map(x=>x[0]),a:q.map((x,i)=>abc[i]+'. '+x[1]).join('   ')};};
+/** count sentences from the grammar pools in turn; only(list) keeps the ticked pools (fewer sentences when they are short). */
+export const fromPools=(pools,count,each,make)=>{
+ const size=Math.min(count,pools.reduce((n,p)=>n+p.length,0));
+ const f=t=>{const bag=pools.map(t.shuffle),q=[];for(let i=0;q.length<size;i++){const x=bag[i%bag.length].pop();if(x)q.push(x);}return {...make(q,t),mark:`${size} × ${each} = ${size*each}`};};
+ return Object.assign(f,{marks:size*each,only:list=>fromPools(list.map(i=>pools[i]),count,each,make)});};
+export const grammar=(...pools)=>fromPools(pools,6,1,q=>{return {en:'Reproduce the following sentences as instructed in the brackets.',items:q.map(x=>x[0]),a:q.map((x,i)=>abc[i]+'. '+x[1]).join('   ')};});
 export const cloze=(text,...gaps)=>{let i=0;return {en:'Choose and copy the best answer for the numbered blanks below. Rewriting is not compulsory.',mark:'10 × 0.5 = 5',
  passage:text.replace(/#/g,()=>{const g=gaps[i];return '('+abc[i++]+') ............ ('+g[0]+')';}),a:gaps.map((g,j)=>abc[j]+'. '+g[1]).join('   ')};};
 
