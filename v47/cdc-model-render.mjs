@@ -2,7 +2,7 @@
  * so both always hold the same questions. All text is escaped here. */
 import {neDigits,paperQuestions,gridSummary,LEVELS} from './cdc-model-engine.mjs';
 import {drawFigure} from './cdc-model-figures.mjs';
-const KA=['क','ख','ग','घ','ङ','च','छ'],A=['अ','आ','इ','ई','उ'],EN='abcdefghijklmnop',RO=['i','ii','iii','iv','v','vi'];
+const KA=['क','ख','ग','घ','ङ','च','छ'],A=['अ','आ','इ','ई','उ'],EN='abcdefghijklmnopqrstuvwxyz',RO=['i','ii','iii','iv','v','vi'];
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /** [[a|b]], ^{x}, _{x}, __underline__, ~~bold~~ → token tree (nesting allowed). */
 export function tokens(s){
@@ -40,7 +40,7 @@ export function paperBlocks(spec,paper,{lang=spec.lang}={}){
   let inner=0;if(s.asOne){n++;B.push({k:'p',cls:'q',num:n+'.',ne:showNe?s.asOne.ne:undefined,en:showEn?s.asOne.en:undefined,marks:s.asOne.capital&&showNe?neDigits(s.asOne.calc):s.asOne.calc});}
   for(const q of s.questions){
    if(!s.asOne)n++;
-   const num=s.asOne?(s.asOne.capital?`(${'ABCDEFGHIJ'[inner++]})`:EN[inner++]+'.'):(showNe&&spec.lang==='ne'?neDigits(n):n)+'.';
+   const num=s.asOne?(s.asOne.capital?`(${EN[inner++].toUpperCase()})`:EN[inner++]+'.'):(showNe&&spec.lang==='ne'?neDigits(n):n)+'.';
    const end=q.mark?(showNe&&spec.lang!=='en'?neDigits(q.mark):q.mark):spec.marksAtEnd?String(q.marks):'';
    const marks=end?markText(end):'';
    const figs=[].concat(q.fig||[]).filter(Boolean),side=figs.length===1&&!['chain','web'].includes(figs[0].type);
@@ -63,14 +63,14 @@ export function paperBlocks(spec,paper,{lang=spec.lang}={}){
     const o={num:x.letter?x.letter+'.':spec.lang==='en'?'A.':lab(i),marks:pm,cls:x.letter||x.items?'task':'part'};
     const one=q.parts.length===1?'':lab(0)+' ';
     if(!used&&!q.passageTitle){B.push({k:'p',cls:'q lead',num:num,ne:showNe?one+x.ne:undefined,en:showEn?(showNe?'':one)+(x.en||''):undefined,marks:pm||marks});used=true;}
-    else p({...o,num:spec.lang==='en'&&!x.letter?'':o.num},x);
+    else p({...o,num:(spec.lang==='en'||spec.custom&&q.parts.length===1)&&!x.letter?'':o.num},x);
     if(x.table)B.push({k:'table',...x.table});
     lines(x.lines,2,x.ask?'extract':'line');
     if(x.ask){B.push({k:'p',cls:'instr2',ne:'प्रश्नहरू',ind:1});x.ask.forEach((y,j)=>B.push({k:'p',cls:'part',ind:1,num:lab(j,'a'),ne:y}));}
     x.items?.forEach((y,j)=>{B.push({k:'p',cls:'part',num:EN[j]+'.',en:y});if(x.itemOptions)B.push({k:'opts',list:x.itemOptions[j].map((o,h)=>[RO[h]+'.',o])});});
    });
    (q.either||[]).forEach((x,i)=>{
-    if(q.label){p({num:lab(i),cls:'part'},{ne:x.ne??x.lines[0],en:x.en});lines(x.ne==null?x.lines.slice(1):x.lines,2,x.ne==null?'cont':'line');}
+    if(q.label){p({num:q.either.length>1?lab(i):'',cls:'part'},{ne:x.ne??x.lines[0],en:x.en});lines(x.ne==null?x.lines.slice(1):x.lines,2,x.ne==null?'cont':'line');}
     else{if(i)B.push({k:'p',cls:'or',ne:'अथवा'});if(i===0)first({},x);else p({cls:'q'},x);}
     if(x.sub)lines([x.sub],1);
     x.ask?.forEach((y,j)=>{if(!j)B.push({k:'p',cls:'instr2',ne:'प्रश्न',ind:1});B.push({k:'p',cls:'part',ind:1,num:lab(j,'a'),ne:y});});
@@ -91,18 +91,26 @@ export function answerBlocks(spec,paper){
   if(s.numbering==='restart')n=0;else if(s.numbering?.startsWith('start:'))n=Number(s.numbering.slice(6))-1;
   let inner=0;if(s.asOne)n++;
   for(const q of s.questions){
-   if(!s.asOne)n++;const num=s.asOne?n+'. '+(s.asOne.capital?`(${'ABCDEFGHIJ'[inner++]})`:EN[inner++]+'.'):(spec.lang==='ne'?neDigits(n):n)+'.',key=spec.lang==='en'?'en':'ne';
+   if(!s.asOne)n++;const num=s.asOne?n+'. '+(s.asOne.capital?`(${EN[inner++].toUpperCase()})`:EN[inner++]+'.'):(spec.lang==='ne'?neDigits(n):n)+'.',key=spec.lang==='en'?'en':'ne';
    const row=(label,text,m)=>B.push({k:'p',cls:'ans',num:label,[key]:text,marks:m?`[${m}]`:''});
    if(q.options)row(num,s.asOne?.capital?`(${q.correct.toLowerCase()})`:spec.optionLabels==='roman'?RO['ABCD'.indexOf(q.correct)]:q.correct);
    if(q.a)row(num,q.a,q.options||q.parts||q.either?'':q.marks);
-   q.parts?.forEach((x,i)=>row((i?'':num+' ')+(x.letter?x.letter+'.':spec.lang==='en'?'':spec.partLabels==='roman'?RO[i]+'.':`(${KA[i]})`),x.a,x.m));
-   q.either?.forEach((x,i)=>row((i?'':num+' ')+(q.label?`(${KA[i]})`:i?'अथवा':''),x.a,q.marks));
+   q.parts?.forEach((x,i)=>row((i?'':num+' ')+(x.letter?x.letter+'.':spec.lang==='en'||spec.custom&&q.parts.length===1?'':spec.partLabels==='roman'?RO[i]+'.':`(${KA[i]})`),x.a,x.m));
+   q.either?.forEach((x,i)=>row((i?'':num+' ')+(q.label&&q.either.length>1?`(${KA[i]})`:i?'अथवा':''),x.a,q.marks));
   }
  }
  return B;
 }
+/** For a paper from chosen topics: each chosen area's share of the marks by the CDC Grid, and this paper. */
+function topicTable(spec,paper){
+ const s=gridSummary(paper),{target,levelTarget}=spec.grid,near=x=>String(Math.round(x*2)/2),names=spec.levelNames||{K:'ज्ञान',U:'बोध',A:'प्रयोग',H:'उच्च दक्षता'},L=LEVELS.filter(l=>names[l]);
+ const out=[{k:'table',head:['छानिएको एकाइ / क्षेत्र','Grid अनुसारको भाग (लगभग)','यो प्रश्नपत्र'],rows:[...Object.keys(target).map(u=>[spec.unitNames[u],near(target[u]),s.units[u]||0]),['जम्मा',spec.fullMarks,s.marks]]}];
+ if(levelTarget)out.push({k:'table',head:['तह',...L.map(l=>names[l])],rows:[['Grid अनुसारको भाग (लगभग)',...L.map(l=>near(levelTarget[l]))],['यो प्रश्नपत्र',...L.map(l=>s.levels[l])]]});
+ return out;
+}
 /** Table that shows the finished paper against the CDC Grid. */
 export function gridTable(spec,paper){
+ if(spec.custom)return topicTable(spec,paper);
  const s=gridSummary(paper),g=spec.grid,rows=[],L=g.levels&&(spec.levelNames||{K:'ज्ञान',U:'बोध',A:'प्रयोग',H:'उच्च दक्षता'});
  for(const u of Object.keys(spec.unitNames)){
   const need=g.units?.[u],group=g.unitGroups?.find(x=>x.units.includes(Number(u)));
@@ -124,6 +132,7 @@ export function paperHeader(spec,{schoolName='',examName='',lang=spec.lang,setNa
   time:spec.lang==='en'?'Time: '+spec.timeEn:mix('समय : '+neDigits(spec.timeNe),'Time: '+spec.timeEn),
   set:setName,all:spec.lang==='en'?spec.allEn:ne?(spec.allNe||''):(spec.allEn||'')};
 }
+export const gridTitle=spec=>spec.custom?'छानिएको भागको विशिष्टीकरण तालिका':'विशिष्टीकरण तालिकासँग मिलान';
 export const cvOf=(spec,lang=spec.lang)=>spec.lang==='ne'?neDigits:x=>x;
 export function blocksHtml(blocks,cv=x=>x){
  const h=s=>html(tokens(s),cv),two=b=>[b.ne!=null&&b.ne!==''?`<span lang="ne">${h(b.ne)}</span>`:'',b.en!=null&&b.en!==''&&b.en!==b.ne?`<span lang="en" class="en">${html(tokens(b.en),x=>x)}</span>`:''].filter(Boolean).join(' ');
@@ -154,6 +163,6 @@ export function renderPaper(spec,paper,o={}){
 <header>${h.school?`<h1>${esc(h.school)}</h1>`:''}${h.exam?`<h2>${esc(h.exam)}</h2>`:''}<div class="row"><span>${esc(h.grade)}</span><span>${esc(h.marks)}</span></div><div class="row"><span>${esc(h.subject)}${h.set?' &nbsp; '+esc(h.set):''}</span><span>${esc(h.time)}</span></div>${h.all?`<div class="all">${esc(h.all)}</div>`:''}</header>
 <section class="paper">${blocksHtml(paperBlocks(spec,paper,{lang}),cv)}</section><div class="end">–०–</div>
 ${o.answers?`<section class="sheet2 answers"><h3>उत्तर कुञ्जिका (शिक्षकका लागि) — ${esc(h.subject)}, ${esc(h.grade)}</h3>${blocksHtml(answerBlocks(spec,paper),cv)}</section>`:''}
-${o.grid?`<section class="sheet2 grid"><h3>विशिष्टीकरण तालिकासँग मिलान</h3>${blocksHtml(gridTable(spec,paper))}<p class="foot">${esc(spec.source)} (${esc(spec.gridYear)}). प्रश्नहरू मौलिक हुन्; प्रयोग गर्नुअघि विषय शिक्षकले एक पटक पढ्नुहोस् ।</p></section>`:''}
+${o.grid?`<section class="sheet2 grid"><h3>${gridTitle(spec)}</h3>${blocksHtml(gridTable(spec,paper))}<p class="foot">${esc(spec.source)} (${esc(spec.gridYear)}). प्रश्नहरू मौलिक हुन्; प्रयोग गर्नुअघि विषय शिक्षकले एक पटक पढ्नुहोस् ।</p></section>`:''}
 </main></body></html>`;
 }

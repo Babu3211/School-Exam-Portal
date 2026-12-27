@@ -1,6 +1,6 @@
 /** Word (.docx) of a CDC-model paper, built from the same block list as the print page.
  * Text, tables and fractions stay editable; only drawings are pictures. */
-import {paperBlocks,answerBlocks,gridTable,paperHeader,cvOf,tokens} from './cdc-model-render.mjs';
+import {paperBlocks,answerBlocks,gridTable,gridTitle,paperHeader,cvOf,tokens} from './cdc-model-render.mjs';
 import {drawFigure} from './cdc-model-figures.mjs';
 import {storedZip} from './cdc-optional-math-render.mjs';
 const xml=v=>String(v??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -54,7 +54,7 @@ export async function buildPaperDocx(spec,paper,o={},figurePng=svgToPng){
  let doc=(h.school?para(run(h.school,{b:true,size:32}),{jc:'center',after:10}):'')+(h.exam?para(run(h.exam,{b:true,size:26}),{jc:'center',after:20}):'')+row(h.grade,h.marks)+row(h.subject+(h.set?'   '+h.set:''),h.time)+(h.all?para(run(h.all,{i:true})):'');
  doc+=await body(paperBlocks(spec,paper,{lang}))+para(run('–०–'),{jc:'center'});
  if(o.answers)doc+=para(run('उत्तर कुञ्जिका (शिक्षकका लागि)',{b:true,size:26}),{jc:'center',brk:true})+await body(answerBlocks(spec,paper));
- if(o.grid)doc+=para(run('विशिष्टीकरण तालिकासँग मिलान',{b:true,size:26}),{jc:'center',brk:true})+await body(gridTable(spec,paper))+para(run(spec.source,{size:18}));
+ if(o.grid)doc+=para(run(gridTitle(spec),{b:true,size:26}),{jc:'center',brk:true})+await body(gridTable(spec,paper))+para(run(spec.source,{size:18}));
  const head='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',R='http://schemas.openxmlformats.org/package/2006/relationships';
  return storedZip([
   ['[Content_Types].xml',head+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
