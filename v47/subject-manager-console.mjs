@@ -12,7 +12,7 @@ import {isEnglishSubjectName} from './subject-validation.mjs';
 import {updateSchoolSubjectName} from './subject-name-edit.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
 import {neError} from './nepali-feedback.mjs';
-import {MAIN_TERMS,EXTRA_TERMS,termLabel,isPrimaryClass,primaryAchievements,buildSettings,partTemplates,suggestFromOtherTerms,newSubjectId,defaultSubjectMarks,renameKeepsOldMarks,deleteBatches,countsText,np,nepaliNamedSubjects} from './subject-manager-core.mjs';
+import {MAIN_TERMS,EXTRA_TERMS,termLabel,isPrimaryClass,primaryAchievements,buildSettings,partTemplates,suggestFromOtherTerms,COPY_TERMS,firstTermCopies,newSubjectId,defaultSubjectMarks,renameKeepsOldMarks,deleteBatches,countsText,np,nepaliNamedSubjects} from './subject-manager-core.mjs';
 
 // This page's own Nepali reasons are shown as they are; anything else is translated.
 const said=e=>hasNepaliText(e?.message)?e.message:neError(e);
@@ -118,6 +118,7 @@ function examTable(){
  if(!examOnly)for(const [t,label] of [...MAIN_TERMS,...EXTRA_TERMS])picks.append(el('button',{type:'button','aria-pressed':String(t===term),'data-term':t,onclick:()=>{if(busy||t===term||!mayDiscard())return;term=t;rows=[];closeEditor();render()}},label));
  if(!term)return el('div',{class:'card',id:'examTable'},el('h2',{},'Class '+cls+' Full Marks'),picks,el('p',{class:'meta'},'पूर्णाङ्क हेर्न वा राख्न माथिको परीक्षा थिच्नुहोस्।'));
  return el('div',{class:'card',id:'examTable'},el('h2',{},termLabel(term)+' '+EXAM_YEAR+' — Class '+cls+' Full Marks'),examOnly?'':picks,
+  COPY_TERMS.includes(term)?el('div',{class:'row table-actions'},el('button',{type:'button',id:'copyFirstTerm',onclick:copyFirstTerm},'Copy from First Term (All Classes)')):'',
   el('p',{class:'meta'},(primary?'सिकाइ उपलब्धि संख्या लेख्नुहोस्, पूर्णाङ्क (संख्या × 4) आफैँ आउँछ। ':'')+(rows.some(r=>!r.st)?'पहेँलो विषय यो परीक्षामा अझै थपिएको छैन। अङ्क जाँचेर Add थिच्नुहोस्। ':'')+(rows.some(r=>r.closed)?'अङ्क Save भइसकेको विषयको पूर्णाङ्क बदल्न मिल्दैन; अङ्क सच्याउन Marks Entry खोल्नुहोस्।':'')),
   el('div',{class:'tw'},el('table',{class:'v46 exam-table'},el('thead',{},el('tr',{},el('th',{class:'sn'},'S.N.'),el('th',{class:'name'},'Subject'),...columns.map(h=>el('th',{class:'mark'},h.trim())),el('th',{class:'tot'},'Total'),el('th',{},'Action'))),tb)),
   el('div',{class:'row table-actions'},addAll,saveAll));
@@ -125,9 +126,30 @@ function examTable(){
 const unsaved=()=>rows.some(r=>r.dirty());
 const mayDiscard=()=>!unsaved()||window.confirm('बदलेको पूर्णाङ्क Save भएको छैन। Save नगरी अगाडि बढ्ने?');
 async function writeSetting(s,examId,existing,input){
- const data=buildSettings({schoolId,classId:view.cls,subjectId:s.id,examId,previous:existing,...input}),r=ref('mark_settings',data.id);
- if(existing)await api.updateDoc(r,{components:data.components});
- else await api.runTransaction(db,async tx=>{const cur=await tx.get(r);if(cur.exists())throw Error('यो सेटिङ पहिले नै छ। फेरि लोड गर्नुहोस्।');tx.set(r,data)});
+ const data=buildSettings({schoolId,classId:view.cls,subjectId:s.id,examId,previous:existing,...input});
+ if(existing)await api.updateDoc(ref('mark_settings',data.id),{components:data.components});
+ else await createSetting(data);
+}
+// Never over a setting that is already there.
+async function createSetting(data){
+ const r=ref('mark_settings',data.id);
+ await api.runTransaction(db,async tx=>{const cur=await tx.get(r);if(cur.exists())throw Error('यो सेटिङ पहिले नै छ। फेरि लोड गर्नुहोस्।');tx.set(r,data)});
+}
+// Every subject of every class that First Term has and this term has not, with First Term's full marks.
+function copyFirstTerm(){
+ if(!mayDiscard())return;
+ const target=term;rows=[];closeEditor();
+ return run('First Term का विषय हेर्दै',async()=>{
+  const read=async(c,...where)=>(await api.getDocs(api.query(col(c),...where))).docs.map(d=>({id:d.id,...d.data()}));
+  const [subjects,first,later]=await Promise.all([read('subjects'),read('mark_settings',api.where('examId','==','1st')),read('mark_settings',api.where('examId','==',target))]);
+  const {copies,failed}=firstTermCopies({schoolId,term:target,subjects,settings:[...first,...later]}),classes=new Set(copies.map(c=>c.classId));
+  if(!copies.length){await load();status(!first.length?'First Term मा कुनै विषयको सेटिङ छैन।':failed.length?'यी विषय ल्याउन सकिएन, आफैँ थप्नुहोस्: '+failed.join(' · '):'First Term का सबै विषय '+termLabel(target)+' मा पहिल्यै छन्।');return}
+  if(!window.confirm('First Term का '+np(copies.length)+' विषय ('+np(classes.size)+' कक्षा) '+termLabel(target)+' मा थप्ने? पहिल्यै भएको सेटिङ र अङ्क बदलिँदैन।')){await load();status('रद्द गरियो।');return}
+  let done=0;const queue=[...copies];
+  await Promise.all(Array.from({length:4},async()=>{for(let c;active()&&(c=queue.shift());){try{await createSetting(c.data);done++;status(termLabel(target)+' मा थप्दै… '+np(done)+' / '+np(copies.length))}catch(e){failed.push('Class '+c.classId+' '+c.subject.name+': '+said(e))}}}));
+  if(!active())return;
+  await load();status('First Term का '+np(done)+' विषय '+termLabel(target)+' मा थपिए।'+(failed.length?' थपिएनन् — '+failed.join(' · '):''));
+ });
 }
 function saveRows(chosen){
  if(!chosen.length)return;
