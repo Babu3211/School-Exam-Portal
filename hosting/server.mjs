@@ -39,7 +39,7 @@ function page(req, res) {
   const f = Object.hasOwn(site.files, name) ? site.files[name] : null; if (!f) { res.writeHead(404, {...SAFE, 'Content-Type': 'text/plain'}); return res.end('Not found'); }
   const h = {...SAFE, 'Content-Type': f.type, 'Cache-Control': keep ? 'public, max-age=31536000, immutable' : versioned ? 'no-store' : 'no-cache', ETag: f.tag, Vary: 'Accept-Encoding'};
   if (req.headers['if-none-match'] === f.tag) { res.writeHead(304, h); return res.end(); }
-  f.body ??= Buffer.from(f.gzip, 'base64'); const zip = /\bgzip\b/.test(req.headers['accept-encoding'] ?? ''), body = zip ? f.body : gunzipSync(f.body); if (zip) h['Content-Encoding'] = 'gzip';
+  f.body ??= Buffer.from(f.gzip, 'base64'); const takes = req.headers['accept-encoding'] ?? '', small = f.br && /\bbr\b/.test(takes), zip = /\bgzip\b/.test(takes), body = small ? f.brBody ??= Buffer.from(f.br, 'base64') : zip ? f.body : gunzipSync(f.body); if (small || zip) h['Content-Encoding'] = small ? 'br' : 'gzip';
   res.writeHead(200, {...h, 'Content-Length': body.length}); res.end(req.method === 'HEAD' ? undefined : body);
 }
 // The same pages for the demo, each with the demo's own first script. (Request headers cannot tell an opened page from a fetched one: the service worker hides it.)

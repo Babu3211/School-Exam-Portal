@@ -72,12 +72,14 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
   const manifest=manifestSnap.exists()?manifestSnap.data():null;
   if(!manifest||manifest.schoolId!==schoolId||manifest.classId!==classNo||!Array.isArray(manifest.ids)||!same([...manifest.ids].sort(),[...roster.studentIds].sort()))throw Error('Current roster manifest mismatch');
   const bySubject=new Map(),missing=[];
-  for(const subject of subjects){
+  // Asked for all at once; checked below one subject after another, exactly as before.
+  const records=await Promise.all(subjects.map(s=>{const id=completeClassDraftId({classId:classNo,subjectId:s.id,examId:term});return Promise.all([tx.get(path('subjects',s.id)),tx.get(path('mark_settings',id)),tx.get(path('spark_reviewed_class_saves',id)),upperRosters?tx.get(electiveManifestRef(api,db,schoolId,classNo,s.id)):null])}));check();
+  for(const [at,subject] of subjects.entries()){
    const expectedIds=enrollment.get(subject.id);
    const electiveSubject=['9','10'].includes(classNo)&&!!electiveSlotForSubject(subject.name);
    if(!electiveSubject&&!upperRosters&&expectedIds.length!==roster.count)throw Error('Subject roster must be the full class');
    const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term});
-   const [current,settings,stored]=await Promise.all([tx.get(path('subjects',subject.id)),tx.get(path('mark_settings',id)),tx.get(path('spark_reviewed_class_saves',id))]);check();
+   const [current,settings,stored,choice]=records[at];
    if(!current.exists()||!same({...current.data(),id:subject.id},subject))throw Error('Subject changed during report');
    if(!settings.exists())throw Object.assign(Error('Missing settings for '+subject.name),{code:'smss/report-settings-missing',missingSubjectName:subject.name});
    const config=settings.data();
@@ -90,7 +92,7 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
    // must equal the students whose current choice names this subject (V46 parity).
    let elective;
    if(upperRosters){
-    const e=await tx.get(electiveManifestRef(api,db,schoolId,classNo,subject.id));check();
+    const e=choice;
     if(!same(upperRosterIds(e.exists()?e.data():null,{schoolId,classId:classNo,subjectId:subject.id}),upperRosters.get(subject.id)))throw Error('Subject student list changed during report; reload');
     if(e.exists()&&expectedIds.length)elective=e.data();
     if(!expectedIds.length){bySubject.set(subject.id,{components:config.components,entries:[]});continue;}

@@ -23,6 +23,8 @@ export async function loadSchoolReportData({db,api,schoolId,assertCurrent,onProg
  };
  const list=name=>docs(api.query(rows(name),api.limit(CAP+1)),CAP);
  const part=async(key,read)=>{try{data[key]=await read()}catch(e){assertCurrent();errors[key]=/[\u0900-\u097F]/.test(String(e?.message))?e.message:neError(e)}};
+ // Reads asked for together travel in one request, so they are asked for in large groups.
+ const many=async(items,read)=>{const out=[];for(let i=0;i<items.length;i+=48){assertCurrent();out.push(...await Promise.all(items.slice(i,i+48).map(read)))}return out};
  const count=async q=>(await api.getCountFromServer(q)).data().count;
  data.school=await get(at());
  const ready=data.school?.rosterManifestMode==='ready';
@@ -30,7 +32,7 @@ export async function loadSchoolReportData({db,api,schoolId,assertCurrent,onProg
  await Promise.all([
   part('students',async()=>withClassRolls(await list('students'))),part('staff',()=>list('staff')),part('subjects',()=>list('subjects')),part('settings',()=>list('mark_settings')),
   part('members',()=>list('members')),part('assignments',()=>list('teacher_assignments')),
-  part('manifests',async()=>ready?new Map((await boundedReadBatch(SCHOOL_CLASSES,8,async k=>[k,await get(at('class_roster_manifests',k))],assertCurrent)).filter(([,m])=>m?.schoolId===schoolId&&Array.isArray(m.ids))):null),
+  part('manifests',async()=>ready?new Map((await many(SCHOOL_CLASSES,async k=>[k,await get(at('class_roster_manifests',k))])).filter(([,m])=>m?.schoolId===schoolId&&Array.isArray(m.ids))):null),
   part('profile',async()=>schoolProfileView(await get(at('school_settings','profile'))??{},data.school?.name)),
   part('logo',async()=>brandingMain(schoolId,await get(at('login_branding','main')))?.logo??''),
   part('released',()=>get(at('released_exam_catalog','current'))),
@@ -51,9 +53,9 @@ export async function loadSchoolReportData({db,api,schoolId,assertCurrent,onProg
  data.saves=null;data.electives=new Map();
  if(ready&&data.school.sparkReviewedClassSavesEnabled===true&&data.subjects&&data.settings){
   const live=data.subjects.filter(s=>s.active===true&&isLedgerClass(s.class)),on=new Set(data.settings.filter(s=>s.active===true).map(s=>s.id));
-  await part('electives',async()=>new Map((await boundedReadBatch(live.filter(s=>isUpperClass(s.class)||isElectiveSubject(s.class,s.name)),8,async s=>[s.class+'_'+s.id,await get(electiveManifestRef(api,db,schoolId,s.class,s.id))],assertCurrent)).filter(([,e])=>e)));
+  await part('electives',async()=>new Map((await many(live.filter(s=>isUpperClass(s.class)||isElectiveSubject(s.class,s.name)),async s=>[s.class+'_'+s.id,await get(electiveManifestRef(api,db,schoolId,s.class,s.id))])).filter(([,e])=>e)));
   const ids=live.flatMap(s=>MAIN_TERMS.map(([t])=>s.class+'_'+s.id+'_'+t)).filter(id=>on.has(id));let done=0;
-  await part('saves',async()=>new Map((await boundedReadBatch(ids,8,async id=>{const v=await get(at('spark_reviewed_class_saves',id));if(++done%8===0)onProgress('परीक्षाको अङ्क पढिँदैछ… '+done+'/'+ids.length);return [id,v]},assertCurrent)).filter(([,v])=>v)));
+  await part('saves',async()=>new Map((await many(ids,async id=>{const v=await get(at('spark_reviewed_class_saves',id));if(++done%8===0)onProgress('परीक्षाको अङ्क पढिँदैछ… '+done+'/'+ids.length);return [id,v]})).filter(([,v])=>v)));
  }
  return data;
 }
