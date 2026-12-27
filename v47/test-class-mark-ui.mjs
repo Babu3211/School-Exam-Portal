@@ -115,7 +115,7 @@ const settings=readAcademicWorkspaceHint(dashboardAcademicURL(base+'marks-entry.
 assert.deepEqual(settings,{workspace:'marks-entry.html#settingsCreateArea',classId:'5',term:null});
 assert.equal(dashboardAcademicURL(base+'marks-entry.html#unexpected'),null);
 assert.equal(dashboardAcademicURL(base+'accounting/dashboard-preview.html'),null);
-for(const bad of ['https://evil.test/subjects.html','../subjects.html','admin.html','marks-entry.html#bad','subjects.html#settingsCreateArea']){
+for(const bad of ['https://evil.test/subjects.html','../subjects.html','admin.html','marks-entry.html#bad','subjects.html#a#b']){
  const url=new URL(base+'index.html');url.searchParams.set('workspace',bad);assert.equal(readAcademicWorkspaceHint(url.href),null);
 }
 const {VIEW_MARKUP:nativeMarks}=await import('./native-marks-entry-view.mjs');

@@ -7,7 +7,7 @@ assert.match(html,/आधिकारिक नतिजा प्रकाश�
 assert.match(html,/viewport/);
 assert.match(html,/grid-template-columns:repeat\(auto-fit/);
 const scriptTags=[...html.matchAll(/<script\b[^>]*>/gi)].map(match=>match[0]);
-assert.deepEqual(scriptTags,['<script type="module" src="./english-labels.mjs">','<script type="module" src="./pwa-install.mjs">','<script type="module" src="./dashboard-console.mjs">','<script type="module" src="./login-loader.mjs">'],'Landing page may load only the explicit local English labels, install, verified Dashboard and login loading-screen modules, with no inline scripts');
+assert.deepEqual(scriptTags,['<script type="module" src="./english-labels.mjs">','<script type="module" src="./pwa-install.mjs">','<script type="module" src="./workspace-comfort.mjs">','<script type="module" src="./dashboard-console.mjs">','<script type="module" src="./login-loader.mjs">'],'Landing page may load only the explicit local English labels, install, verified Dashboard and login loading-screen modules, with no inline scripts');
 // The login loading screen only observes the login flow: no imports, network, storage, credentials or submit control.
 {const loader=readFileSync(new URL('../v47/login-loader.mjs',import.meta.url),'utf8');
  assert.doesNotMatch(loader,/\bimport\b|fetch\(|XMLHttpRequest|firebase|localStorage|sessionStorage|\.value\b|preventDefault|stopPropagation|onsubmit\s*=|signIn|password/i,'Login loader must stay a passive observer');
