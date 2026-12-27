@@ -19,7 +19,7 @@ for(const entry of CDC_MODEL_PAPERS){
   previous=words;
   if(seed<=25)for(const lang of spec.lang==='both'?['both','ne','en']:[spec.lang]){
    const html=renderPaper(spec,paper,{schoolName:'Test & <School>',examName:'Test',lang,answers:true,grid:true});
-   assert.doesNotMatch(html,/undefined|\[object|NaN|\[\[|<School>/,name+' '+lang+' seed '+seed);
+   assert.doesNotMatch(html,/undefined|\[object|\bNaN\b|\[\[|<School>/,name+' '+lang+' seed '+seed);
    assert.doesNotMatch(html,/<script|\son\w+=/i);
   }
  }

@@ -26,6 +26,10 @@ export const figures={
   const e=[[0,1],[0,2],[0,3],[1,4],[2,4],[2,5],[3,5],[4,6],[5,6]];
   return svg(270,165,arrow+e.map(([a,b])=>L(p[a][0],p[a][1]-13,p[b][0],p[b][1]+5,'marker-end="url(#ar)"')).join('')+n.map((s,i)=>T(p[i][0],p[i][1],s)).join(''));},
  pulley:()=>svg(110,150,L(15,8,95,8,'stroke-width="3"')+L(55,8,55,28)+'<circle cx="55" cy="48" r="20"/><circle cx="55" cy="48" r="2" fill="#000"/>'+L(35,48,35,105)+L(75,48,90,120)+'<rect x="22" y="105" width="26" height="22"/>'+T(35,143,'Load')+T(92,134,'Effort')),
+ watergraph:()=>svg(210,150,L(30,125,195,125)+L(30,125,30,10)+'<path d="M35 45C60 110 75 112 90 108C125 95 150 65 180 25"/>'+L(76,109,76,125,dash)+[[35,0],[76,4],[118,8],[160,12]].map(([x,v])=>T(x,139,v)).join('')+T(120,149,'Temperature (°C)')+`<text transform="translate(18 75) rotate(-90)" text-anchor="middle" fill="#000" stroke="none">Volume</text>`),
+ transformer:({p=4,s=8})=>svg(200,130,`<path d="M50 15H150V115H50ZM75 38H125V92H75Z"/>`+Array.from({length:p},(_,i)=>`<path d="M46 ${44+i*(42/Math.max(1,p-1))}H79"/>`).join('')+Array.from({length:s},(_,i)=>`<path d="M121 ${44+i*(42/Math.max(1,s-1))}H154"/>`).join('')+L(15,44,46,44)+L(15,86,46,86)+L(154,44,185,44)+L(154,86,185,86)+T(20,70,'P')+T(180,70,'S')),
+ solenoid:()=>svg(220,110,'<rect x="10" y="38" width="62" height="20"/>'+L(41,38,41,58)+T(24,53,'N')+T(57,53,'S')+Array.from({length:7},(_,i)=>`<ellipse cx="${105+i*13}" cy="48" rx="7" ry="24"/>`).join('')+'<path d="M100 66V92H132M156 92H188V66"/><circle cx="144" cy="92" r="12"/>'+T(144,97,'G')),
+ conceptmap:({n})=>svg(330,60,arrow+n.map((s,i)=>`<rect x="${4+i*112}" y="16" width="86" height="28"/>`+T(47+i*112,35,s)+(i<n.length-1?L(90+i*112,30,115+i*112,30,'marker-end="url(#ar)"'):'')).join('')),
  venn3:({n=['A','B','C']})=>svg(170,140,`<rect x="4" y="4" width="162" height="132"/><circle cx="65" cy="55" r="36"/><circle cx="105" cy="55" r="36"/><circle cx="85" cy="90" r="36"/>`+T(15,20,'U')+T(36,24,n[0])+T(134,24,n[1])+T(124,122,n[2]))
 };
 export const drawFigure=f=>f&&figures[f.type]?figures[f.type](f):'';

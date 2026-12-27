@@ -2,7 +2,7 @@
  * so both always hold the same questions. All text is escaped here. */
 import {neDigits,paperQuestions,gridSummary,LEVELS} from './cdc-model-engine.mjs';
 import {drawFigure} from './cdc-model-figures.mjs';
-const KA=['क','ख','ग','घ','ङ','च','छ'],A=['अ','आ','इ','ई','उ'],EN='abcdefghij',RO=['i','ii','iii','iv','v','vi'];
+const KA=['क','ख','ग','घ','ङ','च','छ'],A=['अ','आ','इ','ई','उ'],EN='abcdefghijklmnop',RO=['i','ii','iii','iv','v','vi'];
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /** [[a|b]], ^{x}, _{x}, __x__ → token tree (nesting allowed). */
 export function tokens(s){
@@ -23,7 +23,7 @@ const html=(list,cv)=>list.map(x=>x.t==='text'?esc(cv(x.v)):x.t==='frac'?`<span 
 /** Block kinds: p {num,ne,en,marks,cls,ind}, table, fig, opts, gap. */
 export function paperBlocks(spec,paper,{lang=spec.lang}={}){
  const both=lang==='both',showNe=lang!=='en',showEn=lang!=='ne',B=[];
- const lab=(i,kind='ka')=>kind==='a'?`(${showNe?A[i]:EN[i]})`:`(${showNe?KA[i]:EN[i]})`;
+ const lab=(i,kind='ka')=>spec.partLabels==='roman'?RO[i]+'.':kind==='a'?`(${showNe?A[i]:EN[i]})`:`(${showNe?KA[i]:EN[i]})`;
  const T=x=>({ne:showNe?x.ne:undefined,en:showEn||x.ne==null?x.en:undefined});
  const p=(o,x={})=>B.push({k:'p',...T(x),...o});
  const lines=(list,ind,cls='line')=>list?.forEach(s=>B.push({k:'p',cls,ind,...(spec.lang==='en'?{en:s}:{ne:s})}));
@@ -35,14 +35,16 @@ export function paperBlocks(spec,paper,{lang=spec.lang}={}){
   if(s.headNe)B.push({k:'p',cls:'instr',ne:showNe?s.headNe:undefined,en:showEn?'('+s.headEn+')':undefined});
   if(s.instrNe)B.push({k:'p',cls:'instr',ne:showNe?s.instrNe:undefined,en:showEn?s.instrEn:undefined,marks:showNe?neDigits(s.calc):s.calc});
   if(s.numbering==='restart')n=0;else if(s.numbering?.startsWith('start:'))n=Number(s.numbering.slice(6))-1;
+  // One numbered question whose items are a, b, c … (Class 10 Science, Section A and B).
+  let inner=0;if(s.asOne){n++;B.push({k:'p',cls:'q',num:n+'.',ne:showNe?s.asOne.ne:undefined,en:showEn?s.asOne.en:undefined,marks:s.asOne.calc});}
   for(const q of s.questions){
-   n++;
-   const num=(showNe&&spec.lang==='ne'?neDigits(n):n)+'.';
+   if(!s.asOne)n++;
+   const num=s.asOne?EN[inner++]+'.':(showNe&&spec.lang==='ne'?neDigits(n):n)+'.';
    const end=q.mark?(showNe&&spec.lang!=='en'?neDigits(q.mark):q.mark):spec.marksAtEnd?String(q.marks):'';
    const marks=end?markText(end):'';
    const figs=[].concat(q.fig||[]).filter(Boolean),side=figs.length===1&&!['chain','web'].includes(figs[0].type);
    if(side)B.push({k:'fig',f:figs,side:true});
-   let used=false;const first=(o,x)=>{p({...o,num:used?undefined:num,cls:o.cls||'q',marks:used?'':marks},x);used=true;};
+   let used=false;const first=(o,x)=>{p({...o,num:used?undefined:num,cls:o.cls||(s.asOne?'part':'q'),marks:used?'':marks},x);used=true;};
    if(q.head)first({},{ne:q.head,en:q.head});
    else if(q.ne||q.en)first({},q);
    if(q.clues)lines([q.clues],1,'clues');
@@ -74,7 +76,7 @@ export function paperBlocks(spec,paper,{lang=spec.lang}={}){
    if(q.options){
     // "नेपाली (English)" options keep only the chosen language in a one-language paper.
     const one=o=>{o=Array.isArray(o)?(both?o[0]+' ('+o[1]+')':showNe?o[0]:o[1]):String(o);if(both)return o;const m=/^([^(]*[\u0900-\u097f][^(]*)\((.+)\)$/.exec(o);return m?(showNe?m[1]:m[2]).trim():o;};
-    B.push({k:'opts',list:q.options.map((o,i)=>['ABCD'[i]+'.',one(o)])});}
+    B.push({k:'opts',list:q.options.map((o,i)=>[(spec.optionLabels==='roman'?RO[i]:'ABCD'[i])+'.',one(o)])});}
    B.push({k:'gap'});
   }
  }
@@ -85,12 +87,13 @@ export function answerBlocks(spec,paper){
  for(const s of paper.sections){
   if(s.ne)B.push({k:'p',cls:'agroup',ne:s.ne});
   if(s.numbering==='restart')n=0;else if(s.numbering?.startsWith('start:'))n=Number(s.numbering.slice(6))-1;
+  let inner=0;if(s.asOne)n++;
   for(const q of s.questions){
-   n++;const num=(spec.lang==='ne'?neDigits(n):n)+'.',key=spec.lang==='en'?'en':'ne';
+   if(!s.asOne)n++;const num=s.asOne?n+'. '+EN[inner++]+'.':(spec.lang==='ne'?neDigits(n):n)+'.',key=spec.lang==='en'?'en':'ne';
    const row=(label,text,m)=>B.push({k:'p',cls:'ans',num:label,[key]:text,marks:m?`[${m}]`:''});
-   if(q.options)row(num,q.correct);
+   if(q.options)row(num,spec.optionLabels==='roman'?RO['ABCD'.indexOf(q.correct)]:q.correct);
    if(q.a)row(num,q.a,q.options||q.parts||q.either?'':q.marks);
-   q.parts?.forEach((x,i)=>row((i?'':num+' ')+(x.letter?x.letter+'.':spec.lang==='en'?'':`(${KA[i]})`),x.a,x.m));
+   q.parts?.forEach((x,i)=>row((i?'':num+' ')+(x.letter?x.letter+'.':spec.lang==='en'?'':spec.partLabels==='roman'?RO[i]+'.':`(${KA[i]})`),x.a,x.m));
    q.either?.forEach((x,i)=>row((i?'':num+' ')+(q.label?`(${KA[i]})`:i?'अथवा':''),x.a,q.marks));
   }
  }

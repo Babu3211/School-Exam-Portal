@@ -117,7 +117,7 @@ export function checkPaper(spec,paper){
   }else if(q.either){if(q.either.some(x=>!text(x.a)))bad(at+' choice answer missing');}
   else if(!q.options&&!text(q.a)&&!text(q.a?.[0]))bad(at+' answer missing');
   if(q.options){const o=q.options.map(x=>text(Array.isArray(x)?x.join('|'):x));if(o.length!==4||new Set(o).size!==4||o.some(x=>!x))bad(at+' options');}
-  if(/undefined|NaN|Infinity/.test(JSON.stringify(q)))bad(at+' has a broken value');
+  if(/undefined|\bNaN\b|Infinity/.test(JSON.stringify(q)))bad(at+' has a broken value');
  }
  return s;
 }
