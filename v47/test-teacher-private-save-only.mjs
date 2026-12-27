@@ -13,7 +13,7 @@ assert.match(assigned,/sharedLedgerEnabled/,'Direct Save must be explicitly gate
 assert.match(assigned,/sparkReviewedClassSavesEnabled===true/);
 assert.match(assigned,/sparkAssignedTeacherInternalSaveEnabled===true/);
 assert.match(assigned,/sparkAssignedTeacherInternalSaveEnabled===true&&roster\.mode==='ready'/,'Private Draft fallback remains active until the shared-ledger roster is ready');
-assert.match(assigned,/\^\(\?:\[1-9\]\|10\)\$/,'Direct Main Ledger Save is restricted to IEMIS classes 1–10');
+assert.match(assigned,/\^\(\?:\[1-9\]\|1\[0-2\]\)\$/,'Direct Main Ledger Save is restricted to classes 1–12');
 assert.match(assigned,/saveVerifiedTeacherClassDraft/,'Non-eligible scopes retain the separately guarded Draft path');
 assert.match(assigned,/Save privately for Admin review only/,'Fallback remains private and is not publication');
 assert.match(assigned,/Online Result/,'Online Result publication is separate from ordinary Save');
