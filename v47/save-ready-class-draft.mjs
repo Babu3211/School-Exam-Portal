@@ -40,6 +40,8 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
  const elective=pinned?.electiveStudentIds!==undefined;
  if(elective&&(!Array.isArray(pinned.electiveStudentIds)||!pinned.electiveStudentIds.length||new Set(pinned.electiveStudentIds).size!==pinned.electiveStudentIds.length))throw Error('Invalid loaded elective roster');
  if(reviewedTeacher!==null&&(!elective||actor.role!=='school_admin'||expectedRevision!==0||!pinned))throw Error('Reviewed elective copy requires pinned create-only Admin Draft');
+ // Whole class: the subject's own list is read together with the other records, to be sure none was saved meanwhile.
+ const wholeClassList=!elective&&hasSubjectLists(classId);
  const catalogue=elective?await readElectiveDraftCatalogue({db,api,schoolId,classId,check}):null;
  const uid=actor.uid,role=actor.role,teacher=role==='teacher';
  const target=teacher?ref('teacher_mark_drafts',uid,'class_drafts',id):ref('class_mark_drafts',id);
@@ -80,12 +82,12 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
  };
  if(before)checkPrior(before.prior);
  await api.runTransaction(db,async tx=>{
-  const current=validate(await Promise.all(refs.map(r=>tx.get(r))));
+  const [ownList,...records]=await Promise.all([wholeClassList?readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get:r=>tx.get(r)}):null,...refs.map(r=>tx.get(r))]);
+  const current=validate(records);
   if(before&&!sameDraftRoster(before.roster,current.roster))throw Error('Class roster changed before Draft commit');
   if(before&&!sameMarkJson(before.settings.components,current.settings.components))throw Error('Examination Settings changed before Draft commit');
   checkPinned(current);
-  // Whole class: make sure no subject list was saved meanwhile.
-  if(!elective&&hasSubjectLists(classId)&&await readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get:r=>tx.get(r)}))throw Error('Loaded elective roster changed; reload');
+  if(ownList)throw Error('Loaded elective roster changed; reload');
   if(elective){
    current.elective=await recheckElectiveDraftRoster({db,api,get:r=>tx.get(r),schoolId,classId,subjectId,roster:current.roster,catalogue,check});
    if(!sameMarkJson(current.elective.studentIds,pinned.electiveStudentIds))throw Error('Loaded elective roster changed; reload');
@@ -118,10 +120,10 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
  try{
   // Independent server verification retains the existing post-commit error
   // contract. No blind retry if the acknowledged write cannot be verified.
-  const after=validate(await Promise.all(refs.map(r=>api.getDocFromServer(r))));
+  const [fresh,...records]=await Promise.all([elective?readElectiveDraftCatalogue({db,api,schoolId,classId,check}):null,...refs.map(r=>api.getDocFromServer(r))]);
+  const after=validate(records);
   if(!sameDraftRoster(committedContext.roster,after.roster)||!sameMarkJson(committedContext.settings.components,after.settings.components)||!after.prior.exists())throw Error('Committed Draft roster or settings changed');
   if(elective){
-   const fresh=await readElectiveDraftCatalogue({db,api,schoolId,classId,check});
    const evidence=await recheckElectiveDraftRoster({db,api,get:r=>api.getDocFromServer(r),schoolId,classId,subjectId,roster:after.roster,catalogue:fresh,check});
    if(!sameMarkJson(evidence,committedContext.elective))throw Error('Committed elective enrollment or catalogue changed');
   }

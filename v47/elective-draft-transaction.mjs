@@ -33,12 +33,15 @@ export async function recheckElectiveDraftRoster({db,api,get,schoolId,classId,su
  };
  // Sequential bounded chunks avoid flooding the SDK on large classes.
  const collect=async(items,fn)=>{const result=[];for(let i=0;i<items.length;i+=50){result.push(...await Promise.all(items.slice(i,i+50).map(fn)));check()}return result};
- const actual=await collect(catalogue,async row=>identity(await read('subjects',row.id),row.id,schoolId,classId));
+ // The subject's own list is asked for in the same moment; which one is decided by the catalogue, which must prove unchanged.
+ const listed=catalogue.find(s=>s.id===subjectId),wantsList=!!listed&&mayHaveSubjectList(classId,listed.name);
+ const [actual,chosen]=await Promise.all([
+  collect(catalogue,async row=>identity(await read('subjects',row.id),row.id,schoolId,classId)),
+  wantsList?readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get}):null]);check();
  if(!exact(actual,catalogue))throw Error('Elective catalogue changed; reload');
  const selected=actual.find(s=>s.id===subjectId);
  if(!selected?.active)throw Error('Selected subject changed');
  if(mayHaveSubjectList(classId,selected.name)){
-  const chosen=await readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get});check();
   const ids=new Set(chosen??roster.studentIds),studentIds=[...roster.studentIds].sort().filter(id=>ids.has(id));
   if(!studentIds.length)throw Error('No student takes this subject');
   return {studentIds,catalogue:actual};

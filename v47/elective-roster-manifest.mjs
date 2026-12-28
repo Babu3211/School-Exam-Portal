@@ -86,7 +86,8 @@ export async function refreshElectiveRosterManifests({db,api,auth,actor,schoolId
  if(students.length!==manifest.ids.length)throw Error('Class roster changed; reload');
  const electives=subjects.filter(s=>s.active===true&&isElectiveSubject(classId,s.name));
  const existing=new Map();
- for(const s of electives){const e=await data(electiveManifestRef(api,db,schoolId,classId,s.id));if(e)existing.set(s.id,e)}
+ const saved=await Promise.all(electives.map(s=>data(electiveManifestRef(api,db,schoolId,classId,s.id))));
+ for(const [i,s] of electives.entries())if(saved[i])existing.set(s.id,saved[i]);
  // A choice still missing is reported, but only after the lists of those who did choose are up to date.
  const {plan,incomplete}=planElectiveRosterManifests({schoolId,classId,manifest,students,subjects,existing,openChoices:true});
  const writes=plan.filter(p=>!p.unchanged&&!p.empty);

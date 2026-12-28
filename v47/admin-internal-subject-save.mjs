@@ -24,7 +24,7 @@ export async function finalizeVerifiedAdminSubject({db,api,auth,actor,context,se
  // Keep the independent, existing Admin review and reviewed-save
  // transactions. Never widen permissions or write an official pointer.
  const id=completeClassDraftId(context),args={db,api,auth,actor,...context,assertCurrent:check};
- const snap=await api.getDocFromServer(api.doc(db,'schools',context.schoolId,'class_mark_drafts',id));check();
+ const [snap,priorSnap]=await Promise.all(['class_mark_drafts','spark_reviewed_class_saves'].map(c=>api.getDocFromServer(api.doc(db,'schools',context.schoolId,c,id))));check();
  if(!snap.exists())throw Error('Saved draft unavailable; reload');
  const snapshot=snap.data(),verified=verifyStoredCompleteClassDraft({...context,settings:settings,expectedStudentIds:studentIds,stored:snapshot});
  const normalized=inspectConfiguredClassMarks({...context,settings:settings,expectedStudentIds:studentIds,drafts:drafts});
@@ -33,7 +33,6 @@ export async function finalizeVerifiedAdminSubject({db,api,auth,actor,context,se
   const actual=byId.get(row.studentId);
   return !actual||actual.isAbsent!==row.isAbsent||(!row.isAbsent&&normalized.components.some(component=>actual.values[component.key]!==row.values[component.key]));
  }))throw Error('Saved marks changed; reload');
- const priorSnap=await api.getDocFromServer(api.doc(db,'schools',context.schoolId,'spark_reviewed_class_saves',id));check();
  const prior=priorSnap.exists()?priorSnap.data():null;
  // Retry after an interrupted post-Draft workflow must not increment the
  // internal ledger revision twice for the same already-saved class Draft.

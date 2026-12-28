@@ -16,7 +16,8 @@ import {saveVerifiedCompleteClassDraft} from './save-verified-class-draft.mjs';
 import {canFinalizeAdminSubject,verifyAdminInternalSaveEnabled,finalizeVerifiedAdminSubject} from './admin-internal-subject-save.mjs';
 import {savePrivateClassReview,loadCurrentPrivateClassReview} from './private-class-draft-review.mjs';
 import {saveReviewedClass,readReviewedClass,verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
-import {readElectiveManifest} from './elective-roster-manifest.mjs';
+import {readElectiveManifest,isElectiveSubject} from './elective-roster-manifest.mjs';
+import {saveSideBySide,saveStages} from './subjects-side-by-side.mjs';
 import {sameFirestoreRecord} from './firestore-record-equality.mjs';
 import {reviewedSaveReportAvailable} from './spark-reviewed-save-source.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -304,8 +305,8 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   }catch(e){if(n===seq&&!disposed){clear();status.textContent='Save स्थिति पुष्टि गर्न कक्षा पुनः लोड गर्नुहोस्। '+(finalize?'अङ्क सुरक्षित भएको हुन सक्छ; Ledger Save पुष्टि भएको छैन। ':'')+neError(e)}}
   finally{current.busy=false;setBusy(false)}
  };
- // One confirmation, then the ordinary verified Save for each complete subject in turn.
- // Any failure stops the run; subjects already saved stay saved and are named.
+ // One confirmation, then the ordinary verified Save for each complete subject, several at the same time.
+ // After a failure no new subject is started; those under way are finished first, and subjects already saved stay saved and are named.
  saveAll.onclick=async()=>{
   if(busy||!grid||disposed)return;
   const current=grid,n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId),plans=readyPlans();
@@ -313,10 +314,10 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   const names=plans.map(p=>p.scope.name),left=waiting().filter(({j})=>!plans.some(p=>p.j===j)).map(({scope})=>scope.name);
   if(!window.confirm('कक्षा '+classId+' | '+$('term').selectedOptions[0].textContent+'\n\n'+plans.length+' विषयका अङ्क एकैपटक सुरक्षित गर्ने?\n'+names.map((x,i)=>(i+1)+'. '+x).join('\n')+(left.length?'\n\nअङ्क अपूरो भएकाले छुट्ने: '+left.join(', '):'')+'\n\nफाराममा देखिएका अङ्क नै Ledger मा जान्छन्। नतिजा प्रकाशन हुँदैन।'))return;
   setBusy(true);current.busy=true;const done=[];let failed=null,working='';
-  try{
-   await verify(check);
-   for(const plan of plans){
-    const s=plan.scope;working=s.name;status.textContent=(done.length+1)+'/'+plans.length+' — '+s.name+' सुरक्षित हुँदैछ… पेज बन्द नगर्नुहोस्।';
+  const nameOf=p=>p.scope.name,listed=()=>plans.map(nameOf).filter(x=>done.includes(x)).join(', ');
+  // One subject from start to end: its own Draft, review, Ledger Save and read-back, exactly as a single Save.
+  const saveOne=async plan=>{
+    const s=plan.scope;
     await verifyAdminInternalSaveEnabled({db,api,actor,context:s.context,loadedContext:s.loadedContext,check});
     const result=await saveVerifiedCompleteClassDraft({db,api,auth,actor,...s.context,drafts:plan.drafts,expectedRevision:s.revision,loadedContext:s.loadedContext,assertCurrent:check});check();
     if(result.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
@@ -324,10 +325,17 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     await finalizeVerifiedAdminSubject({db,api,auth,actor,context:s.context,settings:s.settings,studentIds:s.studentIds,drafts:plan.drafts,revision:result.revision,check});
     s.inLedger=true;for(const [key,d] of current.drafts)if(Number(key.split(':')[1])===plan.j)d.dirty=false;
     done.push(s.name);
+  };
+  const progress=({running})=>{if(n===seq&&!disposed)status.textContent=done.length+'/'+plans.length+' सकियो — '+running.map(nameOf).join(', ')+' सुरक्षित हुँदैछ… पेज बन्द नगर्नुहोस्।'};
+  try{
+   await verify(check);
+   for(const group of saveStages(plans,p=>['9','10'].includes(classId)&&isElectiveSubject(classId,p.scope.name))){
+    const result=await saveSideBySide(group,saveOne,{check,progress});
+    if(result.failed.length){working=result.failed.map(f=>nameOf(f.item)).join(', ');throw result.failed[0].error}
    }
    reviewStatus.textContent='';
    status.textContent=done.length+' विषय सुरक्षित भयो। Ledger मा हेर्न मिल्छ।'+(left.length?' अङ्क भर्न बाँकी: '+left.join(', ')+'।':'');
-  }catch(e){failed=e;if(n===seq&&!disposed){clear();status.textContent=(done.length?done.length+' विषय सुरक्षित भयो ('+done.join(', ')+')। ':'')+working+' मा रोकियो: '+neError(e)+' कक्षा फेरि खोलेर बाँकी विषय सुरक्षित गर्नुहोस्।'}}
+  }catch(e){failed=e;if(n===seq&&!disposed){clear();status.textContent=(done.length?done.length+' विषय सुरक्षित भयो ('+listed()+')। ':'')+(working?working+' मा रोकियो: ':'')+neError(e)+' कक्षा फेरि खोलेर बाँकी विषय सुरक्षित गर्नुहोस्।'}}
   finally{current.busy=false;setBusy(false)}
   if(n===seq&&!disposed||failed)window.alert(failed?'⚠️ '+status.textContent:'✅ '+status.textContent);
  };
