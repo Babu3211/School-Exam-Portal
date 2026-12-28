@@ -7,6 +7,8 @@ export const PAYROLL_STAFF=[
  {name:'गीता मगर',nameNepali:'गीता मगर',nameEnglish:'Gita Magar',position:'Office',appointmentType:'officeHelper',status:'कार्यरत'}];
 export async function runPayroll({page:p,openSalary,staffPage=null,registerPerson=null,schoolProfile=null,openAccounts,readVouchers,keep=null,keepFile=null,shot=async()=>{}}){
  const dialogs=[];let answer=()=>true;
+ // Salary pages stand in groups: open the group first, then the page.
+ const openPart=async tab=>{const b=p.locator('#tabs [data-tab='+tab+']');if(!await b.isVisible())await p.locator('#tabs [data-group='+await b.evaluate(x=>x.parentElement.dataset.sub)+']').click();await b.click()};
  p.on('dialog',d=>{dialogs.push(d.message());return answer(d.message())?d.accept(d.type()==='prompt'?'परीक्षण':undefined):d.dismiss()});
  // Every list is a table with one line per record; it scrolls sideways inside its box the name stays in view and narrows to two lines while moved.
  const oneLine=async(table,last,name)=>{
@@ -20,7 +22,7 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  const said=text=>p.locator('#message').filter({hasText:text}).waitFor();
  await openSalary();await p.locator('#salaryWork').waitFor();
  if(staffPage){await staffPage();await p.goto('about:blank');await openSalary();await p.locator('#salaryWork').waitFor()}
- await p.locator('#tabs [data-tab=staff]').click();
+ await openPart('staff');
  // People registered in Teacher/Staff are already there: no button to press.
  await said('Teacher/Staff बाट 3 जना आफैं थपिए');
  assert.match(await p.locator('#message').textContent(),/1 जनाको/);
@@ -35,7 +37,7 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
   await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
  }
  // Salary types: every standard type is listed; one can be added, corrected and removed, and used for a new staff member.
- await p.locator('#tabs [data-tab=scale]').click();assert.equal(await p.locator('[data-scale-edit]').count(),77);await shot('salary-types');
+ await openPart('scale');assert.equal(await p.locator('[data-scale-edit]').count(),77);await shot('salary-types');
  const size0=p.viewportSize();await p.setViewportSize({width:390,height:800});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await shot('salary-types-phone');await p.setViewportSize(size0);
  await oneLine('#scaleTable','.act button:last-child','salary-types');
  await p.locator('[data-scale-source="गाउँपालिका"]').click();assert.equal(await p.locator('[data-scale-edit]').count(),8);await shot('salary-types-palika');
@@ -53,7 +55,7 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  // Permanent: 10% of the scale alone, whatever the grade; it goes when the person is not permanent.
  await st.locator('[name=rank]').selectOption('मा. शि. द्वि.');await st.locator('[name=gradeCount]').fill('5');assert.deepEqual([await value('appType'),await value('incentive'),await value('epfPercent')],['स्थायी','5361.1','20']);await shot('salary-staff-permanent');
  await st.locator('[name=appType]').selectOption('करार');assert.equal(await value('incentive'),'0');
- await st.locator('button[value=cancel]').click();await p.locator('#tabs [data-tab=staff]').click();assert.equal(await p.locator('#staffRows tr').count(),3);
+ await st.locator('button[value=cancel]').click();await openPart('staff');assert.equal(await p.locator('#staffRows tr').count(),3);
  // One dropdown choice in the staff list is enough; nothing is typed.
  const gita=p.locator('#staffRows tr').filter({hasText:'गीता मगर'}).locator('select');await gita.selectOption('प्राविधिक धार सहायक प्रशिक्षक');await said('गीता मगर मा प्राविधिक धार सहायक प्रशिक्षक राखियो');
  assert.match(await p.locator('#staffRows tr').filter({hasText:'गीता मगर'}).textContent(),/38,203\.00/);
@@ -87,7 +89,7 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  assert.match(await p.locator('#promotePreview').textContent(),/३५ दिन; भदौ ६ गतेदेखि प्रा\. शि\. द्वि\. ५५ दिन.*37,867\.83/s);await shot('salary-promotion');
  const size=p.viewportSize();await p.setViewportSize({width:390,height:800});assert.equal(await p.locator('#promoteDialog').evaluate(d=>d.scrollWidth<=d.clientWidth+2),true);await shot('salary-promotion-phone');await p.setViewportSize(size);
  await p.locator('#promoteSave').click();await said('दर्जा परिवर्तन मिल्यो');
- await p.locator('#tabs [data-tab=salary-sheet]').click();assert.match(await p.locator('#sheetHost').textContent(),/भदौ ६ गतेदेखि/);await shot('salary-promotion-sheet');
+ await openPart('salary-sheet');assert.match(await p.locator('#sheetHost').textContent(),/भदौ ६ गतेदेखि/);await shot('salary-promotion-sheet');
  // The sheet itself: who is on it, which columns it shows and who signs; the pay stays the same.
  {
   const net=()=>p.locator('#sheetHost tfoot b').textContent(),before=await net(),people=await p.locator('#sheetPeople input:checked').count();
@@ -105,10 +107,10 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  // Every row survives a save and a reload under the live Rules.
  await p.locator('#reloadBook').click();await said('तलब विवरण खुल्यो');assert.equal(await p.locator('[data-scale-edit]').count(),77);assert.match(await p.locator('#scaleRows').textContent(),/25,000\.00/);
  assert.match(await p.locator('#sheetHost').textContent(),/खाता नं\..*अध्यक्ष/s);
- await p.locator('#tabs [data-tab=dashboard]').click();
+ await openPart('dashboard');
  assert.match(await p.locator('#salaryTodo').textContent(),/बैंकको नाम.*राम थापा.*PAN/s);await shot('salary-todo');
  // School and bank details: corrected in the table itself, with what is missing marked.
- await p.locator('#tabs [data-tab=school]').click();const bank=p.locator('[data-mark="bank.bankName"]');
+ await openPart('school');const bank=p.locator('[data-mark="bank.bankName"]');
  if(schoolProfile){
   // Name, address and logo come from School Profile, also on the printed sheet and the bank letter.
   for(const [k,v] of Object.entries(schoolProfile)){const el=p.locator('[data-school='+k+']');assert.equal(await el.inputValue(),v);assert.equal(await el.getAttribute('readonly'),'')}
@@ -116,7 +118,7 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
   for(const id of ['#sheetHost','#letterHost']){assert.equal(await p.locator(id+' img').count(),1);const text=await p.locator(id).textContent();for(const v of Object.values(schoolProfile))assert.ok(text.includes(v),id+' '+v)}
   await p.locator('[data-school=estd]').fill('2046');await p.locator('[data-school=estd]').press('Tab');
   // The bank letter as a real Word file with the logo in it, and as a PDF to look at, print and save.
-  await p.locator('#tabs [data-tab=bank-letter]').click();
+  await openPart('bank-letter');
   // The date is today's (Bikram Sambat) until another one is written; one tap brings today back.
   const day=p.locator('#bankLetterDate'),today=await day.inputValue();assert.match(today,/^२०८[३-९]\/[०१][०-९]\/[०-३][०-९]$/);assert.equal(await p.locator('#letterToday').isVisible(),false);
   await day.fill('2083-07-30');await day.press('Tab');await p.locator('#letterHost').filter({hasText:'२०८३/०७/३०'}).waitFor();await p.locator('#letterToday').click();assert.equal(await day.inputValue(),today);
@@ -129,45 +131,48 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
   assert.equal(await p.locator('#pdfDialog').evaluate(d=>d.scrollWidth<=d.clientWidth+2&&d.getBoundingClientRect().right<=innerWidth),true);await shot('bank-letter-pdf-phone');
   const pdf=await saved(()=>p.locator('#pdfSave').click());assert.match(pdf.name,/_Bank_Letter\.pdf$/);assert.ok(pdf.bytes.toString('latin1').startsWith('%PDF-')&&pdf.bytes.toString('latin1').includes('/Count 1>>'));
   const [printed]=await Promise.all([p.context().waitForEvent('page'),p.locator('#pdfPrint').click()]);await printed.locator('img').first().waitFor();assert.equal(await printed.locator('img').evaluateAll(l=>l.every(i=>i.complete&&i.naturalWidth>1000)),true);await printed.close();
-  await p.locator('#pdfClose').click();await p.setViewportSize(size);await shot('bank-letter');await p.locator('#tabs [data-tab=school]').click();
+  await p.locator('#pdfClose').click();await p.setViewportSize(size);await shot('bank-letter');await openPart('school');
  }
  // The files for the online portals carry the published headings; what is missing is said beside them.
  {
-  const get=async kind=>{await p.locator('#tabs [data-tab='+kind+']').click();const wait=p.waitForEvent('download');await p.locator('[data-export='+kind+']').click();const d=await wait,chunks=[];for await(const c of await d.createReadStream())chunks.push(c);return {name:d.suggestedFilename(),bytes:Buffer.concat(chunks)}};
+  const get=async kind=>{await openPart(kind);const wait=p.waitForEvent('download');await p.locator('[data-export='+kind+']').click();const d=await wait,chunks=[];for await(const c of await d.createReadStream())chunks.push(c);return {name:d.suggestedFilename(),bytes:Buffer.concat(chunks)}};
   const wide=t=>Buffer.from(t,'utf16le');
   const tds=await get('tds');assert.match(tds.name,/_TDS\.xls$/);assert.equal(tds.bytes.subarray(0,4).toString('hex'),'d0cf11e0');assert.ok(tds.bytes.includes(wide('T Date'))&&tds.bytes.includes(wide('2083.06.30')));
   assert.match(await p.locator('#tdsProblems').textContent(),/PAN नभएका: /);
   await p.locator('#tdsDate').fill('२०८३/६/२५');await p.locator('#tdsDate').press('Tab');assert.equal(await p.locator('#tdsDate').inputValue(),'2083-06-25');assert.match(await p.locator('#tdsHost').textContent(),/2083\.06\.25/);
-  await p.locator('#tabs [data-tab=epf]').click();assert.match(await p.locator('#epfProblems').textContent(),/कार्यालय कोड/);await p.locator('#epfOffice').fill('४३००१०७');await p.locator('#epfOffice').press('Tab');assert.equal(await p.locator('#epfOffice').inputValue(),'4300107');assert.doesNotMatch(await p.locator('#epfProblems').textContent(),/कार्यालय कोड/);
+  await openPart('epf');assert.match(await p.locator('#epfProblems').textContent(),/कार्यालय कोड/);await p.locator('#epfOffice').fill('४३००१०७');await p.locator('#epfOffice').press('Tab');assert.equal(await p.locator('#epfOffice').inputValue(),'4300107');assert.doesNotMatch(await p.locator('#epfProblems').textContent(),/कार्यालय कोड/);
   const epf=await get('epf');assert.match(epf.name,/_EPF\.xls$/);assert.ok(epf.bytes.includes(wide('PF Contribution by Employeer')));
-  const size=p.viewportSize();await shot('upload-epf');await p.setViewportSize({width:390,height:800});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await shot('upload-epf-phone');await p.locator('#tabs [data-tab=tds]').click();await shot('upload-tds-phone');await p.setViewportSize(size);
+  const size=p.viewportSize();await shot('upload-epf');await p.setViewportSize({width:390,height:800});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await shot('upload-epf-phone');await openPart('tds');await shot('upload-tds-phone');await p.setViewportSize(size);
   // Above Rs 10 lakh a year: the higher rates, still one line of type 33. Then a contributor to the social security fund.
-  const edit=async(name,v)=>{await p.locator('#tabs [data-tab=staff]').click();await p.locator('#staffRows tr').filter({hasText:name}).locator('.act [data-edit]').click();const was={};for(const [k,x] of Object.entries(v)){const el=p.locator('#staffForm [name='+k+']');was[k]=await el.inputValue();if(await el.evaluate(e=>e.tagName)==='SELECT')await el.selectOption(x);else await el.fill(x)}
+  const edit=async(name,v)=>{await openPart('staff');await p.locator('#staffRows tr').filter({hasText:name}).locator('.act [data-edit]').click();const was={};for(const [k,x] of Object.entries(v)){const el=p.locator('#staffForm [name='+k+']');was[k]=await el.inputValue();if(await el.evaluate(e=>e.tagName)==='SELECT')await el.selectOption(x);else await el.fill(x)}
    const text=await p.locator('#staffPreview').textContent();await shot('salary-tax-form');await p.locator('#message').evaluate(e=>{e.textContent=''});await p.locator('#staffSave').click();await said(name);return {was,text}};
   const high=await edit('राम थापा',{scale:'62466',gradeCount:'12',gradeRate:'2082',mahangi:'5000'});assert.match(high.text,/वर्षको करयोग्य आय: रू\. 1[0-9],/);
-  await p.locator('#tabs [data-tab=tds]').click();assert.match(await p.locator('#taxHigher').textContent(),/१० लाख नाघेका: राम थापा/);assert.equal(await p.locator('#tdsHost tbody tr').filter({hasText:/Ram Thapa.*33$/}).count(),1);await shot('salary-tax-higher');
+  await openPart('tds');assert.match(await p.locator('#taxHigher').textContent(),/१० लाख नाघेका: राम थापा/);assert.equal(await p.locator('#tdsHost tbody tr').filter({hasText:/Ram Thapa.*33$/}).count(),1);await shot('salary-tax-higher');
   await edit('राम थापा',high.was);assert.equal(await p.locator('#taxHigher').textContent(),'');
-  assert.equal(await p.locator('#ssfPanel').evaluate(e=>e.hidden),true);const ssf=await edit('सीता राई',{ssf:'Yes',ssfNo:'123'});await p.locator('#tabs [data-tab=epf]').click();assert.match(await p.locator('#ssfHost').textContent(),/Sita Rai.*123/);await shot('salary-ssf');
+  assert.equal(await p.locator('#ssfPanel').evaluate(e=>e.hidden),true);const ssf=await edit('सीता राई',{ssf:'Yes',ssfNo:'123'});await openPart('epf');assert.match(await p.locator('#ssfHost').textContent(),/Sita Rai.*123/);await shot('salary-ssf');
   await edit('सीता राई',ssf.was);assert.equal(await p.locator('#ssfPanel').evaluate(e=>e.hidden),true);
-  await p.locator('#tabs [data-tab=school]').click();
+  await openPart('school');
  }
  assert.match(await bank.textContent(),/बाँकी/);
  await p.locator('[data-bank=bankName]').fill('परीक्षण बैंक');await p.locator('[data-bank=bankName]').press('Tab');await bank.filter({hasText:'मिलेको'}).waitFor();await shot('salary-school');
  {const size=p.viewportSize();await p.setViewportSize({width:390,height:800});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await shot('salary-school-phone');await p.setViewportSize(size)}
  await p.locator('[data-bank=bankName]').fill('');await p.locator('[data-bank=bankName]').press('Tab');await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
- await p.locator('#tabs [data-tab=monthly]').click();
+ await openPart('monthly');
  await oneLine('#monthlyTable','td:last-child','salary-monthly');
  await p.locator('#markPaid').click();await said('भुक्तानी मिति');
  await p.locator('#paidDate').fill('2083-06-30');await shot('salary-monthly');
  await p.locator('#markPaid').click();await said('भुक्तानी इतिहासमा राखियो');
- assert.equal(await p.locator('#paidRows tr').count(),1);await p.locator('#tabs [data-tab=paid]').click();await shot('salary-paid');
+ assert.equal(await p.locator('#paidRows tr').count(),1);await openPart('paid');await shot('salary-paid');
  // A second payment for the same period is stopped by the warning.
- await p.locator('#tabs [data-tab=monthly]').click();assert.match(await p.locator('#paidWarn').textContent(),/पहिले नै भुक्तानी/);
+ await openPart('monthly');assert.match(await p.locator('#paidWarn').textContent(),/पहिले नै भुक्तानी/);
  answer=t=>!/दोहोरो/.test(t);await p.locator('#markPaid').click();answer=()=>true;
  assert.match(dialogs.at(-1),/दोहोरो भुक्तानी/);assert.equal(await p.locator('#paidRows tr').count(),1);
  await p.locator('#nextPeriod').click();await p.waitForFunction(()=>!document.getElementById('paidWarn').textContent);
  await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
 
+ const topicOf=(await import('../accounts-registers.mjs')).MANUAL_TOPICS;
+ const openForm=async to=>{const t=topicOf.find(x=>x.parts.some(([,i])=>i.some(y=>y[2]===to)));await p.locator('#tabs [data-tab=reports]').click();await p.locator('#formIndex [data-topic='+t.id+']').click();await p.locator('#formIndex [data-open="'+to+'"]').click()};
+ const targets=kind=>topicOf.flatMap(t=>t.parts.flatMap(([,i])=>i.map(x=>x[2]))).filter(x=>x.startsWith(kind+':'));
  await openAccounts('home');await p.locator('#accountsWork').waitFor();
  assert.match(await p.locator('#homeSteps').textContent(),/लेखा सुरु गर्ने/);await shot('accounts-new');
  await p.locator('#homeGo [data-start=income]').click();await said('लेखा सुरु गर्ने');
@@ -191,9 +196,13 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  await p.locator('#taxKind').selectOption('goods');assert.equal(await tds(),'');assert.match(await p.locator('#taxNote').textContent(),/काट्नु पर्दैन/);await p.locator('#taxKind').selectOption('none');
  await p.locator('#entrySave').click();await p.locator('#entryDone').filter({hasText:'लेखियो'}).waitFor();await shot('accounts-done');
  await p.locator('#entryDone [data-list]').click();assert.equal(await p.locator('#voucherRows tr').count(),1);await shot('accounts-list');
- await p.locator('#tabs [data-tab=reports]').click();await p.locator('#reportGo [data-report=budget]').click();await shot('accounts-reports');
- await p.locator('#moreToggle').click();
- await p.locator('#tabs [data-tab=payroll]').click();await p.locator('#payRows [data-post]').waitFor();await shot('accounts-payroll');
+ // The 2076 manual is the menu: its chapters, all forty forms once each, and a way back from every form.
+ await p.locator('#tabs [data-tab=reports]').click();const chapters=await p.locator('#formIndex [data-topic]').evaluateAll(x=>x.map(b=>b.dataset.topic)),numbers=[];
+ for(const id of chapters){await p.locator('#formIndex [data-topic='+id+']').click();numbers.push(...(await p.locator('#formIndex .no').allTextContents()).map(t=>+digits(t)));await shot('accounts-topic-'+id);await p.locator('#formIndex [data-topic=""]').click()}
+ assert.deepEqual(numbers.sort((a,b)=>a-b),Array.from({length:40},(_,i)=>i+1));
+ await openForm('report:budget');assert.match(await p.locator('#reportTitle').textContent(),/फा\. १३/);await shot('accounts-reports');
+ await p.locator('#formView [data-back]').click();assert.match(await p.locator('#formIndex h3').textContent(),/आय-व्ययको लेखाङ्कन/);
+ await openForm('tab:payroll');await p.locator('#payRows [data-post]').waitFor();await shot('accounts-payroll');
  await p.locator('#payRows [data-post]').click();await p.locator('#payRows .ok').waitFor();await said('भौचर बने');
  assert.equal(await p.locator('#payRows [data-post]').count(),0);await shot('accounts-posted');
  const vouchers=(await readVouchers()).filter(v=>/\[तलब:/.test(v.narration));assert.equal(vouchers.length,3);// salary, dearness, provident fund
@@ -216,16 +225,17 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  await p.locator('[data-pickdo=clear]').click();assert.equal(await p.locator('#pickBar').isVisible(),false);
  await p.locator('#voucherRows').locator('xpath=ancestor::div[@data-panel]').locator('summary').first().click();
  const every=await sheetOf(()=>p.locator('#printMonthVouchers').click());assert.equal(every.length,total);
- await p.locator('#tabs [data-tab=reports]').click();
- for(const id of ['daily','cash_summary','head_month','ie_range','advance_pending','balance_sheet']){await p.locator('#reportSelect').selectOption(id);await p.locator('#reportHost table').waitFor();assert.equal(await p.locator('#toWrap').isVisible(),id==='ie_range');assert.equal(await p.locator('#headWrap').isVisible(),id==='head_month');await shot('accounts-report-'+id)}
+ for(const id of ['daily','cash_summary','head_month','ie_range','advance_pending','balance_sheet']){await openForm('report:'+id);await p.locator('#reportHost table').waitFor();assert.equal(await p.locator('#toWrap').isVisible(),id==='ie_range');assert.equal(await p.locator('#headWrap').isVisible(),id==='head_month');await shot('accounts-report-'+id)}
  // Every report says in one line what it shows, and every register too.
- for(const id of await p.locator('#reportSelect option').evaluateAll(o=>o.map(x=>x.value))){await p.locator('#reportSelect').selectOption(id);assert.ok((await p.locator('#reportHelp').textContent()).length>10,id)}
- if(!await p.locator('#moreTabs').isVisible())await p.locator('#moreToggle').click();
- await p.locator('#tabs [data-tab=registers]').click();for(const id of await p.locator('#regSelect option').evaluateAll(o=>o.map(x=>x.value))){await p.locator('#regSelect').selectOption(id);assert.ok((await p.locator('#regHelp').textContent()).length>10,id)}
- for(const id of ['irregularity','vehicle','guarantee']){const [w]=await Promise.all([p.waitForEvent('popup'),p.locator('[data-blank='+id+']').click()]);await w.locator('table tbody tr').nth(17).waitFor();await w.close()}
- await shot('accounts-registers');await p.locator('#tabs [data-tab=stock]').click();await shot('accounts-stock');
+ assert.equal(targets('report').length,await p.locator('#reportSelect option').count());assert.equal(targets('reg').length,await p.locator('#regSelect option').count());
+ for(const to of targets('report')){await openForm(to);const id=to;assert.ok((await p.locator('#reportHelp').textContent()).length>10,id)}
+ for(const id of targets('reg')){await openForm(id);assert.ok((await p.locator('#regHelp').textContent()).length>10,id)}
+ for(const id of ['irregularity','vehicle','guarantee']){const [w]=await Promise.all([p.waitForEvent('popup'),openForm('blank:'+id)]);await w.locator('table tbody tr').nth(17).waitFor();await w.close()}
+ await shot('accounts-registers');await openForm('tab:stock');await shot('accounts-stock');
  // The dashboard menu link opens the salary payment tab, and nothing can be posted twice.
  await openAccounts('payroll');await p.locator('#payRows .ok').waitFor();assert.equal(await p.locator('#payRows [data-post]').count(),0);
- for(const [width,height] of [[390,800],[1280,900]]){await p.setViewportSize({width,height});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'overflow '+width)}
+ for(const [width,height] of [[390,800],[1280,900]]){await p.setViewportSize({width,height});
+  for(const t of ['home','entry','vouchers','reports','settings']){await p.locator('#tabs [data-tab='+t+']').click();if(t==='settings')await p.locator('#set-bank>summary').click();await shot('accounts-'+t+'-'+width);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,t+' overflow '+width)}
+  await openForm('report:cashbook');await shot('accounts-cashbook-'+width);await p.locator('#homeGo [data-start=expense]').evaluate(b=>b.click());await shot('accounts-expense-'+width);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'overflow '+width)}
  console.log('PASS staff import, gaps, paid history, double-payment warning, one-tap salary vouchers, balanced and posted once');
 }

@@ -13,7 +13,7 @@ import {voucherForm,VOUCHER_CSS} from './accounts-voucher.mjs';
 import {formOfficeFile,formPagesFromHtml} from './office-form-export.mjs';
 import {bsToday} from './bs-today.mjs';
 import {emptyAccountBook,cleanAccountBook,listAccountYears,loadAccountYear,saveAccountSettings,addVoucher,editVoucher,cancelVoucher,setCleared,loadStock,updateStock,addStockMove,cancelStockMove,emptyStock} from './accounts-store.mjs';
-import {REGISTER_FORMS,registerTable,computedRows,budgetForm,salaryDemandForm,MANUAL_FORMS,RECEIPT_HEADERS,receiptTypes} from './accounts-registers.mjs';
+import {REGISTER_FORMS,registerTable,computedRows,budgetForm,salaryDemandForm,MANUAL_TOPICS,RECEIPT_HEADERS,receiptTypes} from './accounts-registers.mjs';
 import {REPORT_HELP,REGISTER_HELP,WORDS,DAILY_DUTIES,MONTHLY_DUTIES,YEAR_DUTIES,DUTY_NOTE,TRANSFER_RULE,TAX_KINDS,taxToHold,BLANK_FORMS} from './accounts-guide.mjs';
 import {loadSalaryBook} from './salary-book-store.mjs?v=payroll-8';
 import {calculateBook} from './salary-calc.mjs?v=payroll-8';
@@ -26,7 +26,7 @@ import {STOCK_KINDS,cleanItem,itemLedger,qtyText,toQty} from './accounts-stock.m
 const errText=e=>/[\u0900-\u097F]/.test(String(e?.message??''))?e.message:neError(e);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HASH={'entry-income':['entry','income'],'entry-expense':['entry','expense'],'entry-advance-issue':['entry','advance_issue'],'entry-advance-settlement':['entry','advance_settle'],
- 'entry-deposit-receive':['entry','deposit_in'],'entry-deposit-refund':['entry','deposit_out'],review:['vouchers'],import:['backup'],
+ 'entry-deposit-receive':['entry','deposit_in'],'entry-deposit-refund':['entry','deposit_out'],review:['vouchers'],import:['settings','backup'],backup:['settings','backup'],
  'report-voucher':['reports','vouchers'],'report-voucherIncome2076':['reports','vouchers'],'report-voucherExpense2076':['reports','vouchers'],'report-cash':['reports','cashbook'],
  'report-ledger':['reports','expense_year'],'report-budget':['reports','budget'],'report-advance':['reports','advance_pending'],'report-advanceLedger':['reports','advance_ledger'],
  'report-deposit':['reports','deposit_statement'],'report-depositLedger':['reports','deposit_personal'],'income-expense':['reports','ie_month'],'report-monthlyIncome':['reports','income_month'],
@@ -44,13 +44,14 @@ const FIELDS={
 const PARTY_LABEL={income:'कसबाट प्राप्त',expense:'भुक्तानी पाउने',advance_issue:'पेश्की लिने',advance_settle:'पेश्की फर्छ्योट गर्ने',deposit_in:'धरौटी राख्ने',deposit_out:'धरौटी फिर्ता लिने',deposit_forfeit:'धरौटीवाला'};
 
 // Everyday words for the screen; printed forms keep the official names.
-const EASY={income:['➕ आम्दानी','अनुदान, शुल्क, सहयोग प्राप्त'],expense:['➖ खर्च भुक्तानी','बिल, सामान, सेवाको भुक्तानी'],advance_issue:['पेश्की दिने','कामका लागि अग्रिम पैसा दिँदा'],advance_settle:['पेश्की फर्छ्योट','पेश्कीको बिल वा बाँकी पैसा बुझाउँदा'],
+const EASY={income:['आम्दानी','अनुदान, शुल्क, सहयोग प्राप्त'],expense:['खर्च भुक्तानी','बिल, सामान, सेवाको भुक्तानी'],advance_issue:['पेश्की दिने','कामका लागि अग्रिम पैसा दिँदा'],advance_settle:['पेश्की फर्छ्योट','पेश्कीको बिल वा बाँकी पैसा बुझाउँदा'],
  bank_transfer:['बैंक खाताबीच रकमान्तर','आफ्नै एउटा खाताबाट अर्कोमा सार्दा'],cash_withdraw:['बैंकबाट नगद झिक्ने','कार्यालयमा नगद राख्न'],cash_deposit:['नगद बैंकमा जम्मा गर्ने','हातको नगद बैंकमा राख्दा'],tds_pay:['कर कट्टी (TDS) दाखिला','काटेको कर राजस्वमा बुझाउँदा'],
  deposit_in:['धरौटी प्राप्त','पछि फिर्ता गर्नुपर्ने रकम लिँदा'],deposit_out:['धरौटी फिर्ता','धरौटी राख्नेलाई फिर्ता गर्दा'],deposit_forfeit:['धरौटी सदरस्याहा','फिर्ता गर्नु नपर्ने धरौटी आम्दानीमा राख्दा']};
 const EASY_PARTY={income:'कसबाट प्राप्त भयो?',expense:'कसलाई भुक्तानी?',advance_issue:'पेश्की लिने',advance_settle:'पेश्की फर्छ्योट गर्ने',deposit_in:'धरौटी राख्ने',deposit_out:'धरौटी फिर्ता लिने',deposit_forfeit:'कसको धरौटी?'};
-const MAIN_TYPES=['income','expense','advance_issue','advance_settle'];
-const EASY_REPORTS=[['ie_month','मासिक आय व्यय'],['cashbook','बैंक नगदी किताब'],['bank_summary','बैंक खाताअनुसार मौज्दात'],['bankrec','बैंक हिसाब मिलान'],['budget','बजेट, खर्च र बाँकी'],['advance_pending','फर्छ्योट गर्न बाँकी पेश्की'],['ie_year','वार्षिक आय व्यय'],['balance_sheet','वासलात']];
-const easyName=t=>(EASY[t]?.[0]??VOUCHER_TYPES[t]?.name??t).replace(/^[➕➖] /u,'');
+const TYPE_GROUPS=[['आम्दानी र खर्च',['income','expense']],['पेश्की',['advance_issue','advance_settle']],['धरौटी',['deposit_in','deposit_out','deposit_forfeit']],['बैंक, नगद र कर',['cash_withdraw','cash_deposit','bank_transfer','tds_pay']]];
+// Work pages without a button of their own light up the tab they belong to.
+const TAB_OF={payroll:'reports',stock:'reports',registers:'reports',audit:'reports'};
+const easyName=t=>(EASY[t]?.[0]??VOUCHER_TYPES[t]?.name??t);
 const DEFAULT_YEAR='2083-84';
 const ownPage={get:()=>location.hash,set:hash=>history.replaceState(null,'',hash)};
 export function mountAccounts({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),isCurrent=()=>true,route=ownPage}={}){
@@ -150,12 +151,35 @@ async function refreshVouchers(){const r=await loadAccountYear({db,api,schoolId:
 
 async function readSalary(reading=null){if(salaryBook===undefined){const r=await (reading??loadSalaryBook({db,api,schoolId:actor.schoolId,fyKey:fy}));salaryBook=r.exists?r.book:null}return salaryBook}
 // ---------- tabs ----------
-function showTab(t){if(t==='payroll')void openPayroll();for(const p of root.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==t;for(const b of root.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',String(b.dataset.tab===t));if($('moreTabs').querySelector('[data-tab="'+t+'"]'))showMore(true)}
-function showMore(v){$('moreTabs').hidden=!v;$('moreToggle').setAttribute('aria-expanded',String(v));$('moreToggle').textContent=v?'थप ▴':'थप ▾'}
-$('moreToggle').onclick=()=>showMore($('moreTabs').hidden);
-const openTab=t=>{route.set('#'+t);showTab(t);if(t==='reports')renderReport();if(t==='registers')renderRegisters()};
+function showTab(t){if(t==='payroll')void openPayroll();for(const p of root.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==t;for(const b of root.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',String(b.dataset.tab===(TAB_OF[t]??t)))}
+const openTab=t=>{route.set('#'+t);showTab(t);if(t==='reports')showIndex();if(t==='registers')renderRegisters();if(t==='entry'){entryType=null;editing=null;form.hidden=true;$('entryDone').hidden=true;renderTypes()}};
 function applyHash(){const h=route.get().slice(1),[tab,arg]=HASH[h]??([...root.querySelectorAll('[data-panel]')].some(p=>p.dataset.panel===h)?[h]:['home']);showTab(tab);
- if(tab==='entry'&&arg)startEntry(arg);if(tab==='reports'){if(arg)$('reportSelect').value=arg;setPeriodOptions();renderReport()}}
+ if(tab==='entry'&&arg)startEntry(arg);if(tab==='settings'&&arg)openSetting(arg);if(tab==='reports'){if(arg)openReport(arg);else showIndex()}}
+
+// ---------- the manual's own index: chapter, then form ----------
+let topicOpen=null;
+const formRange=t=>{const n=t.parts.flatMap(([,items])=>items.map(x=>x[0]).filter(Boolean));if(!n.length)return '';const run=[];for(const x of n.sort((a,b)=>a-b)){const l=run.at(-1);if(l&&l[1]===x-1)l[1]=x;else run.push([x,x])}return 'फा. नं. '+run.map(([a,b])=>nepaliDigits(a===b?a:a+'–'+b)).join(', ')};
+const topicButtons=()=>MANUAL_TOPICS.map(t=>'<button type="button" data-topic="'+t.id+'"><span class="no">'+t.no+'</span><span>'+esc(t.title)+'<small>'+esc(formRange(t)||(t.id==='audit'?'वर्षको अन्त्यका फाराम':'सवारी, जमानत र सहायक विवरण'))+'</small></span></button>').join('');
+function showIndex(id=null){
+ topicOpen=id;$('formView').hidden=true;$('formIndex').hidden=false;const t=MANUAL_TOPICS.find(x=>x.id===id);
+ $('formIndex').innerHTML=t?'<div class="formhead"><button type="button" class="light back" data-topic="">‹ सबै विषय</button><h3>'+t.no+'. '+esc(t.title)+'</h3></div>'+t.parts.map(([name,items])=>'<div class="formlist">'+(name?'<h4>'+esc(name)+'</h4>':'')+items.map(([n,label,to])=>to.startsWith('blank:')?'<div class="blankrow"><span>'+esc(label)+'<small class="hint"> '+esc(BLANK_FORMS[to.slice(6)].help)+'</small></span><button type="button" class="light" data-open="'+to+'">प्रिन्ट</button><button type="button" class="light" data-open="'+to+':xlsx">Excel</button></div>':'<button type="button" class="row'+(n?'':' act')+'" data-open="'+to+'">'+(n?'<span class="no">'+nepaliDigits(n)+'</span>':'')+'<span>'+esc(label)+'</span></button>').join('')+'</div>').join('')
+  :'<h3>विद्यालय लेखाङ्कन दिग्दर्शन, २०७६</h3><div class="topics">'+topicButtons()+'</div>';
+}
+const openTopic=id=>{route.set('#reports');showTab('reports');showIndex(id||null)};
+function openReport(id){topicOpen=topicOf('report:'+id)??topicOpen;$('reportSelect').value=id;setPeriodOptions();$('formIndex').hidden=true;$('formView').hidden=false;renderReport()}
+const topicOf=to=>MANUAL_TOPICS.find(t=>t.parts.some(([,items])=>items.some(x=>x[2]===to)))?.id;
+function openForm(to){const [kind,id,as]=to.split(':');
+ if(kind==='report')openReport(id);
+ else if(kind==='reg'){if(regDirty&&$('regSelect').value!==id&&!confirm('Save नगरिएका परिवर्तन हराउँछन्। जारी राख्ने?'))return;if($('regSelect').value!==id)regDirty=false;$('regSelect').value=id;openTab('registers')}
+ else if(kind==='tab')openTab(id);
+ else if(kind==='set')openSetting(id);
+ else if(kind==='entry'){openTab('entry');startEntry(id)}
+ else if(kind==='blank')printBlank(id,as==='xlsx');
+ else if(kind==='receipts'){openTab('vouchers');$('vMonth').value='';$('vBank').value='';$('vSearch').value='';$('vType').value='income';renderVoucherList();message('रसिद निकाल्न भौचरको "थप" भित्र "रसिद" थिच्नुहोस्।')}
+}
+$('homeTopics').innerHTML=topicButtons();
+$('homeTopics').onclick=$('formIndex').onclick=e=>{const d=e.target.closest('button')?.dataset;if(!d)return;if(d.open)openForm(d.open);else openTopic(d.topic)};
+for(const b of root.querySelectorAll('[data-back]'))b.onclick=()=>openTopic(topicOpen);
 $('tabs').onclick=e=>{const t=e.target.closest('button')?.dataset.tab;if(t)openTab(t)};
 if(!connection)addEventListener('hashchange',()=>{if(actor)applyHash()},{signal});
 
@@ -181,7 +205,7 @@ function renderHome(){
  const left=steps.filter(x=>!x[1]),step=left[0];
  $('homeSteps').innerHTML=step?'<div class="next"><span class="hint">सुरुको तयारी: '+nepaliDigits(steps.length-left.length)+' / '+nepaliDigits(steps.length)+' सकियो</span><b>'+esc(step[0])+'</b><button type="button" data-step="'+step[2]+'">'+esc(step[3])+'</button></div>':'';
  const cards=list=>list.map(([k,v])=>'<div class="card">'+esc(k)+'<b>रु. '+rupees(v)+'</b></div>').join(''),spent=budget.reduce((a,r)=>a+r.spent,0);
- $('homeCards').innerHTML=cards([['बैंक मौज्दात',bs.assets.bank],['नगद मौज्दात',bs.assets.cash],['यो वर्षको आम्दानी',inc],['यो वर्षको खर्च',exp]]);
+ $('homeCards').innerHTML=(list=>list.map(([k,v])=>'<div>'+esc(k)+'<b>रु. '+rupees(v)+'</b></div>').join(''))([['बैंक मौज्दात',bs.assets.bank],['नगद मौज्दात',bs.assets.cash],['यो वर्षको आम्दानी',inc],['यो वर्षको खर्च',exp]]);
  $('homeMore').innerHTML=cards([['स्वीकृत बजेट',bt],['बाँकी बजेट',bt-spent],['फर्छ्योट गर्न बाँकी पेश्की',adv.outstanding],['फिर्ता गर्न बाँकी धरौटी',dep.total],['दाखिला गर्न बाँकी कर (TDS)',bs.liabilities.tds]]);
  const banks=bankSummary(book,vouchers);$('homeBanks').hidden=banks.length<2;
  $('homeBankRows').innerHTML=banks.map(b=>'<tr><td>'+esc(bankLabel(b.bank))+'</td>'+money(b.closing)+'</tr>').join('')+'<tr><th>जम्मा</th>'+money(banks.reduce((a,b)=>a+b.closing,0))+'</tr>';
@@ -197,12 +221,12 @@ const what=v=>('<b>'+esc(easyName(v.type))+'</b>'+(v.party?' — '+esc(v.party):
 // Money really received or paid; tax held back is not paid yet.
 function signed(v){let n=0;try{for(const l of journalLines(v))if(l.acct==='cash'||l.acct.startsWith('bank:'))n+=l.dr-l.cr}catch{}
  return '<td class="n '+(n>0?'plus':n<0?'minus':'')+'">'+(n>0?'+':n<0?'−':'')+rupees(v.amount)+'</td>'}
-function renderTypes(){$('typePick').hidden=!!entryType;const b=k=>'<button type="button" data-type="'+k+'" aria-pressed="'+(entryType===k)+'">'+esc(EASY[k][0])+(EASY[k][1]?'<small>'+esc(EASY[k][1])+'</small>':'')+'</button>',all=Object.keys(VOUCHER_TYPES).filter(k=>k!=='bank_transfer'||book.banks.length>1);
- $('typeButtons').innerHTML=MAIN_TYPES.map(b).join('');$('typeButtonsMore').innerHTML=all.filter(k=>!MAIN_TYPES.includes(k)).map(b).join('');if(entryType&&!MAIN_TYPES.includes(entryType))$('typeMore').open=true}
-$('typeButtons').onclick=$('typeButtonsMore').onclick=e=>{const t=e.target.closest('button')?.dataset.type;if(t)startEntry(t)};
+function renderTypes(){$('typePick').hidden=!!entryType;const b=k=>'<button type="button" data-type="'+k+'"'+(k==='income'?' class="in"':k==='expense'?' class="out"':'')+'>'+esc(EASY[k][0])+'<small>'+esc(EASY[k][1])+'</small></button>';
+ $('typeButtons').innerHTML=TYPE_GROUPS.map(([name,list])=>'<h4>'+esc(name)+'</h4>'+list.filter(k=>k!=='bank_transfer'||book.banks.length>1).map(b).join('')+(list[0]==='income'?'<button type="button" data-type="payroll">तलब भौचर<small>तलब किताबबाट आफैं बन्ने</small></button>':'')).join('')}
+$('typeButtons').onclick=e=>{const t=e.target.closest('button')?.dataset.type;if(t==='payroll')openTab('payroll');else if(t)startEntry(t)};
 const openSetting=id=>{openTab('settings');for(const d of root.querySelectorAll('[data-panel=settings]>details'))d.open=d.id==='set-'+id;$('set-'+id)?.scrollIntoView({behavior:'smooth',block:'start'})};
 $('homeSteps').onclick=e=>{const id=e.target.dataset.step;if(id==null)return;if(id)openSetting(id);else $('saveSettings').click()};
-$('homeGo').onclick=e=>{const d=e.target.closest('button')?.dataset;if(!d)return;if(d.go)openTab(d.go);else{openTab('entry');startEntry(d.start)}};
+$('homeGo').onclick=e=>{const d=e.target.closest('button')?.dataset;if(!d)return;openTab('entry');startEntry(d.start)};
 $('entryDone').onclick=e=>{const d=e.target.dataset;if(d.print)printVoucher(vouchers.find(x=>x.id===d.print));if(d.again)startEntry(d.again);if(d.list)openTab('vouchers')};
 
 // ---------- entry ----------
@@ -337,7 +361,7 @@ function renderVoucherList(){
  const at=$('vBank').value,list=sortVouchers(vouchers).filter(v=>(!m||v.month===+m)&&(!t||v.type===t)&&onBank(v,at)&&(!q||JSON.stringify([v.no,v.party,v.narration,v.chequeNo,v.receiptNo]).toLowerCase().includes(q)));
  $('voucherRows').innerHTML=list.map(v=>{const c=v.status==='cancelled',closed=book.closedMonths.includes(v.month),bank=!c&&journalLines(v).some(l=>l.acct.startsWith('bank:'));
   return '<tr class="'+(c?'cancel':'')+'"><td><label class="pick"><input type="checkbox" data-pick="'+esc(v.id)+'"'+(picked.has(v.id)?' checked':'')+' aria-label="भौचर नं. '+v.no+' छान्ने"> '+esc(nepaliDigits(v.date))+'</label><span class="hint">नं. '+v.no+'</span></td><td>'+what(v)+(c?'<br><span class="err">रद्द: '+esc(v.cancelReason)+'</span>':'')+'</td>'+signed(v)+
-  '<td><button class="light" data-print="'+esc(v.id)+'">प्रिन्ट</button><details><summary>थप</summary><button class="light" data-xlsx="'+esc(v.id)+'">Excel</button>'+(v.narration||v.chequeNo?'<span class="hint">'+esc([v.chequeNo?'चेक '+v.chequeNo:'',v.narration].filter(Boolean).join(' — '))+'</span><br>':'')+(bank?vouchersBanks(v).map(id=>'<label><input type="checkbox" data-clear="'+esc(v.id)+'"'+(v.type==='bank_transfer'&&v.toBankId===id?' data-to':'')+(seenInBank(v,id)?' checked':'')+(closed?' disabled':'')+'> '+(book.banks.length>1?esc(bankLabel(book.banks.find(b=>b.id===id)))+' को स्टेटमेन्टमा मिल्यो':'बैंक स्टेटमेन्टमा मिल्यो')+'</label>').join(''):'')+(receiptTypes.has(v.type)&&!c?'<button class="light" data-receipt="'+esc(v.id)+'">रसिद</button>':'')+(c||closed?'':'<button class="light" data-edit="'+esc(v.id)+'">Edit</button><button class="danger" data-cancel="'+esc(v.id)+'">रद्द</button>')+'</details></td></tr>'}).join('')||'<tr><td colspan="4" class="hint">यहाँ केही छैन।</td></tr>';
+  '<td><button class="light" data-print="'+esc(v.id)+'">प्रिन्ट</button><details><summary>थप</summary><button class="light" data-xlsx="'+esc(v.id)+'">Excel</button>'+(v.narration||v.chequeNo?'<span class="hint">'+esc([v.chequeNo?'चेक '+v.chequeNo:'',String(v.narration||'').replace(/\s*\[तलब:[^\]]*\]/g,'')].filter(Boolean).join(' — '))+'</span><br>':'')+(bank?vouchersBanks(v).map(id=>'<label><input type="checkbox" data-clear="'+esc(v.id)+'"'+(v.type==='bank_transfer'&&v.toBankId===id?' data-to':'')+(seenInBank(v,id)?' checked':'')+(closed?' disabled':'')+'> '+(book.banks.length>1?esc(bankLabel(book.banks.find(b=>b.id===id)))+' को स्टेटमेन्टमा मिल्यो':'बैंक स्टेटमेन्टमा मिल्यो')+'</label>').join(''):'')+(receiptTypes.has(v.type)&&!c?'<button class="light" data-receipt="'+esc(v.id)+'">रसिद</button>':'')+(c||closed?'':'<button class="light" data-edit="'+esc(v.id)+'">Edit</button><button class="danger" data-cancel="'+esc(v.id)+'">रद्द</button>')+'</details></td></tr>'}).join('')||'<tr><td colspan="4" class="hint">यहाँ केही छैन।</td></tr>';
  renderPicked();
 }
 // Ticked entries: each on its own form, or all together on one गोश्वारा भौचर as in the Excel.
@@ -395,12 +419,10 @@ let reportPicked=false,periodPicked=false;
 function fillReportControls(){
  if(!$('reportSelect').options.length)fillSelect($('reportSelect'),REPORTS.map(r=>[r.id,(r.form?r.form+' — ':'')+r.title]));
  fillSelect($('reportBank'),book.banks.map(b=>[b.id,[b.name||'बैंक',b.accountNo].filter(Boolean).join(' — ')]),$('reportBank').value||book.banks[0]?.id);
- if(!reportPicked){reportPicked=true;$('reportSelect').value=EASY_REPORTS[0][0]}
+ if(!reportPicked){reportPicked=true;$('reportSelect').value='ie_month'}
  setPeriodOptions();
 }
-$('reportGo').onclick=e=>{const id=e.target.closest('button')?.dataset.report;if(id){$('reportSelect').value=id;setPeriodOptions();renderReport()}};
 function setPeriodOptions(){
- $('reportGo').innerHTML=EASY_REPORTS.map(([id,n])=>'<button type="button" data-report="'+id+'"'+($('reportSelect').value===id?' style="border:2px solid #1764b2"':'')+'>'+esc(n)+'</button>').join('');
  const meta=REPORTS.find(r=>r.id===$('reportSelect').value)??REPORTS[0],sel=$('reportPeriod'),prev=sel.value;
  const months=FISCAL_MONTHS.map(m=>['month:'+m,MONTH_NAMES[m-1]+' महिना']),quarters=QUARTERS.map(q=>['quarter:'+q.id,q.name]),year=[['year:','पूरा आर्थिक वर्ष']];
  const opts=meta.period==='range'?FISCAL_MONTHS.map(m=>['from:'+m,MONTH_NAMES[m-1]+' देखि']):meta.period==='quarter'?quarters:meta.period==='year'?year:[...months,...quarters,...year];
@@ -417,10 +439,10 @@ function currentReport(id=$('reportSelect').value){
  return buildReport(id,{book,vouchers,stock,period:id===$('reportSelect').value?period:'year',value:value?(period==='range'?value:Number(value)):null,headId:$('reportHead').value||null,asOf:bsToday().replaceAll('/','-'),bankId:['cashbook','bankrec'].includes(id)?$('reportBank').value:null,statementBalance:stmt});
 }
 function tableHtml(t){
- const cell=c=>c&&typeof c==='object'?'<td class="n">'+(t.blankZero&&!c.money?'':rupees(c.money))+'</td>':'<td>'+esc(/^\d{4}-\d{2}-\d{2}$/.test(String(c))?nepaliDigits(c):c)+'</td>';
+ const cell=c=>c&&typeof c==='object'?'<td class="n">'+(t.blankZero&&!c.money?'':rupees(c.money))+'</td>':'<td'+(String(c).length>24?' class="long"':'')+'>'+esc(/^\d{4}-\d{2}-\d{2}$/.test(String(c))?nepaliDigits(c):c)+'</td>';
  return '<table><thead><tr>'+t.headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+(t.rows.map(r=>'<tr>'+r.map(cell).join('')+'</tr>').join('')||'<tr><td colspan="'+t.headers.length+'">कुनै विवरण छैन।</td></tr>')+'</tbody>'+(t.foot?'<tfoot><tr>'+t.foot.map(cell).join('')+'</tr></tfoot>':'')+'</table>'+(t.note?'<p>'+esc(t.note)+'</p>':'');
 }
-function renderReport(){if(!book)return;try{const t=currentReport();$('reportHost').innerHTML='<h3>'+esc((t.form?t.form+' — ':'')+t.title)+' · '+esc(t.period)+'</h3><p class="hint" id="reportHelp">'+esc(REPORT_HELP[t.id]??'')+'</p>'+tableHtml(t)}catch(e){$('reportHost').textContent=errText(e)}}
+function renderReport(){if(!book)return;try{const t=currentReport();$('reportTitle').textContent=(t.form?t.form+' — ':'')+t.title;$('reportHelp').textContent=t.period+' · '+(REPORT_HELP[t.id]??'');$('reportHost').innerHTML=tableHtml(t)}catch(e){$('reportHost').textContent=errText(e)}}
 $('reportSelect').onchange=()=>{setPeriodOptions();renderReport()};$('reportPeriod').onchange=()=>{periodPicked=true;renderReport()};for(const id of ['reportBank','reportTo','reportHead'])$(id).onchange=renderReport;$('statementBalance').onchange=renderReport;
 const wide=t=>t.headers.length>8;
 $('reportPrint').onclick=()=>{const t=currentReport();printDoc(t.title,schoolHead((t.form?t.form+' — ':'')+t.title)+'<p class="c">'+esc(t.period)+'</p>'+tableHtml(t)+signs(),wide(t))};
@@ -522,14 +544,12 @@ async function ensureSalaryForm(){
  renderRegisters();
 }
 function renderRegisters(){
- if(!$('regSelect').options.length){fillSelect($('regSelect'),[...Object.entries(AUTO),...Object.entries(REGISTER_FORMS).map(([k,f])=>[k,f.form+' — '+f.title])]);
-  $('formMap').innerHTML=MANUAL_FORMS.map(([n,t,w])=>'<tr><td>'+nepaliDigits(n)+'</td><td>'+esc(t)+'</td><td>'+esc(w)+'</td></tr>').join('');
-  $('blankForms').innerHTML=Object.entries(BLANK_FORMS).map(([k,f])=>'<div class="card">'+esc(f.title)+'<p class="hint">'+esc(f.help)+'</p><button type="button" class="light" data-blank="'+k+'">प्रिन्ट</button><button type="button" class="light" data-blankxlsx="'+k+'">Excel</button></div>').join('')}
+ if(!$('regSelect').options.length){fillSelect($('regSelect'),[...Object.entries(AUTO),...Object.entries(REGISTER_FORMS).map(([k,f])=>[k,f.form+' — '+f.title])]);}
  const id=$('regSelect').value,auto=!!AUTO[id];
  if(id==='f2'&&!root.querySelector('[data-panel=registers]').hidden)ensureSalaryForm();
  for(const b of ['regAdd','regSave'])$(b).hidden=auto;
  $('regState').textContent=regDirty?'● Save बाँकी':'';$('regState').className='err';
- $('regHelp').textContent=REGISTER_HELP[id]??'';
+ $('regHelp').textContent=REGISTER_HELP[id]??'';$('regTitle').textContent=AUTO[id]??REGISTER_FORMS[id].form+' — '+REGISTER_FORMS[id].title;topicOpen=topicOf('reg:'+id)??topicOpen;
  if(auto){const t=regTable();$('regNote').textContent=(t.note||'')+' (यो फाराम आफैं बन्छ।)';$('regHost').innerHTML=tableHtml(t);return}
  const f=REGISTER_FORMS[id],rows=computedRows(id,regRows(id));
  $('regNote').textContent=f.note||'हरेक पङ्क्ति भरेर Save गर्नुहोस्। रकम रुपैयाँमा, मिति वि.सं. मा (जस्तै २०८३-०४-१५)।';
@@ -547,9 +567,9 @@ $('regHost').addEventListener('click',e=>{const d=e.target.dataset,id=$('regSele
  if(d.regprint!=null){const f=REGISTER_FORMS[id],r=computedRows(id,regRows(id))[+d.regprint];
   printDoc(f.title,schoolHead(f.form+' — '+f.title)+'<table>'+f.cols.map(c=>'<tr><th style="text-align:left;width:35%">'+esc(c.label)+'</th><td>'+esc(c.type==='money'||c.type==='calc'?'रु. '+rupees(r[c.key]||0):c.type==='date'?nepaliDigits(r[c.key]??''):(r[c.key]??''))+'</td></tr>').join('')+'</table>'+signs(f.sign??['तयार गर्ने','स्वीकृत गर्ने']))}
 });
-$('blankForms').onclick=e=>{const d=e.target.dataset,f=BLANK_FORMS[d.blank??d.blankxlsx];if(!f)return;const rows=Array.from({length:18},(_,i)=>[nepaliDigits(i+1),...Array(f.headers.length-1).fill('')]);
- if(d.blankxlsx)return download(excelWorkbook(f.headers,rows,{sheetName:d.blankxlsx}),fileBase()+'_'+d.blankxlsx+'.xlsx');
- printDoc(f.title,'<style>.blank td{height:22px}</style>'+schoolHead(f.title)+'<div class="blank">'+tableHtml({headers:f.headers,rows})+'</div>'+signs(),true)};
+function printBlank(id,excel=false){const f=BLANK_FORMS[id];if(!f)return;const rows=Array.from({length:18},(_,i)=>[nepaliDigits(i+1),...Array(f.headers.length-1).fill('')]);
+ if(excel)return download(excelWorkbook(f.headers,rows,{sheetName:id}),fileBase()+'_'+id+'.xlsx');
+ printDoc(f.title,'<style>.blank td{height:22px}</style>'+schoolHead(f.title)+'<div class="blank">'+tableHtml({headers:f.headers,rows})+'</div>'+signs(),true)}
 $('regSave').onclick=async()=>{const id=$('regSelect').value;if(AUTO[id])return;lock(true);
  try{const r=await saveRegister({...ctx(),form:id,rows:regRows(id),expectedVersion:registers[id]?.version??0});registers[id]={version:r.version,rows:r.rows};regDirty=false;renderRegisters();message(REGISTER_FORMS[id].form+' Save भयो।','ok')}
  catch(e){message('Save भएन: '+errText(e),'err')}finally{lock(false)}};

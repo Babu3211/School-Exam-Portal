@@ -159,9 +159,12 @@ addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='
 function currentHashTab(){const h=route.get().slice(1);return TAB_ALIASES[h]??(root.querySelector('[data-panel="'+CSS.escape(h)+'"]')?h:'dashboard')}
 function showTab(tab){
  for(const p of root.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==tab;
- for(const b of root.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',String(b.dataset.tab===tab));
+ // Five groups on top; the pages of the open group stand below them.
+ const group=root.querySelector('#tabs [data-sub]:has([data-tab="'+tab+'"])')?.dataset.sub;
+ for(const row of root.querySelectorAll('#tabs [data-sub]'))row.hidden=row.dataset.sub!==group;
+ for(const b of root.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',String(b.dataset.group?b.dataset.group===group:b.dataset.tab===tab));
 }
-$('tabs').onclick=e=>{const t=e.target.closest('button')?.dataset.tab;if(t){route.set('#'+t);showTab(t)}};
+$('tabs').onclick=e=>{const d=e.target.closest('button')?.dataset,t=d?.group?root.querySelector('#tabs [data-sub='+d.group+'] [data-tab]').dataset.tab:d?.tab;if(t){route.set('#'+t);showTab(t)}};
 if(!connection)addEventListener('hashchange',()=>showTab(currentHashTab()),{signal});
 
 // ---------------- rendering ----------------

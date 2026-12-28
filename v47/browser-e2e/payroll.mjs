@@ -133,8 +133,8 @@ try{
  // Another menu entry of the open page keeps what was typed; leaving it asks first.
  await menu('./salary.html#staff');await q.locator('#staffRows tr').first().waitFor();await menu('./salary.html#bank-letter');await q.locator('#nativePage [data-panel=bank-letter]').waitFor();
  await menu('./salary.html#reference-backup');await q.locator('#nativePage [data-panel=import]').waitFor();
- await q.locator('#tabs [data-tab=school]').click();const typed=q.locator('#nativePage [data-bank]').first();await typed.fill('Typed Bank');await typed.blur();
- await menu('./salary.html#scale');await q.locator('#nativePage [data-panel=scale]').waitFor();await q.locator('#tabs [data-tab=school]').click();assert.equal(await typed.inputValue(),'Typed Bank');assert.deepEqual(said,[]);
+ await q.locator('#tabs [data-group=set]').click();const typed=q.locator('#nativePage [data-bank]').first();await typed.fill('Typed Bank');await typed.blur();
+ await menu('./salary.html#scale');await q.locator('#nativePage [data-panel=scale]').waitFor();await q.locator('#tabs [data-group=set]').click();assert.equal(await typed.inputValue(),'Typed Bank');assert.deepEqual(said,[]);
  keepOpen=true;await menu('./students.html');assert.equal(said.length,1);assert.equal(await typed.inputValue(),'Typed Bank');
  keepOpen=false;await menu('./students.html');await q.locator('#nativeStudents #recordsArea').waitFor();assert.equal(await q.locator('#nativePage').count(),0);
  await q.locator('#sidebarLogout').evaluate(b=>b.click());await q.waitForFunction(()=>document.getElementById('verifiedSidebar').hidden);

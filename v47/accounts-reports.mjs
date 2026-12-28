@@ -41,6 +41,8 @@ export const AUDIT_PACKET=Object.freeze(['ie_year','balance_sheet','trial','budg
 
 const R=n=>({money:n});            // marker for money cells (paisa)
 const headName=h=>(h.code?h.code+' — ':'')+h.name;
+// Salary entries carry a hidden tag that stops double posting; it is not for the reader.
+const story=v=>String(v.narration||'').replace(/\s*\[तलब:[^\]]*\]/g,'').trim();
 const typeName=v=>VOUCHER_TYPES[v.type]?.name??v.type;
 const monthName=m=>MONTH_NAMES[m-1];
 const inPeriod=(v,months)=>months.includes(v.month);
@@ -73,7 +75,7 @@ export function buildReport(id,{book,vouchers,stock=null,period='year',value=nul
   for(const v of sortVouchers(vouchers.filter(v=>inPeriod(v,months)))){
    const L=v.status==='cancelled'?[]:journalLines(v);
    out.rows.push([v.no,v.date,typeName(v),SOURCES[v.source]??'',headOf(book,v)?headName(headOf(book,v)):(v.lines||[]).map(l=>headName(book.heads.expense.find(h=>h.id===l.headId)??{name:l.headId})).join(', '),
-    [v.party,v.narration].filter(Boolean).join(' — '),v.mode==='cash'?'नगद':'बैंक'+(v.chequeNo?' (चेक '+v.chequeNo+')':''),
+    [v.party,story(v)].filter(Boolean).join(' — '),v.mode==='cash'?'नगद':'बैंक'+(v.chequeNo?' (चेक '+v.chequeNo+')':''),
     L.filter(l=>l.dr).map(l=>accountName(l.acct,book)).join(', '),L.filter(l=>l.cr).map(l=>accountName(l.acct,book)).join(', '),
     R(v.status==='cancelled'?0:L.reduce((a,l)=>a+l.dr,0)),v.status==='cancelled'?'रद्द: '+(v.cancelReason||''):(v.history?.length>1?'सच्याइएको':'')]);
   }
@@ -85,7 +87,7 @@ export function buildReport(id,{book,vouchers,stock=null,period='year',value=nul
    let dr=0,cr=0;for(const l of journalLines(v))if(l.acct==='cash'||l.acct.startsWith('bank:')){dr+=l.dr;cr+=l.cr}
    if(!dr&&!cr)continue;got+=dr;paid+=cr;
    const heads=headOf(book,v)?[headOf(book,v)]:(v.lines||[]).map(l=>book.heads.expense.find(h=>h.id===l.headId)).filter(Boolean);
-   out.rows.push([nepaliDigits(out.rows.length+1),v.date,[v.party,v.narration].filter(Boolean).join(' — ')||typeName(v),heads.map(h=>h.code).filter(Boolean).join(', '),heads.map(h=>h.name).join(', ')||typeName(v),[v.no,v.receiptNo].filter(Boolean).join(' / '),R(dr),R(cr),v.mode==='cash'?'नगद':'बैंक']);
+   out.rows.push([nepaliDigits(out.rows.length+1),v.date,[v.party,story(v)].filter(Boolean).join(' — ')||typeName(v),heads.map(h=>h.code).filter(Boolean).join(', '),heads.map(h=>h.name).join(', ')||typeName(v),[v.no,v.receiptNo].filter(Boolean).join(' / '),R(dr),R(cr),v.mode==='cash'?'नगद':'बैंक']);
   }
   out.foot=['','','जम्मा','','','',R(got),R(paid),''];
   const end=balanceSheet(book,vouchers.filter(v=>upTo(v,lastMonth)));out.note='अवधिको अन्त्यमा नगद रु. '+rupees(end.assets.cash)+', बैंक रु. '+rupees(end.assets.bank)+', जम्मा रु. '+rupees(end.assets.cash+end.assets.bank)+'।';break}
@@ -126,7 +128,7 @@ export function buildReport(id,{book,vouchers,stock=null,period='year',value=nul
    if(fiscalIndex(r.v.month)<fiscalIndex(months[0])){open={cash:r.cash,bank:r.bank};continue}
    if(!inPeriod(r.v,months))continue;
    const vals=[r.cashDr,r.cashCr,null,r.bankDr,r.bankCr,null,null,null,r.budget,r.advGiven,r.advSettled,r.priorSettled,r.miscDr,r.miscCr];
-   out.rows.push([r.v.date,r.v.no,[typeName(r.v),r.v.party,r.v.narration].filter(Boolean).join(' — '),R(r.cashDr),R(r.cashCr),R(r.cash),R(r.bankDr),R(r.bankCr),r.v.chequeNo||'',R(r.bank),r.budgetCode,R(r.budget),R(r.advGiven),R(r.advSettled),R(r.priorSettled),R(r.miscDr),R(r.miscCr)]);
+   out.rows.push([r.v.date,r.v.no,[typeName(r.v),r.v.party,story(r.v)].filter(Boolean).join(' — '),R(r.cashDr),R(r.cashCr),R(r.cash),R(r.bankDr),R(r.bankCr),r.v.chequeNo||'',R(r.bank),r.budgetCode,R(r.budget),R(r.advGiven),R(r.advSettled),R(r.priorSettled),R(r.miscDr),R(r.miscCr)]);
    for(const [i,k] of [[3,'cashDr'],[4,'cashCr'],[6,'bankDr'],[7,'bankCr'],[11,'budget'],[12,'advGiven'],[13,'advSettled'],[14,'priorSettled'],[15,'miscDr'],[16,'miscCr']])t[i]+=r[k];
   }
   out.rows.unshift(['','','अघिल्लो मौज्दात (ल्याएको)','','',R(open?.cash??0),'','','',R(open?.bank??0),'','','','','','','']);
@@ -172,7 +174,7 @@ export function buildReport(id,{book,vouchers,stock=null,period='year',value=nul
    if(t[1])out.note='⚠ म्याद नाघेको पेश्की रु. '+rupees(t[1])+' छ।';
   }else{
    out.headers=['पेश्की लिने','मिति','भौचर नं.','विवरण','दिइएको (डेबिट)','फर्छ्योट (क्रेडिट)','बाँकी'];
-   for(const r of a.list){let bal=0;for(const x of r.rows){bal+=x.dr-x.cr;out.rows.push([r.party,x.v?.date??'',x.v?.no??'',x.opening?x.narration:[typeName(x.v),x.v.narration].filter(Boolean).join(' — '),R(x.dr),R(x.cr),R(bal)])}}
+   for(const r of a.list){let bal=0;for(const x of r.rows){bal+=x.dr-x.cr;out.rows.push([r.party,x.v?.date??'',x.v?.no??'',x.opening?x.narration:[typeName(x.v),story(x.v)].filter(Boolean).join(' — '),R(x.dr),R(x.cr),R(bal)])}}
   }break}
  case 'deposit_goshwara':case 'deposit_personal':case 'deposit_statement':{
   const d=depositRegister(book,id==='deposit_statement'?vouchers.filter(v=>upTo(v,lastMonth)):vouchers);
