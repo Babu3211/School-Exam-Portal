@@ -134,7 +134,8 @@ export function salaryGaps(book){
   const miss=[];
   if(!t.rank)miss.push('दर्जा');if(!t.scale)miss.push('तलब स्केल');if(!t.account)miss.push('खाता नं.');if(!t.pan)miss.push('PAN');
   if(t.appType==='स्थायी'){if(!t.epfNo)miss.push('क.सं.को. नं.');if(t.epfPercent!==20)miss.push('क.सं.को. कट्टी २०% (१०+१०) जाँच्ने');if(t.bima!=='Yes')miss.push('शिक्षक बिमा (४००+४००) छैन, जाँच्ने')}
-  else if(t.bima==='Yes')miss.push('शिक्षक बिमा स्थायीलाई मात्र हो, जाँच्ने');
+  else if(t.epfPercent>0&&!t.epfNo)miss.push('क.सं.को. नं.');
+  if(t.appType!=='स्थायी'&&t.bima==='Yes')miss.push('शिक्षक बिमा स्थायीलाई मात्र हो, जाँच्ने');
   if(t.ssf==='Yes'){if(!t.ssfNo)miss.push('सामाजिक सुरक्षा कोष नं.');if(t.epfPercent>0||t.appType==='स्थायी')miss.push('सञ्चय कोष र सामाजिक सुरक्षा कोष दुवै राखिएको छ, एउटा मात्र राख्ने')}
   if(t.bima==='Yes'&&!t.bimaCard)miss.push('बिमा परिचयपत्र नं.');if(t.citVal&&!t.citNo)miss.push('ना.ल.को. नं.');
   if(miss.length)rows.push({id:t.id,name:t.name,missing:miss});

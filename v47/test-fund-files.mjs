@@ -17,6 +17,9 @@ assert.deepEqual(epf.grid[14],['Sno','Designation','Name','PF Number','','Total 
 assert.equal(epf.grid[15][3],564364);assert.equal(epf.grid[15][1],'Teacher');assert.equal(epf.count,2);for(const r of epf.grid.slice(15))assert.equal(Math.round((r[6]+r[7])*100),Math.round(r[5]*100));
 assert.equal(epfFile(rows,{...at,fromMonth:1,toMonth:3}).grid[7][1],8401);
 const bad=epfFile([{...rows[0],epfNo:''},rows[1],{...rows[1],nameEn:'TWIN'}],{...at,officeCode:'12',depositDate:'x'});assert.match(bad.problems.join(' '),/७ अङ्क.*दाखिला मिति.*RAM THAPA.*दोहोरिएका: TWIN/);
+// A relief teacher who saves 10% of the own pay: nothing is added, and the whole deposit is the employee's.
+const own=calculateBook(cleanBook({...book,staff:[person('MAYA RAI',{appType:'राहत',epfPercent:10,bima:'No',citVal:0})]})).included,ownFile=epfFile(own,at);
+assert.equal(own[0].epfAdd,0);assert.equal(own[0].epfDedMonthly,Math.round(own[0].gradeInclusiveBasic*10)/100);assert.deepEqual(ownFile.grid[15].slice(5),[own[0].epfPeriod,own[0].epfPeriod,0]);
 // CIT and teacher insurance share the Trust's template.
 const cit=citFile(rows,'cit'),ins=citFile(rows,'insurance');
 assert.deepEqual(cit.grid[0],['AC_NO','OLD_AC_NO','EMP_SERIAL_NO','AMOUNT','CUSTOMER_NAME']);assert.deepEqual([cit.count,cit.total,ins.total,ins.grid[1][0]],[2,c.totals.citPeriod,c.totals.insPeriod,'12KBI']);

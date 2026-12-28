@@ -33,7 +33,7 @@ const people=list=>list.map(nameOf).join(', ');
 export function epfFile(rows,{fyKey,fromMonth,toMonth,schoolName,officeCode,depositDate}){
  const list=rows.filter(t=>t.epfPeriod>0),code=plain(officeCode),date=bsDate(depositDate),problems=[];
  const number=t=>/^\d{1,10}$/.test(plain(t.epfNo))?Number(plain(t.epfNo)):'';
- const body=list.map((t,i)=>{const x=epfSplit(t.epfPeriod);return [i+1,POST_EN[t.post||'शिक्षक']??t.post,nameOf(t),number(t),'',x.total,x.employee,x.employer]});
+ const body=list.map((t,i)=>{const x=epfSplit(t.epfPeriod,t.epfAdd>0);return [i+1,POST_EN[t.post||'शिक्षक']??t.post,nameOf(t),number(t),'',x.total,x.employee,x.employer]});
  const missing=list.filter(t=>number(t)===''),seen=new Set(),twice=list.filter(t=>{const v=number(t);if(v==='')return false;const had=seen.has(v);seen.add(v);return had});
  if(!list.length)problems.push('यो अवधिमा सञ्चय कोष कट्टी भएका कोही छैनन्।');
  if(!/^\d{7}$/.test(code))problems.push('कार्यालय कोड (सञ्चय कोषले दिएको ७ अङ्क) भर्नुहोस्।');
