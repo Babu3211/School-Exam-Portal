@@ -2,7 +2,7 @@
 // so there is no second login, Sign out or school strip. The markup is the page's own file.
 import {installSavePresentation} from './save-control-presentation.mjs';
 import {desktopLayoutStyle} from './desktop-layout-style.mjs';
-const pages={'salary.html':{url:'./salary.html',load:()=>import('./salary-console.mjs?v=payroll-7').then(m=>m.mountSalaryBook)},
+const pages={'salary.html':{url:'./salary.html',load:()=>import('./salary-console.mjs?v=payroll-8').then(m=>m.mountSalaryBook)},
  'accounts.html':{url:'./accounts.html',load:()=>import('./accounts-console.mjs?v=easy-7').then(m=>m.mountAccounts)},
  'certificate-make.html':{url:'./certificate-make.html',load:()=>import('./certificate-make.mjs').then(m=>m.mountCertificates)},
  'subject-manager.html':{url:'./subject-manager.html',load:()=>import('./subject-manager-console.mjs').then(m=>m.mountSubjectManager)}};

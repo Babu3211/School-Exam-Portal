@@ -5,7 +5,7 @@ import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} fro
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
-import {amountInNepaliWords} from './salary-calc.mjs?v=payroll-7';
+import {amountInNepaliWords} from './salary-calc.mjs?v=payroll-8';
 import {SOURCES,fiscalIndex,FISCAL_MONTHS,MONTH_NAMES,QUARTERS,VOUCHER_TYPES,toPaisa,rupees,nepaliDigits,ascii,partyKey,journalLines,normaliseVoucher,sortVouchers,
  accountName,balances,missingOfficialHeads,advanceRegister,depositRegister,budgetLedger,headMatrix,rememberParties,balanceSheet,bankSummary,vouchersBanks,seenInBank} from './accounts-core.mjs';
 import {REPORTS,AUDIT_PACKET,buildReport,cellValue,periodLabel} from './accounts-reports.mjs';
@@ -15,9 +15,9 @@ import {bsToday} from './bs-today.mjs';
 import {emptyAccountBook,cleanAccountBook,listAccountYears,loadAccountYear,saveAccountSettings,addVoucher,editVoucher,cancelVoucher,setCleared,loadStock,updateStock,addStockMove,cancelStockMove,emptyStock} from './accounts-store.mjs';
 import {REGISTER_FORMS,registerTable,computedRows,budgetForm,salaryDemandForm,MANUAL_FORMS,RECEIPT_HEADERS,receiptTypes} from './accounts-registers.mjs';
 import {REPORT_HELP,REGISTER_HELP,WORDS,DAILY_DUTIES,MONTHLY_DUTIES,YEAR_DUTIES,DUTY_NOTE,TRANSFER_RULE,TAX_KINDS,taxToHold,BLANK_FORMS} from './accounts-guide.mjs';
-import {loadSalaryBook} from './salary-book-store.mjs?v=payroll-7';
-import {calculateBook} from './salary-calc.mjs?v=payroll-7';
-import {activePaid,salaryVoucherPlan,postedParts} from './salary-extras.mjs?v=payroll-7';
+import {loadSalaryBook} from './salary-book-store.mjs?v=payroll-8';
+import {calculateBook} from './salary-calc.mjs?v=payroll-8';
+import {activePaid,salaryVoucherPlan,postedParts} from './salary-extras.mjs?v=payroll-8';
 import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
 import {loadRegisters,saveRegister} from './accounts-store.mjs';
 import {STOCK_KINDS,cleanItem,itemLedger,qtyText,toQty} from './accounts-stock.mjs';

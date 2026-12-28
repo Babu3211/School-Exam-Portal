@@ -1,7 +1,7 @@
 // गोश्वारा भौचर in the school's own Excel layout: eleven columns, school head, short
 // description, payment table and three signatures. One table is used for print and Excel.
 import {SOURCES,journalLines,accountName,rememberParties,sortVouchers,rupees,nepaliDigits} from './accounts-core.mjs';
-import {amountInNepaliWords} from './salary-calc.mjs?v=payroll-7';
+import {amountInNepaliWords} from './salary-calc.mjs?v=payroll-8';
 
 const LEVEL={federal:'संघ',province:'प्रदेश',local:'स्थानीय तह',internal:'आन्तरिक',other:'अन्य'};
 const BLANK_ROWS=15,PAYEE_ROWS=3;

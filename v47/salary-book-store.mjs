@@ -1,8 +1,8 @@
 // V47 Salary Book storage: one private Firestore document per school and fiscal year.
 // Open = 1 read. Save = 1 transaction (1 read + 1 write) with a version check, so two
 // Admins can never silently overwrite each other.
-import {cleanSheet} from './salary-sheet.mjs?v=payroll-7';
-import {DEFAULT_SCALES,MAX_SCALES,APPOINTMENT_TYPES,GENDERS} from './salary-calc.mjs?v=payroll-7';
+import {cleanSheet} from './salary-sheet.mjs?v=payroll-8';
+import {DEFAULT_SCALES,MAX_SCALES,APPOINTMENT_TYPES,GENDERS} from './salary-calc.mjs?v=payroll-8';
 import {validateSchoolId} from './school-paths.mjs';
 
 export const MAX_SALARY_STAFF=200;
@@ -45,6 +45,8 @@ export function cleanStaff(t){
   epfNo:text(t.epfNo,60),epfPercent:Math.min(amount(t.epfPercent,100),100),citNo:text(t.citNo,60),
   citType:t.citType==='amount'||t.citType==='percent'?t.citType:(citVal>50?'amount':'percent'),citVal,
   pan:text(t.pan,30),account:text(t.account,40),
+  // Kept only when they apply: social security fund, no 1% tax (contributory pension), other yearly relief from tax.
+  ...(t.ssf==='Yes'?{ssf:'Yes',ssfNo:text(t.ssfNo,60)}:{}),...(t.noSst==='Yes'?{noSst:'Yes'}:{}),...(amount(t.taxFree)>0?{taxFree:amount(t.taxFree)}:{}),
   advanceDed:amount(t.advanceDed),partialDays:int(t.partialDays,1,30,30),included:t.included!==false,...(rateHistory.length?{rateHistory}:{}),
   // The Teacher/Staff record this row belongs to, and its names when they were last taken over.
   ...(t.regId?{regId:text(t.regId,128),regName:text(t.regName,330)}:{})
@@ -74,7 +76,7 @@ function cleanPaid(list){
  return (Array.isArray(list)?list:[]).filter(p=>/^p[A-Za-z0-9_-]{3,30}$/.test(String(p?.id??''))).slice(-60).map(p=>({
   id:p.id,status:p.status==='cancelled'?'cancelled':'paid',date:text(p.date,20),fromMonth:int(p.fromMonth,1,12,4),toMonth:int(p.toMonth,1,12,4),
   festivalOption:['festival','dress','no'].includes(p.festivalOption)?p.festivalOption:'no',cancelReason:text(p.cancelReason,200),
-  totals:Object.fromEntries(['count','taxableGross','taxAmount','advanceDed','netPayable','epfPeriod','citPeriod','insPeriod','festivalAllowance','mahangi'].map(k=>[k,signed(p.totals?.[k])])),
+  totals:Object.fromEntries([...(p.totals?.ssfPeriod?['ssfPeriod']:[]),'count','taxableGross','taxAmount','advanceDed','netPayable','epfPeriod','citPeriod','insPeriod','festivalAllowance','mahangi'].map(k=>[k,signed(p.totals?.[k])])),
   rows:(Array.isArray(p.rows)?p.rows:[]).slice(0,MAX_SALARY_STAFF).map(r=>({name:text(r.name),...(r.nameEn?{nameEn:text(r.nameEn)}:{}),rank:text(r.rank,60),account:text(r.account,40),...Object.fromEntries(['gross','ded','tax','adv','net'].map(k=>[k,signed(r[k])]))}))}));
 }
 export function cleanBook(b){
@@ -82,7 +84,7 @@ export function cleanBook(b){
  const s=b?.settings??{};
  const settings={fiscalYear:text(s.fiscalYear||base.settings.fiscalYear,20),fromMonth:int(s.fromMonth,1,12,4),toMonth:int(s.toMonth,1,12,6),
   festivalOption:['festival','dress','no'].includes(s.festivalOption)?s.festivalOption:'festival',dressAmount:amount(s.dressAmount??5000,1_000_000),
-  bankLetterDate:text(s.bankLetterDate,20),letterCheque:text(s.letterCheque,40),paid:cleanPaid(s.paid),
+  bankLetterDate:text(s.bankLetterDate,20),letterCheque:text(s.letterCheque,40),...(text(s.epfOffice,20)?{epfOffice:text(s.epfOffice,20)}:{}),paid:cleanPaid(s.paid),
   ...(s.staffSynced===true?{staffSynced:true}:{}),...(Array.isArray(s.removedStaff)&&s.removedStaff.length?{removedStaff:[...new Set(s.removedStaff.map(v=>text(v,128)).filter(Boolean))].slice(-500)}:{})};
  const sheet=cleanSheet(s.sheet);if(sheet)settings.sheet=sheet;
  const scales={};
