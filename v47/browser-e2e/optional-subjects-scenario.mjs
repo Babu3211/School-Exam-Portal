@@ -56,6 +56,18 @@ export async function runOptionalSubjects({login,open,db,sid,base}){
  // Back to the earlier choice: the same marks are there again.
  await openTable();await pick('Firoj','Optional I').selectOption('Optional I: Additional Mathematics');await table.locator('#saveStudentSubjects').click();await says('१ विद्यार्थीको Optional Subject Save भयो');
  assert.equal(await report(),own);assert.deepEqual({mat:JSON.stringify(await ledger('o_mat')),eco:JSON.stringify(await ledger('o_eco'))},before);
+ // First Term of the earlier portal: empty choices are filled from it, another choice changes only by the button.
+ const marksBefore=[];for(const [i,s] of [[1,'o_mat'],[2,'o_eco'],[6,'o_mat']]){const mark={schoolId:sid,class:c,term:'1st',studentId:'o'+i,subject:subjects[s],...(i===2?{}:{subjectId:s})};marksBefore.push(mark);await db.doc(base+'/marks/oldopt_'+i).set(mark)}
+ await db.doc(base+'/students/o1').update({optionalSubject1:''});await db.doc(base+'/students/o2').update({optionalSubject1:'Optional I: Geography'});await db.doc(base+'/students/o6').update({optionalSubject1:subjects.o_eco});
+ await openTable();const chosen=async(name,slot)=>pick(name,slot).inputValue();
+ assert.deepEqual([await chosen('Asha','Optional I'),await chosen('Bina','Optional I'),await chosen('Charu','Optional I'),await chosen('Firoj','Optional I')],[subjects.o_mat,subjects.o_eco,subjects.o_eco,subjects.o_eco]);
+ assert.match(await table.locator('#optionalFilled').textContent(),/^२ जनाको/);assert.equal((await student(1)).optionalSubject1,'','nothing is written before Save');
+ await p.waitForTimeout(300);await p.screenshot({path:shots+'/optional-first-term-phone.png'});
+ await table.getByRole('button',{name:'Same as First Term (1)'}).click();assert.equal(await chosen('Firoj','Optional I'),subjects.o_mat);assert.equal(await table.locator('#sameAsFirstTerm').isVisible(),false);
+ await table.locator('#saveStudentSubjects').click();await says('३ विद्यार्थीको Optional Subject Save भयो। अब Marks Entry');
+ assert.deepEqual([await takes('o_eco'),await takes('o_mat')],[['o2','o3','o4','o5'],['o1','o6']]);
+ for(const [n,i] of [1,2,6].entries())assert.deepEqual((await db.doc(base+'/marks/oldopt_'+i).get()).data(),marksBefore[n]);
+ assert.deepEqual({mat:JSON.stringify(await ledger('o_mat')),eco:JSON.stringify(await ledger('o_eco'))},before);
  assert.deepEqual(a.errors,[]);await a.context.close();
  console.log('PASS Class 9/10 optional subjects: whole class in one table, Marks Entry opens them, saved marks kept through a change and back');
 }
