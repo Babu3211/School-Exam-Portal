@@ -52,14 +52,15 @@ export async function runSubjectNames({login,open,db,sid,base}){
  await panel.locator('.exam-picks button',{hasText:'Final Term'}).click();await panel.locator('h2',{hasText:'Final Term'}).waitFor();await settle(panel);
  assert.equal(await panel.locator('#cls').inputValue(),'4','the class stays');
  assert.equal(await panel.locator('#copyFirstTerm').count(),0,'Final has its own Theory paper');
- // Second Term gets First Term's subjects with one button; what it already has is never touched.
+ // Second Term gets First Term's subjects with one button; other full marks become First Term's, except where marks are already saved.
  const own=db.doc(base+'/mark_settings/4_n4_nep_2nd'),had={...(await db.doc(base+'/mark_settings/4_n4_nep_1st').get()).data(),id:'4_n4_nep_2nd',examId:'2nd',components:[{key:'count',name:'No. of Learning Achievement',fullMarks:7},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:28}]};await own.set(had);
+ const lockedSetting=db.doc(base+'/mark_settings/4_n4_mat_2nd'),locked={...had,id:'4_n4_mat_2nd',subjectId:'n4_mat'},oldMark=db.doc(base+'/marks/second_kept');await lockedSetting.set(locked);await oldMark.set({schoolId:sid,class:'4',term:'2nd',subjectId:'n4_mat',studentId:'none'});
  await exams.locator('#term').selectOption('2nd');await exams.locator('#create:enabled').click();
  await panel.locator('.exam-picks button',{hasText:'Second Term'}).click();await panel.locator('h2',{hasText:'Second Term'}).waitFor();await settle(panel);
  const firsts=(await db.collection(base+'/mark_settings').where('examId','==','1st').get()).docs.map(d=>d.data()),seconds=async()=>(await db.collection(base+'/mark_settings').where('examId','==','2nd').get()).docs.map(d=>d.data());
  await panel.locator('#copyFirstTerm').click();await panel.locator('#status').filter({hasText:'मा थपिए'}).waitFor();await settle(panel);
- const marksOf=l=>Object.fromEntries(l.map(d=>[d.classId+d.subjectId,d.components.map(c=>c.fullMarks).join()])),want={...marksOf(firsts),['4n4_nep']:'7,28'};
- assert.deepEqual(marksOf(await seconds()),want,'every First Term subject, same full marks');assert.deepEqual((await own.get()).data(),had,'an existing setting stays');
+ const marksOf=l=>Object.fromEntries(l.map(d=>[d.classId+d.subjectId,d.components.map(c=>c.fullMarks).join()])),want={...marksOf(firsts),['4n4_mat']:'7,28'};
+ assert.deepEqual(marksOf(await seconds()),want,'every First Term subject, same full marks');assert.notEqual(marksOf([(await own.get()).data()])['4n4_nep'],'7,28');assert.deepEqual((await lockedSetting.get()).data(),locked,'a subject with marks keeps its full marks');assert.match(await panel.locator('#status').textContent(),/नबदलिएका: Class 4 Mathematics/);await oldMark.delete();await lockedSetting.update({components:firsts.find(d=>d.subjectId==='n4_mat').components});
  assert.deepEqual(marksOf((await db.collection(base+'/mark_settings').where('examId','==','1st').get()).docs.map(d=>d.data())),marksOf(firsts),'First Term unchanged');
  await p.screenshot({path:shots+'/second-term-copied.png'});
  await panel.locator('#copyFirstTerm').click();await panel.locator('#status').filter({hasText:'पहिल्यै छन्'}).waitFor();await settle(panel);
