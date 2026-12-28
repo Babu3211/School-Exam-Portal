@@ -207,7 +207,7 @@ export function phoneAcademicPresentationStyle(route){
  main .report-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 8px}
  main .report-tabs a{min-width:0;min-height:44px;box-sizing:border-box;font-size:13px;line-height:1.3;padding:7px 6px;text-align:center}
  main .report-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- main .report-source-field{grid-column:1/-1}
+ main .report-source-field,main .report-filters>label:has(>#term){grid-column:1/-1}
  main .report-filters label{font-size:12px;min-width:0}
  main .report-filters select{min-height:44px;font-size:16px;padding:6px 8px}
  main .report-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch!important;margin:8px 0}

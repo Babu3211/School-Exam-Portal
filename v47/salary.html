@@ -35,6 +35,21 @@ td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;b
 .lines .who{position:sticky;left:-1px;z-index:1;background:#fff;box-shadow:inset -2px 0 #b8c8d8}.lines th.who{background:#eef3f9}
 .scroll th,.scroll td{white-space:nowrap}.lines tr.off .who{background:#fafafa}.lines tr.group span{position:sticky;left:8px}.lines tfoot th{background:#eef3f9}.lines input[readonly]{background:#f3f6fa;color:#33506d}.lines .fill,.lines .fill input{width:100%}.lines .fill input:not([type=checkbox]):not([type=radio]){min-width:200px;max-width:520px}
 @media(max-width:700px){.lines td.who{max-width:42vw;overflow:hidden;text-overflow:ellipsis}main{padding:8px}section{padding:10px}.tabs button{flex:1 1 30%;font-size:13px;padding:8px 4px}}
+/* Phone: every box fits the screen; the letter wraps to the width instead of running out of it (print, PDF and Word keep A4). */
+@media screen and (max-width:700px){.cards{grid-template-columns:1fr 1fr;gap:8px}.card{padding:10px}.card b{font-size:16px}
+.grid:has(#fromMonth){grid-template-columns:1fr 1fr}.grid:has(#fromMonth)>label:nth-child(n+3){grid-column:1/-1}
+.lines select,.lines input:not([type=checkbox]){font-size:16px}td select.type{width:245px}
+#scaleTable td.who{min-width:41vw;max-width:42vw;overflow:visible;white-space:normal;font-size:12.5px;line-height:1.35}
+[data-panel=school] .scroll{overflow:visible}[data-panel=school] .lines,[data-panel=school] .lines tbody{display:block;min-width:0;width:100%}[data-panel=school] .lines thead{display:none}
+[data-panel=school] .lines tr{display:grid;grid-template-columns:minmax(0,1fr) auto;border:1px solid #d9e3ee;border-radius:9px;margin:0 0 8px;padding:8px 10px;gap:4px 8px}
+[data-panel=school] .lines :is(th,td){border:0;background:none;padding:0;white-space:normal}[data-panel=school] .lines td.fill{grid-column:1/-1;grid-row:2;width:auto}[data-panel=school] .lines .fill input:not([type=checkbox]):not([type=radio]){min-width:0;max-width:none;min-height:44px}
+.letter{font-size:14px;overflow-wrap:break-word}.letter .letter-paper{min-height:0!important}.letter .letter-paper>img{position:static!important;display:block;height:60px!important;margin:0 auto 6px}.letter .letter-paper>div{padding:0!important}
+.letter p{text-align:left!important}.letter p:has(>b:only-child>u){text-align:center!important}
+.letter table{table-layout:fixed;font-size:12px}.letter table :is(th,td){padding:6px 3px;white-space:normal;overflow-wrap:break-word;line-height:1.4}
+.letter thead th:first-child{width:8%}.letter thead th:nth-child(2){width:27%}.letter thead th:nth-child(3){width:25%}.letter thead th:nth-child(4){width:27%}.letter thead th{font-size:11px}
+.letter tbody td:nth-child(3){overflow-wrap:anywhere}.letter tbody td.n{white-space:nowrap;letter-spacing:-.2px}
+@media(max-width:345px){.letter table{font-size:11px}.letter thead th{font-size:10px}}
+#pdfDialog .bar>div{display:flex;width:100%;gap:6px}#pdfDialog .bar button{flex:1 1 0;margin:0;padding:8px 4px}#pdfDialog h3{margin:0}#pdfPages{padding:4px}dialog{padding:12px}}
 </style><link rel="stylesheet" href="./mobile-module.css"></head>
 <body><main>
 <h1>शिक्षक तथा कर्मचारी तलब व्यवस्थापन</h1>
