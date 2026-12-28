@@ -81,7 +81,7 @@ export function budgetForm(book,{last=null,before=null}={}){
  const all=(list,k)=>list.reduce((a,r)=>a+r[k],0),foot=list=>['','जम्मा',before?R(all(list,'actual')):'',last?R(all(list,'revised')):'',R(all(list,'approved'))];
  const cols=(side,x)=>[x+' शीर्षक नं.',x+' शीर्षकको नाम','गत वर्षको यथार्थ '+x,'चालु वर्षको संशोधित अनुमान','स्वीकृत रकम'].map(n=>side+' — '+n);
  const need=all(exp,'approved')-all(inc,'approved');
- return {id:'f1',form:'फा. १',title:'वार्षिक बजेट तर्जुमा',headers:[...cols('आय','आय'),...cols('व्यय','खर्च'),'कैफियत'],rows:Array.from({length:Math.max(inc.length,exp.length)},(_,i)=>[...cells(inc[i]),...cells(exp[i]),'']),foot:[...foot(inc),...foot(exp),''],sign:['तयार गर्ने','प्रधानाध्यापक','वि.व्य.स. अध्यक्ष'],
+ return {id:'f1',blankZero:true,form:'फा. १',title:'वार्षिक बजेट तर्जुमा',headers:[...cols('आय','आय'),...cols('व्यय','खर्च'),'कैफियत'],rows:Array.from({length:Math.max(inc.length,exp.length)},(_,i)=>[...cells(inc[i]),...cells(exp[i]),'']),foot:[...foot(inc),...foot(exp),''],sign:['तयार गर्ने','प्रधानाध्यापक','वि.व्य.स. अध्यक्ष'],
   note:(need>0?'⚠ अनुमानित आयभन्दा व्यय बजेट रु. '+rupees(need)+' बढी छ (घाटा बजेट)।':'आयभन्दा व्यय बजेट बढी छैन।')+(last&&before?'':' पोर्टलमा अघिल्ला वर्षको हिसाब नभएकाले त्यसका महल खाली छन्।')};
 }
 // Form 2: teacher salary demand from the V47 Salary Book (calculated rows for the period).
@@ -93,7 +93,7 @@ export function salaryDemandForm(salaryCalc,months,{dress=false}={}){
   return [i+1,[t.name,t.post].filter(Boolean).join(', '),level||'',rank||'',t.appType||'',...pay.map(R),R(sum(pay)),...added.map(R),R(sum(pay)+sum(added)),t.daysWorked<30?t.daysWorked+' दिन':''];
  });
  const sum=i=>({money:rows.reduce((a,r)=>a+r[i].money,0)});
- return {id:'f2',form:'फा. २',title:'शिक्षक तलब माग फाराम',headers:['सि.नं.','शिक्षकको नाम र पद','तह','श्रेणी','नियुक्तिको किसिम',...['सुरु तलब','ग्रेड','महँगी भत्ता','स्थानीय भत्ता','प्र.अ. भत्ता','बिरामी / बिदा खर्च','पोशाक','योगदानमा आधारित निवृत्तिभरण / उपदान','अन्य भत्ता','जम्मा'].map(x=>'तलब भत्ता — '+x),...['कर्मचारी सञ्चयकोष','बिमा','योगदानमा आधारित निवृत्तिभरण','अन्य'].map(x=>'थप रकम — '+x),'कुल जम्मा','कैफियत'],
+ return {id:'f2',blankZero:true,form:'फा. २',title:'शिक्षक तलब माग फाराम',headers:['सि.नं.','शिक्षकको नाम र पद','तह','श्रेणी','नियुक्तिको किसिम',...['सुरु तलब','ग्रेड','महँगी भत्ता','स्थानीय भत्ता','प्र.अ. भत्ता','बिरामी / बिदा खर्च','पोशाक','योगदानमा आधारित निवृत्तिभरण / उपदान','अन्य भत्ता','जम्मा'].map(x=>'तलब भत्ता — '+x),...['कर्मचारी सञ्चयकोष','बिमा','योगदानमा आधारित निवृत्तिभरण','अन्य'].map(x=>'थप रकम — '+x),'कुल जम्मा','कैफियत'],
   rows,foot:rows.length?['','जम्मा','','','',...Array.from({length:15},(_,i)=>sum(i+5)),'']:null,sign:['तयार गर्ने','प्रधानाध्यापक'],note:'तलब विवरण Salary को तलब किताबबाट आएको हो (दिन मिलान समेत)। अन्य भत्तामा प्रोत्साहन'+(dress?'':' र चाडपर्व')+' भत्ता छ।'+(salaryCalc.included.some(t=>t.ssfAdd)?' अन्य थपमा सामाजिक सुरक्षा कोषको विद्यालय योगदान (२०%) छ।':'')};
 }
 

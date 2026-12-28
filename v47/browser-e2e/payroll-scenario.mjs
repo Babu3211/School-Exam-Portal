@@ -207,6 +207,14 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  assert.equal(await p.locator('#payRows [data-post]').count(),0);await shot('accounts-posted');
  const vouchers=(await readVouchers()).filter(v=>/\[तलब:/.test(v.narration));assert.equal(vouchers.length,3);// salary, dearness, provident fund
  assert.equal(new Set(vouchers.map(v=>v.no)).size,3);assert(vouchers.every(v=>v.month===6&&v.type==='expense'));
+ // Every form and register opens, and its headings stand exactly over its columns.
+ for(const to of [...targets('report'),...targets('reg')]){await openForm(to);const host=p.locator(to.startsWith('reg')?'#regHost':'#reportHost');await host.locator('table').waitFor();
+  const wide=await host.locator('table').evaluate(t=>{const n=r=>[...r.cells].reduce((a,c)=>a+c.colSpan,0),[a,b]=t.tHead.rows,held=b?[...a.cells].filter(c=>c.rowSpan===2).length:0;return [n(a),b?n(b)+held:n(a),...[...t.tBodies[0].rows,...(t.tFoot?.rows??[])].map(n)]});
+  assert.equal(new Set(wide).size,1,to+' '+wide.slice(0,4));if(process.env.V47_EVERY_FORM)await shot('form-'+to.replace(':','-'));
+  // A wide form still fits the width of a sheet when printed.
+  if(['report:expense_month','report:expense_year','report:cashbook','report:advance_pending','report:stock_nonconsumable','report:balance_sheet','reg:f1','reg:f2','reg:f8','reg:f30','reg:f34'].includes(to)){const [w]=await Promise.all([p.waitForEvent('popup'),p.locator(to.startsWith('reg')?'#regPrint':'#reportPrint').click()]);await w.locator('table').first().waitFor();await w.setViewportSize({width:1047,height:740});
+   const over=await w.evaluate(()=>Math.max(...[...document.querySelectorAll('table')].map(t=>Math.ceil(t.getBoundingClientRect().right)))-innerWidth);if(process.env.V47_EVERY_FORM)await w.screenshot({path:'v47-online-result-artifacts/print-'+to.replace(':','-')+'.png'});assert.ok(over<=0,to+' print '+over);await w.close()}}
+ await openForm('tab:payroll');
  const row=(await p.locator('#payRows tr td:nth-child(3)').textContent()),net=Math.round(Number(digits(row).replace(/[^0-9.]/g,''))*100);
  const epf=vouchers.find(v=>/:epf\]/.test(v.narration)).amount;
  assert.equal(vouchers.reduce((a,v)=>a+v.amount-v.tds,0),net+epf);
