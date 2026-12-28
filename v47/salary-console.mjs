@@ -6,7 +6,7 @@ import {bsToday} from './bs-today.mjs';
 import {establishedBs} from './school-settings-profile.mjs?v=estd-1';
 import {openPrintable} from './print-preview.mjs';
 import {SHEET_COLUMNS,cleanSheet,sheetKeys,sheetSigns,columnName,emptyColumns,hiddenAmounts,sheetTable,signsHtml,sheetExcel} from './salary-sheet.mjs?v=payroll-8';
-import {epfFile,citFile,tdsFile,bsDate,periodLastDate} from './fund-files.mjs?v=payroll-8';
+import {epfFile,citFile,tdsFile,tdsLines,bsDate,periodLastDate} from './fund-files.mjs?v=payroll-8';
 import {letterHtml,letterDocx,letterPages,pagesPdf,pngLogo,schoolLines} from './bank-letter.mjs?v=payroll-8';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -197,6 +197,9 @@ function renderAll(){
  $('sheetNote').textContent='भरपाइमा '+c.totals.count+' जना।';renderSheetSetup(c);
  $('sheetHost').innerHTML=salarySheetHtml(c);
  for(const k of ['epf','insurance','cit','tds'])$(k+'Host').innerHTML=reportTable(k,c)+splitNoteHtml(c,k);
+ $('ssfPanel').hidden=!(c.totals.ssfPeriod>0);$('ssfHost').innerHTML=reportTable('ssf',c);
+ const higher=c.included.filter(t=>t.year.taxable>1_000_000);
+ $('taxHigher').textContent=higher.length?'वार्षिक करयोग्य आय १० लाख नाघेका: '+higher.map(t=>t.name+' (करयोग्य रु. '+money(t.year.taxable)+', वर्षको कर रु. '+money(t.year.tax)+')').join(', ')+'। १% को भाग TDS Type 33 मा र बाँकी कर 20 मा छुट्टाछुट्टै राखिएको छ।':'';
  renderUploads(c);
  $('bankLetterDate').value=s.bankLetterDate||letterToday();$('letterToday').hidden=!s.bankLetterDate;$('letterCheque').value=s.letterCheque??'';
  $('letterHost').innerHTML=bankLetterHtml(c);
@@ -244,8 +247,9 @@ function reportData(kind,c){
  if(kind==='epf'){let i=0;return {title:'कर्मचारी सञ्चय कोष',headers:['S.NO','Designation','NAME','PF Number','Total Fund Deducted','PF Deducted from Employee','PF Contribution by Employer'],rows:L.filter(t=>t.epfDedMonthly>0).map(t=>{const x=epfSplit(t.epfDedMonthly);return [++i,t.post||'शिक्षक',t.nameEn||t.name,t.epfNo,x.total,x.employee,x.employer]}),money:[4,5,6]}}
  if(kind==='insurance')return {title:'शिक्षक बिमा',headers:['AC NO','OLD AC NO','EMP SERIAL NO','AMOUNT','CUSTOMER NAME'],rows:L.filter(t=>t.hasBima).map(t=>[t.bimaCard,'','',t.insPeriod,t.nameEn||t.name]),money:[3]};
  if(kind==='cit')return {title:'नागरिक लगानी कोष',headers:['AC NO','OLD AC NO','EMP SERIAL NO','AMOUNT','CUSTOMER NAME'],rows:L.filter(t=>t.citDedMonthly>0).map(t=>[t.citNo,'','',t.citPeriod,t.nameEn||t.name]),money:[3]};
+ if(kind==='ssf')return {title:'सामाजिक सुरक्षा कोष',headers:['S.NO','Name','SSF Number','Employee 11%','Employer 20%','Total 31%'],rows:L.filter(t=>t.ssfPeriod>0).map((t,i)=>{const own=Math.round(t.ssfPeriod*1100/31)/100;return [i+1,t.nameEn||t.name,t.ssfNo,own,Math.round((t.ssfPeriod-own)*100)/100,t.ssfPeriod]}),money:[3,4,5]};
  const tDate=tdsDay().replaceAll('-','.');
- return {title:'सामाजिक सुरक्षा कर (TDS)',headers:['Pan','Name','T Date','Date Type','Payment Amount','TDS Amount','TDS Type'],rows:L.map(t=>[t.pan,t.nameEn||t.name,tDate,'BS',t.taxableGross,t.taxAmount,33]),money:[4,5]};
+ return {title:'तलबमा कर (TDS)',headers:['Pan','Name','T Date','Date Type','Payment Amount','TDS Amount','TDS Type'],rows:L.flatMap(t=>tdsLines(t).map(x=>[t.pan,t.nameEn||t.name,tDate,'BS',...x])),money:[4,5]};
 }
 // ---------------- files for the online portals ----------------
 let portalDates={};// typed on this page only, for the chosen period
@@ -483,7 +487,7 @@ function openStaff(id,type=''){
 }
 followEnglishName(F('nameEn'),F('name'));
 function formStaff(){const o={};for(const el of form.elements)if(el.name)o[el.name]=el.value;return o}
-function previewStaff(){const t=calculateSalary(cleanStaff(formStaff()),{months:1,festivalOption:'no'});$('staffPreview').textContent='मासिक कुल: रू. '+money(t.monthlyGross)+' · मासिक कट्टी: रू. '+money(t.epfDedMonthly+t.citDedMonthly+t.insDedMonthly)+(t.hasBima?' · बिमा लागू':'')}
+function previewStaff(){const t=calculateSalary(cleanStaff(formStaff()),{months:1,festivalOption:'no'});$('staffPreview').textContent='मासिक कुल: रू. '+money(t.monthlyGross)+' · मासिक कट्टी: रू. '+money(t.epfDedMonthly+t.citDedMonthly+t.insDedMonthly+t.ssfDedMonthly)+(t.hasBima?' · बिमा लागू':'')+' · वर्षको करयोग्य आय: रू. '+money(t.year.taxable)+' · वर्षको कर: रू. '+money(t.year.tax)}
 form.addEventListener('input',previewStaff);
 // Choosing a type fills everything the table knows about it; each value can still be changed.
 function chooseType(name){

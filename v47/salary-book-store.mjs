@@ -45,6 +45,8 @@ export function cleanStaff(t){
   epfNo:text(t.epfNo,60),epfPercent:Math.min(amount(t.epfPercent,100),100),citNo:text(t.citNo,60),
   citType:t.citType==='amount'||t.citType==='percent'?t.citType:(citVal>50?'amount':'percent'),citVal,
   pan:text(t.pan,30),account:text(t.account,40),
+  // Kept only when they apply: social security fund, no 1% tax (contributory pension), other yearly relief from tax.
+  ...(t.ssf==='Yes'?{ssf:'Yes',ssfNo:text(t.ssfNo,60)}:{}),...(t.noSst==='Yes'?{noSst:'Yes'}:{}),...(amount(t.taxFree)>0?{taxFree:amount(t.taxFree)}:{}),
   advanceDed:amount(t.advanceDed),partialDays:int(t.partialDays,1,30,30),included:t.included!==false,...(rateHistory.length?{rateHistory}:{}),
   // The Teacher/Staff record this row belongs to, and its names when they were last taken over.
   ...(t.regId?{regId:text(t.regId,128),regName:text(t.regName,330)}:{})
@@ -74,7 +76,7 @@ function cleanPaid(list){
  return (Array.isArray(list)?list:[]).filter(p=>/^p[A-Za-z0-9_-]{3,30}$/.test(String(p?.id??''))).slice(-60).map(p=>({
   id:p.id,status:p.status==='cancelled'?'cancelled':'paid',date:text(p.date,20),fromMonth:int(p.fromMonth,1,12,4),toMonth:int(p.toMonth,1,12,4),
   festivalOption:['festival','dress','no'].includes(p.festivalOption)?p.festivalOption:'no',cancelReason:text(p.cancelReason,200),
-  totals:Object.fromEntries(['count','taxableGross','taxAmount','advanceDed','netPayable','epfPeriod','citPeriod','insPeriod','festivalAllowance','mahangi'].map(k=>[k,signed(p.totals?.[k])])),
+  totals:Object.fromEntries([...(p.totals?.ssfPeriod?['ssfPeriod']:[]),'count','taxableGross','taxAmount','advanceDed','netPayable','epfPeriod','citPeriod','insPeriod','festivalAllowance','mahangi'].map(k=>[k,signed(p.totals?.[k])])),
   rows:(Array.isArray(p.rows)?p.rows:[]).slice(0,MAX_SALARY_STAFF).map(r=>({name:text(r.name),...(r.nameEn?{nameEn:text(r.nameEn)}:{}),rank:text(r.rank,60),account:text(r.account,40),...Object.fromEntries(['gross','ded','tax','adv','net'].map(k=>[k,signed(r[k])]))}))}));
 }
 export function cleanBook(b){

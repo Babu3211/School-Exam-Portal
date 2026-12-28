@@ -80,6 +80,11 @@ const bank=vs.flatMap(journalLines).filter(l=>l.acct==='bank:main').reduce((a,l)
 assert.equal(bank,P(rec.totals.netPayable)+P(rec.totals.epfPeriod)+P(rec.totals.citPeriod)+P(rec.totals.insPeriod));
 assert.equal(vs.reduce((a,v)=>a+v.tds,0),P(rec.totals.taxAmount));
 assert.equal(postedParts(rec,vs).size,plan.length);assert.equal(postedParts({id:'pabc12'},vs).size,0);
+{// The social security fund deposit has its own entry, and the bank still pays exactly net pay plus deposits.
+ const b=cleanBook({...book,settings:{...book.settings,paid:[]},staff:[{name:'क',nameEn:'K',scale:20000,appType:'निजी स्रोत',mahangi:0,ssf:'Yes',ssfNo:'9'}]}),r=paidRecord(b,{date:'2083-06-30',id:'pssf01'}),x=salaryVoucherPlan(r,{date:'2083-06-30',bankId:'main',source:'local',heads:ab.heads}).plan;
+ assert.ok(r.totals.ssfPeriod>0);assert.equal(x.find(e=>e.part==='ssf').input.amount,P(r.totals.ssfPeriod));assert.equal(x.reduce((a,e)=>a+e.input.amount-(e.input.tds||0),0),P(r.totals.netPayable)+P(r.totals.ssfPeriod));
+ assert.equal(cleanBook({...b,settings:{...b.settings,paid:[r]}}).settings.paid[0].totals.ssfPeriod,r.totals.ssfPeriod);
+}
 vs[0].status='cancelled';assert.equal(postedParts(rec,vs).size,plan.length-1);
 assert.deepEqual(salaryVoucherPlan(rec,{date:'2083-06-30',bankId:'main',source:'local',heads:ab.heads,advances:[]}).missingAdvances,['सीता राई']);
 console.log('PASS salary vouchers balance to the bank payment and are never posted twice');

@@ -129,14 +129,14 @@ export function syncStaff(book,records,{schoolId}){
 }
 // What the Admin still has to fill in, per person.
 export function salaryGaps(book){
- const rows=[],calc=calculateBook(book).rows;
- for(const [i,t] of book.staff.entries()){
+ const rows=[];
+ for(const t of book.staff){
   const miss=[];
   if(!t.rank)miss.push('दर्जा');if(!t.scale)miss.push('तलब स्केल');if(!t.account)miss.push('खाता नं.');if(!t.pan)miss.push('PAN');
-  if(t.appType==='स्थायी'){if(!t.epfNo)miss.push('क.सं.को. नं.');if(t.epfPercent!==20)miss.push('क.सं.को. कट्टी २०% (१०+१०) जाँच्ने')}
+  if(t.appType==='स्थायी'){if(!t.epfNo)miss.push('क.सं.को. नं.');if(t.epfPercent!==20)miss.push('क.सं.को. कट्टी २०% (१०+१०) जाँच्ने');if(t.bima!=='Yes')miss.push('शिक्षक बिमा (४००+४००) छैन, जाँच्ने')}
+  else if(t.bima==='Yes')miss.push('शिक्षक बिमा स्थायीलाई मात्र हो, जाँच्ने');
+  if(t.ssf==='Yes'){if(!t.ssfNo)miss.push('सामाजिक सुरक्षा कोष नं.');if(t.epfPercent>0||t.appType==='स्थायी')miss.push('सञ्चय कोष र सामाजिक सुरक्षा कोष दुवै राखिएको छ, एउटा मात्र राख्ने')}
   if(t.bima==='Yes'&&!t.bimaCard)miss.push('बिमा परिचयपत्र नं.');if(t.citVal&&!t.citNo)miss.push('ना.ल.को. नं.');
-  const c=calc[i],yearly=(c.monthlyGross-c.epfDedMonthly-c.citDedMonthly-c.insDedMonthly)*12+c.gradeInclusiveBasic;
-  if(yearly>1_000_000)miss.push('वार्षिक आय १० लाख नाघ्ने देखिन्छ: १% भन्दा बढी कर लाग्छ, लेखापालसँग जाँच्ने');
   if(miss.length)rows.push({id:t.id,name:t.name,missing:miss});
  }
  const school=[];if(!book.bank.bankName)school.push('बैंकको नाम');if(!book.school.principal)school.push('प्रधानाध्यापकको नाम');if(!book.school.accountOfficer)school.push('लेखापालको नाम');
@@ -159,7 +159,7 @@ export function paidRecord(book,{date,id}){
  if(!c.included.length)throw Error('भुक्तानीमा कोही समावेश छैन।');
  const bad=c.included.filter(t=>!(t.scale>0)||!(t.netPayable>0));if(bad.length)throw Error('स्केल वा खुद रकम नमिलेका: '+bad.map(t=>t.name).join(', '));
  return {id,status:'paid',date,fromMonth:s.fromMonth,toMonth:s.toMonth,festivalOption:s.festivalOption,
-  totals:{count:T.count,taxableGross:T.taxableGross,taxAmount:T.taxAmount,advanceDed:T.advanceDed,netPayable:T.netPayable,epfPeriod:T.epfPeriod,citPeriod:T.citPeriod,insPeriod:T.insPeriod,festivalAllowance:T.festivalAllowance,
+  totals:{count:T.count,taxableGross:T.taxableGross,taxAmount:T.taxAmount,advanceDed:T.advanceDed,netPayable:T.netPayable,epfPeriod:T.epfPeriod,citPeriod:T.citPeriod,insPeriod:T.insPeriod,...(T.ssfPeriod?{ssfPeriod:T.ssfPeriod}:{}),festivalAllowance:T.festivalAllowance,
    mahangi:r2(c.included.reduce((a,t)=>a+t.mahangi*t.daysWorked/30*c.months,0))},
   rows:c.included.map(t=>({name:t.name,...(t.nameEn?{nameEn:t.nameEn}:{}),rank:t.rank,account:t.account,gross:r2(t.taxableGross+t.periodTotalDed),ded:t.periodTotalDed,tax:t.taxAmount,adv:t.advanceDed,net:t.netPayable}))};
 }
@@ -187,6 +187,7 @@ export function salaryVoucherPlan(record,{date,bankId,source,chequeNo='',heads,a
  expense('epf','कर्मचारी सञ्चय कोष','e_salary',P(T.epfPeriod),0,period+' को सञ्चय कोष दाखिला');
  expense('cit','नागरिक लगानी कोष','e_salary',P(T.citPeriod),0,period+' को ना.ल.को. दाखिला');
  expense('bima','शिक्षक बिमा','e_salary',P(T.insPeriod),0,period+' को बिमा दाखिला');
+ expense('ssf','सामाजिक सुरक्षा कोष','e_salary',P(T.ssfPeriod??0),0,period+' को सामाजिक सुरक्षा कोष दाखिला');
  const missing=[];
  record.rows.forEach((r,i)=>{if(!(r.adv>0))return;const a=advances.find(x=>[r.name,r.nameEn].some(n=>n&&personKey(x.party)===personKey(n)));
   if(!a||a.balance<P(r.adv)){missing.push(r.name);return}

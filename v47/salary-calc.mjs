@@ -104,11 +104,43 @@ export function monthRates(t,month){
  if(used<30)out.push({days:30-used,from,rate});
  return out;
 }
-const SPLIT_FIELDS=['scale','gradeAmount','gradeInclusiveBasic','epfAdd','insAdd','incAdd','monthlyGross','epfDedMonthly','citDedMonthly','insDedMonthly'];
+const SPLIT_FIELDS=['scale','gradeAmount','gradeInclusiveBasic','epfAdd','insAdd','ssfAdd','incAdd','monthlyGross','epfDedMonthly','citDedMonthly','insDedMonthly','ssfDedMonthly'];
+
+// ---------- income tax on salary for the year ----------
+// Inland Revenue Department, rates and exemptions for natural persons, 2083/84 (published 2083/04/22), linked from
+// https://ird.gov.np/content/13609 : slabs; no 1% for contributors to the contributory pension or social security
+// fund; retirement contributions deductible up to Rs 5 lakh or a third of the income; 10% less tax for a woman
+// whose only income is salary. A new year's rates need a new table.
+export const TAX_SLABS=Object.freeze([[1_000_000,.01],[1_500_000,.10],[2_500_000,.20],[4_000_000,.27],[Infinity,.29]]);
+export const RETIREMENT_LIMIT=500_000,INSURANCE_LIMIT=40_000;
+export function yearTax({income,retirement=0,insurance=0,otherRelief=0,noSst=false,female=false}){
+ const allowed=Math.min(retirement,RETIREMENT_LIMIT,income/3);
+ const taxable=r2(Math.max(0,income-allowed-Math.min(insurance,INSURANCE_LIMIT)-otherRelief)),factor=female?.9:1;
+ let tax=0,sst=0,from=0;
+ TAX_SLABS.forEach(([to,rate],i)=>{const part=Math.max(0,Math.min(taxable,to)-from)*(i===0&&noSst?0:rate);tax+=part;if(i===0)sst=part;from=to});
+ return {income:r2(income),taxable,tax:r2(tax*factor),sst:r2(sst*factor)};
+}
+// A full year at today's figures: twelve months, one festival allowance and one dress allowance. The year's tax
+// is spread evenly over the pay, so every month carries its share.
+function yearOf(t,dressAmount){
+ const full=r=>monthFigures({...t,...r}),months=NEPALI_MONTHS.map((_,i)=>{
+  const parts=t.rateHistory?.length?monthRates(t,i+1).map(p=>({part:p.days/30,...full(p.rate)})):[{part:1,...full({})}];
+  return {last:parts.at(-1).gradeInclusiveBasic,...Object.fromEntries(['gross','epfDed','citDed','insDed','ssfDed'].map(k=>[k,parts.reduce((a,p)=>a+p[k]*p.part,0)]))};
+ });
+ const total=k=>months.reduce((a,m)=>a+m[k],0),noSst=t.noSst==='Yes'||t.ssf==='Yes',female=t.gender==='महिला';
+ const income=total('gross')+months[5].last+num(dressAmount),retirement=total('epfDed')+total('citDed')+total('ssfDed'),insurance=total('insDed'),otherRelief=num(t.taxFree);
+ const year=yearTax({income,retirement,insurance,otherRelief,noSst,female}),paid=income-retirement-insurance;
+ // Within the first slab with everything deductible the rate is simply 1% (0.9%, or none).
+ const plain=year.taxable<=TAX_SLABS[0][0]&&Math.abs(year.taxable-paid)<.01||paid<=0;
+ return {...year,rate:plain?(noSst?0:female?.009:.01):year.tax/paid,sstShare:year.tax>0?year.sst/year.tax:1};
+}
+
 function salaryForPeriod(t,options){
  const {fromMonth,months}=options;
  if(!t.rateHistory?.length||!fromMonth)return calculateSalary(t,options);
- const {rateHistory,...plain}=t,one=r=>calculateSalary({...plain,...r},{...options,months:1});
+ const {rateHistory,...plain}=t,year=yearOf(t,options.dressAmount??5000);
+ options={...options,year};
+ const one=r=>calculateSalary({...plain,...r},{...options,months:1});
  const perMonth=Array.from({length:months},(_,i)=>{
   const month=(fromMonth-1+i)%12+1,parts=monthRates(t,month).map(p=>({...p,calc:one(p.rate)}));
   return {month,parts,...Object.fromEntries(SPLIT_FIELDS.map(k=>[k,r2(parts.reduce((a,p)=>a+p.calc[k]*p.days,0)/30)]))};
@@ -118,48 +150,51 @@ function salaryForPeriod(t,options){
  if(all.every(p=>same(p.rate,last)))return {...calculateSalary({...plain,...rateOf(last)},options),rateHistory};
  // Monthly figures become the (unrounded) average of the period; period figures are the exact month-by-month sum.
  const total=k=>r2(perMonth.reduce((a,m)=>a+m[k],0)),avg=Object.fromEntries(SPLIT_FIELDS.map(k=>[k,total(k)/months]));
- const end=one(last),epfPeriod=total('epfDedMonthly'),citPeriod=total('citDedMonthly'),insPeriod=total('insDedMonthly');
- const periodTotalDed=r2(epfPeriod+citPeriod+insPeriod),festivalAllowance=end.festivalAllowance;
+ const end=one(last),epfPeriod=total('epfDedMonthly'),citPeriod=total('citDedMonthly'),insPeriod=total('insDedMonthly'),ssfPeriod=total('ssfDedMonthly');
+ const periodTotalDed=r2(epfPeriod+citPeriod+insPeriod+ssfPeriod),festivalAllowance=end.festivalAllowance;
  const taxableGross=r2(total('monthlyGross')+festivalAllowance-periodTotalDed),taxAmount=r2(taxableGross*end.taxRate);
  const segments=[];
  for(const m of perMonth)for(const p of m.parts){const s=segments.at(-1);if(s&&same(s.rate,p.rate))s.days+=p.days;else segments.push({rate:p.rate,calc:p.calc,days:p.days,from:{month:m.month,day:p.from}})}
  return {...end,...avg,incentive:avg.incAdd,rateHistory,hasBima:all.some(p=>p.calc.hasBima),
-  epfPeriod,citPeriod,insPeriod,periodTotalDed,festivalAllowance,taxableGross,taxAmount,
+  epfPeriod,citPeriod,insPeriod,ssfPeriod,periodTotalDed,festivalAllowance,taxableGross,taxAmount,
   netPayable:r2(taxableGross-taxAmount-end.advanceDed),rateSplit:{perMonth,segments}};
 }
 
-export function calculateSalary(t,{months=3,festivalOption='festival',dressAmount=5000}={}){
+// One full month, before the days worked are taken into account.
+function monthFigures(t){
  const gradeCount=num(t.gradeCount),gradeRate=num(t.gradeRate),scale=num(t.scale);
  const gradeAmount=Math.round(gradeCount*gradeRate);
  const gradeInclusiveBasic=Math.round(scale+gradeAmount);
  const isPermanent=String(t.appType||'').trim()==='स्थायी';
- const hasBima=(t.bima==='Yes'||t.bima===true)&&num(t.scale)>30000;
- const daysWorked=t.partialDays!==undefined&&t.partialDays!==null&&t.partialDays!==''?num(t.partialDays):30;
- const daysRatio=daysWorked/30;
+ const hasBima=(t.bima==='Yes'||t.bima===true)&&(num(t.scale)>30000||isPermanent);// the teacher insurance fund is for every permanent teacher
+ const hasSsf=t.ssf==='Yes';// contributory social security fund: employer 20%, staff member 11% of the basic pay
  const epfAdd=isPermanent?r2(gradeInclusiveBasic*0.10):0;
- const insAdd=hasBima?400:0;
+ const insAdd=hasBima?400:0,ssfAdd=hasSsf?r2(gradeInclusiveBasic*0.20):0;
  const incAdd=num(t.incentive),ht=num(t.ht),local=num(t.local);
  const mahangi=t.mahangi!==undefined&&t.mahangi!==null&&t.mahangi!==''?num(t.mahangi):5000;
- const monthlyGrossRaw=r2(gradeInclusiveBasic+epfAdd+insAdd+incAdd+ht+mahangi+local);
- const monthlyGross=r2(monthlyGrossRaw*daysRatio);
+ const gross=r2(gradeInclusiveBasic+epfAdd+insAdd+ssfAdd+incAdd+ht+mahangi+local);
  const epfPercent=num(t.epfPercent);
- const epfDedMonthly=r2((epfPercent>0?r2(gradeInclusiveBasic*(epfPercent/100)):0)*daysRatio);
+ const epfDed=epfPercent>0?r2(gradeInclusiveBasic*(epfPercent/100)):0;
  const citVal=num(t.citVal),citType=t.citType||(citVal>50?'amount':'percent');
- const citRaw=citType==='percent'&&citVal>0?r2(gradeInclusiveBasic*(citVal/100)):citVal;
- const citDedMonthly=r2(citRaw*daysRatio);
- const insDedMonthly=r2((hasBima?800:0)*daysRatio);
- const periodTotalDed=r2((epfDedMonthly+citDedMonthly+insDedMonthly)*months);
+ const citDed=citType==='percent'&&citVal>0?r2(gradeInclusiveBasic*(citVal/100)):citVal;
+ return {gradeAmount,gradeInclusiveBasic,isPermanent,hasBima,hasSsf,epfAdd,insAdd,ssfAdd,incAdd,ht,mahangi,local,gross,epfDed,citDed,insDed:hasBima?800:0,ssfDed:hasSsf?r2(gradeInclusiveBasic*0.31):0};
+}
+export function calculateSalary(t,{months=3,festivalOption='festival',dressAmount=5000,year=yearOf(t,dressAmount)}={}){
+ const m=monthFigures(t),{gradeAmount,gradeInclusiveBasic,isPermanent,hasBima,hasSsf,epfAdd,insAdd,ssfAdd,incAdd,ht,mahangi,local}=m;
+ const daysWorked=t.partialDays!==undefined&&t.partialDays!==null&&t.partialDays!==''?num(t.partialDays):30;
+ const daysRatio=daysWorked/30,share=v=>r2(v*daysRatio);
+ const monthlyGross=share(m.gross),epfDedMonthly=share(m.epfDed),citDedMonthly=share(m.citDed),insDedMonthly=share(m.insDed),ssfDedMonthly=share(m.ssfDed);
+ const periodTotalDed=r2((epfDedMonthly+citDedMonthly+insDedMonthly+ssfDedMonthly)*months);
  const festivalAllowance=festivalOption==='festival'?r2(gradeInclusiveBasic*daysRatio):festivalOption==='dress'?num(dressAmount):0;
  const advanceDed=num(t.advanceDed);
  const taxableGross=r2((monthlyGross*months+festivalAllowance)-periodTotalDed);
- const femaleExempt=t.gender==='महिला';
- const taxRate=femaleExempt?0.009:0.01;
+ const taxRate=year.rate;
  const taxAmount=r2(taxableGross*taxRate);
  const netPayable=r2(taxableGross-taxAmount-advanceDed);
- return {...t,gradeAmount,gradeInclusiveBasic,epfAdd,insAdd,incAdd,incentive:incAdd,mahangi,ht,local,monthlyGross,
-  epfDedMonthly,citDedMonthly,insDedMonthly,periodTotalDed,festivalAllowance,taxableGross,taxRate,taxAmount,advanceDed,
-  netPayable,daysWorked,hasBima,isPermanent,
-  epfPeriod:r2(epfDedMonthly*months),citPeriod:r2(citDedMonthly*months),insPeriod:r2(insDedMonthly*months)};
+ return {...t,gradeAmount,gradeInclusiveBasic,epfAdd,insAdd,ssfAdd,incAdd,incentive:incAdd,mahangi,ht,local,monthlyGross,
+  epfDedMonthly,citDedMonthly,insDedMonthly,ssfDedMonthly,periodTotalDed,festivalAllowance,taxableGross,taxRate,year,taxAmount,advanceDed,
+  netPayable,daysWorked,hasBima,hasSsf,isPermanent,
+  epfPeriod:r2(epfDedMonthly*months),citPeriod:r2(citDedMonthly*months),insPeriod:r2(insDedMonthly*months),ssfPeriod:r2(ssfDedMonthly*months)};
 }
 
 export function calculateBook(book){
@@ -170,7 +205,7 @@ export function calculateBook(book){
  return {months,rows,included,totals:{
   count:included.length,monthlyGross:sum('monthlyGross'),periodTotalDed:sum('periodTotalDed'),festivalAllowance:sum('festivalAllowance'),
   taxableGross:sum('taxableGross'),taxAmount:sum('taxAmount'),advanceDed:sum('advanceDed'),netPayable:sum('netPayable'),
-  epfPeriod:sum('epfPeriod'),citPeriod:sum('citPeriod'),insPeriod:sum('insPeriod')}};
+  epfPeriod:sum('epfPeriod'),citPeriod:sum('citPeriod'),insPeriod:sum('insPeriod'),ssfPeriod:sum('ssfPeriod')}};
 }
 
 // EPF (कर्मचारी सञ्चय कोष) form: half employee, half employer, as in the earlier system.

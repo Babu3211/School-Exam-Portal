@@ -3,13 +3,13 @@
 // EPF  : https://epf.org.np/resources/fatwari-data-import-format-excel-file/ (.xls; B6..B10, columns from row 15)
 // CIT  : https://nlk.org.np/media/Online_Phatwari_Collection_manual_LhW0LpgcyD.pdf, figures 7 and 8
 // IRD  : https://giwmscdnone.gov.np/media/pdf_upload/tds6_yeq4vj3.pdf, page 5 ("TDS Transaction Upload Sample File.xls")
-import {epfSplit} from './salary-calc.mjs?v=payroll-8';
+import {epfSplit,TAX_SLABS} from './salary-calc.mjs?v=payroll-8';
 import {toAsciiDigits} from './salary-book-store.mjs?v=payroll-8';
 import {bsWeekday} from './bs-today.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {legacyExcelReviewWorkbook as xlsWorkbook} from './xls-workbook.mjs';
 
-export const TDS_TYPE=33;// social security tax on salary, as in the IRD sample
+export const TDS_TYPE=33,REMUNERATION_TAX_TYPE=20;// 33: the 1% social security tax, as in the IRD sample; 20: remuneration tax (https://saralbooks.com/docs/accounts/tds-revenue-code)
 const POST_EN={'प्रधानाध्यापक':'Head Teacher','शिक्षक':'Teacher','लेखापाल':'Accountant','कार्यालय सहयोगी':'Office Assistant','अन्य कर्मचारी':'Other Staff'};// the fund's sample is in English
 const r2=n=>Math.round(n*100)/100,pad=n=>String(n).padStart(2,'0');
 const plain=v=>toAsciiDigits(v).replace(/[\s-]/g,''),nameOf=t=>t.nameEn||t.name;
@@ -56,15 +56,23 @@ export function citFile(rows,kind){
  return {problems,grid:[[...CIT_COLUMNS],...body],count:body.length,total:sum(body,3),extension:'xlsx',blob:()=>excelWorkbook([...CIT_COLUMNS],body,{sheetName:'Sheet1'})};
 }
 export const TDS_COLUMNS=Object.freeze(['Pan','Name','T Date','Date Type','Payment Amount','TDS Amount','TDS Type']);
+// Pay and tax of one person by tax type. Above the first slab the 1% part and the rest go under their own codes,
+// and the pay is divided the way the year's income is divided.
+export function tdsLines(t){
+ if(!(t.taxAmount>0))return [];
+ const share=t.year?.sstShare??1;if(share>=1)return [[t.taxableGross,t.taxAmount,TDS_TYPE]];
+ const tax=r2(t.taxAmount*share),pay=r2(t.taxableGross*Math.min(1,TAX_SLABS[0][0]/t.year.taxable));
+ return [...(tax>0?[[pay,tax,TDS_TYPE]]:[]),[r2(t.taxableGross-(tax>0?pay:0)),r2(t.taxAmount-tax),REMUNERATION_TAX_TYPE]];
+}
 export function tdsFile(rows,{date}){
  const list=rows.filter(t=>t.taxAmount>0),day=bsDate(date),good=t=>/^\d{9}$/.test(plain(t.pan)),problems=[];
  // The sample holds PAN as a number; one that starts with 0 stays text so that no digit is lost.
  const pan=t=>good(t)?(plain(t.pan)[0]==='0'?plain(t.pan):Number(plain(t.pan))):'';
- const body=list.map(t=>[pan(t),nameOf(t),day.replaceAll('-','.'),'BS',t.taxableGross,t.taxAmount,TDS_TYPE]);
+ const body=list.flatMap(t=>tdsLines(t).map(x=>[pan(t),nameOf(t),day.replaceAll('-','.'),'BS',...x]));
  const none=list.filter(t=>!plain(t.pan)),wrong=list.filter(t=>plain(t.pan)&&!good(t));
- if(!list.length)problems.push('यो अवधिमा सामाजिक सुरक्षा कर लागेका कोही छैनन्।');
+ if(!list.length)problems.push('यो अवधिमा कर लागेका कोही छैनन्।');
  if(!day)problems.push('भुक्तानी मिति २०८३-०९-३० जस्तो भर्नुहोस्।');
  if(none.length)problems.push('PAN नभएका: '+people(none)+'।');
  if(wrong.length)problems.push('PAN ९ अङ्कको नभएका: '+people(wrong)+'।');
- return {problems,grid:[[...TDS_COLUMNS],...body],count:body.length,total:sum(body,5),extension:'xls',blob:()=>xlsWorkbook([...TDS_COLUMNS],body,{sheetName:'Sheet1',skipEmptyCells:true,emptySheetNames:['Sheet2','Sheet3']})};
+ return {problems,grid:[[...TDS_COLUMNS],...body],count:list.length,total:sum(body,5),extension:'xls',blob:()=>xlsWorkbook([...TDS_COLUMNS],body,{sheetName:'Sheet1',skipEmptyCells:true,emptySheetNames:['Sheet2','Sheet3']})};
 }
