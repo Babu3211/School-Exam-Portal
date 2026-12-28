@@ -17,7 +17,7 @@ import {listSchoolMembersPage} from './member-list-service.mjs';
 import {findSchoolMember} from './member-lookup-service.mjs';
 import {addSchoolMember} from './member-management.mjs';
 import {orderV46SubjectRows} from './v46-subject-order.mjs';
-import {setSchoolMemberActive} from './member-status-service.mjs';
+import {setSchoolMemberActive,setSchoolMemberRole} from './member-status-service.mjs';
 import {createTeacherAssignment,setTeacherAssignmentActive} from './teacher-assignment-management.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 export function mountSchoolAdmin({root=document,connection=null,schoolHint=null,expectedUid=null,expectedRole=null,isCurrent=()=>true}={}){
@@ -103,6 +103,7 @@ function memberRows(member,index){
  if(member.role==='teacher'&&member.active)menu.append(menuButton('Class & Subject',()=>openDuties(member.uid),'first'));
  const managed=['teacher','viewer'].includes(member.role);
  if(managed)menu.append(menuButton(member.active?'निष्क्रिय गर्नुहोस्':'सक्रिय गर्नुहोस्',()=>void toggleMember(member,label),member.active?'':'first'));
+ if(managed)menu.append(menuButton(member.role==='viewer'?'Change to Teacher':'Change to View Only',()=>void changeRole(member,label)));
  menu.append(menuButton('वित्तीय जिम्मेवारी',()=>void selectFinanceRole(member,label)));
  if(managed)menu.append(menuButton('हटाउने',()=>reviewMemberDelete(member,label,menu),'danger'));
  menuCell.append(menu);menuRow.append(menuCell);return [row,menuRow];
@@ -124,6 +125,23 @@ async function toggleMember(member,label){
   await setSchoolMemberActive({db,api,actor:session.actor,schoolId:session.schoolId,uid:member.uid,active:!member.active,expectedActive:member.active});
   assertSameAdmin(session);
   if(await refresh())status(label+' लाई '+action+' गरियो।');
+ }catch(e){if(!session||session.epoch===sessionEpoch)status(neError(e))}
+ finally{busy=false;if(actor)$('logout').disabled=false}
+}
+// Teacher <-> View Only. The server's Rules allow only these two, and never the Admin's own account.
+async function changeRole(member,label){
+ if(busy||loggingIn||signingOut)return;
+ const role=member.role==='viewer'?'teacher':'viewer',name={teacher:'Teacher',viewer:'View Only'}[role];let session=null;
+ try{
+  session=requireCurrentAdmin();busy=true;$('logout').disabled=true;
+  const latest=await findSchoolMember({db,api,actor:session.actor,schoolId:session.schoolId,uid:member.uid});
+  assertSameAdmin(session);
+  if(!latest||latest.role!==member.role||latest.active!==member.active){await refresh();status('सदस्यको विवरण अन्यत्रबाट परिवर्तन भइसकेको छ। नयाँ सूची जाँच्नुहोस्।');return}
+  if(!confirm(label+' को भूमिका '+name+' बनाउने हो? '+(role==='teacher'?'“Class & Subject” मा दिइएको कक्षा र विषयको मात्र काम गर्न पाउनेछ।':'अब हेर्न मात्र पाउनेछ, अङ्क र हाजिरी राख्न पाउने छैन। पहिले सुरक्षित भएका अङ्क मेटिँदैनन्।')))return;
+  assertSameAdmin(session);
+  await setSchoolMemberRole({db,api,actor:session.actor,schoolId:session.schoolId,uid:member.uid,role,expectedRole:member.role});
+  assertSameAdmin(session);
+  if(await refresh()){showMember(member.uid);status(label+' को भूमिका '+name+' भयो।'+(role==='teacher'&&member.active?' अब “Class & Subject” थिचेर कक्षा र विषय दिनुहोस्।':''))}
  }catch(e){if(!session||session.epoch===sessionEpoch)status(neError(e))}
  finally{busy=false;if(actor)$('logout').disabled=false}
 }

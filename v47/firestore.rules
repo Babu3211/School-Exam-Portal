@@ -252,8 +252,9 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && validMember() && subordinateRole()
             && request.resource.data.uid == resource.data.uid
             && request.resource.data.schoolId == resource.data.schoolId
-            && request.resource.data.role == resource.data.role
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']);
+            // One thing at a time: turned on or off, or changed between Teacher and View Only.
+            && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+              || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']));
         }
         allow create: if (superAdmin() && validMember()) || adminCanCreate();
         allow update: if (superAdmin() && validMember()) || adminCanUpdate();
