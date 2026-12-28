@@ -1,3 +1,4 @@
+// The same writer as accounting/nepal-legacy-excel-review.mjs (review drafts there); kept here because the page server opens only listed accounting files.
 // Minimal BIFF8 / Compound File Binary writer for bounded review tables.
 // This is a real legacy Excel workbook, not a renamed .xlsx, HTML or CSV.
 // No macros, formulas, external links, imported templates or official filing.
