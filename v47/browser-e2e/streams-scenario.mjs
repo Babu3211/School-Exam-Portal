@@ -2,6 +2,20 @@
 // and only their own subjects in Marks Entry and the ledger. Invented data only.
 import assert from 'node:assert/strict';
 import {buildDisplayRosterCandidate} from '../display-roster-candidate.mjs';
+// The Grade Sheet of every student of the class: the own subjects only, each with its grade, and a GPA. Returns the texts.
+async function gradeSheets({p,open,c,term,shot}){
+ await open(p,'./grade-sheet.html');const g=p.locator('#nativeGradeReport[data-route="grade-sheet"]');await g.locator('#reportArea').waitFor();
+ await g.locator('#schoolClass').selectOption(c);await g.locator('#term').selectOption(term);await g.locator('#load:enabled').click();await g.locator('#printClassSheets:enabled').waitFor();
+ const [w]=await Promise.all([p.context().waitForEvent('page'),g.locator('#printClassSheets').click()]);await w.waitForLoadState();
+ const texts=(await w.locator('.sheet').allInnerTexts()).map(t=>t.replace(/\s+/g,' '));await w.setViewportSize({width:900,height:1250});await w.locator('.sheet').last().screenshot({path:'v47-daily-work-artifacts/'+shot+'.png'});await w.close();return texts;
+}
+// Marks of a whole class and term in one Save, about four fifths of the full marks.
+async function enterMarks({p,open,c,term,students}){
+ await open(p,'./marks-entry.html');const marks=p.locator('#nativeMarksEntry');await marks.locator('#schoolClass').selectOption(c);await marks.locator('#term').selectOption(term);await marks.locator('#v46GridLoad:enabled').click();await marks.locator('#v46GridStatus').filter({hasText:students+' विद्यार्थी'}).waitFor();
+ await marks.locator('[data-grid-all-subjects]').check();const cells=marks.locator('#v46GridBody input[data-grid-key]:enabled'),n=await cells.count();
+ for(let i=0;i<n;i++){const cell=cells.nth(i);await cell.fill(String(Math.floor(Number(await cell.getAttribute('max'))*.8)))}
+ await marks.locator('#v46GridSaveAll:enabled').click();await marks.locator('#v46GridStatus').filter({hasText:'सुरक्षित भयो'}).waitFor();
+}
 export async function runStreams({login,open,db,sid,base}){
  const c='12',shots='v47-daily-work-artifacts',list=['Gita Example','Hari Example','Ila Example','Jiban Example'].map((name,i)=>({id:'t'+(i+1),schoolId:sid,class:c,active:true,rollNo:String(i+1),name}));
  for(const {id,...rest} of list)await db.doc(base+'/students/'+id).set(rest);
@@ -45,6 +59,13 @@ export async function runStreams({login,open,db,sid,base}){
  await marks.locator('#v46GridSaveAll:enabled').click();await marks.locator('#v46GridStatus').filter({hasText:'11 विषय सुरक्षित भयो'}).waitFor();
  await open(p,'./grade-ledger.html');const r=p.locator('#nativeGradeReport');await r.locator('#schoolClass').selectOption(c);await r.locator('#term').selectOption('1st');await r.locator('#load:enabled').click();await r.locator('#gradeOutput tbody tr').nth(3).waitFor();
  assert.match(await r.locator('#gradeOutput').innerText(),/RCC Structure/i);
+ for(const term of ['1st','final']){
+  if(term==='final')await enterMarks({p,open,c,term,students:4});
+  const texts=await gradeSheets({p,open,c,term,shot:'grade-sheet-12-technical-'+term});assert.equal(texts.length,4);
+  // Below 35% in Theory a Class 12 subject is NG and there is no GPA; the final marks give both students one.
+  for(const t of texts)assert.match(t,term==='final'?/\(GPA\): 3\.60/:/\(GPA\): — \(NG\)/);
+  assert.match(texts[3],/RCC Structure/i);assert.doesNotMatch(texts[0],/RCC Structure/i);
+ }
  assert.deepEqual(a.errors,[]);await a.context.close();
  console.log('PASS Class 11/12 streams: subjects added by stream, each student follows General or a technical group, marks and ledger for both together');
 }
@@ -95,6 +116,12 @@ export async function runStreams910({login,open,db,sid,base}){
  const table=lines.map(x=>x.replace(/\s+/g,' ').trim());assert.equal(table.length,4);
  for(const line of table){assert.match(line,/ \d\.\d\d$/,line);assert.doesNotMatch(line,/\bNG\b/,line)}
  assert.deepEqual(table.map(x=>x.split('N/A').length-1),[4,4,4,1],table.join(' | '));
+ for(const term of ['1st','final']){
+  if(term==='final')await enterMarks({p,open,c,term,students:4});
+  const texts=await gradeSheets({p,open,c,term,shot:'grade-sheet-9-technical-'+term});assert.equal(texts.length,4);
+  for(const t of texts)assert.match(t,/GPA: \d\.\d\d/);
+  assert.match(texts[3],/Computer and Drawing/i);assert.doesNotMatch(texts[3],/Economics/i);assert.match(texts[0],/Economics/i);assert.doesNotMatch(texts[0],/Computer and Drawing/i);
+ }
  // The assigned Teacher sees and saves only the student who takes the subject.
  await db.doc(base+'/teacher_assignments/'+[sid,'dw-teacher',c,id('Computer and Drawing')].join(':')).set({schoolId:sid,uid:'dw-teacher',classId:c,subjectId:id('Computer and Drawing'),active:true});
  {const t=await login('dw-teacher'),q=t.page;await open(q,'./teacher-assigned-class.html');const w=q.locator('#v46GridBody');await q.locator('#classId').selectOption(c);await q.locator('#draftTerm').selectOption('1st');await q.locator('#teacherAllSubjects').click();await q.locator('#v46GridLoad:enabled').click();const own=w.locator('input[data-grid-key]:enabled');await own.first().waitFor({timeout:12000}).catch(async()=>{throw Error('Teacher grid: '+await q.locator('#v46GridStatus').evaluate(el=>JSON.stringify([el.textContent,{...el.dataset}])))});assert.equal(await own.count(),3);
