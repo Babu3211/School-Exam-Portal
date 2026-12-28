@@ -25,6 +25,7 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {enforceSchoolIdle} from './school-firebase-client.mjs';
 import {gridTerms} from './configured-v46-entry-grid.mjs';
 import {compareWithLedger,unplacedRecords} from './earlier-marks-compare.mjs';
+import {marksForTerm} from './marks-in-other-term.mjs';
 import {askOption} from './exam-choice.mjs';
 import {neError} from './nepali-feedback.mjs';
 
@@ -81,7 +82,39 @@ export async function reviewEarlierClass({db,api,actor,schoolId,classId,examId,c
   c.different=c.different.map(d=>({...d,name:name(d.studentId)}));c.missing=c.missing.map(r=>name(r.studentId));
   c.outside=c.outside.map(r=>where.get(r.studentId)??String(r.studentName??'नाम नभएको विद्यार्थी')+' (हटाइएको)');
  }
- if(!records.length)return {classId,records:0,rows,compared};
+ // The verified Save of these marks, for the whole class or for the part of it that has marks.
+ const planOf=async({context,settings,slot,entries,draft})=>{
+  const have=new Set(entries.map(e=>e.studentId)),elective=slot?await readElectiveSubjectRoster({db,api,actor,schoolId,classId,subjectId:context.subjectId,expectedStudentIds:roster.studentIds,assertCurrent:check}):null;check();
+  const takers=slot?elective.studentIds:roster.studentIds,whole=(!slot||elective.complete)&&takers.length===have.size&&takers.every(x=>have.has(x));
+  const scoped=whole?selectSubjectDraftRoster(roster,elective):{...roster,studentIds:[...have].sort()},loadedContext=subjectDraftLoadedContext(whole?scoped:roster,settings);
+  const drafts=asDrafts(entries);
+  if(!inspectConfiguredClassMarks({...context,settings,expectedStudentIds:scoped.studentIds,drafts}).complete)return {reason:'अङ्क पूर्णाङ्कसँग मिलेन'};
+  if(!canFinalizeAdminSubject({school:school.data(),actor,...context,loadedContext}))return {reason:'यो कक्षाको अङ्क Ledger मा Save गर्न मिल्दैन'};
+  let revision=0;
+  if(draft.exists()){
+   // A Save that was interrupted earlier may go on; other marks typed here are never replaced.
+   const stored=verifyStoredCompleteClassDraftFor({...context,settings,expectedStudentIds:scoped.studentIds,stored:draft.data()});
+   if(!sameEntries(asDrafts(stored.entries),drafts))return {reason:'यहाँ अर्कै अङ्कको Draft छ, Marks Entry मा हेरेर Save गर्नुहोस्'};
+   revision=stored.revision;
+  }
+  return {takers,plan:{context,settings,studentIds:scoped.studentIds,loadedContext,drafts,revision,part:!whole,choices:null}};
+ };
+ // Nothing in this term, but saved in another one: offered to the Admin, subject by subject.
+ const moved=(await Promise.all(compared.filter(c=>!c.here&&!c.old).map(async c=>{
+  const ledgers=(await Promise.all(Object.keys(gridTerms).filter(t=>t!==examId).map(async t=>[t,await api.getDocFromServer(at('spark_reviewed_class_saves',completeClassDraftId({schoolId,classId,subjectId:c.subjectId,examId:t})))]))).filter(([,s])=>s.exists());check();
+  return Promise.all(ledgers.map(async ([from,snap])=>{
+   const ledger=snap.data(),row={classId,subjectId:c.subjectId,name:c.name,from,students:savedRowIds(ledger.draft).length,savedAt:ledger.savedAt?.toDate?.()??null};
+   try{
+    const context={schoolId,classId,subjectId:c.subjectId,examId},id=completeClassDraftId(context),found=inventory.settings.find(x=>x.subjectId===c.subjectId);
+    if(!found)return {...row,reason:'Examinations मा पूर्णाङ्क राखिएको छैन'};
+    if(roster.mode!=='ready')return {...row,reason:'यो कक्षाको अङ्क Ledger मा Save गर्न मिल्दैन'};
+    const settings={...found,settingsId:id},same=marksForTerm({ledger,components:settings.components,inClass});if(same.reason)return {...row,reason:same.reason};
+    const draft=await api.getDocFromServer(at('class_mark_drafts',id));check();
+    return {...row,...await planOf({context,settings,slot:optional?electiveSlotForSubject(c.name):null,entries:same.entries,draft})};
+   }catch(e){check();return {...row,reason:neError(e)}}
+  }));
+ }))).flat();
+ if(!records.length)return {classId,records:0,rows,compared,moved};
  const choices=optional?earlierChoices({students:profiles.students,subjects:[...active.values()],records}):null;
  const listed=orderV46SubjectRows([...active.values()].filter(s=>source.has(s.id)),classId);
  rows.push(...(await Promise.all(listed.map(async sub=>{
@@ -104,26 +137,14 @@ export async function reviewEarlierClass({db,api,actor,schoolId,classId,examId,c
    const entries=prefill.entries.filter(e=>!slot||!choices.conflict(sub.id,e.studentId)),have=new Set(entries.map(e=>e.studentId));
    const out=history.rows.filter(r=>inClass.has(r.studentId)&&!have.has(r.studentId)).map(r=>name(r.studentId)+' ('+oldMark(r)+(slot&&choices.conflict(sub.id,r.studentId)?', अर्कै ऐच्छिक विषय छानिएको छ':', यहाँको पूर्णाङ्कसँग मिलेन')+')');
    if(!entries.length)return out.length?kept(out):left('यी विद्यार्थी अहिले यो कक्षामा छैनन्');
-   const elective=slot?await readElectiveSubjectRoster({db,api,actor,schoolId,classId,subjectId:sub.id,expectedStudentIds:roster.studentIds,assertCurrent:check}):null;check();
-   const takers=slot?elective.studentIds:roster.studentIds,none=takers.filter(x=>!have.has(x)&&!history.rows.some(r=>r.studentId===x)).map(name);
-   const whole=(!slot||elective.complete)&&takers.length===have.size&&takers.every(x=>have.has(x));
-   const scoped=whole?selectSubjectDraftRoster(roster,elective):{...roster,studentIds:[...have].sort()},loadedContext=subjectDraftLoadedContext(whole?scoped:roster,settings);
-   const drafts=asDrafts(entries);
-   if(!inspectConfiguredClassMarks({...context,settings,expectedStudentIds:scoped.studentIds,drafts}).complete)return left('अङ्क पूर्णाङ्कसँग मिलेन');
-   if(!canFinalizeAdminSubject({school:school.data(),actor,...context,loadedContext}))return left('यो कक्षाको अङ्क Ledger मा Save गर्न मिल्दैन');
-   let revision=0;
-   if(draft.exists()){
-    // A Save that was interrupted earlier may go on; other marks typed here are never replaced.
-    const stored=verifyStoredCompleteClassDraftFor({...context,settings,expectedStudentIds:scoped.studentIds,stored:draft.data()});
-    if(!sameEntries(asDrafts(stored.entries),drafts))return left('यहाँ अर्कै अङ्कको Draft छ, Marks Entry मा हेरेर Save गर्नुहोस्');
-    revision=stored.revision;
-   }
+   const planned=await planOf({context,settings,slot,entries,draft});if(planned.reason)return left(planned.reason);
+   const none=planned.takers.filter(x=>!have.has(x)&&!history.rows.some(r=>r.studentId===x)).map(name);
    // Records of students who are no longer in the class stay in V46 only.
    const gone=row.records-entries.length-out.length;
-   return [{...row,records:entries.length+gone,state:'ready',students:entries.length,gone,none,plan:{context,settings,studentIds:scoped.studentIds,loadedContext,drafts,revision,part:!whole,choices:slot?entries.map(e=>choices.choice(sub.id,e.studentId)).filter(Boolean):null}},...kept(out)];
+   return [{...row,records:entries.length+gone,state:'ready',students:entries.length,gone,none,plan:{...planned.plan,choices:slot?entries.map(e=>choices.choice(sub.id,e.studentId)).filter(Boolean):null}},...kept(out)];
   }catch(e){check();return left(neError(e))}
  }))).flat());
- return {classId,records:records.length,rows,compared};
+ return {classId,records:records.length,rows,compared,moved};
 }
 
 // The ordinary verified Save, only while the Main Ledger still has nothing for this subject; then read back and compared.
@@ -167,8 +188,25 @@ export function mountEarlierMarks({after,connection,member,isCurrent}){
  term.onchange=reset;
  const table=(title,heads,rows)=>{
   if(!rows.length)return [];
-  const cell=(tag,text)=>{const e=make(tag,{textContent:text});e.style.cssText='text-align:left;vertical-align:top;padding:7px 12px 7px 0;border-top:1px solid #dbe5f0;word-break:normal;overflow-wrap:normal';return e};
-  return [make('h4',{textContent:title}),make('table',{},make('thead',{},make('tr',{},...heads.map(t=>cell('th',t)))),make('tbody',{},...rows.map(r=>make('tr',{},...r.map(t=>cell('td',String(t)))))))];
+  const cell=(tag,text)=>{const e=text?.nodeType?make(tag,{},text):make(tag,{textContent:String(text)});e.style.cssText='text-align:left;vertical-align:top;padding:7px 12px 7px 0;border-top:1px solid #dbe5f0;word-break:normal;overflow-wrap:normal';return e};
+  return [make('h4',{textContent:title}),make('table',{},make('thead',{},make('tr',{},...heads.map(t=>cell('th',t)))),make('tbody',{},...rows.map(r=>make('tr',{},...r.map(t=>cell('td',t))))))];
+ };
+ const termName=id=>[...term.options].find(o=>o.value===id)?.textContent??id;
+ // Marks saved under the wrong term: copied to the chosen term on the Admin's own press; the other term keeps its record.
+ const copyButton=m=>{
+  const to=termName(term.value),b=make('button',{type:'button',className:'copyTerm',textContent:'Copy to '+to});b.style.cssText='white-space:nowrap';
+  b.onclick=async()=>{
+   if(busy||disposed)return;
+   if(!window.confirm('Class '+m.classId+' '+m.name+' को '+termName(m.from)+' मा Save भएको '+m.students+' विद्यार्थीको अङ्क '+to+' मा राख्ने?\n\n'+termName(m.from)+' को अङ्क मेटिँदैन।'))return;
+   const check=guard();lock(true);list.inert=true;
+   try{
+    await verify(check);status.textContent='Class '+m.classId+' '+m.name+' Save हुँदैछ… पेज बन्द नगर्नुहोस्।';
+    const done=await saveEarlierSubject({db,api,auth,actor,plan:m.plan,check}),after=await review(check);
+    status.textContent=(done.already?'⚠️ '+to+' मा अङ्क पहिल्यै रहेछ, केही बदलिएन। ':'✅ Class '+m.classId+' '+m.name+' का '+done.matched+' विद्यार्थीको अङ्क '+to+' मा आयो। ')+after.text;
+   }catch(e){if(!disposed){reset();status.textContent='⚠️ '+neError(e)+'। फेरि Check थिच्नुहोस्।'}}
+   finally{lock(false);list.inert=false}
+  };
+  return b;
  };
  // Shows what is in V46 for the whole term. Returns the groups; writes nothing.
  async function review(check){
@@ -176,18 +214,19 @@ export function mountEarlierMarks({after,connection,member,isCurrent}){
   for(const classId of V46_CLASSES){
    status.textContent='Class '+classId+' जाँच हुँदैछ…';
    try{all.push(await reviewEarlierClass({db,api,actor,schoolId,classId,examId,check}))}
-   catch(e){check();if(e?.noRecords!==true)throw e;all.push({classId,records:0,rows:[],compared:[]})} // a class not set up here and without old marks
+   catch(e){check();if(e?.noRecords!==true)throw e;all.push({classId,records:0,rows:[],compared:[],moved:[]})} // a class not set up here and without old marks
    check();
   }
   const total=(await api.getCountFromServer(api.query(api.collection(db,'schools',schoolId,'marks'),api.where('term','==',examId)))).data().count;check();
   const everything=await api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'marks'),api.limit(6001)));check();
-  const unplaced=unplacedRecords(everything.docs.map(d=>d.data()),V46_CLASSES,Object.keys(gridTerms)),compared=all.flatMap(c=>c.compared);
+  const unplaced=unplacedRecords(everything.docs.map(d=>d.data()),V46_CLASSES,Object.keys(gridTerms)),compared=all.flatMap(c=>c.compared),moved=all.flatMap(c=>c.moved);
   const rows=all.flatMap(c=>c.rows),of=s=>rows.filter(r=>r.state===s),sum=x=>x.reduce((n,r)=>n+r.records,0),saved=of('saved'),left=of('left');
   ready=of('ready');const other=total-all.reduce((n,c)=>n+c.records,0);
   const gone=ready.reduce((n,r)=>n+r.gone,0);
   list.replaceChildren(
    ...table('Ready to Save',['Class','Subjects','Marks'],V46_CLASSES.map(c=>ready.filter(r=>r.classId===c)).filter(x=>x.length).map(x=>[x[0].classId,x.map(r=>r.name).join(', '),sum(x)])),
    ...(gone?[make('p',{textContent:'यीमध्ये '+gone+' अङ्क अहिले कक्षामा नभएका विद्यार्थीका हुन्, ती पुरानो पोर्टलमै रहन्छन्।'})]:[]),
+   ...table('Saved in Another Term',['','Class','Subject','Saved In','Students','Date'],moved.map(m=>[m.plan?copyButton(m):m.reason,m.classId,m.name,termName(m.from),m.students,m.savedAt?m.savedAt.toLocaleDateString('en-CA',{timeZone:'Asia/Kathmandu'}):'—'])),
    ...table('Not Matched',['Class','Subject','Reason'],left.map(r=>[r.classId,r.name+' ('+r.records+')',r.reason+(r.missing?.length?': '+r.missing.join('; '):'')])),
    ...table('No Earlier Marks',['Class','Subject','Students'],ready.filter(r=>r.none.length).map(r=>[r.classId,r.name,r.none.length+' विद्यार्थीको अङ्क पुरानो पोर्टलमै छैन: '+r.none.slice(0,8).join(', ')+(r.none.length>8?' …':'')])),
    ...table('Different Marks',['Class','Subject','Student','Earlier','Here'],compared.flatMap(c=>c.different.map(d=>[c.classId,c.name,d.name,d.old,d.here]))),
@@ -196,7 +235,7 @@ export function mountEarlierMarks({after,connection,member,isCurrent}){
    ...table('All Subjects',['Class','Subject','Earlier','Here','Same','Different','Not Here'],compared.map(c=>[c.classId,c.name,c.old,c.here,c.same,c.different.length,c.missing.length])));
   save.hidden=!ready.length;save.textContent='Save '+ready.length+' Subjects';
   const odd=compared.reduce((n,c)=>n+c.different.length,0);
-  return {total,text:total?'पुरानो पोर्टलमा '+total+' अङ्क छन्। यहाँ भइसकेका विषयका: '+sum(saved)+'। ल्याउन तयार: '+sum(ready)+'। नमिलेका: '+(sum(left)+other)+(other?' (तीमध्ये '+other+' को कक्षा चिनिएन)':'')+'।'+(odd?' यहाँ फरक अङ्क भएका: '+odd+'।':''):'यस Exam Type को अङ्क पुरानो पोर्टलमा छैन।'};
+  return {total,text:(moved.length?'अर्को Term मा Save भएका विषय: '+moved.length+', तलको सूची हेर्नुहोस्। ':'')+(total?'पुरानो पोर्टलमा '+total+' अङ्क छन्। यहाँ भइसकेका विषयका: '+sum(saved)+'। ल्याउन तयार: '+sum(ready)+'। नमिलेका: '+(sum(left)+other)+(other?' (तीमध्ये '+other+' को कक्षा चिनिएन)':'')+'।'+(odd?' यहाँ फरक अङ्क भएका: '+odd+'।':''):'यस Exam Type को अङ्क पुरानो पोर्टलमा छैन।')};
  }
  look.onclick=async()=>{
   if(busy||disposed)return;if(!term.value){status.textContent='पहिले Exam Type छान्नुहोस्।';term.focus();return}

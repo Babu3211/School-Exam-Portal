@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {marksForTerm} from './marks-in-other-term.mjs';
+const parts=(term,full=36)=>[{key:'part_'+term,name:'Participation',fullMarks:4},{key:'prac',name:'Practical/Project',fullMarks:full},{key:'exam_'+term,name:term+' Term Examination',fullMarks:10}];
+const ledger={components:parts('Second'),draft:{entries:[{studentId:'a',isAbsent:false,values:{part_Second:3,prac:30,exam_Second:8}},{studentId:'b',isAbsent:true,values:{}},{studentId:'gone',isAbsent:false,values:{part_Second:1,prac:1,exam_Second:1}}]}},inClass=new Set(['a','b']);
+const good=[{studentId:'a',isAbsent:false,values:{part_First:3,prac:30,exam_First:8}},{studentId:'b',isAbsent:true}];
+assert.deepEqual(marksForTerm({ledger,components:parts('First'),inClass}).entries,good);
+assert.deepEqual(marksForTerm({ledger:{...ledger,draft:{entries:Object.fromEntries(ledger.draft.entries.map(({studentId,...e})=>[studentId,e]))}},components:parts('First'),inClass}).entries,good);
+assert.ok(marksForTerm({ledger,components:parts('First',35),inClass}).reason);
+assert.ok(marksForTerm({ledger,components:[parts('First')[1],parts('First')[0],parts('First')[2]],inClass}).reason);
+assert.ok(marksForTerm({ledger,components:parts('First'),inClass:new Set()}).reason);
+console.log('PASS marks of another term: same parts only, absent kept, students gone left out');
