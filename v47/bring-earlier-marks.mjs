@@ -142,16 +142,16 @@ export function mountEarlierMarks({after,connection,member,isCurrent}){
   if(busy||disposed||!ready.length)return;
   const plans=ready,check=guard(),name=term.selectedOptions[0].textContent;
   if(!window.confirm(name+' का '+plans.length+' विषयको अङ्क V46 बाट V47 मा Save गर्ने?\n\nV47 मा भइसकेको अङ्क बदलिँदैन। V46 को अङ्क जस्ताको तस्तै रहन्छ। नतिजा प्रकाशन हुँदैन।'))return;
-  lock(true);let done=0,marks=0,failed='';
+  lock(true);let done=0,marks=0,tried=0;const failed=[];
   try{
    await verify(check);
    for(const r of plans){
-    status.textContent=(done+1)+'/'+plans.length+' — Class '+r.classId+' '+r.name+' Save हुँदैछ… पेज बन्द नगर्नुहोस्।';
+    status.textContent=(++tried)+'/'+plans.length+' — Class '+r.classId+' '+r.name+' Save हुँदैछ… पेज बन्द नगर्नुहोस्।';
     try{const x=await saveEarlierSubject({db,api,auth,actor,plan:r.plan,check});marks+=x.matched;done++}
-    catch(e){failed='Class '+r.classId+' '+r.name+' मा रोकियो: '+neError(e);break}
+    catch(e){check();failed.push('Class '+r.classId+' '+r.name+' ('+neError(e)+')')} // one subject never holds up the rest
    }
    const after=await review(check);
-   status.textContent=(failed?'⚠️ '+failed+' ':'✅ ')+done+' विषय, '+marks+' अङ्क V47 मा Save भयो र V46 सँग मिल्यो। '+after.text;
+   status.textContent=(failed.length?'⚠️ ':'✅ ')+done+' विषय, '+marks+' अङ्क V47 मा Save भयो र V46 सँग मिल्यो। '+(failed.length?'Save नभएका: '+failed.join(', ')+'। फेरि Save थिच्न मिल्छ। ':'')+after.text;
   }catch(e){if(!disposed){reset();status.textContent='⚠️ '+done+' विषय Save भयो। बाँकी हेर्न फेरि Check थिच्नुहोस्। '+neError(e)}}
   finally{lock(false)}
  };
