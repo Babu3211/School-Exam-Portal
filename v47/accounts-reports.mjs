@@ -2,8 +2,9 @@
 // Every report returns {id,title,form,headers:[...],rows:[[...]],foot:[...]|null,money:[colIndex...],note}.
 import {annualStatement,itemLedger,inspection,qtyText,costOf,MOVE_TYPES} from './accounts-stock.mjs';
 import {bankSummary,SOURCES,MONTH_NAMES,FISCAL_MONTHS,QUARTERS,VOUCHER_TYPES,fiscalIndex,rupees,nepaliDigits,journalLines,sortVouchers,
- cashBook,headMatrix,periodStatement,budgetLedger,advanceRegister,depositRegister,bankReconciliation,trialBalance,balanceSheet,openAdvances,accountName,rememberParties,partyKey} from './accounts-core.mjs';
+ cashBook,headMatrix,periodStatement,budgetLedger,advanceRegister,depositRegister,bankReconciliation,trialBalance,balanceSheet,openAdvances,sourceColumn,accountName,rememberParties,partyKey} from './accounts-core.mjs';
 import {budgetHistory,propertyHeld,findings} from './accounts-autofill.mjs';
+import {YEAR_END_REPORTS,yearEndReport} from './accounts-year-end.mjs';
 
 export const REPORTS=Object.freeze([
  {id:'vouchers',form:'फा. ५/९',title:'भौचर किताब (सबै गोश्वारा भौचर)',period:'month'},
@@ -35,10 +36,14 @@ export const REPORTS=Object.freeze([
  {id:'stock_nonconsumable',form:'फा. ३२',title:'खर्च भएर नजाने (खप्ने मालसामान) सामानको जिन्सी खाता',period:'year'},
  {id:'stock_consumable',form:'फा. ३३',title:'खर्च भएर जाने (नखप्ने मालसामान) सामानको जिन्सी खाता',period:'year'},
  {id:'stock_annual',form:'फा. ३६',title:'जिन्सी मौज्दातको वार्षिक विवरण',period:'year'},
- {id:'stock_inspection',form:'फा. ३७',title:'जिन्सी निरीक्षण फाराम',period:'year'}
+ {id:'stock_inspection',form:'फा. ३७',title:'जिन्सी निरीक्षण फाराम',period:'year'},
+ ...YEAR_END_REPORTS
 ]);
-// Printed together for the auditor (year-end packet).
-export const AUDIT_PACKET=Object.freeze(['ie_year','balance_sheet','trial','budget','income_year','expense_year','bank_summary','cashbook','advance_pending','advance_ledger','deposit_goshwara','deposit_statement','bankrec','stock_annual','stock_inspection','audit_trail','vouchers']);
+// Printed together for the auditor (year-end packet): the statements first, then manual 11.3 and 11.4 in its order, then the books behind them.
+export const AUDIT_PACKET=Object.freeze(['npsas','npsas_notes','npsas_budget','npsas_activity','ie_year','faatwari','advance_pending','bankrec','trial','deposit_goshwara','deposit_personal','deposit_statement','balance_sheet','beruju','stock_annual','stock_inspection','asset_register',
+ 'budget','income_year','expense_year','bank_summary','cashbook','advance_ledger','audit_trail','vouchers']);
+// Asked for as the month of Asar, not the whole year (manual 11.3).
+export const YEAR_END_MONTH=Object.freeze(['faatwari']);
 
 // Who signs, as printed under each form of the manual. Forms not listed use the usual four signatures.
 const MADE=['तयार गर्ने','प्रधानाध्यापक'],PROVED=['तयार गर्ने','प्रमाणित गर्ने'],STORE=['स्टोर प्रमुख','प्रधानाध्यापक'];
@@ -47,11 +52,6 @@ const SIGN=Object.freeze({income_month:MADE,income_year:MADE,expense_month:MADE,
  stock_receipts:['फाँटवाला','भण्डार प्रमुख','प्रमाणित गर्ने'],stock_nonconsumable:['फाँटवाला','शाखा प्रमुख','प्रधानाध्यापक'],stock_consumable:STORE,stock_annual:STORE,stock_inspection:['निरीक्षण समिति संयोजक','सदस्य','सदस्य']});
 // Source columns of forms 6 and 10, in the manual's order.
 const SOURCE_COLUMNS=Object.freeze([['current','सशर्त चालु अनुदान'],['capital','सशर्त पुँजीगत अनुदान'],['equal','समानीकरण अनुदान'],['province','प्रदेश सरकारबाट प्राप्त अनुदान'],['local','स्थानीय तहको आन्तरिक स्रोतबाट प्राप्त अनुदान'],['internal','विद्यालयको आन्तरिक स्रोतबाट प्राप्त आय'],['org','अन्य संघ संस्थाबाट प्राप्त आय'],['donation','चन्दादाताबाट प्राप्त आय'],['other','अन्य विविध आय']]);
-// A federal grant is told apart by its head: equalisation 13311, capital 13313 or a capital expense head.
-function sourceColumn(source,head){
- if(source==='federal')return head?.code==='13311'?'equal':head?.code==='13313'||head?.kind==='capital'?'capital':'current';
- return ['internal','other'].includes(source)&&head?.id==='i_donation'?'donation':source;
-}
 const R=n=>({money:n});            // marker for money cells (paisa)
 const total=(rows,i)=>R(rows.reduce((a,r)=>a+(r[i]?.money??0),0));
 // A heading that runs across the whole table (one person, or one part of a form).
@@ -334,8 +334,9 @@ export function buildReport(id,{book,vouchers,stock=null,period='year',value=nul
   out.headers=['क्र.सं.','जिन्सी संकेत नं.','जिन्सी खाता पाना नं.','विवरण','इकाई',...group('जिन्सी खाता बमोजिमको मौज्दात',['परिमाण','मूल्य']),...group('स्पेसिफिकेशन अनुसार',['भिडेको','नभिडेको']),...group('भौतिक परीक्षण गर्दा',['घट संख्या','बढ संख्या','घट / बढको मूल्य']),...group('चालु हालतमा',['रहेको','नरहेको']),...group('सामानको अवस्था',['मर्मत गर्नुपर्ने','लिलाम / बिक्री गर्नुपर्ने','मिन्हा गर्नुपर्ने','संरक्षण गर्नुपर्ने']),'कुल परिमाण','कैफियत'];
   const value=new Map(annualStatement(stock).map(r=>[r.item.id,r.value]));
   inspection(stock).forEach((r,i)=>{const worth=value.get(r.item.id)||0,off=r.diff||0;const f=findings(r.item,r.counted);out.rows.push([no(i),r.item.code,r.item.ledgerPage??'',r.item.name,r.item.unit,qtyText(r.book),R(worth),f.good,f.bad,off<0?qtyText(-off):'',off>0?qtyText(off):'',off&&r.book?R(Math.round(worth*Math.abs(off)/r.book)):'',f.running,f.idle,f.repair,f.sell,f.drop,f.keep,f.all,r.counted==null?'गन्न बाँकी':''])});break}
+ default:yearEndReport(id,out,{book,vouchers,stock,land,yearStart,lastYear});
  }
- out.blankZero=['daily','cash_summary','cashbook','advance_pending','income_month','expense_month','income_year','expense_year','advance_ledger','deposit_goshwara','deposit_personal','budget','faatwari','balance_sheet','trial','ie_month','ie_quarter','ie_year','ie_range','stock_receipts'].includes(id);
+ out.blankZero=['daily','cash_summary','cashbook','advance_pending','income_month','expense_month','income_year','expense_year','advance_ledger','deposit_goshwara','deposit_personal','budget','faatwari','balance_sheet','trial','ie_month','ie_quarter','ie_year','ie_range','stock_receipts','asset_register'].includes(id);
  out.money=out.headers.map((_,i)=>out.rows.some(r=>r[i]&&typeof r[i]==='object'));
  return out;
 }

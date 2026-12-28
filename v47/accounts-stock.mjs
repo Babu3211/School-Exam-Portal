@@ -10,7 +10,7 @@ export const qtyText=q=>{const n=(q||0)/1000;return Number.isInteger(n)?String(n
 const text=(v,max=120)=>String(v??'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,max);
 
 // What the manual writes about one article (forms 31, 32, 33, 35 and 36); all optional.
-export const ITEM_DETAILS=Object.freeze([['ledgerPage','जिन्सी खाता पाना नं.'],['spec','स्पेसिफिकेशन'],['idNo','सामानको पहिचान नं.'],['modelNo','मोडेल नं.'],['maker','उत्पादन गर्ने देश वा कम्पनी'],['size','साइज'],['life','अनुमानित आयु'],['condition','भौतिक अवस्था']]);
+export const ITEM_DETAILS=Object.freeze([['ledgerPage','जिन्सी खाता पाना नं.'],['spec','स्पेसिफिकेशन'],['idNo','सामानको पहिचान नं.'],['modelNo','मोडेल नं.'],['maker','उत्पादन गर्ने देश वा कम्पनी'],['size','साइज'],['life','अनुमानित आयु'],['condition','भौतिक अवस्था'],['bought','प्राप्त मिति']]);
 // Full cost of goods received: price, VAT and other cost (carriage, loading).
 export const costOf=m=>Math.round(m.qty*m.rate/1000)+(m.vat||0)+(m.other||0);
 export function emptyStock(){return {items:[],moves:[],nextNo:1,inspection:{}}}

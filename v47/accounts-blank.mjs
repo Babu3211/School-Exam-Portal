@@ -7,7 +7,7 @@ import {REGISTER_FORMS,registerTable,registerSheet,budgetForm,salaryDemandForm} 
 export const DOTS='........................';
 const LINES=16;
 // Forms made of fixed lines, and how many empty lines go above a total inside them.
-const FIXED=Object.freeze({deposit_statement:0,balance_sheet:0,bankrec:4,budget:3});
+const FIXED=Object.freeze({deposit_statement:0,balance_sheet:0,bankrec:4,budget:3,npsas:0,npsas_notes:2,npsas_budget:2,npsas_activity:6});
 // Forms kept one sheet for each person or article: what stands above the table.
 const ABOVE=Object.freeze({advance_ledger:['पेश्की पाउनेको नाम'],deposit_personal:['धरौटी राख्ने व्यक्ति / संस्थाको नाम','मूल्य अभिवृद्धि कर / स्थायी लेखा नं.'],
  stock_nonconsumable:['जिन्सी सामानको नाम','इकाई','स्पेसिफिकेशन','जिन्सी संकेत नं.','जिन्सी खाता पाना नं.'],stock_consumable:['जिन्सी सामानको नाम','इकाई','स्पेसिफिकेशन','जिन्सी संकेत नं.','जिन्सी खाता पाना नं.']});
@@ -19,7 +19,7 @@ export function blankReport(id,book){
  const t=buildReport(id,{book:bare,vouchers:[],stock:emptyStock(),period:'year',statements:{}});
  if(id==='budget'&&t.headers.length<10){const more=10-t.headers.length;t.headers=[...t.headers,...Array(more).fill('खर्च उपशीर्षकको नाम — ................')];t.rows=t.rows.map(r=>Object.assign([...r,...Array(more).fill('')],{section:r.section,total:r.total}));t.foot=[...t.foot,...Array(more).fill('')]}
  const width=t.headers.length;let rows=t.rows.map(wipe);
- if(id in FIXED)rows=rows.flatMap(r=>FIXED[id]&&r.some(c=>/^जम्मा( निकासा| खर्च)?$/.test(c))?[...empty(FIXED[id],width),r]:[r]);
+ if(id in FIXED)rows=rows.flatMap(r=>FIXED[id]&&r.some(c=>/^जम्मा( निकासा| खर्च| आम्दानी)?$/.test(c))?[...empty(FIXED[id],width),r]:[r]);
  else{const totals=rows.filter(r=>r.total);rows=[...empty(LINES,width),...totals];if(ABOVE[id])rows.unshift(Object.assign([ABOVE[id].map(x=>x+': '+DOTS).join('  '),...Array(width-1).fill('')],{section:true}))}
  return {...t,rows,foot:t.foot&&wipe(t.foot).map(c=>/%$/.test(c)?'':c),note:'',period:t.period==='पूरा आर्थिक वर्ष'&&id.endsWith('_year')||['budget','balance_sheet','trial'].includes(id)?'':'अवधि: '+DOTS};
 }

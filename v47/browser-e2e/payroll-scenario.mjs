@@ -176,8 +176,8 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  await p.locator('#saveBook').click();await p.locator('#saveState').filter({hasText:'सुरक्षित'}).waitFor();
 
  const topicOf=(await import('../accounts-registers.mjs')).MANUAL_TOPICS;
- const openForm=async to=>{const t=topicOf.find(x=>x.parts.some(([,i])=>i.some(y=>y[2]===to)));await p.locator('#tabs [data-tab=reports]').click();await p.locator('#formIndex [data-topic='+t.id+']').click();await p.locator('#formIndex [data-open="'+to+'"]').click()};
- const targets=kind=>topicOf.flatMap(t=>t.parts.flatMap(([,i])=>i.map(x=>x[2]))).filter(x=>x.startsWith(kind+':'));
+ const openForm=async to=>{const t=topicOf.find(x=>x.parts.some(([,i])=>i.some(y=>y[2]===to)))??topicOf.find(x=>x.parts.some(([,i])=>i.some(y=>y[2].startsWith(to+':'))));await p.locator('#tabs [data-tab=reports]').click();await p.locator('#formIndex [data-topic='+t.id+']').click();await p.locator('#formIndex [data-open="'+to+'"]').click()};
+ const targets=kind=>[...new Set(topicOf.flatMap(t=>t.parts.flatMap(([,i])=>i.map(x=>x[2].split(':').slice(0,2).join(':')))).filter(x=>x.startsWith(kind+':')))];
  await openAccounts('home');await p.locator('#accountsWork').waitFor();
  assert.match(await p.locator('#homeSteps').textContent(),/लेखा सुरु गर्ने/);await shot('accounts-new');
  await p.locator('#homeGo [data-start=income]').click();await said('लेखा सुरु गर्ने');
@@ -245,10 +245,10 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  const every=await sheetOf(()=>p.locator('#printMonthVouchers').click());assert.equal(every.length,total);
  for(const id of ['daily','cash_summary','head_month','ie_range','advance_pending','balance_sheet']){await openForm('report:'+id);await p.locator('#reportHost table').waitFor();assert.equal(await p.locator('#toWrap').isVisible(),id==='ie_range');assert.equal(await p.locator('#headWrap').isVisible(),id==='head_month');await shot('accounts-report-'+id)}
  // Every report says in one line what it shows, and every register too.
- assert.equal(targets('report').length,await p.locator('#reportSelect option').count());assert.equal(targets('reg').length,await p.locator('#regSelect option').count());
+ assert.equal(targets('report').length+1,await p.locator('#reportSelect option').count());assert.equal(targets('reg').length,await p.locator('#regSelect option').count());
  for(const to of targets('report')){await openForm(to);const id=to;assert.ok((await p.locator('#reportHelp').textContent()).length>10,id)}
  for(const id of targets('reg')){await openForm(id);assert.ok((await p.locator('#regHelp').textContent()).length>10,id)}
- for(const id of ['irregularity','vehicle','guarantee']){const [w]=await Promise.all([p.waitForEvent('popup'),openForm('blank:'+id)]);await w.locator('table tbody tr').nth(17).waitFor();await w.close()}
+ for(const id of ['vehicle','guarantee']){const [w]=await Promise.all([p.waitForEvent('popup'),openForm('blank:'+id)]);await w.locator('table tbody tr').nth(17).waitFor();await w.close()}
  await shot('accounts-registers');await openForm('tab:stock');await shot('accounts-stock');
  // The dashboard menu link opens the salary payment tab, and nothing can be posted twice.
  await openAccounts('payroll');await p.locator('#payRows .ok').waitFor();assert.equal(await p.locator('#payRows [data-post]').count(),0);
@@ -301,5 +301,25 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
    if(process.env.V47_EVERY_FORM)await w.screenshot({path:'v47-online-result-artifacts/blank-'+to.replace(':','-')+'.png',fullPage:true});
    assert.doesNotMatch(got.text,/undefined|NaN|null|0\.00/,to);assert.ok(got.right<=size.width&&got.low<=size.height,to+' blank '+JSON.stringify([size,got.right,got.low]));await w.close();empties++}}
  assert.equal(empties,40);
+ // The year-end packet and the social audit: every figure agrees, what a person writes is kept, all of it prints on the sheet.
+ const pictures=process.env.V47_EVERY_FORM,narrow=async name=>{await p.setViewportSize({width:390,height:800});await shot(name+'-390');assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,name+' phone');assert.deepEqual(await p.locator('#docHost .cards').evaluateAll(x=>x.filter(t=>t.getBoundingClientRect().right>innerWidth).length),0,name+' cards');await p.setViewportSize({width:1280,height:900});await shot(name)};
+ const paper=async(name,click,pages)=>{const [w]=await Promise.all([p.waitForEvent('popup'),click()]);await w.locator('h2').first().waitFor();await w.setViewportSize({width:718,height:1047});const got=await w.evaluate(()=>({n:document.querySelectorAll('.page').length,text:document.body.innerText,over:[...document.querySelectorAll('.doc')].flatMap(x=>[...x.querySelectorAll('table')]).filter(t=>t.getBoundingClientRect().right>innerWidth).length}));if(pictures)await w.screenshot({path:'v47-online-result-artifacts/print-'+name+'.png',fullPage:true});assert.doesNotMatch(got.text,/undefined|NaN|\[object/,name);assert.equal(got.over,0,name+' print width');assert.ok(got.n>=pages,name+' '+got.n);await w.close();return got.text};
+ const docKeep=async()=>{await p.locator('#docSave').click();await p.waitForFunction(()=>!document.getElementById('docState').textContent)};
+ await pupil?.(true);await p.locator('#reload').click();await p.waitForTimeout(800);await openForm('tab:audit');const bankLeft=p.locator('#auditStatements input');for(const el of await bankLeft.all())if(!await el.inputValue()){await el.fill('0');await el.blur()}
+ // A statement that differs is named with its amount; typed right, everything agrees.
+ const off=digits(await p.locator('#auditChecks tr').filter({hasText:'फा. १६'}).innerText()),gaps=[...off.matchAll(/फरक रु\. ([\d,.]+\d)/g)].map(x=>x[1].replace(/,/g,''));assert.equal(gaps.length,await bankLeft.count());for(let i=0;i<gaps.length;i++){await bankLeft.nth(i).fill(gaps[i]);await bankLeft.nth(i).blur()}await p.locator('#auditSave').click();await said('Save भयो');
+ await p.locator('#checkList').waitFor();await narrow('audit-checks');assert.doesNotMatch(await p.locator('#auditChecks .err').allTextContents().then(x=>x.filter(t=>/मिलेन/.test(t)).join()),/./,await p.locator('#auditChecks').innerText());
+ await p.locator('#checkList>summary').click();assert.ok(await p.locator('#checkList tr').count()>=10);await shot('audit-checks-open');
+ await openForm('doc:beruju');await p.locator('#docAdd').click();for(const [k,v] of [['ref','१२'],['detail','बिल नभएको भुक्तानी'],['amount','1000'],['settled','400'],['date','2083-08-01']]){await p.locator('[data-find="0.'+k+'"]').fill(v);await p.locator('[data-find="0.'+k+'"]').blur()}
+ await docKeep();await narrow('audit-beruju');assert.match(await paper('audit-beruju',()=>p.locator('#docPrint').click(),1),/600\.00/);await paper('audit-beruju-blank',()=>p.locator('#docBlank').click(),1);
+ await openForm('doc:policy');assert.match(await p.locator('#docHost').innerText(),/बेरुजु/);await p.locator('[data-doc="text.payable"]').fill('बिजुली महसुल बाँकी');await p.locator('[data-doc="text.payable"]').blur();assert.match(await p.locator('#docState').textContent(),/Save बाँकी/);await docKeep();await narrow('audit-policy');
+ assert.match(await paper('audit-policy',()=>p.locator('#docPrint').click(),1),/बिजुली महसुल बाँकी/);await openForm('doc:letter');await narrow('audit-letter');await paper('audit-letter',()=>p.locator('#docPrint').click(),1);
+ await openForm('doc:social1');await p.locator('#docHost:not([inert]) table').first().waitFor();if(pupil){assert.match(digits(await p.locator('#docHost').innerText()),/\n6\t0?\t1\t/);await pupil(false)}await narrow('social1');const typing=p.locator('#docHost [data-doc]').first(),key=await typing.getAttribute('data-doc');await typing.fill('परीक्षण विवरण');await typing.blur();await docKeep();assert.match(await paper('social1',()=>p.locator('#docPrint').click(),1),/परीक्षण विवरण/);assert.doesNotMatch(await paper('social1-blank',()=>p.locator('#docBlank').click(),1),/परीक्षण विवरण|0\.00/);
+ await openForm('doc:social2');const mark=p.locator('#docHost .mark').first(),most=Number(await mark.getAttribute('data-max'));await mark.fill(String(most+1));await mark.blur();await said('अङ्क राख्नुहोस्');assert.equal(await mark.inputValue(),'');await mark.fill(String(most));await mark.blur();assert.match(digits(await p.locator('#docScore').innerText()),new RegExp('जम्मा '+most+' / 100'));await docKeep();await narrow('social2');await paper('social2',()=>p.locator('#docPrint').click(),1);
+ {const waiting=p.waitForEvent('download');await p.locator('#docExcel').click();await (await waiting).path()}
+ // Read again from the server; a setting saved afterwards loses nothing of it.
+ await p.locator('#tabs [data-tab=settings]').click();await p.locator('#saveSettings').click();await said('Save भयो');await p.locator('#reload').click();await p.waitForTimeout(800);await openForm('doc:social1');assert.equal(await p.locator('[data-doc="'+key+'"]').first().inputValue(),'परीक्षण विवरण');await openForm('doc:beruju');assert.equal(await p.locator('[data-find="0.detail"]').inputValue(),'बिल नभएको भुक्तानी');
+ await openForm('tab:audit');const packet=await paper('audit-packet',()=>p.locator('#auditPrint').click(),25);for(const words of ['प्राप्ति र भुक्तानी','सम्पत्ति रजिस्टर','बेरुजु','लेखा नीति'])assert.ok(packet.includes(words),words);await paper('social-both',()=>p.locator('#socialPrint').click(),2);
+ {const waiting=p.waitForEvent('download');await p.locator('#auditExcel').click();await (await waiting).path()}
  console.log('PASS staff import, gaps, paid history, double-payment warning, one-tap salary vouchers, balanced and posted once');
 }

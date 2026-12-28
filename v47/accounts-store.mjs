@@ -23,6 +23,18 @@ export function emptyAccountBook(){
 }
 // What the bank's own statement showed at the end of a month, kept with the account: {month: paisa}.
 function statementsOf(x){const list=Object.entries(x.statements??{}).filter(([m,n])=>FISCAL_MONTHS.includes(Number(m))&&Number.isSafeInteger(n)&&n>=0);return list.length?{statements:Object.fromEntries(list)}:{}}
+// Year-end records typed once: audit findings, the school's words in the auditor's papers, and the social audit forms.
+const BERUJU_TEXT=[['year',12],['ref',40],['detail',300],['kind',40],['person',120],['action',300],['date',10],['note',200]];
+export function cleanAudit(a){
+ const long=(v,max)=>String(v??'').replace(/[\u0000-\u0009\u000b-\u001f]/g,' ').trim().slice(0,max),out={};let room=150000;
+ const map=(src,most,max)=>{const r={};for(const [k,v] of Object.entries(src??{}).slice(0,most)){const t=long(v,max);if(!/^[A-Za-z0-9_]{1,40}$/.test(k)||!t||t.length>room)continue;room-=t.length;r[k]=t}return r};
+ const beruju=(Array.isArray(a?.beruju)?a.beruju:[]).slice(0,300).map(r=>({id:id(r.id),...Object.fromEntries(BERUJU_TEXT.map(([k,max])=>[k,text(r[k],max)])),amount:paisa(r.amount??0),settled:Math.min(paisa(r.settled??0),paisa(r.amount??0))})).filter(r=>r.detail||r.amount);
+ if(beruju.length)out.beruju=beruju;
+ for(const [k,most,max] of [['text',40,1500],['social',500,600]]){const m=map(a?.[k],most,max);if(Object.keys(m).length)out[k]=m}
+ return Object.keys(out).length?out:null;
+}
+// A new year starts with what is still open: unsettled findings, and what does not change from year to year (p_).
+export function carryAudit(a){return cleanAudit({beruju:(a?.beruju??[]).filter(r=>r.amount>r.settled||!r.amount),social:Object.fromEntries(Object.entries(a?.social??{}).filter(([k])=>k.startsWith('p_'))),text:Object.fromEntries(['auditor','auditorFirm','restricted'].filter(k=>a?.text?.[k]).map(k=>[k,a.text[k]]))})}
 export function cleanAccountBook(b){
  const e=emptyAccountBook(),src=b??{};
  const banks=(Array.isArray(src.banks)&&src.banks.length?src.banks:e.banks).slice(0,10).map(x=>({id:id(x.id),name:text(x.name),branch:text(x.branch),accountNo:text(x.accountNo,40),...(x.deposit===true?{deposit:true}:{}),...statementsOf(x)}));
@@ -36,7 +48,8 @@ export function cleanAccountBook(b){
  const money=(o)=>{const r={};for(const [h,v] of Object.entries(o??{})){const s={};for(const [k,a] of Object.entries(v??{}))if(SOURCES[k]&&paisa(a))s[k]=paisa(a);if(Object.keys(s).length)r[id(h)]=s}return r};
  const op=src.opening??{};
  const parties=list=>(list??[]).slice(0,300).map(a=>({party:text(a.party),amount:paisa(a.amount),note:text(a.note)})).filter(a=>a.party&&a.amount);
- return {school:Object.fromEntries(Object.keys(e.school).map(k=>[k,text(src.school?.[k],160)])),banks,heads,
+ const audit=cleanAudit(src.school?.audit);
+ return {school:{...Object.fromEntries(Object.keys(e.school).map(k=>[k,text(src.school?.[k],160)])),...(audit?{audit}:{})},banks,heads,
   budget:money(src.budget),incomeEstimate:money(src.incomeEstimate),
   opening:{cash:paisa(op.cash??0),banks:Object.fromEntries(banks.map(x=>[x.id,paisa(op.banks?.[x.id]??0)])),advances:parties(op.advances),deposits:parties(op.deposits),tds:paisa(op.tds??0)},
   nextNo:Number.isSafeInteger(src.nextNo)&&src.nextNo>0?src.nextNo:1,
@@ -84,6 +97,19 @@ export async function saveStatements({db,api,auth,schoolId,fy,month,values}){
    const {statements,...rest}=b;return Object.keys(kept).length?{...rest,statements:kept}:rest});
   tx.set(ref,{schoolId,fiscalYear:fy,version:d.version+1,book:{...d.book,banks},updatedBy:uid,updatedAt:api.serverTimestamp()});
   return {version:d.version+1,before:d.version,banks};
+ });
+}
+// Keeps year-end records and nothing else of the settings. text and social hold only what changed ({k: words, or null to
+// remove}); beruju is the whole list, refused when somebody else changed it since `was` was read.
+export async function saveAudit({db,api,auth,schoolId,fy,text:words,social,beruju,was=[]}){
+ const uid=auth?.currentUser?.uid;if(!uid)throw new Error('Login आवश्यक छ');
+ const ref=bookRef({db,api,schoolId,fy});
+ return api.runTransaction(db,async tx=>{
+  const s=await tx.get(ref);if(!s.exists())throw new Error('पहिले यो आर्थिक वर्षको लेखा सेटिङ Save गर्नुहोस्');
+  const d=s.data(),{audit:old,...school}=d.book.school??{};if(beruju&&JSON.stringify(cleanAudit(old)?.beruju??[])!==JSON.stringify(was))throw conflict();
+  const patch=(a,b)=>({...a,...b}),audit=cleanAudit({beruju:beruju??old?.beruju,text:patch(old?.text,words),social:patch(old?.social,social)});
+  tx.set(ref,{schoolId,fiscalYear:fy,version:d.version+1,book:{...d.book,school:{...school,...(audit?{audit}:{})}},updatedBy:uid,updatedAt:api.serverTimestamp()});
+  return {version:d.version+1,before:d.version,audit};
  });
 }
 function conflict(){const e=new Error('अर्को प्रयोगकर्ताले भर्खर परिवर्तन गर्नुभयो। Refresh गरेर फेरि गर्नुहोस्; तपाईंको परिवर्तन सुरक्षित भएको छैन।');e.code='smss/accounts-conflict';return e}

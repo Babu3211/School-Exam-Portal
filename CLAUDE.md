@@ -15,6 +15,7 @@
 - Saved marks follow the class: a student who joins or leaves later does not close a ledger; a new Save must hold exactly today's students.
 - Every change of `v47/firestore.rules` needs its step in `v47/diagnostics/*-candidate-rules.mjs` (head: `classes-11-12-candidate-rules.mjs`).
 - Accounts: `bank_transfer` moves money between the school's own accounts and is ticked in each bank's statement (`cleared`, `clearedTo`).
+- Accounts at year end: `v47/accounts-year-end.mjs` (statements for the auditor, asset register, findings, `accountChecks`) and `v47/accounts-social-audit.mjs` (Schedules 1 and 2). What a person types there is kept in `book.school.audit`, never a figure the vouchers already give.
 - Run the browser tests without Firebase: `node --import ./hosting/test/browser-hooks.mjs v47/browser-e2e/run.mjs` with the variables of `hosting-server.yml`.
 
 ## IEMIS Importer (V46's own, since 2083-09-09 B.S.)
