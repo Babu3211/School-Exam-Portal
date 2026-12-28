@@ -16,6 +16,8 @@ button.light{background:#e9f1fb;color:#174f86;border:1px solid #bcd2e8}button.da
 .tabs{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
 .tabs button{background:#eef3f9;color:#1b4a77;border:1px solid #cfdcea;margin:0}
 .tabs button[aria-selected=true]{background:#1764b2;color:#fff;border-color:#1764b2}
+.groups{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:2px solid #d3dfeb;margin:10px 0 0}#tabs button{margin:0;color:#33506d;background:none;font-weight:600}.groups button{border-bottom:3px solid transparent;border-radius:0;margin:0 0 -2px!important;padding:10px 4px}.groups button[aria-selected=true]{color:#1764b2!important;border-bottom-color:#1764b2}
+.sub{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.sub button{border:1px solid #cfdcea;border-radius:999px;padding:7px 14px;font-size:14px}.sub button[aria-selected=true]{background:#e7f0fb!important;border-color:#1764b2;color:#1764b2!important}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 14px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
 .card{background:#f6f9fd;border:1px solid #d9e3ee;border-radius:10px;padding:12px}.card b{display:block;font-size:20px;margin-top:4px}
@@ -66,12 +68,12 @@ td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;b
 <div><label style="display:inline-block">आर्थिक वर्ष <select id="yearSelect"></select></label>
 <button id="saveBook">Save गर्नुहोस्</button><button id="reloadBook" class="light">Refresh</button>
 <span id="saveState" class="status"></span> <button id="signOutTop" class="light">Sign out</button></div></div>
-<nav class="tabs" id="tabs" role="tablist">
-<button data-tab="dashboard">ड्यासबोर्ड</button><button data-tab="staff">कर्मचारी विवरण</button><button data-tab="scale">तलब स्केल</button>
-<button data-tab="monthly">तलब हिसाब</button><button data-tab="salary-sheet">तलवी भरपाइ</button>
-<button data-tab="epf">सञ्चय कोष</button><button data-tab="insurance">शिक्षक बिमा</button><button data-tab="cit">ना.ल.को.</button>
-<button data-tab="tds">सामाजिक सुरक्षा कर</button><button data-tab="bank-letter">बैंक पत्र</button><button data-tab="paid">भुक्तानी इतिहास</button>
-<button data-tab="school">विद्यालय/बैंक विवरण</button><button data-tab="import">Excel / Backup</button></nav>
+<nav id="tabs" role="tablist">
+<div class="groups"><button data-tab="dashboard">गृह</button><button data-group="staff">कर्मचारी</button><button data-group="pay">तलब</button><button data-group="cut">कट्टी</button><button data-group="set">सेटिङ</button></div>
+<div class="sub" data-sub="staff" hidden><button data-tab="staff">कर्मचारी विवरण</button><button data-tab="scale">तलब स्केल</button></div>
+<div class="sub" data-sub="pay" hidden><button data-tab="monthly">तलब हिसाब</button><button data-tab="salary-sheet">तलवी भरपाइ</button><button data-tab="bank-letter">बैंक पत्र</button><button data-tab="paid">भुक्तानी इतिहास</button></div>
+<div class="sub" data-sub="cut" hidden><button data-tab="epf">सञ्चय कोष</button><button data-tab="insurance">शिक्षक बिमा</button><button data-tab="cit">ना.ल.को.</button><button data-tab="tds">सामाजिक सुरक्षा कर</button></div>
+<div class="sub" data-sub="set" hidden><button data-tab="school">विद्यालय/बैंक विवरण</button><button data-tab="import">Excel / Backup</button></div></nav>
 
 <div data-panel="dashboard"><div class="cards" id="dashCards"></div><div id="salaryTodo"></div>
 <h3>तलब सारांश</h3><div class="scroll"><table class="lines"><thead><tr><th>क्र.सं.</th><th class="who">नाम</th><th>दर्जा</th><th>मासिक कुल</th><th>अवधि कट्टी</th><th>सा.सु. कर</th><th>खुद पाउने</th><th>कार्य</th></tr></thead><tbody id="dashRows"></tbody></table></div></div>
@@ -164,4 +166,4 @@ td select.type{width:210px;padding:5px 6px}select.missing{border-color:#b45309;b
 
 <p id="message" role="status" aria-live="polite">Loading…</p>
 <dialog id="pdfDialog" aria-label="बैंक पत्रको PDF"><div class="bar"><h3>बैंक पत्र (PDF)</h3><div><button type="button" id="pdfPrint">प्रिन्ट</button><button type="button" id="pdfSave" class="light">PDF Save</button><button type="button" id="pdfClose" class="light">बन्द गर्नुहोस्</button></div></div><div id="pdfPages"></div></dialog>
-</main><script type="module" src="./salary-console.mjs?v=payroll-8"></script></body></html>
+</main><script type="module" src="./salary-console.mjs?v=payroll-9"></script></body></html>

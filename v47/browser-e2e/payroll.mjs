@@ -59,7 +59,7 @@ try{
   await p.locator('#schoolId').fill(sid);await p.locator('#email').fill(email(uid));await p.locator('#password').fill(password);await p.locator('#login').click();
  };
  const a=await session({viewport:{width:1280,height:900}}),p=a.page;
- await runPayroll({page:p,openSalary:()=>login(p,'pay-admin'),
+ await runPayroll({page:p,pupil:async on=>{const at=db.doc(base+'/students/fee1');return on?at.set({schoolId:sid,class:'6',active:true,name:'Synthetic Pupil',studentNameNepali:'परीक्षण विद्यार्थी',rollNo:'1'}):at.delete()},openSalary:()=>login(p,'pay-admin'),
   openAccounts:async tab=>{await p.goto('about:blank');await p.goto(origin+'/accounts.html?schoolId='+sid+'#'+tab)},
   registerPerson:()=>db.doc(base+'/staff/pay9').set({schoolId:sid,name:'Hari Magar',nameEnglish:'Hari Magar',nameNepali:'हरि मगर',levelCategory:'प्राथमिक तृतीय',appointmentType:'permanent',status:'कार्यरत'}),
   schoolProfile:PROFILE,
@@ -137,8 +137,8 @@ try{
  // Another menu entry of the open page keeps what was typed; leaving it asks first.
  await menu('./salary.html#staff');await q.locator('#staffRows tr').first().waitFor();await menu('./salary.html#bank-letter');await q.locator('#nativePage [data-panel=bank-letter]').waitFor();
  await menu('./salary.html#reference-backup');await q.locator('#nativePage [data-panel=import]').waitFor();
- await q.locator('#tabs [data-tab=school]').click();const typed=q.locator('#nativePage [data-bank]').first();await typed.fill('Typed Bank');await typed.blur();
- await menu('./salary.html#scale');await q.locator('#nativePage [data-panel=scale]').waitFor();await q.locator('#tabs [data-tab=school]').click();assert.equal(await typed.inputValue(),'Typed Bank');assert.deepEqual(said,[]);
+ await q.locator('#tabs [data-group=set]').click();const typed=q.locator('#nativePage [data-bank]').first();await typed.fill('Typed Bank');await typed.blur();
+ await menu('./salary.html#scale');await q.locator('#nativePage [data-panel=scale]').waitFor();await q.locator('#tabs [data-group=set]').click();assert.equal(await typed.inputValue(),'Typed Bank');assert.deepEqual(said,[]);
  keepOpen=true;await menu('./students.html');assert.equal(said.length,1);assert.equal(await typed.inputValue(),'Typed Bank');
  keepOpen=false;await menu('./students.html');await q.locator('#nativeStudents #recordsArea').waitFor();assert.equal(await q.locator('#nativePage').count(),0);
  await q.locator('#sidebarLogout').evaluate(b=>b.click());await q.waitForFunction(()=>document.getElementById('verifiedSidebar').hidden);

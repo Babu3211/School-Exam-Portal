@@ -15,6 +15,7 @@ import {calculateBook,periodText} from './salary-calc.mjs';
 import {salaryGaps,activePaid,salaryVoucherPlan,postedParts} from './salary-extras.mjs';
 import {trialBalance,balanceSheet,cashBook,budgetLedger,openAdvances,advanceRegister,depositRegister,journalLines,rupees} from './accounts-core.mjs';
 import {itemLedger,inspection,qtyText} from './accounts-stock.mjs';
+import {berujuLeft} from './accounts-year-end.mjs';
 
 const text=(...v)=>v.map(x=>typeof x==='string'||typeof x==='number'?String(x).normalize('NFC').trim():'').find(Boolean)??'';
 const ascii=v=>text(v).replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d));
@@ -235,7 +236,8 @@ function accountPart({accounts,salary,today},c){
   for(const b of book.banks)for(const r of cashBook(book,good,{bankId:b.id}).rows)if(!r.cancelled&&!b0.has(b.id)&&r.bank<0){b0.add(b.id);low.push('बैंक '+(b.name||'')+' '+paisa(r.bank)+(r.v?' — '+r.v.date+' मा':''))}
   c.bad(area,['नगद वा बैंक मौज्दात ऋणात्मक भएको छैन','नगद वा बैंक मौज्दात ऋणात्मक भएको छ'],low,FIX.accounts);
   c.bad(area,['पेश्की र धरौटी दिएको/राखेकोभन्दा बढी फर्छ्योट छैन','पेश्की वा धरौटी दिएको/राखेकोभन्दा बढी फर्छ्योट भएको छ'],[...adv.list.filter(r=>r.balance<0).map(r=>'पेश्की — '+r.party+': '+paisa(r.balance)),...dep.list.filter(r=>r.balance<0).map(r=>'धरौटी — '+r.party+': '+paisa(r.balance))],FIX.accounts);
-  if(spent.some(r=>r.budget))c.bad(area,['खर्च बजेटभन्दा बढी छैन','खर्च बजेटभन्दा बढी भएका शीर्षक'],spent.filter(r=>r.spent>r.budget).map(r=>r.head.name+': '+(r.budget?paisa(r.spent-r.budget)+' बढी':'बजेट राखिएको छैन, खर्च '+paisa(r.spent))),FIX.accounts);
+  const open=(book.school?.audit?.beruju??[]).filter(r=>berujuLeft(r)||!r.amount);if(book.school?.audit?.beruju)c.todo(area,['सबै बेरुजु फर्छ्यौट भएको छ','फर्छ्यौट गर्न बाँकी बेरुजु'],open.map(r=>[r.year,r.ref,r.detail].filter(Boolean).join(', ')+': '+paisa(berujuLeft(r))),FIX.accounts);
+ if(spent.some(r=>r.budget))c.bad(area,['खर्च बजेटभन्दा बढी छैन','खर्च बजेटभन्दा बढी भएका शीर्षक'],spent.filter(r=>r.spent>r.budget).map(r=>r.head.name+': '+(r.budget?paisa(r.spent-r.budget)+' बढी':'बजेट राखिएको छैन, खर्च '+paisa(r.spent))),FIX.accounts);
   c.todo(area,['म्याद नाघेको पेश्की छैन','म्याद नाघेको पेश्की'],openAdvances(book,good,text(today).replaceAll('/','-')).filter(a=>a.overdue).map(a=>a.party+': '+paisa(a.amount)+', म्याद '+a.due),FIX.accounts);
  }
  if(salary?.book&&salary.year===year){
