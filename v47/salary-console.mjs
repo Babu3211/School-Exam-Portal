@@ -6,7 +6,7 @@ import {bsToday} from './bs-today.mjs';
 import {establishedBs} from './school-settings-profile.mjs?v=estd-1';
 import {openPrintable} from './print-preview.mjs';
 import {SHEET_COLUMNS,cleanSheet,sheetKeys,sheetSigns,columnName,emptyColumns,hiddenAmounts,sheetTable,signsHtml,sheetExcel} from './salary-sheet.mjs?v=payroll-8';
-import {epfFile,citFile,tdsFile,tdsLines,bsDate,periodLastDate} from './fund-files.mjs?v=payroll-8';
+import {epfFile,citFile,tdsFile,TDS_TYPE,bsDate,periodLastDate} from './fund-files.mjs?v=payroll-8';
 import {letterHtml,letterDocx,letterPages,pagesPdf,pngLogo,schoolLines} from './bank-letter.mjs?v=payroll-8';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
@@ -199,7 +199,7 @@ function renderAll(){
  for(const k of ['epf','insurance','cit','tds'])$(k+'Host').innerHTML=reportTable(k,c)+splitNoteHtml(c,k);
  $('ssfPanel').hidden=!(c.totals.ssfPeriod>0);$('ssfHost').innerHTML=reportTable('ssf',c);
  const higher=c.included.filter(t=>t.year.taxable>1_000_000);
- $('taxHigher').textContent=higher.length?'वार्षिक करयोग्य आय १० लाख नाघेका: '+higher.map(t=>t.name+' (करयोग्य रु. '+money(t.year.taxable)+', वर्षको कर रु. '+money(t.year.tax)+')').join(', ')+'। १% को भाग TDS Type 33 मा र बाँकी कर 20 मा छुट्टाछुट्टै राखिएको छ।':'';
+ $('taxHigher').textContent=higher.length?'वार्षिक करयोग्य आय १० लाख नाघेका: '+higher.map(t=>t.name+' (करयोग्य रु. '+money(t.year.taxable)+', वर्षको कर रु. '+money(t.year.tax)+')').join(', ')+'।':'';
  renderUploads(c);
  $('bankLetterDate').value=s.bankLetterDate||letterToday();$('letterToday').hidden=!s.bankLetterDate;$('letterCheque').value=s.letterCheque??'';
  $('letterHost').innerHTML=bankLetterHtml(c);
@@ -249,7 +249,7 @@ function reportData(kind,c){
  if(kind==='cit')return {title:'नागरिक लगानी कोष',headers:['AC NO','OLD AC NO','EMP SERIAL NO','AMOUNT','CUSTOMER NAME'],rows:L.filter(t=>t.citDedMonthly>0).map(t=>[t.citNo,'','',t.citPeriod,t.nameEn||t.name]),money:[3]};
  if(kind==='ssf')return {title:'सामाजिक सुरक्षा कोष',headers:['S.NO','Name','SSF Number','Employee 11%','Employer 20%','Total 31%'],rows:L.filter(t=>t.ssfPeriod>0).map((t,i)=>{const own=Math.round(t.ssfPeriod*1100/31)/100;return [i+1,t.nameEn||t.name,t.ssfNo,own,Math.round((t.ssfPeriod-own)*100)/100,t.ssfPeriod]}),money:[3,4,5]};
  const tDate=tdsDay().replaceAll('-','.');
- return {title:'तलबमा कर (TDS)',headers:['Pan','Name','T Date','Date Type','Payment Amount','TDS Amount','TDS Type'],rows:L.flatMap(t=>tdsLines(t).map(x=>[t.pan,t.nameEn||t.name,tDate,'BS',...x])),money:[4,5]};
+ return {title:'तलबमा कर (TDS)',headers:['Pan','Name','T Date','Date Type','Payment Amount','TDS Amount','TDS Type'],rows:L.filter(t=>t.taxAmount>0).map(t=>[t.pan,t.nameEn||t.name,tDate,'BS',t.taxableGross,t.taxAmount,TDS_TYPE]),money:[4,5]};
 }
 // ---------------- files for the online portals ----------------
 let portalDates={};// typed on this page only, for the chosen period

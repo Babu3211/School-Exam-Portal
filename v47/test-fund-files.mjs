@@ -28,9 +28,9 @@ assert.match(citFile([{...rows[0],citNo:''}],'cit').problems[0],/RAM THAPA/);
 const tds=tdsFile(rows,{date:'2083-06-30'});assert.deepEqual(tds.problems,[]);
 assert.deepEqual(tds.grid[1],[123456789,'RAM THAPA','2083.06.30','BS',rows[0].taxableGross,rows[0].taxAmount,33]);assert.equal(tds.grid[2][0],'012345678');assert.equal(tds.total,c.totals.taxAmount);
 const pans=tdsFile([{...rows[0],pan:''},{...rows[1],pan:'12'}],{date:'2083-08-30'});assert.equal(pans.grid[2][0],'');assert.match(pans.problems.join(' '),/भुक्तानी मिति.*नभएका: RAM THAPA.*९ अङ्कको नभएका: SITA RAI/);
-// Above Rs 10 lakh a year the 1% part and the remuneration tax go on separate lines that add up exactly.
+// Above Rs 10 lakh a year too: one line a person, type 33; nobody without tax is listed.
 const high=calculateBook(cleanBook({...book,staff:[person('GITA MAGAR',{scale:62466,gradeRate:2082,gradeCount:12,mahangi:5000}),person('SSF ONE',{appType:'निजी स्रोत',bima:'No',epfPercent:0,ssf:'Yes',ssfNo:'1',scale:20000,gradeCount:0,citVal:0})]})).included,split=tdsFile(high,{date:'2083-06-30'});
-assert.equal(split.count,1);assert.deepEqual(split.grid.slice(1).map(r=>r[6]),[33,20]);assert.equal(split.total,high[0].taxAmount);assert.equal(Math.round((split.grid[1][4]+split.grid[2][4])*100),Math.round(high[0].taxableGross*100));assert.ok(Math.abs(split.grid[1][4]*.01-split.grid[1][5])<.05);
+assert.equal(split.count,1);assert.deepEqual(split.grid.slice(1).map(r=>r.slice(4)),[[high[0].taxableGross,high[0].taxAmount,33]]);assert.ok(high[0].taxAmount>high[0].taxableGross*.01);
 // Real .xls (compound file) and .xlsx (zip) bytes.
 for(const [name,f] of Object.entries({epf,cit,ins,tds})){const b=Buffer.from(await f.blob().arrayBuffer());assert.equal(b.subarray(0,4).toString('hex'),f.extension==='xls'?'d0cf11e0':'504b0304');if(process.env.FUND_FILES_OUT)writeFileSync(process.env.FUND_FILES_OUT+'/'+name+'.'+f.extension,b)}
 const page=readFileSync(new URL('./salary.html',import.meta.url),'utf8');for(const k of ['epf','insurance','cit','tds'])for(const id of ['File','Problems','Host'])assert.ok(page.includes('id="'+k+id+'"'));

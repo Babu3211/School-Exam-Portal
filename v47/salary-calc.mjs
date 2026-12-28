@@ -116,9 +116,9 @@ export const RETIREMENT_LIMIT=500_000,INSURANCE_LIMIT=40_000;
 export function yearTax({income,retirement=0,insurance=0,otherRelief=0,noSst=false,female=false}){
  const allowed=Math.min(retirement,RETIREMENT_LIMIT,income/3);
  const taxable=r2(Math.max(0,income-allowed-Math.min(insurance,INSURANCE_LIMIT)-otherRelief)),factor=female?.9:1;
- let tax=0,sst=0,from=0;
- TAX_SLABS.forEach(([to,rate],i)=>{const part=Math.max(0,Math.min(taxable,to)-from)*(i===0&&noSst?0:rate);tax+=part;if(i===0)sst=part;from=to});
- return {income:r2(income),taxable,tax:r2(tax*factor),sst:r2(sst*factor)};
+ let tax=0,from=0;
+ TAX_SLABS.forEach(([to,rate],i)=>{const part=Math.max(0,Math.min(taxable,to)-from)*(i===0&&noSst?0:rate);tax+=part;from=to});
+ return {income:r2(income),taxable,tax:r2(tax*factor)};
 }
 // A full year at today's figures: twelve months, one festival allowance and one dress allowance. The year's tax
 // is spread evenly over the pay, so every month carries its share.
@@ -132,7 +132,7 @@ function yearOf(t,dressAmount){
  const year=yearTax({income,retirement,insurance,otherRelief,noSst,female}),paid=income-retirement-insurance;
  // Within the first slab with everything deductible the rate is simply 1% (0.9%, or none).
  const plain=year.taxable<=TAX_SLABS[0][0]&&Math.abs(year.taxable-paid)<.01||paid<=0;
- return {...year,rate:plain?(noSst?0:female?.009:.01):year.tax/paid,sstShare:year.tax>0?year.sst/year.tax:1};
+ return {...year,rate:plain?(noSst?0:female?.009:.01):year.tax/paid};
 }
 
 function salaryForPeriod(t,options){
