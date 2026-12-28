@@ -396,7 +396,7 @@ try{
    assert.equal(await box.locator('#earlierSave').isHidden(),true,'nothing is offered twice');
    // Old marks show on no other screen now, but one that never came over is still found here.
    await box.locator('#earlierTerm').selectOption('1st');await box.locator('#earlierCheck').click();
-   await box.locator('#earlierSave').filter({hasText:'Save 1 Subjects'}).waitFor();assert.match(await box.locator('#earlierList').innerText(),/Mathematics/);
+   await box.locator('#earlierStatus').filter({hasText:'ल्याउन तयार: 2।'}).waitFor();assert.equal(await box.locator('#earlierSave').isVisible(),true);assert.match(await box.locator('#earlierList').innerText(),/Mathematics/);
    console.log('PASS V46 marks brought into V47: shown first, saved and compared, students without marks named, roles and originals unchanged');
   }
   assert.deepEqual(a.errors,[]);
