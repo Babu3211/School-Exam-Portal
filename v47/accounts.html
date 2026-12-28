@@ -24,7 +24,7 @@ button.big{padding:12px 16px;font-size:16px}
 .types button{background:#f4f8fd;color:#174f86;border:1px solid #c7d8ea;text-align:left;padding:12px;margin:0}
 .types button[aria-pressed=true]{background:#1764b2;color:#fff}
 .scroll{overflow:auto;max-width:100%}
-td.sec{font-weight:700;background:#f1f6fb}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #cfd9e4;padding:5px 6px;vertical-align:top}
+tfoot td,.sum-line td{font-weight:700}td.sec{font-weight:700;background:#f1f6fb}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #cfd9e4;padding:5px 6px;vertical-align:top}
 th{background:#eef3f9;font-weight:600}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 label.pick{display:inline-flex;gap:6px;align-items:center;margin:0;min-height:32px}label.pick input{width:18px;height:18px;margin:0}
 tr.cancel td{color:#9aa6b2;text-decoration:line-through}tfoot td,tfoot th{font-weight:700;background:#f6f9fd}
@@ -133,14 +133,15 @@ td button{white-space:nowrap}.scroll th{white-space:nowrap}td.long{min-width:210
 <details class="fold"><summary>मिति, बैंक र चेक नं. (बदल्नुपरे मात्र)</summary><div class="grid"><label>मिति<input id="payDate" placeholder="भुक्तानी मिति नै"></label><label>बैंक खाता<select id="payBank"></select></label><label>बजेट / रकमको स्रोत<select id="paySource"></select></label><label>चेक नं.<input id="payCheque" maxlength="60"></label></div></details>
 <div class="scroll"><table><thead><tr><th>कहिलेको तलब</th><th>लेखामा</th><th>खुद रकम</th><th>जना</th><th>तिरेको मिति</th></tr></thead><tbody id="payRows"></tbody></table></div></div>
 
-<div data-panel="stock"><div class="formhead"><button type="button" class="light back" data-back>‹ सबै फाराम</button><h3>जिन्सी सामान</h3></div><p class="hint">विद्यालयमा कुन सामान आयो र कहाँ गयो यहाँ लेख्नुहोस्। सामानका सबै खाता "रिपोर्ट" मा आफैं बन्छन्।</p>
+<div data-panel="stock"><div class="formhead"><button type="button" class="light back" data-back>‹ सबै फाराम</button><h3>जिन्सी सामान</h3></div><p class="hint">विद्यालयमा कुन सामान आयो र कहाँ गयो यहाँ लेख्नुहोस्। सामानका सबै खाता "फाराम" मा आफैं बन्छन्।</p>
 <h3>सामान आयो वा गयो</h3><form id="moveForm"><div class="grid">
 <label>के भयो?<select name="type"></select></label><label>सामान<select name="itemId"></select></label><label>मिति (वि.सं.)<input name="date" placeholder="२०८३-०४-१५"></label>
-<label>कति?<input name="qty" inputmode="decimal"></label><label data-in>एउटाको मूल्य (रु.)<input name="rate" inputmode="decimal"></label>
+<label>कति?<input name="qty" inputmode="decimal"></label><label data-in>एउटाको मूल्य, कर बाहेक (रु.)<input name="rate" inputmode="decimal"></label><label data-in>मु.अ.कर जम्मा (रु.)<input name="vat" inputmode="decimal"></label><label data-in>ढुवानी आदि अन्य खर्च (रु.)<input name="other" inputmode="decimal"></label>
 <label><span id="movePartyLabel">आपूर्तिकर्ता / बुझ्ने</span><input name="party" maxlength="120"></label>
 <label data-in>माग फाराम नं.<input name="demandNo" maxlength="40"></label><label data-in>खरिद आदेश नं.<input name="orderNo" maxlength="40"></label><label>खर्च भौचर नं.<input name="voucherNo" maxlength="40"></label>
 </div><label>कैफियत<input name="note" maxlength="200"></label><p id="moveInfo" class="hint"></p><button type="submit" id="moveSave">Save</button></form>
 <h3>सामानको सूची</h3><div class="scroll"><table><thead><tr><th>संकेत</th><th>सामानको नाम</th><th>एकाइ</th><th>प्रकार</th><th>स्थान</th><th>शुरु परिमाण</th><th>शुरु दर</th><th>हालको मौज्दात</th><th>निरीक्षणमा भेटिएको</th><th></th></tr></thead><tbody id="itemRows"></tbody></table></div>
+<details class="fold"><summary>सामानको थप विवरण (फा. ३१ देखि ३६ का महल)</summary><div class="scroll"><table id="itemMore"></table></div></details>
 <button id="addItem" class="light">+ नयाँ सामान</button> <button id="saveItems">सामान सूची Save</button> <span id="itemState"></span>
 <h3>आएको र गएको सामान</h3><div class="scroll"><table><thead><tr><th>नं.</th><th>मिति</th><th>प्रकार</th><th>सामान</th><th>परिमाण</th><th>दर</th><th>व्यक्ति / संस्था</th><th>सन्दर्भ</th><th></th></tr></thead><tbody id="moveRows"></tbody></table></div></div>
 

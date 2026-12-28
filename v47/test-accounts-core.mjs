@@ -56,22 +56,32 @@ for(const r of REPORTS)for(const [period,value] of [['month',4],['month',3],['qu
  assert.ok(t.headers.length>0,r.id);for(const row of [...t.rows,...(t.foot?[t.foot]:[])]){assert.equal(row.length,t.headers.length,r.id+' columns');row.map(cellValue)}
 }
 const tr=buildReport('trial',{book,vouchers:all,period:'month',value:3});assert.equal(cellValue(tr.foot[1]),cellValue(tr.foot[2]));
-const bsr=buildReport('balance_sheet',{book,vouchers:all});assert.equal(cellValue(bsr.foot[1]),cellValue(bsr.foot[5]));assert.equal(cellValue(bsr.foot[2]),cellValue(bsr.foot[6]));
-const cbr=buildReport('cashbook',{book,vouchers:all,period:'month',value:5});assert.equal(cellValue(cbr.rows[0][5]),cellValue(buildReport('cashbook',{book,vouchers:all,period:'month',value:4}).foot[5]));
+const bsr=buildReport('balance_sheet',{book,vouchers:all});assert.equal(cellValue(bsr.foot[1]),cellValue(bsr.foot[4]));assert.equal(cellValue(bsr.foot[2]),cellValue(bsr.foot[5]));
+const cbr=buildReport('cashbook',{book,vouchers:all,period:'month',value:5});{ // Form 12: every line and every total is (4 + 6) - (5 + 7); a month starts where the one before it ended
+ const n=c=>c?.money??0,money=r=>n(r[3])+n(r[5])-n(r[4])-n(r[6]);let run=0,last=null;assert.equal(cbr.headers.length,18);
+ for(const value of [4,5,6]){const t=buildReport('cashbook',{book,vouchers:all,period:'month',value});if(last)assert.deepEqual(t.rows.at(-1).slice(3,8).map(n),last.slice(3,8).map(n));
+  for(const r of t.rows)if(!r.total&&r[8]!==undefined&&typeof r[8]==='object'){run+=money(r);assert.equal(n(r[8]),run)}for(const r of [...t.rows.filter(r=>r.total),t.foot])assert.equal(n(r[8]),money(r));last=t.foot}
+ assert.equal(n(buildReport('cashbook',{book,vouchers:all,period:'year'}).foot[8]),cb.cash+cb.bank);
+}
 { // The manual's own arithmetic on forms 6, 7, 10, 11, 13, 14, 15, 16, 19 and 28
  const rep=(id,o={})=>buildReport(id,{book,vouchers:all,period:'year',...o}),m=c=>c.money,incomeAll=headMatrix(book,all,'income').reduce((a,r)=>a+r.total,0),spent=exp.reduce((a,r)=>a+r.total,0);
  for(const [id,n] of [['income_month',15],['expense_month',15],['income_year',16],['expense_year',16]]){const t=rep(id);assert.equal(t.headers.length,n,id);assert.equal(m(t.foot.at(-1)),id.startsWith('income')?incomeAll:spent);
-  for(const r of t.rows)assert.equal(r.slice(n===15?5:3,-1).reduce((a,c)=>a+m(c),0),m(r.at(-1)),id)}
- const col=t=>Object.fromEntries(t.headers.map((h,i)=>[h.split(' — ').at(-1),i])),e10=rep('expense_month'),at=col(e10);assert.equal(m(e10.foot[at['सशर्त चालु अनुदान']]),30000000);assert.equal(m(e10.foot[at['स्थानीय तहको आन्तरिक स्रोत']]),10000000);
+  for(const r of [...t.rows,t.foot])assert.equal(r.slice(n===15?5:3,-1).reduce((a,c)=>a+m(c),0),m(r.at(-1)),id)}
+ const col=t=>Object.fromEntries(t.headers.map((h,i)=>[h.split(' — ').at(-1),i])),e10=rep('expense_month'),at=col(e10);assert.equal(m(e10.foot[at['सशर्त चालु अनुदान']]),30000000);assert.equal(m(e10.foot[at['स्थानीय तहको आन्तरिक स्रोतबाट प्राप्त अनुदान']]),10000000);
  const releases=[{number:'1',date:'2083-05-02',code:'21111',letter:'पत्र १',amount:900000},{number:'2',date:'2083-06-02',code:'999',amount:100}],f14=rep('faatwari',{period:'month',value:5,releases});
- for(const r of [...f14.rows,f14.foot]){const c=r.slice(2).map(m);assert.equal(c[4],c[2]+c[3]);assert.equal(c[6],c[4]-c[5]);assert.equal(c[7],c[0]-c[4])}
- assert.equal(m(f14.foot[3]),900000);assert.equal(m(rep('faatwari',{releases}).foot[3]),900100);
- const mid=rep('faatwari',{vouchers:all.filter(v=>v.no<=5),period:'month',value:5});assert.equal(m(mid.foot[7]),2000000);
- const f13=rep('budget',{period:'month',value:5,releases}),row=n=>f13.rows.find(r=>r[3]===n);assert.equal(m(row('कुल निकासा')[4]),900000);assert.equal(m(row('कुल खर्च')[4]),m(row('गत महिनासम्मको खर्च')[4])+1500000);assert.equal(m(f13.foot[4]),125000000-m(row('कुल खर्च')[4]));assert.equal(f13.foot.slice(5).reduce((a,c)=>a+m(c),0),m(f13.foot[4]));
+ assert.ok(f14.rows.at(-1).total);for(const r of f14.rows){const c=r.slice(2).map(m);assert.equal(c[4],c[2]+c[3]);assert.equal(c[6],c[4]-c[5]);assert.equal(c[7],c[0]-c[4])}
+ assert.equal(m(f14.rows.at(-1)[3]),900000);assert.equal(m(rep('faatwari',{releases}).rows.at(-1)[3]),900100);
+ const mid=rep('faatwari',{vouchers:all.filter(v=>v.no<=5),period:'month',value:5});assert.equal(m(mid.rows.at(-1)[7]),2000000);
+ const f13=rep('budget',{period:'month',value:5,releases}),row=n=>f13.rows.find(r=>r[3]===n);assert.equal(m(row('जम्मा निकासा')[4]),900000);assert.equal(m(row('जम्मा खर्च')[4]),m(row('अघिल्लो महिनासम्मको खर्च')[4])+1500000);assert.equal(m(f13.foot[4]),125000000-m(row('जम्मा खर्च')[4]));assert.equal(f13.foot.slice(5).reduce((a,c)=>a+m(c),0),m(f13.foot[4]));
  const f15=rep('advance_pending',{vouchers:all.filter(v=>v.no<=5),period:'month',value:5,asOf:'2083-05-30'});assert.equal(f15.headers.length,17);assert.deepEqual([7,9,10,12,13,14,15].map(i=>m(f15.foot[i])),[2000000,0,0,200000,2000000,200000,2200000]);
  const f16=rep('bankrec',{vouchers:all.map(v=>({...v,cleared:v.chequeNo!=='111'})),statementBalance:cb.bank+29700000}),by=k=>m(f16.rows.find(r=>r[0]===k&&!r.section&&r[4]!=='')[4]);assert.equal(by('क'),cb.bank);assert.equal(by('घ'),cb.bank+29700000);assert.equal(by('च'),0);
  const f19=rep('deposit_goshwara');assert.equal(f19.rows.length,dep.list.length);for(const r of [...f19.rows,f19.foot]){const c=r.slice(3,8).map(m);assert.equal(c[3],c[1]+c[2]);assert.equal(c[4],c[0]-c[3])}assert.equal(m(f19.foot[7]),dep.total);
- assert.equal(m(rep('balance_sheet').rows.find(r=>r[4]==='भवन')[6]),10000000);
+ assert.equal(m(rep('balance_sheet').rows.find(r=>r[3]==='भवन')[5]),10000000);
+ // Form 20 agrees with form 19; form 21 runs from month to month; forms 25 to 27 leave income less spending
+ const f20=rep('deposit_personal');assert.equal(f20.headers.length,11);assert.equal(f20.rows.filter(r=>r.total).reduce((a,r)=>a+m(r[9]),0),dep.total);
+ let open=null;for(const value of [4,5,6,7]){const f21=rep('deposit_statement',{period:'month',value}),v=f21.rows.filter(r=>typeof r[1]==='object').map(r=>m(r[1]));assert.equal(v[2]-v[5],v[8]);assert.equal(v[6]+v[7],v[8]);if(open!=null)assert.equal(v[0],open);open=v[8]}assert.equal(open,dep.total);
+ for(const [id,o] of [['ie_month',{period:'month',value:5}],['ie_quarter',{period:'quarter',value:1}],['ie_year',{}],['ie_year',{lastYear:{book,vouchers:all}}]]){const t=rep(id,o),s=t.rows.at(-1);assert.equal(t.headers.length,13);
+  if(id==='ie_year'){assert.equal(m(s[4]),spent);assert.equal(m(s[10]),incomeAll);if(o.lastYear)assert.deepEqual([m(s[5]),m(s[11])],[spent,incomeAll])}else{assert.equal(m(s[5]),m(s[3])+m(s[4]));assert.equal(m(s[11]),m(s[9])+m(s[10]));assert.equal(m(t.foot[12]),m(s[11])-m(s[5]))}}
 }
 assert.ok(AUDIT_PACKET.every(id=>REPORTS.some(r=>r.id===id)));
 // stock registers: average cost, no negative stock, annual statement and inspection
@@ -84,6 +94,13 @@ const an=annualStatement(stock);assert.equal(an.find(r=>r.item.id==='desk').valu
 assert.equal(inspection(stock).find(r=>r.item.id==='pen').diff,-1000);
 assert.throws(()=>itemLedger({...stock,moves:[...stock.moves,M({type:'out',itemId:'desk',date:'2083-06-02',qty:'5'})]},'desk'),/मौज्दातभन्दा बढी/);
 for(const id of ['stock_receipts','stock_consumable','stock_nonconsumable','stock_annual','stock_inspection']){const t=buildReport(id,{book,vouchers:all,stock,period:'year'});for(const row of [...t.rows,...(t.foot?[t.foot]:[])])assert.equal(row.length,t.headers.length,id)}
+{ // Goods received carry VAT and other cost (form 31); form 32 is the durable goods, form 33 the used-up ones
+ const s2={...stock,items:[cleanItem({...items[0],spec:'नीलो'}),items[1]],moves:[...stock.moves,M({type:'in',itemId:'pen',date:'2083-07-01',qty:'10',rate:'10',vat:'13',other:'7'})]},c=x=>x.money;assert.equal(s2.items[0].spec,'नीलो');assert.equal('maker' in s2.items[0],false);
+ const f31=buildReport('stock_receipts',{book,vouchers:all,stock:s2,period:'month',value:7}).rows[0];assert.deepEqual([11,12,13,14,15].map(i=>c(f31[i])),[10000,1300,11300,700,12000]);assert.equal(itemLedger(s2,'pen').value,pl.value+12000);
+ const f36=buildReport('stock_annual',{book,vouchers:all,stock:s2,period:'year'});assert.equal(c(f36.foot[7]),annualStatement(s2).reduce((a,r)=>a+r.value,0));
+ const f32=buildReport('stock_nonconsumable',{book,vouchers:all,stock:s2,period:'year'}),f33=buildReport('stock_consumable',{book,vouchers:all,stock:s2,period:'year'});assert.deepEqual([f32.form,f32.headers.length,f33.form,f33.headers.length],['फा. ३२',17,'फा. ३३',12]);assert.match(f32.rows[0][0],/डेस्क/);assert.match(f33.rows[0][0],/कलम/);
+ const f37=buildReport('stock_inspection',{book,vouchers:all,stock,period:'year'});assert.equal(f37.headers.length,20);assert.equal(f37.rows[0][9],'1');
+}
 console.log('PASS V47 stock registers (forms 31–33, 36, 37)');
 // other manual forms and the full 40-form map
 const {REGISTER_FORMS,cleanRegisterRow,computedRows,registerTable,budgetForm,salaryDemandForm,registerSheet,MANUAL_FORMS}=await import('./accounts-registers.mjs');
@@ -94,16 +111,19 @@ assert.throws(()=>cleanRegisterRow('f29',{},fyKey),/खाली/);assert.throws
 for(const id of Object.keys(REGISTER_FORMS)){const t=registerTable(id,[cleanRegisterRow(id,{[REGISTER_FORMS[id].cols[0].key]:REGISTER_FORMS[id].cols[0].type==='date'?'2083-04-01':'1'},fyKey)]);for(const row of [...t.rows,...(t.foot?[t.foot]:[])])assert.equal(row.length,t.headers.length,id)}
 const f1=budgetForm(book);assert.equal(f1.headers.length,11);assert.equal(f1.rows.length,3);assert.deepEqual([f1.foot[4].money,f1.foot[9].money],[100000000,125000000]);for(const r of f1.rows)assert.equal(r.length,f1.headers.length);
 const {calculateBook}=await import('./salary-calc.mjs');const sc=calculateBook({settings:{fromMonth:4,toMonth:6,festivalOption:'festival',dressAmount:5000},staff:[{name:'क',scale:48058,gradeCount:2,gradeRate:1602,appType:'स्थायी',epfPercent:10}]});
-const f2=salaryDemandForm(sc,sc.months);assert.equal(f2.rows[0].length,f2.headers.length);assert.equal(f2.rows[0][5].money,48058*3*100);
+const f2=salaryDemandForm(sc,sc.months);assert.equal(f2.rows[0].length,f2.headers.length);assert.equal(f2.rows[0][6].money,48058*3*100);
 assert.equal(f2.headers.length,21);assert.equal(f2.rows[0][19].money,Math.round((sc.included[0].monthlyGross*3+sc.included[0].festivalAllowance)*100));
 { // Form 1 with the two years before: actual figures and revised estimate, matched by code
  const old={book:{...book,budget:{e_stationery:{internal:700}},incomeEstimate:{}},vouchers:all},t=budgetForm(book,{last:old,before:old}),r=t.rows.find(r=>r[5]==='22311');assert.deepEqual([r[7].money,r[8].money,r[9].money],[1750050,700,5000000]);
  // Purchase order: rows with the same number make one sheet, VAT and grand total below
  const po=[['1','500',65],['2','250',0],['1','100',13]].map(([number,rate,vat])=>cleanRegisterRow('f30',{number,supplier:'पसल',item:'मेच',qty:'2',rate,vat:vat*100},fyKey)),s=registerSheet('f30',po,0);
- assert.equal(s.table.rows.length,4);assert.equal(s.table.foot[8-1].money,(1200+78)*100);for(const r of [...s.table.rows,s.table.foot])assert.equal(r.length,s.table.headers.length);
+ assert.equal(s.table.rows.length,4);assert.equal(s.table.foot[7].money,(1200+78)*100);for(const r of [...s.table.rows,s.table.foot])assert.equal(r.length,s.table.headers.length);
  // Fields filled before this layout are still there
  assert.equal(cleanRegisterRow('f34',{building:'भवन',kitta:'१२',buildingCost:'100'},fyKey).building,'भवन');
 }
+for(const [id,f] of Object.entries(REGISTER_FORMS))if(f.doc){for(const k of [f.doc.by,...f.doc.head,...f.doc.cols,...(f.doc.sum??[])])assert.ok(f.cols.some(c=>c.key===k),id+' '+k);
+ const row=cleanRegisterRow(id,Object.fromEntries(f.cols.filter(c=>c.type!=='calc'&&c.type!=='blank').map(c=>[c.key,c.type==='date'?'2083-04-01':'1'])),fyKey),s=registerSheet(id,[row,row],0,{fy:'२०८३/०८४',bank:{}});
+ if(s.table)for(const r of [...s.table.rows,...(s.table.foot?[s.table.foot]:[])])assert.equal(r.length,s.table.headers.length,id);assert.doesNotMatch(s.text,/undefined|NaN/)}
 console.log('PASS all 40 forms of the 2076 manual are mapped; registers, budget (फा. १) and salary demand (फा. २)');
 console.log('PASS V47 accounts core: balanced journal, cash book, trial balance, balance sheet, budget, advances, deposits, bank reconciliation');
 // गोश्वारा भौचर in the school's Excel layout: eleven columns, balanced, one or several entries on one form
@@ -127,7 +147,7 @@ const full={income:[...book.heads.income,...add.income],expense:[...book.heads.e
 for(const k of ['income','expense'])assert.equal(new Set(full[k].map(h=>h.id)).size,full[k].length);
 // Monthly summary and daily list agree with the cash book; a month range agrees with the year
 const cs=buildReport('cash_summary',{book,vouchers:all});assert.equal(cs.rows.at(-1)[4].money,cb.cash);assert.equal(cs.rows.at(-1)[7].money,cb.bank);
-assert.deepEqual(buildReport('ie_range',{book,vouchers:all,period:'range',value:'4-3'}).foot[4],buildReport('ie_year',{book,vouchers:all}).foot[4]);
+assert.deepEqual(buildReport('ie_range',{book,vouchers:all,period:'range',value:'4-3'}).foot[12],buildReport('ie_year',{book,vouchers:all}).foot[12]);
 assert.equal(buildReport('head_month',{book,vouchers:all,headId:'e_stationery'}).foot[2].money,1750050);
 console.log('PASS गोश्वारा भौचर in the school Excel layout, combined entries, due dates, official heads, daily and monthly summaries');
 // Plain-language help covers every report and register; tax suggestions follow the listed rates

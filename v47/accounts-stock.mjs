@@ -9,12 +9,17 @@ export const toQty=v=>{const t=ascii(v).replace(/,/g,'').trim();if(!/^\d+(\.\d{1
 export const qtyText=q=>{const n=(q||0)/1000;return Number.isInteger(n)?String(n):n.toFixed(3).replace(/0+$/,'')};
 const text=(v,max=120)=>String(v??'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,max);
 
+// What the manual writes about one article (forms 31, 32, 33, 35 and 36); all optional.
+export const ITEM_DETAILS=Object.freeze([['ledgerPage','जिन्सी खाता पाना नं.'],['spec','स्पेसिफिकेशन'],['idNo','सामानको पहिचान नं.'],['modelNo','मोडेल नं.'],['maker','उत्पादन गर्ने देश वा कम्पनी'],['size','साइज'],['life','अनुमानित आयु'],['condition','भौतिक अवस्था']]);
+// Full cost of goods received: price, VAT and other cost (carriage, loading).
+export const costOf=m=>Math.round(m.qty*m.rate/1000)+(m.vat||0)+(m.other||0);
 export function emptyStock(){return {items:[],moves:[],nextNo:1,inspection:{}}}
 export function cleanItem(i){
  return {id:/^[A-Za-z0-9_-]{1,40}$/.test(String(i.id??''))?String(i.id):'it'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
   code:text(i.code,30),name:text(i.name)||'सामान',unit:text(i.unit,20)||'वटा',kind:i.kind==='nonconsumable'?'nonconsumable':'consumable',
   location:text(i.location,80),openingQty:typeof i.openingQty==='number'?Math.max(0,Math.round(i.openingQty)):toQty(i.openingQty||'0'),
-  openingRate:typeof i.openingRate==='number'?Math.max(0,Math.round(i.openingRate)):toPaisa(i.openingRate||'0')};
+  openingRate:typeof i.openingRate==='number'?Math.max(0,Math.round(i.openingRate)):toPaisa(i.openingRate||'0'),
+  ...Object.fromEntries(ITEM_DETAILS.map(([k])=>[k,text(i[k])]).filter(([,v])=>v))};
 }
 export function normaliseMove(input,{fyKey,items}){
  const m={...input};
@@ -24,6 +29,7 @@ export function normaliseMove(input,{fyKey,items}){
  m.qty=typeof m.qty==='number'?m.qty:toQty(m.qty);if(!(m.qty>0))throw new RangeError('परिमाण लेख्नुहोस्');
  m.rate=m.type==='in'?(typeof m.rate==='number'?m.rate:toPaisa(m.rate)):0;
  if(m.type==='in'&&!(m.rate>=0))throw new RangeError('दर लेख्नुहोस्');
+ for(const k of ['vat','other']){const n=m.type==='in'?(typeof m[k]==='number'?m[k]:toPaisa(m[k]||'0')):0;if(n)m[k]=n;else delete m[k]}
  for(const k of ['party','demandNo','orderNo','voucherNo','note'])m[k]=text(m[k],k==='note'?200:120);
  return m;
 }
@@ -34,7 +40,7 @@ export function itemLedger(stock,itemId){
  let qty=item.openingQty,value=Math.round(item.openingQty*item.openingRate/1000);
  const rows=[{opening:true,inQty:qty,inValue:value,qty,value}];
  for(const m of stock.moves.filter(x=>x.itemId===itemId&&x.status!=='cancelled').sort(order)){
-  if(m.type==='in'){const v=Math.round(m.qty*m.rate/1000);qty+=m.qty;value+=v;rows.push({m,inQty:m.qty,inRate:m.rate,inValue:v,qty,value})}
+  if(m.type==='in'){const v=costOf(m);qty+=m.qty;value+=v;rows.push({m,inQty:m.qty,inRate:m.rate,inValue:v,qty,value})}
   else{if(m.qty>qty)throw new RangeError(item.name+': मौज्दातभन्दा बढी निकासा ('+m.date+')');const v=qty?Math.round(value*m.qty/qty):0;qty-=m.qty;value-=v;rows.push({m,outQty:m.qty,outValue:v,qty,value})}
  }
  return {item,rows,qty,value};
