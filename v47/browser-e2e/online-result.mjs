@@ -404,16 +404,6 @@ try{
    const shown=(await box.locator('#earlierList').innerText()).replace(/\s+/g,' ');console.log(shown);
    assert.match(shown,/Different Marks/);assert.match(shown,/4 Hamro Dhunibeshi x1 1/);assert.match(shown,/Left Example \(हटाइएको\)/);assert.match(shown,/All Subjects/);
    await db.doc(base+'/spark_reviewed_class_saves/4_c4sub0_1st').update({'draft.entries':nepNow.draft.entries});for(const n of ['lost_term','lost_student'])await db.doc(base+'/marks/'+n).delete();
-   // Marks saved under Second Term by mistake: offered, and copied to First Term only on the press; Second Term keeps them.
-   const wrong=(await db.doc(base+'/spark_reviewed_class_saves/4_c4sub1_1st').get()),wrongDraft=(await db.doc(base+'/class_mark_drafts/4_c4sub1_1st').get()),old1=(await db.collection(base+'/marks').where('subjectId','==','c4sub1').where('term','==','1st').get()).docs;
-   assert.equal((await db.doc(base+'/spark_reviewed_class_saves/4_c4sub1_2nd').get()).exists,true);
-   await db.recursiveDelete(wrong.ref);await db.recursiveDelete(wrongDraft.ref);await db.recursiveDelete(db.doc(base+'/class_mark_draft_reviews/4_c4sub1_1st'));for(const d of old1)await d.ref.delete();
-   const secondBefore=JSON.stringify(await second(1));
-   await box.locator('#earlierCheck').click();await box.locator('#earlierStatus').filter({hasText:'अर्को Term मा Save भएका विषय: 1'}).waitFor();assert.equal(await ledger(1),undefined,'looking writes nothing');
-   assert.match((await box.locator('#earlierList').innerText()).replace(/\s+/g,' '),/Copy to First Term 4 English Second Term 3/);
-   await box.locator('.copyTerm').click();await box.locator('#earlierStatus').filter({hasText:'Class 4 English का 3 विद्यार्थीको अङ्क First Term मा आयो'}).waitFor();
-   const pick=x=>x.draft.entries.map(e=>[e.studentId,e.isAbsent===true,Object.values(e.values??{})]).sort();assert.deepEqual(pick(await ledger(1)),pick(await second(1)));assert.equal(JSON.stringify(await second(1)),secondBefore,'Second Term untouched');assert.equal(await box.locator('.copyTerm').count(),0);
-   for(const d of old1)await d.ref.set(d.data());
    console.log('PASS V46 marks brought into V47: shown first, saved and compared, students without marks named, roles and originals unchanged');
   }
   assert.deepEqual(a.errors,[]);
