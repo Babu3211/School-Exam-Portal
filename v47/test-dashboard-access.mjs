@@ -149,8 +149,8 @@ for(const g of financeGroups){
  assert.equal((html.match(new RegExp('href="'+(g.dir??'./accounting/').replace(/[./]/g,'\\$&')+g.file.replace('.','\\.')+'(?:#[^"]*)?"','g'))??[]).length,g.hashes.length);
  const position=html.indexOf(group),nav=html.indexOf('id="schoolModuleNavigation"');assert.ok(position>nav&&position<html.indexOf('</nav>',nav)&&position>lastGroup);lastGroup=position;academicHtml=academicHtml.replace(group,'');
 }
-assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,12);
-assert.equal((academicHtml.match(/class="sidebar-icon"/g)??[]).length,10);
+assert.equal((html.match(/class="sidebar-icon"/g)??[]).length,13);
+assert.equal((academicHtml.match(/class="sidebar-icon"/g)??[]).length,11);
 console.log('PASS two independent admin-gated finance disclosures, all 21 exact submenu routes, all existing academic destinations retained');
 assert.doesNotMatch(html,/<span class="module-icon[^>]*><svg/);
 for(const icon of ['⚡','🏫','🎓','📝','👩‍🏫','✍️','📅','📈','⚙️','📋','📊'])assert.ok(html.includes(icon),'Missing familiar icon '+icon);
@@ -177,7 +177,7 @@ assert.match(html,/id="mobileMenuToggle"[^>]*\bhidden\b/);assert.match(readFileS
  console.log('PASS scoped optional school photo, no external URL, logout reset and bounded session load');
 }
 
-assert.deepEqual([...academicHtml.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),['1','4','3','6','other','9','other','10','other','other']);console.log('PASS shared Quick Access artwork mappings');
+assert.deepEqual([...academicHtml.matchAll(/class="sidebar-icon" data-quick-icon="([^"]+)"/g)].map(m=>m[1]),['1','4','3','6','other','9','other','other','10','other','other']);console.log('PASS shared Quick Access artwork mappings');
 
 const statSection=html.slice(html.indexOf('id="dashboardMetricCards"'),html.indexOf('class="dashboard-lower-grid"'));
 const statOrder=['data-metric="students"','data-metric="staff"','id="dashboardActiveClassCount"','data-metric="exams"','data-metric="subjects"'];

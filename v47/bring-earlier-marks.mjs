@@ -40,7 +40,7 @@ export async function reviewEarlierClass({db,api,actor,schoolId,classId,examId,c
  const studentReader=createLegacyGridStudentReader({db,api,actor,schoolId,classId,term:examId,assertCurrent:check,roster});
  const names=new Map(roster.students.map(s=>[s.id,studentDisplayName(s)])),active=new Map(inventory.registeredSubjects.map(s=>[s.id,s]));
  const counted=new Map();for(const r of records)counted.set(r.subjectId,(counted.get(r.subjectId)??0)+1);
- for(const [subjectId,n] of counted)if(!active.has(subjectId))rows.push({classId,subjectId,name:String(records.find(r=>r.subjectId===subjectId).subject??subjectId),records:n,state:'left',reason:'यो विषय V47 को Subject सूचीमा छैन'});
+ for(const [subjectId,n] of counted)if(!active.has(subjectId))rows.push({classId,subjectId,name:String(records.find(r=>r.subjectId===subjectId).subject??subjectId),records:n,state:'left',reason:'यो विषय यहाँको Subject सूचीमा छैन'});
  const listed=orderV46SubjectRows([...active.values()].filter(s=>counted.has(s.id)),classId);
  rows.push(...await Promise.all(listed.map(async sub=>{
   const row={classId,subjectId:sub.id,name:sub.name,records:counted.get(sub.id)},left=(reason,missing=[])=>({...row,state:'left',reason,missing});
@@ -55,11 +55,11 @@ export async function reviewEarlierClass({db,api,actor,schoolId,classId,examId,c
    const scoped=selectSubjectDraftRoster(roster,elective),loadedContext=subjectDraftLoadedContext(scoped,settings);
    const history=await loadAdminLegacyMarks({...context,db,api,actor,term:examId,assertCurrent:check,studentReader});check();
    const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:scoped.studentIds});
-   if(prefill.reason)return left(prefill.reason.startsWith('Multiple')?'V46 मा एकभन्दा बढी परीक्षाको अङ्क छ':'V46 को अङ्कमा २०८३ साल लेखिएको छैन');
+   if(prefill.reason)return left(prefill.reason.startsWith('Multiple')?'पुरानो पोर्टलमा एकभन्दा बढी परीक्षाको अङ्क छ':'पुरानो अङ्कमा २०८३ साल लेखिएको छैन');
    const have=new Set(prefill.entries.map(e=>e.studentId)),recorded=new Set(history.rows.map(r=>r.studentId));
    const missing=scoped.studentIds.filter(x=>!have.has(x)),name=x=>names.get(x)??x;
    if(missing.length){const differ=missing.filter(x=>recorded.has(x)).map(name),none=missing.filter(x=>!recorded.has(x)).map(name);
-    return left([none.length?none.length+' विद्यार्थीको अङ्क V46 मा छैन':'',differ.length?differ.length+' विद्यार्थीको अङ्क V47 को पूर्णाङ्कसँग मिलेन':''].filter(Boolean).join(', '),[...none,...differ]);}
+    return left([none.length?none.length+' विद्यार्थीको अङ्क पुरानो पोर्टलमा छैन':'',differ.length?differ.length+' विद्यार्थीको अङ्क यहाँको पूर्णाङ्कसँग मिलेन':''].filter(Boolean).join(', '),[...none,...differ]);}
    const drafts=asDrafts(prefill.entries);
    if(!inspectConfiguredClassMarks({...context,settings,expectedStudentIds:scoped.studentIds,drafts}).complete)return left('अङ्क पूर्णाङ्कसँग मिलेन');
    if(!canFinalizeAdminSubject({school:school.data(),actor,...context,loadedContext}))return left('यो कक्षाको अङ्क Ledger मा Save गर्न मिल्दैन');
@@ -67,7 +67,7 @@ export async function reviewEarlierClass({db,api,actor,schoolId,classId,examId,c
    if(draft.exists()){
     // A Save that was interrupted earlier may go on; other marks typed here are never replaced.
     const stored=verifyStoredCompleteClassDraftFor({...context,settings,expectedStudentIds:scoped.studentIds,stored:draft.data()});
-    if(!sameEntries(asDrafts(stored.entries),drafts))return left('V47 मा अर्कै अङ्कको Draft छ, Marks Entry मा हेरेर Save गर्नुहोस्');
+    if(!sameEntries(asDrafts(stored.entries),drafts))return left('यहाँ अर्कै अङ्कको Draft छ, Marks Entry मा हेरेर Save गर्नुहोस्');
     revision=stored.revision;
    }
    // Records of students who are no longer in the class stay in V46 only.
@@ -98,7 +98,7 @@ export function mountEarlierMarks({after,connection,member,isCurrent}){
  const term=make('select',{id:'earlierTerm'});term.append(askOption(doc),...[['1st','First Term'],['2nd','Second Term'],['3rd','Third Term'],['final','Final']].filter(([v])=>Object.hasOwn(gridTerms,v)).map(([value,textContent])=>make('option',{value,textContent})));term.value='';
  const look=make('button',{type:'button',id:'earlierCheck',textContent:'Check'}),save=make('button',{type:'button',id:'earlierSave',hidden:true}),status=make('p',{id:'earlierStatus'}),list=make('div',{id:'earlierList'});
  status.setAttribute('role','status');save.style.cssText='background:#0f766e;color:#fff;border-color:#0f766e';list.style.cssText='overflow:auto;max-width:100%';
- const box=make('details',{id:'earlierMarks'},make('summary',{textContent:'Bring V46 Marks into V47'}),make('div',{className:'marks-actions'},make('label',{},'Exam Type ',term),look),status,list,save);
+ const box=make('details',{id:'earlierMarks'},make('summary',{textContent:'Bring Earlier Marks'}),make('div',{className:'marks-actions'},make('label',{},'Exam Type ',term),look),status,list,save);
  box.style.cssText='margin-top:16px;padding:10px 12px;border:1px solid #dbe5f0;border-radius:10px';box.firstChild.style.cssText='cursor:pointer;min-height:44px;display:list-item;align-content:center;font-weight:600';
  after.after(box);
  let busy=false,disposed=false,run=0,ready=[];
@@ -126,10 +126,10 @@ export function mountEarlierMarks({after,connection,member,isCurrent}){
   const gone=ready.reduce((n,r)=>n+r.gone,0);
   list.replaceChildren(
    ...table('Ready to Save',['Class','Subjects','Marks'],V46_CLASSES.map(c=>ready.filter(r=>r.classId===c)).filter(x=>x.length).map(x=>[x[0].classId,x.map(r=>r.name).join(', '),sum(x)])),
-   ...(gone?[make('p',{textContent:'यीमध्ये '+gone+' अङ्क अहिले कक्षामा नभएका विद्यार्थीका हुन्, ती V46 मै रहन्छन्।'})]:[]),
+   ...(gone?[make('p',{textContent:'यीमध्ये '+gone+' अङ्क अहिले कक्षामा नभएका विद्यार्थीका हुन्, ती पुरानो पोर्टलमै रहन्छन्।'})]:[]),
    ...table('Not Matched',['Class','Subject','Reason'],left.map(r=>[r.classId,r.name+' ('+r.records+')',r.reason+(r.missing?.length?': '+r.missing.slice(0,8).join(', ')+(r.missing.length>8?' …':''):'')])));
   save.hidden=!ready.length;save.textContent='Save '+ready.length+' Subjects';
-  return {total,text:total?'V46 मा '+total+' अङ्क छन्। V47 मा भइसकेका विषयका: '+sum(saved)+'। ल्याउन तयार: '+sum(ready)+'। नमिलेका: '+(sum(left)+other)+(other?' (तीमध्ये '+other+' को कक्षा चिनिएन)':'')+'।':'यस Exam Type को अङ्क V46 मा छैन।'};
+  return {total,text:total?'पुरानो पोर्टलमा '+total+' अङ्क छन्। यहाँ भइसकेका विषयका: '+sum(saved)+'। ल्याउन तयार: '+sum(ready)+'। नमिलेका: '+(sum(left)+other)+(other?' (तीमध्ये '+other+' को कक्षा चिनिएन)':'')+'।':'यस Exam Type को अङ्क पुरानो पोर्टलमा छैन।'};
  }
  look.onclick=async()=>{
   if(busy||disposed)return;if(!term.value){status.textContent='पहिले Exam Type छान्नुहोस्।';term.focus();return}
@@ -141,7 +141,7 @@ export function mountEarlierMarks({after,connection,member,isCurrent}){
  save.onclick=async()=>{
   if(busy||disposed||!ready.length)return;
   const plans=ready,check=guard(),name=term.selectedOptions[0].textContent;
-  if(!window.confirm(name+' का '+plans.length+' विषयको अङ्क V46 बाट V47 मा Save गर्ने?\n\nV47 मा भइसकेको अङ्क बदलिँदैन। V46 को अङ्क जस्ताको तस्तै रहन्छ। नतिजा प्रकाशन हुँदैन।'))return;
+  if(!window.confirm(name+' का '+plans.length+' विषयको अङ्क पुरानो पोर्टलबाट यहाँ Save गर्ने?\n\nयहाँ भइसकेको अङ्क बदलिँदैन। पुरानो अङ्क जस्ताको तस्तै रहन्छ। नतिजा प्रकाशन हुँदैन।'))return;
   lock(true);let done=0,marks=0,tried=0;const failed=[];
   try{
    await verify(check);
@@ -151,7 +151,7 @@ export function mountEarlierMarks({after,connection,member,isCurrent}){
     catch(e){check();failed.push('Class '+r.classId+' '+r.name+' ('+neError(e)+')')} // one subject never holds up the rest
    }
    const after=await review(check);
-   status.textContent=(failed.length?'⚠️ ':'✅ ')+done+' विषय, '+marks+' अङ्क V47 मा Save भयो र V46 सँग मिल्यो। '+(failed.length?'Save नभएका: '+failed.join(', ')+'। फेरि Save थिच्न मिल्छ। ':'')+after.text;
+   status.textContent=(failed.length?'⚠️ ':'✅ ')+done+' विषय, '+marks+' अङ्क यहाँ Save भयो र पुरानो अङ्कसँग मिल्यो। '+(failed.length?'Save नभएका: '+failed.join(', ')+'। फेरि Save थिच्न मिल्छ। ':'')+after.text;
   }catch(e){if(!disposed){reset();status.textContent='⚠️ '+done+' विषय Save भयो। बाँकी हेर्न फेरि Check थिच्नुहोस्। '+neError(e)}}
   finally{lock(false)}
  };

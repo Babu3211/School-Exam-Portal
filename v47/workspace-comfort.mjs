@@ -5,7 +5,8 @@ const KEYWORDS={
  'school-settings':'विद्यालय स्कुल नाम ठेगाना logo photo लोगो फोटो','staff':'शिक्षक कर्मचारी','id-cards':'परिचयपत्र आईडी कार्ड प्रवेशपत्र admit id card','students':'विद्यार्थी नाम थप्ने excel','attendance':'हाजिरी उपस्थिति',
  'subjects':'विषय','exams':'परीक्षा term','subject-manager':'पूर्णाङ्क विषय सेटिङ full marks credit hour','question-paper':'प्रश्नपत्र','marks-entry':'अङ्क हाल्ने राख्ने नम्बर','teacher-assigned-class':'अङ्क हाल्ने राख्ने नम्बर',
  'primary-assessment':'मूल्याङ्कन कक्षा १ ५ cdc portfolio','mark-entry-ledger':'अङ्क लेजर','mark-ledger':'अङ्क लेजर','grade-ledger':'ग्रेड लेजर gpa भित्ते नतिजा wall','grade-sheet':'ग्रेडसिट मार्कसिट लब्धाङ्कपत्र marksheet gpa print',
- 'online-result-publish':'नतिजा अनलाइन रिजल्ट result code प्रकाशन','certificate-make':'प्रमाणपत्र स्थानान्तरण चारित्रिक tc','iemis-mobile':'आईईएमआईएस मोबाइल','iemis-importer':'आईईएमआईएस कम्प्युटर','report-preview':'प्रतिवेदन रिपोर्ट','school-report':'प्रतिवेदन पूरा रिपोर्ट',
+ 'online-result-publish':'नतिजा अनलाइन रिजल्ट result code प्रकाशन','certificate-make':'प्रमाणपत्र स्थानान्तरण चारित्रिक tc','letters':'दर्ता चलानी पत्र चिठी कागजपत्र darta chalani letter',
+ 'iemis-mobile':'आईईएमआईएस मोबाइल','iemis-importer':'आईईएमआईएस कम्प्युटर','report-preview':'प्रतिवेदन रिपोर्ट','school-report':'प्रतिवेदन पूरा रिपोर्ट',
  'salary':'तलब स्केल कर भत्ता','accounts':'लेखा हिसाब भौचर आम्दानी खर्च बजेट बैंक','school-admin':'प्रयोगकर्ता खाता पासवर्ड user password role','school-archive':'प्रमाणपत्र फोटो gallery',
 };
 export const menuText=value=>String(value??'').normalize('NFC').toLowerCase().replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d)).replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();

@@ -26,6 +26,7 @@ on:
       - "v47/diagnostics/online-result-candidate-rules.mjs"
       - "v47/diagnostics/salary-book-candidate-rules.mjs"
       - "v47/diagnostics/accounts-book-candidate-rules.mjs"
+      - "v47/diagnostics/letter-book-candidate-rules.mjs"
       - "v47/accounts*.mjs"
       - "v47/accounts.html"
       - "v47/test-accounts-core.mjs"

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ne"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMSS — Darta &amp; Chalani</title>
+<style>[hidden]{display:none!important}
+body{margin:0;background:#f3f6fb;color:#16324f;font:15px system-ui,"Noto Sans Devanagari",sans-serif}
+main{max-width:1200px;margin:auto;padding:14px}
+section{background:#fff;border:1px solid #d9e3ee;border-radius:12px;padding:16px;margin:12px 0}
+h1{font-size:22px;margin:6px 0}h2{font-size:18px;margin:0 0 10px}
+label{display:block;margin:4px 0;font-size:14px;font-weight:600}
+input,select,button{font:inherit;padding:8px 10px;border-radius:7px;max-width:100%;box-sizing:border-box}
+input,select{border:1px solid #b8c8d8;background:#fff;color:#16324f}
+label>input,label>select{display:block;width:100%;margin-top:3px;min-height:42px}
+button{background:#1764b2;color:#fff;border:0;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+button.light{background:#fff;color:#1764b2;border:1px solid #9dbbda;font-weight:600}
+button.danger{background:#fff;color:#b42318;border:1px solid #e3b1ab;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.row label{margin:0}
+.tabs{gap:6px;margin:0 0 4px}.tabs button{flex:0 1 220px;background:#e9f1fb;color:#174f86}.tabs button[aria-pressed=true]{background:#1764b2;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 14px}.grid .wide{grid-column:span 2}
+.hint{color:#55697e;font-size:13px;margin:6px 0}.ok{color:#15803d;font-weight:600}.err{color:#b42318;font-weight:600}
+details>summary{cursor:pointer;padding:10px 0;font-weight:600;color:#145495}
+#formNo{color:#1764b2}#form .row{margin-top:10px}
+#lettersWork .grid>label{width:auto!important;max-width:none!important;margin:4px 0!important}
+#filters{margin-bottom:10px}#filters>label{flex:0 1 140px}#filters>label:first-child{flex:1 1 220px}#filters :is(input,select){width:100%!important;max-width:100%!important}
+.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid #e1e8f0;padding:7px 8px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+th{background:#eef5fd;color:#174f86}td:first-child{font-weight:700}
+tr.off td{color:#8a97a5}tr.off .cut{text-decoration:line-through}
+td button{padding:5px 12px;margin:0}
+#changes li{margin:3px 0;font-size:13px}
+</style><link rel="stylesheet" href="./mobile-module.css">
+<style>@media(max-width:700px){main{padding:8px}section{padding:10px}.tabs button{flex:1}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}
+#list table{table-layout:fixed}#list :is(th,td){padding:7px 4px}#list .more{display:none}
+#list th:nth-child(1){width:40px}#list th:nth-child(2){width:50px}#list th:last-child{width:60px}#list td button{padding:5px 8px;min-height:38px;margin:0}
+#filters>label{flex:1 1 45%}#filters>label:first-child{flex-basis:100%}#filters button{flex:1}}</style></head>
+<body><main>
+<h1>Darta &amp; Chalani</h1>
+<p><a href="./index.html">Dashboard</a></p>
+<section id="loginArea"><h2>School Login</h2><button id="connect">Connect</button>
+<label>School IEMIS ID<input id="schoolId" inputmode="numeric" pattern="[0-9]{5,20}" minlength="5" maxlength="20" autocomplete="off"></label>
+<label>Email<input id="email" type="email" autocomplete="username"></label>
+<label>Password<input id="password" type="password" autocomplete="current-password"></label>
+<button id="login" disabled>Verify School Login</button><button id="logout" disabled>Sign out</button></section>
+<div id="lettersWork" hidden>
+<div class="row tabs"><button type="button" id="tab-in">Darta (Incoming)</button><button type="button" id="tab-out">Chalani (Outgoing)</button></div>
+<p id="message" role="status" aria-live="polite">Loading…</p>
+<section><h2><span id="formTitle"></span> <span id="formNo"></span></h2>
+<form id="form" autocomplete="off" novalidate><div class="grid">
+<label class="wide"><span id="partyLabel"></span><input id="f-party" maxlength="200" list="knownParties"></label>
+<label class="wide">Subject<input id="f-subject" maxlength="300"></label>
+<label><span id="dateLabel"></span><input id="f-date" maxlength="10" inputmode="numeric"></label>
+<label>Letter No.<input id="f-letterNo" maxlength="80"></label>
+<label>Letter Date<input id="f-letterDate" maxlength="10" inputmode="numeric"></label>
+<label id="firstField" hidden>First No.<input id="f-first" maxlength="5" inputmode="numeric"></label></div>
+<p class="hint" id="firstHint" hidden>First No.: नयाँ किताब भए १, यो वर्ष कागजको किताबमा नम्बर चलिसकेको भए त्यसपछिको नम्बर लेख्नुहोस्। त्यसपछि नम्बर आफैँ बढ्छ, र यो पछि बदल्न मिल्दैन।</p>
+<details id="more"><summary>More Details</summary><div class="grid">
+<label>Time<input id="f-time" type="time"></label>
+<label><span id="personLabel"></span><input id="f-person" maxlength="120" list="knownPeople"></label>
+<label>Received Date<input id="f-personDate" maxlength="10" inputmode="numeric"></label>
+<label id="peonField">Peon Book No.<input id="f-peon" maxlength="40"></label>
+<label>File<input id="f-file" maxlength="120" list="knownFiles"></label>
+<label class="wide">Remarks<input id="f-remark" maxlength="300"></label></div>
+<p class="hint">File मा कागज राखिएको फाइलको नाम लेख्नुहोस्, पछि खोज्न सजिलो हुन्छ। गोप्य पत्रको विषयमा “गोप्य” मात्र लेख्नुहोस्।</p></details>
+<div id="changesBox" hidden><h3>Changes</h3><ul id="changes"></ul></div>
+<div class="row"><button type="submit" id="save">Save</button><button type="button" id="closeEdit" class="light" hidden>Close</button><button type="button" id="askCancel" class="danger" hidden>Cancel Entry</button></div>
+<div class="row" id="cancelBox" hidden><label style="flex:1 1 220px">Reason<input id="cancelReason" maxlength="200"></label><button type="button" id="doCancel" class="danger">Confirm Cancel</button></div>
+</form><datalist id="knownParties"></datalist><datalist id="knownPeople"></datalist><datalist id="knownFiles"></datalist></section>
+<section id="list"><div class="row" id="filters"><label>Search<input id="search" type="search" maxlength="80"></label>
+<label>Month<select id="month"></select></label><label>Fiscal Year<select id="year"></select></label>
+<button type="button" id="print" class="light">Print / PDF</button><button type="button" id="excel" class="light">Excel</button></div>
+<div class="table-wrap"><table><thead><tr><th>No.</th><th>Date</th><th id="partyHead"></th><th>Subject</th><th class="more">Letter No.</th><th class="more">Letter Date</th><th class="more">Received By</th><th class="more">File</th><th></th></tr></thead><tbody id="rows" data-keep-nepali></tbody></table></div>
+<p class="hint" id="empty" hidden></p></section>
+</div></main><script type="module" src="./letters-console.mjs"></script></body></html>

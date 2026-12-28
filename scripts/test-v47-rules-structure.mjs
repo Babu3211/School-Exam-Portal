@@ -11,9 +11,14 @@ const {baseRules:canonical}=extractAcademicRulesBase(readFileSync(new URL('../v4
 assert.equal(integratedCandidateRules(),readFileSync(new URL('../v47/diagnostics/academic-rules-before-teacher.rules',import.meta.url),'utf8'));
 // Canonical Rules = academic baseline + assignment-scoped Teacher direct Main Ledger Save.
 // Canonical = teacher candidate + Classes 9/10 elective roster edits + Online Result edits.
-// The last step adds only the Leave and remarks kept beside daily attendance.
+// Then the Leave and remarks kept beside daily attendance, and last the Darta / Chalani registers.
 const notes=await import('../v47/diagnostics/attendance-notes-candidate-rules.mjs');
-assert.equal(notes.attendanceNotesCandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
+const letters=await import('../v47/diagnostics/letter-book-candidate-rules.mjs');
+assert.equal(letters.letterBookCandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
+assert.ok(letters.BLOCK.length<5600,'Unexpected letter book rules expansion');
+assert.equal((letters.BLOCK.match(/allow\s+/g)||[]).length,8);
+assert.doesNotMatch(letters.BLOCK,/allow\s+(?:read|write)\s*:|canRead|'teacher'|'viewer'/);
+assert.equal(letters.BLOCK.split('allow delete: if false;').length-1,2);
 assert.ok(notes.BLOCK.length<2600,'Unexpected attendance notes rules expansion');
 assert.equal((notes.BLOCK.match(/allow\s+/g)||[]).length,4);
 assert.doesNotMatch(notes.BLOCK,/allow\s+(?:read|write)\s*:/);
