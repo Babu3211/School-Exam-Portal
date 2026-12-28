@@ -8,7 +8,7 @@ import {streams910CandidateRules as electiveRosterCandidateRules} from '../../di
 import {saveTeacherMarksToMainLedger} from '../../teacher-direct-main-ledger-save.mjs';
 import {readReviewedClass,saveReviewedClass} from '../../spark-reviewed-class-save.mjs';
 import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
-import {saveEarlierPart,saveEarlierChoices} from '../../earlier-part-save.mjs';
+import {saveEarlierPart,saveEarlierChoices} from './earlier-part-save.mjs';
 import {refreshElectiveRosterManifests} from '../../elective-roster-manifest.mjs';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
 const rules=electiveRosterCandidateRules();

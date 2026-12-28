@@ -13,7 +13,6 @@ async function* lines(file) { // yields data lines, then checks the closing summ
   for await (const line of createInterface({input: zip, crlfDelay: Infinity})) { if (foot) throw Error('Backup damaged'); const v = JSON.parse(line); if (!head) { if (v.smssBackup !== 1) throw Error('Not a SMSS backup'); head = true; } else if (Array.isArray(v)) { sum.add(line); yield v; } else foot = v; }
   const got = sum.end(); if (!foot || foot.sha256 !== got.sha256 || foot.records !== got.records || foot.accounts !== got.accounts) throw Error('Backup damaged');
 }
-export const readBackup = lines;
 async function load(c, file, suffix) {
   let r = [], a = []; const flush = async () => {
     if (r.length) await c.query(`insert into smss_records${suffix}(path, parent, data, version) select p, left(p, length(p) - position('/' in reverse(p))), d::jsonb, v::bigint from unnest($1::text[], $2::text[], $3::text[]) u(p, d, v)`, [r.map(x => x[1]), r.map(x => x[2]), r.map(x => x[3])]);
