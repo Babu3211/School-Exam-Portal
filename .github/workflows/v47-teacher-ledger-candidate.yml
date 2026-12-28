@@ -119,5 +119,5 @@ jobs:
           --only firestore
           "node v47/diagnostics/read-budget-emulator.mjs"
       - name: Rules structure contract and Online Result sealing
-        run: node scripts/test-v47-rules-structure.mjs && node v47/test-salary-calc.mjs && node v47/test-accounts-core.mjs && node v47/test-online-result-seal.mjs && node v47/test-online-result.mjs
+        run: node scripts/test-v47-rules-structure.mjs && node v47/test-salary-calc.mjs && node v47/test-accounts-core.mjs && node v47/test-accounts-year-end.mjs && node v47/test-online-result-seal.mjs && node v47/test-online-result.mjs
 # Candidate emulator covers assigned Teacher Save through 1,500 roster rows.

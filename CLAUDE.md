@@ -16,6 +16,7 @@
 - Marks entered in V46 (`marks`) still count until they are in the Main Ledger: Marks Entry shows them, and "Bring Earlier Marks" (`v47/bring-earlier-marks.mjs`) saves them there after the Admin's own Save. Do not hide them before its check says none are left.
 - Every change of `v47/firestore.rules` needs its step in `v47/diagnostics/*-candidate-rules.mjs` (head: `classes-11-12-candidate-rules.mjs`).
 - Accounts: `bank_transfer` moves money between the school's own accounts and is ticked in each bank's statement (`cleared`, `clearedTo`).
+- Accounts at year end: `v47/accounts-year-end.mjs` (statements for the auditor, asset register, findings, `accountChecks`) and `v47/accounts-social-audit.mjs` (Schedules 1 and 2). What a person types there is kept in `book.school.audit`, never a figure the vouchers already give.
 - Run the browser tests without Firebase: `node --import ./hosting/test/browser-hooks.mjs v47/browser-e2e/run.mjs` with the variables of `hosting-server.yml`.
 
 ## IEMIS Importer (V46's own, since 2083-09-09 B.S.)
