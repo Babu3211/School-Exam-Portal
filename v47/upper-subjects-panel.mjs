@@ -109,19 +109,19 @@ async function openChoices({el,db,api,auth,actor,schoolId,view,run,load,status,e
  const groups=streamGroups(cls,'Technical').filter(g=>g.subjects.some(x=>subjects.some(s=>nebKey(s.name)===nebKey(x.name)))),byKey=new Map(subjects.map(s=>[nebKey(s.name),s])),streams=new Map();
  const inGroup=new Map(groups.map(g=>[g.name,new Set(technicalSubjects(cls,g.name).map(x=>byKey.get(nebKey(x.name))?.id).filter(Boolean))]));
  const compulsory=new Set(streamGroups(cls,'General')[0].subjects.map(x=>byKey.get(nebKey(x.name))?.id).filter(Boolean)),technical=new Set([...[...inGroup.values()].flatMap(x=>[...x]),...(upper?[]:TECHNICAL_CHOICE_910.map(x=>byKey.get(nebKey(x.name))?.id).filter(Boolean))].filter(id=>!compulsory.has(id)));
- // Subjects only a General student takes: the optional ones of 11/12 (in 9/10 Optional I/II, asked in their own table).
- const generalOwn=new Set(upper?streamGroups(cls,'General').slice(1).flatMap(g=>g.subjects).map(x=>byKey.get(nebKey(x.name))?.id).filter(id=>id&&!compulsory.has(id)&&!technical.has(id)):[]);
  // A technical subject just added has no list yet. Nobody is put in it by itself: a student starts as General (or stays
- // in the saved group), and only the Technical ones are chosen. A class with technical subjects alone keeps them all.
+ // in the saved group), and only the Technical ones are chosen. (Once saved, a technical subject keeps its list, also when all take it.)
  let preset=0;
  const startsWithout=st=>{
   const listed=s=>existing.get(s)?.ids,own=[...inGroup].find(([,ids])=>[...ids].some(id=>technical.has(id)&&listed(id)?.includes(st.id)));
-  const general=!own&&(upper?[...generalOwn].some(id=>!listed(id)||listed(id).includes(st.id)):slots.length>0&&!slots.every(k=>isNotTaken(st[k])));
+  const general=!own&&!(slots.length>0&&slots.every(k=>isNotTaken(st[k])));
   return id=>technical.has(id)&&!existing.has(id)&&(own?!own[1].has(id):general);
  };
  const follow=id=>{const box=streams.get(id);if(box)box.value=streamOf(cls,subjects.filter(s=>boxes.get(s.id).get(id).checked).map(s=>s.name),nebKey)};
  const setStream=(id,name)=>{for(const s of subjects){const b=boxes.get(s.id).get(id);if(name!=='General')b.checked=inGroup.get(name).has(s.id);else if(technical.has(s.id))b.checked=false;else if(compulsory.has(s.id))b.checked=true;count(s)}};
- const table=el('table',{class:'v46 choices'}),head=el('tr',{},el('th',{},'Student'),...(groups.length?[el('th',{},'Stream')]:[]));
+ // One choice for the whole class, for a class where all or nearly all follow the same stream.
+ const setAll=()=>{const box=el('select',{id:'streamForAll','aria-label':'Set Stream for All'},...['','General',...groups.map(g=>g.name)].map(n=>el('option',{value:n},n||'Set All…')));box.onchange=()=>{if(!box.value)return;for(const [id,one] of streams){one.value=box.value;setStream(id,box.value)}box.value=''};return box};
+ const table=el('table',{class:'v46 choices'}),head=el('tr',{},el('th',{},'Student'),...(groups.length?[el('th',{},'Stream',setAll())]:[]));
  for(const s of subjects){
   const n=el('small'),all=el('button',{type:'button',class:'light all','aria-label':s.name+' सबैलाई',onclick:()=>{const list=[...boxes.get(s.id).values()],on=list.some(b=>!b.checked);for(const b of list)b.checked=on;count(s);for(const id of boxes.get(s.id).keys())follow(id)}},'All');
   counts.set(s.id,n);head.append(el('th',{},el('span',{},s.name),n,all));
@@ -149,7 +149,7 @@ async function openChoices({el,db,api,auth,actor,schoolId,view,run,load,status,e
   }):[];
   const marks=await savedInEarlierChoice({db,api,schoolId,classId:cls,changes});
   if(marks.length&&!window.confirm('यी विद्यार्थीको Optional विषयमा अङ्क Save भइसकेको छ:\n\n'+marks.slice(0,15).join('\n')+'\n\nStream बदलेपछि त्यो अङ्क Ledger र Grade Sheet मा देखिँदैन। बदल्ने?')){status('Save भएन।');return}
-  const plan=planUpperRosters({classId:cls,manifest,subjects,chosen,existing:await read()});
+  const plan=planUpperRosters({classId:cls,manifest,subjects,chosen,existing:await read(),keep:technical});
   for(let i=0;i<plan.length;i+=5){
    const batch=api.writeBatch(db);
    for(const p of plan.slice(i,i+5)){const r=upperRosterRef(api,db,schoolId,cls,p.subjectId);

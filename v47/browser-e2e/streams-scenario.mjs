@@ -29,7 +29,8 @@ export async function runStreams({login,open,db,sid,base}){
  await m.locator('#chooseStudentSubjects:enabled').click();const stream=n=>m.getByLabel(n+' Example — Stream',{exact:true}),tick=(n,s)=>m.getByLabel(n+' Example — '+s,{exact:true});await stream('Gita').waitFor();
  // Everybody starts as General; only the Technical student is chosen.
  for(const n of ['Gita','Hari','Ila','Jiban'])assert.deepEqual([await stream(n).inputValue(),await tick(n,'RCC Structure').isChecked(),await tick(n,'Physics').isChecked()],['General',false,true],n);
- await says('Technical पढ्ने विद्यार्थीको मात्र');await stream('Jiban').selectOption('Civil Engineering');
+ await says('Technical पढ्ने विद्यार्थीको मात्र');
+ await m.locator('#streamForAll').selectOption('Civil Engineering');assert.deepEqual([await stream('Gita').inputValue(),await tick('Ila','RCC Structure').isChecked()],['Civil Engineering',true]);await m.locator('#streamForAll').selectOption('General');assert.deepEqual([await stream('Jiban').inputValue(),await tick('Jiban','RCC Structure').isChecked()],['General',false]);for(const n of ['Gita','Hari','Ila'])await tick(n,'Physics').check();await stream('Jiban').selectOption('Civil Engineering');
  assert.equal(await tick('Gita','RCC Structure').isChecked(),false);
  assert.deepEqual([await tick('Jiban','Physics').isChecked(),await tick('Jiban','Physics (Technical)').isChecked(),await tick('Jiban','Nepali').isChecked(),await tick('Jiban','English').isChecked()],[false,true,false,true]);
  await p.screenshot({path:shots+'/stream-students-phone.png'});
