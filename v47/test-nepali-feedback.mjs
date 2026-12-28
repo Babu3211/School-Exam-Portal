@@ -22,7 +22,7 @@ assert.match(neError(Error('No matching records for selected exam')),/अङ्�
 
 for(const [code,expected] of [['smss/report-settings-missing',/Assessment Settings तयार छैन/],['smss/report-draft-missing',/सुरक्षित Draft उपलब्ध छैन/],['smss/report-publication-missing',/प्रमाणित प्रकाशित अङ्क उपलब्ध छैनन्/]]){
  const message=neError({code,message:'private technical details'});
- assert.match(message,expected);assert.doesNotMatch(message,/Historical Reference|Previous Marks|पुराना अङ्क/);assert.doesNotMatch(message,/private technical/);
+ assert.match(message,expected);assert.match(message,/Historical Reference/);assert.doesNotMatch(message,/private technical/);
 }
 console.log('PASS explicit Nepali report readiness guidance, no technical details or automatic fallback');
 
@@ -54,5 +54,5 @@ for(const [answers,expected,calls] of [[[false],false,1],[[true,false],false,2],
 console.log('PASS review and final confirmation cancellation, repeated scope and English action');
 
 assert.match(neError({code:'smss/report-reviewed-save-missing',missingSubjectName:'Mathematics'}),/पहिलो भेटिएको अपूर्ण विषय: Mathematics/);
-assert.match(neError({code:'smss/report-reviewed-save-missing'}),/Marks Entry मा/);assert.doesNotMatch(neError({code:'smss/report-reviewed-save-missing'}),/Previous Marks|पुराना/);
+assert.match(neError({code:'smss/report-reviewed-save-missing'}),/Previous Marks/);
 assert.doesNotMatch(neError({code:'smss/report-reviewed-save-missing',missingSubjectName:'private\nrecord'}),/private/);

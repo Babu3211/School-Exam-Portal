@@ -91,8 +91,8 @@ assert.ok(loadStart>=0&&loadEnd>loadStart);
 assert.match(load,/const serverApi=\{\.\.\.api,getDoc:api\.getDocFromServer,getDocs:api\.getDocsFromServer\}/);
 assert.match(load,/const verifyLive=async\(\)=>/);
 assert.match(load,/session\.role!=='teacher'/);
-assert.ok((load.match(/await verifyLive\(\)/g)||[]).length===2);
-assert.ok((load.match(/await verifyTeacherSubjectAssignment\(/g)||[]).length===2);
+assert.ok((load.match(/await verifyLive\(\)/g)||[]).length===3);
+assert.ok((load.match(/await verifyTeacherSubjectAssignment\(/g)||[]).length===3);
 
 assert.ok(html.indexOf('id="draftTerm"')<html.indexOf('id="subjectId"'),'Choose Term before loading configured assigned subjects');
 assert.match(ui,/settings=await discoverVerifiedSubjectExamSettings\(\{db,api:serverApi,schoolId:id,classId,subjectId,examId,revalidate\}\)/);

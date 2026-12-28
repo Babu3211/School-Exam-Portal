@@ -36,7 +36,7 @@ export async function loadSchoolReportData({db,api,schoolId,assertCurrent,onProg
   part('profile',async()=>schoolProfileView(await get(at('school_settings','profile'))??{},data.school?.name)),
   part('logo',async()=>brandingMain(schoolId,await get(at('login_branding','main')))?.logo??''),
   part('released',()=>get(at('released_exam_catalog','current'))),
-  part('counts',async()=>Object.fromEntries(await Promise.all(['class_mark_drafts','attendance','certificates','exams'].map(async n=>[n,await count(rows(n))])))),
+  part('counts',async()=>Object.fromEntries(await Promise.all(['marks','class_mark_drafts','attendance','certificates','exams'].map(async n=>[n,await count(rows(n))])))),
   part('assessment',()=>boundedReadBatch(['1','2','3','4','5'],5,async grade=>{
    const ne='०१२३४५'[Number(grade)],names=[grade,ne].flatMap(g=>[g,'Class '+g,'class '+g,'Class'+g,'class'+g,'कक्षा '+g,'कक्षा'+g]).slice(0,30);
    const [observations,indicatorBlocks]=await Promise.all(['cdc_observations','cdc_serofero_indicators'].map(n=>count(api.query(rows(n),api.where('schoolId','==',schoolId),api.where('className','in',names)))));
