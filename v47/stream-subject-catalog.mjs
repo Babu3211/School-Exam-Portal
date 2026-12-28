@@ -1,14 +1,9 @@
 // Subjects of Classes 9 to 12 by stream and group. A starting point: the school may change credit hours and marks.
-// Sources: CDC technical and vocational curricula 2078 (Classes 9–12), NEB marks distribution table and Class 12 routine 2083,
-// SEE subject codes 2080. Credit hours or marks are null where no official source settles them: never fill them by guess.
+// Sources: CDC Secondary Education Curriculum 2078 (Classes 9–10, with subject codes 2080) and 2077 (Classes 11–12), CDC
+// technical curricula 2078, NEB marks distribution table and Class 12 routine 2083. Credit hours or marks are null where no official source settles them: never fill them by guess.
 const rows=(text,credit=null)=>Object.freeze(text.trim().split('\n').map(line=>{const [name,code='',marks='']=line.trim().split('|'),[theory,internal]=marks?marks.split('/').map(Number):[null,null];const [label,own]=name.split('@');return Object.freeze({name:label,creditHour:(own?Number(own):credit)||null,theory,internal,code})}));
 const group=(name,subjects)=>Object.freeze({name,subjects});
 const tech=(text)=>rows(text.trim().split('\n').map(l=>{const [n,c='']=l.trim().split('|');return n+'|'+c+'|50/50'}).join('\n'),4);
-const common910=()=>rows(`Nepali@4||75/25
-English@3||75/25
-Mathematics@3||75/25
-Science and Technology@3||75/25
-Social Studies@3||75/25`);
 const common11=life=>rows(`Nepali@3|0011|75/25
 English@4|0031|75/25
 ${life?'Biology@3|8101|75/25':'Mathematics@3|8141|75/25'}
@@ -106,7 +101,7 @@ Finance and Banking|3281
 Hotel Management|3291
 Tourism|3301
 Music|3311
-Buddhist Language|3321
+Buddhist Education|3321
 Diniyat|3331
 Ved Vyas and Shilpakala|3341
 Karmakanda|3351
@@ -125,7 +120,7 @@ Itihas Puran|3471`,4))
 ]);
 // Classes 11 and 12, from the NEB table "Subject wise Distribution of Theoretical & Internal (Practical) Marks".
 // code|name|theory/internal; the code is Class 11's, Class 12's is ten more. "11:" and "12:" mark a subject of one class.
-// No marks written = the official sources do not agree, so the school is asked. A credit of 0 = not published, asked too.
+// No marks written = the official sources do not agree, so the school is asked.
 const NEB=[
  ['General','Compulsory',null,`0011|Nepali@3|75/25
 0031|English@4|75/25
@@ -217,7 +212,7 @@ const NEB=[
 4431|Health and Physical Education|75/25
 4451|Sports Science|50/50
 4471|Optional Social Studies and Life Skills Education|75/25`],
- ['Traditional','Sanskrit',0,`0111|Sanskrit Rachana|75/25
+ ['Traditional','Sanskrit',5,`0111|Sanskrit Rachana@4|75/25
 0171|Sanskrit Language and Grammar|75/25
 5011|Shukla Yajurveda|75/25
 5031|Samaveda|75/25
@@ -233,8 +228,8 @@ const NEB=[
 5311|Karmakanda|75/25
 5331|Falit Jyotish|75/25
 5371|Vastu Shastra|75/25`],
- ['Traditional','Gompa and Madrasa',0,`0211|Buddhist Education|75/25
-0311|Urdu Grammar and Literature|75/25
+ ['Traditional','Gompa and Madrasa',5,`0211|Buddhist Education@4|75/25
+0311|Urdu Grammar and Literature@4|75/25
 5271|Buddhist Karmakanda|75/25
 6011|Buddhist Philosophy|75/25
 6111|Quran|75/25
@@ -250,6 +245,20 @@ const nebGroups=(classId,stream)=>Object.freeze(NEB.filter(g=>g[0]===stream).map
  const [,only,code,rest]=/^(?:(11|12):)?(\d{4})\|(.+)$/.exec(line.trim()),[label,marks]=rest.split('|');
  return only&&only!==classId?[]:[label+'|'+(only||classId==='11'?code:String(Number(code)+10).padStart(4,'0'))+'|'+marks];
 }).join('\n'),credit))));
+// Classes 9/10: subjects taken in place of a compulsory one. Marks are 75/25, or 50/50 where the subject is mostly
+// practical; the curriculum book does not say which for each, so the school chooses.
+const inPlace910=Object.freeze([group('In Place of Nepali (Foreign Students)',rows(`Alternative English@5|1061`))]);
+const traditional910=Object.freeze([
+ group('Sanskrit',rows(`Sanskrit Rachana@5|1071
+Shukla Yajurveda@5|1081
+Samaveda@5|1091
+Rigveda@5|1101
+Atharvaveda@5|1111
+Niti Shastra@5|1121
+Sanskrit Language and Grammar@4|1131`)),
+ group('Madrasa',rows(`Arabic Language@5|1141
+Sirat and Islami@5|1151`))
+]);
 const T=(plant,animal,computer,electrical,civil,music)=>({'Plant Science':plant,'Animal Science':animal,'Computer Engineering':computer,'Electrical Engineering':electrical,'Civil Engineering':civil,...(music?{Music:music}:{})});
 const TECH={
  '9':T(`Agriculture Extension and Computer Science
@@ -267,7 +276,12 @@ Basic Electrical Engineering
 Basic Electrical Installation and Workshop Technology`,`Computer and Drawing
 Water Supply and Sanitary Engineering
 Construction Technology and Workshop
-Water Resource Engineering`),
+Water Resource Engineering`,`Classical Music
+Nepali Folk Music
+Western Music
+Singing
+Instrument Playing
+Dance`),
  '10':T(`Industrial Entomology and Fish Culture|4111
 Food Crop Production|4121
 Horticultural Crop Production|4131
@@ -328,14 +342,16 @@ export const STREAMS=Object.freeze(['General','Technical','Traditional']);
 // Every group with its subjects. A Technical group also needs the common subjects of technicalCommon.
 export function streamGroups(classId,stream){
  if(!STREAM_CLASSES.includes(classId)||!STREAMS.includes(stream))throw Error('Class 9–12 and stream required');
- if(['9','10'].includes(classId)&&stream!=='Technical')return stream==='General'?general910:Object.freeze([]);
+ if(['9','10'].includes(classId)&&stream!=='Technical')return stream==='General'?[...general910,...inPlace910]:traditional910;
  if(stream!=='Technical')return nebGroups(classId,stream);
  return Object.entries(TECH[classId]).map(([name,text])=>group(name,tech(text)));
 }
 export function technicalCommon(classId,groupName){
  if(!STREAM_CLASSES.includes(classId))throw Error('Class 9–12 required');
- return classId==='11'?common11(LIFE.includes(groupName)):classId==='12'?common12(LIFE.includes(groupName)):common910();
+ return classId==='11'?common11(LIFE.includes(groupName)):classId==='12'?common12(LIFE.includes(groupName)):general910[0].subjects;
 }
+// Classes 9/10: may stand in place of Social Studies in the Technical stream.
+export const TECHNICAL_CHOICE_910=rows(`Optional Mathematics@4|2023`);
 // In one class both streams may run: a subject whose credit hours differ from the General one carries its own name,
 // because marks, ledgers and Grade Sheets tell subjects apart by name.
 export const TECHNICAL_MARK=' (Technical)';

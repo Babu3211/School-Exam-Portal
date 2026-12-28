@@ -8,8 +8,8 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
-import {electiveSlotForSubject,reviewElectiveRosters} from './elective-roster-review.mjs';
-import {isLedgerClass,isUpperClass,LEDGER_TERMS} from './class-scope.mjs';
+import {electiveSlotForSubject,mayHaveSubjectList,reviewElectiveRosters} from './elective-roster-review.mjs';
+import {isLedgerClass,hasSubjectLists,LEDGER_TERMS} from './class-scope.mjs';
 import {readUpperSubjectRoster,upperRosterIds} from './upper-subject-roster.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {prepareConfiguredMarksReview} from './configured-marks-review.mjs';
@@ -56,8 +56,8 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
  const subjectScope=await readConfiguredSubjectScope({db,api,schoolId,classId:classNo,examId:term,assertCurrent:check,subjects:registeredSubjects});const subjects=subjectScope.subjects;
  const configured=configuredMarks===true||configuredGrade===true;
  if(!configured)assertFullClassReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects:registeredSubjects,configuredSubjects:subjects});
- // Classes 11/12: who takes which subject; read again inside the transaction below.
- const upperRosters=isUpperClass(classNo)?new Map(await boundedReadBatch(subjects,8,async s=>[s.id,await readUpperSubjectRoster({db,api,schoolId,classId:classNo,subjectId:s.id})],check)):null;
+ // Classes 9–12: who takes which subject; read again inside the transaction below.
+ const upperRosters=hasSubjectLists(classNo)?new Map(await boundedReadBatch(subjects.filter(s=>mayHaveSubjectList(classNo,s.name)),8,async s=>[s.id,await readUpperSubjectRoster({db,api,schoolId,classId:classNo,subjectId:s.id})],check)):null;
  const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students:roster.students,subjects,registeredSubjects,upperRosters,openChoices:true});
  const undecided=['9','10'].includes(classNo)?undecidedElectiveStudents(reviewElectiveRosters({schoolId,classId:classNo,students:roster.students,subjects:registeredSubjects.filter(s=>s.active===true)}),roster.students.map(s=>s.id)):null;
  // Marks-only reviews intentionally use the configured subset. A full GPA
@@ -76,11 +76,12 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
   if(!manifest||manifest.schoolId!==schoolId||manifest.classId!==classNo||!Array.isArray(manifest.ids)||!same([...manifest.ids].sort(),[...roster.studentIds].sort()))throw Error('Current roster manifest mismatch');
   const bySubject=new Map(),missing=[];
   // Asked for all at once; checked below one subject after another, exactly as before.
-  const records=await Promise.all(subjects.map(s=>{const id=completeClassDraftId({classId:classNo,subjectId:s.id,examId:term});return Promise.all([tx.get(path('subjects',s.id)),tx.get(path('mark_settings',id)),tx.get(path('spark_reviewed_class_saves',id)),upperRosters?tx.get(electiveManifestRef(api,db,schoolId,classNo,s.id)):null])}));check();
+  const records=await Promise.all(subjects.map(s=>{const id=completeClassDraftId({classId:classNo,subjectId:s.id,examId:term});return Promise.all([tx.get(path('subjects',s.id)),tx.get(path('mark_settings',id)),tx.get(path('spark_reviewed_class_saves',id)),upperRosters?.has(s.id)?tx.get(electiveManifestRef(api,db,schoolId,classNo,s.id)):null])}));check();
   for(const [at,subject] of subjects.entries()){
    const expectedIds=enrollment.get(subject.id);
    const electiveSubject=['9','10'].includes(classNo)&&!!electiveSlotForSubject(subject.name);
-   if(!electiveSubject&&!upperRosters&&expectedIds.length!==roster.count)throw Error('Subject roster must be the full class');
+   const listed=upperRosters?.has(subject.id)===true;
+   if(!electiveSubject&&!listed&&expectedIds.length!==roster.count)throw Error('Subject roster must be the full class');
    const id=completeClassDraftId({classId:classNo,subjectId:subject.id,examId:term});
    const [current,settings,stored,choice]=records[at];
    if(!current.exists()||!same({...current.data(),id:subject.id},subject))throw Error('Subject changed during report');
@@ -94,7 +95,7 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
    // Classes 9/10 optional subject: the saved roster is the elective roster, which
    // must equal the students whose current choice names this subject (V46 parity).
    let elective;
-   if(upperRosters){
+   if(listed){
     const e=choice;
     if(!same(upperRosterIds(e.exists()?e.data():null,{schoolId,classId:classNo,subjectId:subject.id}),upperRosters.get(subject.id)))throw Error('Subject student list changed during report; reload');
     if(e.exists()&&expectedIds.length)elective=e.data();

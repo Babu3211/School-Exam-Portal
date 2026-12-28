@@ -4,7 +4,7 @@ import {boundedReadBatch} from './bounded-read-batch.mjs';
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
 import {withClassRolls} from './class-roll.mjs';
 import {MAIN_TERMS} from './subject-manager-core.mjs';
-import {isLedgerClass,isUpperClass} from './class-scope.mjs';
+import {isLedgerClass,hasSubjectLists} from './class-scope.mjs';
 import {isElectiveSubject,electiveManifestRef} from './elective-roster-manifest.mjs';
 import {memberDisplayNames} from './teacher-staff-link.mjs';
 import {listSalaryYears,loadSalaryBook} from './salary-book-store.mjs';
@@ -53,7 +53,7 @@ export async function loadSchoolReportData({db,api,schoolId,assertCurrent,onProg
  data.saves=null;data.electives=new Map();
  if(ready&&data.school.sparkReviewedClassSavesEnabled===true&&data.subjects&&data.settings){
   const live=data.subjects.filter(s=>s.active===true&&isLedgerClass(s.class)),on=new Set(data.settings.filter(s=>s.active===true).map(s=>s.id));
-  await part('electives',async()=>new Map((await many(live.filter(s=>isUpperClass(s.class)||isElectiveSubject(s.class,s.name)),async s=>[s.class+'_'+s.id,await get(electiveManifestRef(api,db,schoolId,s.class,s.id))])).filter(([,e])=>e)));
+  await part('electives',async()=>new Map((await many(live.filter(s=>hasSubjectLists(s.class)),async s=>[s.class+'_'+s.id,await get(electiveManifestRef(api,db,schoolId,s.class,s.id))])).filter(([,e])=>e)));
   const ids=live.flatMap(s=>MAIN_TERMS.map(([t])=>s.class+'_'+s.id+'_'+t)).filter(id=>on.has(id));let done=0;
   await part('saves',async()=>new Map((await many(ids,async id=>{const v=await get(at('spark_reviewed_class_saves',id));if(++done%8===0)onProgress('परीक्षाको अङ्क पढिँदैछ… '+done+'/'+ids.length);return [id,v]})).filter(([,v])=>v)));
  }

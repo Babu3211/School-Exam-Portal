@@ -5,7 +5,8 @@ import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {readRegisteredReportSubjects} from './configured-subject-scope.mjs';
 import {configuredReportEnrollment} from './elective-roster-display.mjs';
-import {electiveSlotForSubject} from './elective-roster-review.mjs';
+import {electiveSlotForSubject,mayHaveSubjectList} from './elective-roster-review.mjs';
+import {readUpperSubjectRoster} from './upper-subject-roster.mjs';
 import {electiveManifestRef} from './elective-roster-manifest.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
@@ -63,10 +64,12 @@ export function createSavedMarksReader({getWorkspace,T}){
    identities.set(s.id,[s.rollNo??i+1,name,reg,symbol]);
   }
   const names=list=>list.slice(0,3).map(id=>identities.get(id)[1]).join(', ')+(list.length>3?' …':'');
-  let enrolled;try{enrolled=configuredReportEnrollment({schoolId:sid,classId:klass,students:active,subjects:[...subjects.values()],registeredSubjects:registered})}catch{fail('Optional subject assignment पूरा छैन।')}
+  // Classes with a Technical stream: who takes which subject.
+  const lists=new Map(await Promise.all([...subjects.values()].filter(s=>mayHaveSubjectList(klass,s.name)).map(async s=>[s.id,await readUpperSubjectRoster({db,api,schoolId:sid,classId:klass,subjectId:s.id})])));check();
+  let enrolled;try{enrolled=configuredReportEnrollment({schoolId:sid,classId:klass,students:active,subjects:[...subjects.values()],registeredSubjects:registered,upperRosters:lists})}catch{fail('Optional subject assignment पूरा छैन।')}
   const values=new Map(students.map(s=>[s.id,new Map()])),columns=[];
   await Promise.all([...subjects].map(async([key,subject])=>{
-   const scope={schoolId:sid,classId:klass,subjectId:subject.id,examId:TERMS[term]},id=completeClassDraftId(scope),optional=['9','10'].includes(klass)&&!!electiveSlotForSubject(subject.name);
+   const scope={schoolId:sid,classId:klass,subjectId:subject.id,examId:TERMS[term]},id=completeClassDraftId(scope),optional=['9','10'].includes(klass)&&(!!electiveSlotForSubject(subject.name)||!!lists.get(subject.id));
    const [settings,saved,elective]=await Promise.all([data(doc('mark_settings',id)),data(doc('spark_reviewed_class_saves',id)),optional?data(electiveManifestRef(api,db,sid,klass,subject.id)):undefined]);
    if(!saved||!settings)fail('Incomplete saved marks: '+subject.name+' — '+NAMES[term]+' का अङ्क Save हुन बाँकी छ।');
    const {entries}=verifyReviewedClassSnapshot({...scope,manifest,settings,saved,elective}),byId=new Map(entries.map(r=>[r.studentId,r])),takes=new Set(enrolled.get(subject.id)),want=wanted.get(key);

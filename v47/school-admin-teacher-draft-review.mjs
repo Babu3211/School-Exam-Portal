@@ -82,7 +82,8 @@ export async function loadSchoolAdminTeacherDraftReview({
  const components=validateConfiguredMarkComponents(settings,{schoolId,classId,subjectId,examId});
  const upper=['11','12'].includes(classId);
  if(upper&&(typeof api.getDocFromServer!=='function'||typeof api.getDocsFromServer!=='function'))throw Error('NEB server-only roster evidence required');
- const upperIds=upper?await readUpperSubjectRoster({db,api,schoolId,classId,subjectId}):null;check();
+ const listed=upper||['9','10'].includes(classId)&&!electiveSlotForSubject(duty.subjectName)&&typeof api.getDocFromServer==='function';
+ const upperIds=listed?await readUpperSubjectRoster({db,api,schoolId,classId,subjectId}):null;check();
  const isElective=!!upperIds||['9','10'].includes(classId)&&!!electiveSlotForSubject(duty.subjectName);
  // Subjects taken by part of a class stay on the private Teacher Draft path.
  const registryForSharedLedger=isLedgerClass(classId)

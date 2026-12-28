@@ -1,3 +1,4 @@
+import {mayHaveSubjectList} from './elective-roster-review.mjs';
 import {askForExam,ASK_EXAM_FIRST} from './exam-choice.mjs';
 // Student ID cards, teacher ID cards and terminal exam admit cards (School Admin only).
 // Reads students, staff and subjects; writes only two kinds of small settings documents:
@@ -66,7 +67,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
  root.innerHTML='<style>'+STYLE+PAGE_CSS+'</style><style id="cardCss"></style><main>'+MARKUP+'</main>';host.replaceChildren(element);
  const $=id=>root.getElementById(id),{auth,authSdk,db,api}=connection,year=bsToday().slice(0,4)||'2083',base=['schools',member.schoolId];
  let disposed=false,request=0,tab=TABS[destination?.hash?.slice(1)]?destination.hash.slice(1):'student',ready=false,busy=false,dirty=false;
- let school={},logo='',sign='',subjects=[],assignments=null,routine=null,records=[];
+ let school={},logo='',sign='',subjects=[],assignments=null,lists=null,routine=null,records=[];
  const chosen={student:'id-1',teacher:'staff-1'},photos=new Map(),classes=new Map();let staff=null;
  // The school's admit card is in English; ID cards keep the language the school saved.
  const languages={card:'ne',admit:'en'};
@@ -104,7 +105,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
    if(why){const s=doc.createElement('small');s.textContent=why;t.append(s)}l.append(b,t);r.append(l);return r};
   const top=row('सबै','',null,true);top.classList.add('all');top.querySelector('input').id='chooseAll';
   $('list').replaceChildren(top,...all.map(p=>{
-   const unsure=tab==='admit'&&!simple()&&studentSubjects({student:records.find(r=>r.id===p.id),subjects,classId:$('classId').value,assignments}).unsure;
+   const unsure=tab==='admit'&&!simple()&&studentSubjects({student:records.find(r=>r.id===p.id),subjects,classId:$('classId').value,assignments,lists}).unsure;
    const why=[tab!=='admit'&&p.missing.length&&'विवरण बाँकी: '+p.missing.join(', '),tab==='admit'&&p.noEnglish&&'विवरण बाँकी: English नाम',unsure&&(assignments?'विषय तोकिएको छैन, सबै विषय छापिन्छ':'ऐच्छिक विषय मिलेन, कार्डमा आउँदैन')].filter(Boolean).join(' · ');
    const r=row((p.roll?p.roll+'. ':'')+p.name,why,p.id,had?had.has(p.id):true),f=doc.createElement('label'),i=doc.createElement('input'),s=doc.createElement('span');
    f.className='file';s.textContent='फोटो';i.type='file';i.accept='image/*';i.setAttribute('aria-label',p.name+' को फोटो');i.onchange=async()=>{const file=i.files[0];i.value='';if(file&&await addPhoto(p.id,file)){f.classList.add('on');s.textContent='फोटो ✓';preview()}};
@@ -134,7 +135,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
    if(list.length)fitAdmits(pages);
   }else if(tab==='admit'){
    const plan=readRoutine(false),klass=$('classId').value;
-   pages.innerHTML=admitPages(list.map(p=>admitCardHtml({person:p,school:schoolText(),term:$('term').value,year,time:$('time').value.trim(),note:$('note').value.trim(),language:lang(),hasLogo:!!logo,hasSign:!!sign,rows:examRows(studentSubjects({student:records.find(r=>r.id===p.id),subjects,classId:klass,assignments}).subjects,plan)})));
+   pages.innerHTML=admitPages(list.map(p=>admitCardHtml({person:p,school:schoolText(),term:$('term').value,year,time:$('time').value.trim(),note:$('note').value.trim(),language:lang(),hasLogo:!!logo,hasSign:!!sign,rows:examRows(studentSubjects({student:records.find(r=>r.id===p.id),subjects,classId:klass,assignments,lists}).subjects,plan)})));
    if(list.length)fitAdmits(pages);
   }else{
    const d=design();
@@ -152,7 +153,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
  async function open(){
   const mine=++request,klass=$('classId').value,mode=tab,term=$('term').value;
   const check=()=>{session();if(mine!==request)throw Error('Selection changed')};
-  records=[];subjects=[];assignments=null;routine=null;dirty=false;$('people').hidden=$('routineBox').hidden=$('previewSection').hidden=true;$('list').replaceChildren();$('pages').replaceChildren();
+  records=[];subjects=[];assignments=null;lists=null;routine=null;dirty=false;$('people').hidden=$('routineBox').hidden=$('previewSection').hidden=true;$('list').replaceChildren();$('pages').replaceChildren();
   for(const b of root.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===tab));
   $('language').value=languages[mode==='admit'?'admit':'card'];for(const x of root.querySelectorAll('.admitOnly'))x.hidden=mode!=='admit';
   $('termBox').hidden=yearBox.hidden=mode!=='admit';$('numberBox').hidden=!simple();$('routineBox').hidden=true;$('classBox').hidden=mode==='teacher';$('designBox').hidden=mode==='admit';
@@ -176,6 +177,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
       assignments=new Map(records.map(r=>[r.id,new Set()]));
       for(const sub of list){const ids=await readUpperSubjectRoster({db,api,schoolId:member.schoolId,classId:klass,subjectId:sub.id});check();for(const r of records)if(takesSubject(ids,r.id))assignments.get(r.id).add(sub.id)}
      }
+     lists=['9','10'].includes(klass)?new Map(await Promise.all(list.filter(s=>mayHaveSubjectList(klass,s.name)).map(async s=>[s.id,await readUpperSubjectRoster({db,api,schoolId:member.schoolId,classId:klass,subjectId:s.id})]))):null;check();
      const saved=await get('school_settings',admitDocId(year,term));check();
      subjects=orderV46SubjectRows(list,klass);routine=saved?.classes?.[klass]??null;
     }

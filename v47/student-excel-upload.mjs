@@ -1,5 +1,6 @@
 // Students from Excel: which rows are new, which are already in the school, which need correcting.
 // Only new students are added. Nothing here changes a student who is already registered.
+import {isNotTaken,NOT_TAKEN} from './elective-roster-review.mjs';
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
 import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 import {STUDENT_FILE_HEADERS,iemisClassName,studentFileTable} from './v46-student-excel-schema.mjs';
@@ -81,7 +82,7 @@ export function planStudentUpload({rows,schoolId,existing,electives={}}){
    for(const [slot,title] of [['optionalSubject1','Optional Subject I'],['optionalSubject2','Optional Subject II']]){
     if(!v[slot])continue;
     if(!['9','10'].includes(cls))bad(title+' कक्षा 9 र 10 मा मात्र लेख्नुहोस्');
-    const list=electives[cls]?.[slot]??[],found=list.find(o=>sameText(o.name)===sameText(v[slot]));
+    const list=electives[cls]?.[slot]??[],found=isNotTaken(v[slot])?{name:NOT_TAKEN}:list.find(o=>sameText(o.name)===sameText(v[slot]));
     if(!found)bad(title+' "'+v[slot]+'" मिलेन।'+(list.length?' यीमध्ये लेख्नुहोस्: '+list.map(o=>o.name).join(', '):' यो कक्षाको Subject Settings मा त्यस्तो विषय छैन'));
     v[slot]=found.name;
    }

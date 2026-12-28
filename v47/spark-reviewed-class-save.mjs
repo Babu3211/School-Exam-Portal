@@ -1,7 +1,8 @@
 import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 // Firebase-only school-internal saved marks candidate. No Admin SDK/server.
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
-import {isLedgerClass,isUpperClass,LEDGER_TERMS} from './class-scope.mjs';
+import {mayHaveSubjectList} from './elective-roster-review.mjs';
+import {isLedgerClass,LEDGER_TERMS} from './class-scope.mjs';
 import {verifyStoredCompleteClassDraft,followClassRoster} from './restore-complete-class-draft.mjs';
 import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
 import {verifyStoredTeacherMainLedgerDraft,TEACHER_MAIN_LEDGER_DRAFT_FORMAT} from './teacher-class-draft.mjs';
@@ -47,7 +48,7 @@ const get=async(tx,ref)=>{const r=await tx.get(ref);return r.exists()?r.data():n
 async function electiveFor(tx,r,s){
  const subject=await get(tx,r.subject);
  if(subject?.schoolId!==s.schoolId||subject.class!==s.classId||subject.active!==true||typeof subject.name!=='string')throw Error('Active class subject required');
- if(isUpperClass(s.classId))return await get(tx,r.elective())??undefined;
+ if(mayHaveSubjectList(s.classId,subject.name))return await get(tx,r.elective())??undefined;
  return isElectiveSubject(s.classId,subject.name)?await get(tx,r.elective()):undefined;
 }
 export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision,expectedSaveRevision=0,expectedDraftSnapshot=null,assertCurrent=()=>{},...input}){

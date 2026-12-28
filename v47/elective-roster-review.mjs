@@ -11,9 +11,15 @@ export function electiveSlotForSubject(name){
  if(/ऐच्छिक\s*(?:प्रथम|पहिलो|१|1)|optional\s*(?:i|1|first)\b|\bopt\.?\s*i\b/.test(v))return 'optionalSubject1';
  return null;
 }
+// Kept as the choice of a student who takes no subject of an optional group (a Technical student in Class 9/10).
+export const NOT_TAKEN='Not Taken';
+export const isNotTaken=v=>norm(v)===norm(NOT_TAKEN);
+// Subjects that may have a list of their students, where no list means the whole class: every subject of
+// Classes 11/12, and those of Classes 9/10 outside Optional I/II.
+export const mayHaveSubjectList=(classId,name)=>['11','12'].includes(String(classId))||['9','10'].includes(String(classId))&&!electiveSlotForSubject(name);
 export function reviewElectiveRosters({schoolId,classId,students,subjects}){
  if(!/^\d{5,20}$/.test(schoolId)||!['9','10'].includes(classId)||!Array.isArray(students)||students.length<1||students.length>1500||!Array.isArray(subjects)||subjects.length<1||subjects.length>100)throw Error('Invalid elective review scope');
- const catalogue=new Map(),slots={optionalSubject1:[],optionalSubject2:[]},rosters=new Map(),ids=new Set();
+ const catalogue=new Map(),slots={optionalSubject1:[],optionalSubject2:[]},rosters=new Map(),ids=new Set(),notTaken={optionalSubject1:[],optionalSubject2:[]};
  for(const s of subjects){
   if(s?.schoolId!==schoolId||s.class!==classId||s.active!==true||!idOK(s.id)||catalogue.has(s.id)||!norm(s.name))throw Error('Invalid active subject catalogue');
   catalogue.set(s.id,s);rosters.set(s.id,[]);
@@ -27,6 +33,7 @@ export function reviewElectiveRosters({schoolId,classId,students,subjects}){
   summary.activeStudents++;
   for(const s of catalogue.values())if(!electiveSlotForSubject(s.name))rosters.get(s.id).push(st.id);
   for(const [slot,choices] of Object.entries(slots)){
+   if(isNotTaken(st[slot])){notTaken[slot].push(st.id);continue}
    const selected=norm(st[slot]);
    if(!choices.length){if(selected)summary.selectionWithoutSlot++;continue}
    if(!selected){summary.missingSelections++;continue}
@@ -38,7 +45,7 @@ export function reviewElectiveRosters({schoolId,classId,students,subjects}){
  }
  summary.complete=summary.activeStudents>0&&summary.missingSelections===0&&summary.unmatchedSelections===0&&summary.ambiguousSelections===0&&summary.selectionWithoutSlot===0;
  const rows=[...catalogue.values()].map(s=>({subjectId:s.id,name:s.name,slot:electiveSlotForSubject(s.name),count:rosters.get(s.id).length,studentIds:rosters.get(s.id).sort()}));
- return {summary,rows};
+ return {summary,rows,notTaken};
 }
 
 // Strict subject roster candidate for future Mark Entry / Draft / report

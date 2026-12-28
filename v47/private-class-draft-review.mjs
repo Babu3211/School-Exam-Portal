@@ -1,3 +1,4 @@
+import {readUpperSubjectRoster} from './upper-subject-roster.mjs';
 import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
 import {readElectiveDraftCatalogue,recheckElectiveDraftRoster} from './elective-draft-transaction.mjs';
@@ -34,7 +35,8 @@ async function privateReviewRoster({db,api,actor,schoolId,classId,subjectId,chec
  const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'subjects',subjectId));check();
  const sub=snap.data();
  if(!snap.exists()||sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true)throw Error('Active subject required');
- if(!['11','12'].includes(classId)&&!electiveSlotForSubject(sub.name))return full;
+ if(!['11','12'].includes(classId)&&!electiveSlotForSubject(sub.name)&&!(full.mode==='ready'&&await readUpperSubjectRoster({db,api,schoolId,classId,subjectId})))return full;
+ check();
  const catalogue=await readElectiveDraftCatalogue({db,api,schoolId,classId,check});
  const evidence=await recheckElectiveDraftRoster({db,api,get:r=>api.getDocFromServer(r),schoolId,classId,subjectId,roster:full,catalogue,check});
  return {...full,electiveEvidence:evidence,fullRoster:full,studentIds:evidence.studentIds};
@@ -43,7 +45,7 @@ function sameReviewRoster(a,b){
  return sameDraftRoster(a.fullRoster??a,b.fullRoster??b)&&sameMarkJson(a.electiveEvidence??null,b.electiveEvidence??null);
 }
 async function recheckPrivateReviewRoster({tx,api,db,school,schoolId,classId,subjectId,subject,roster,check}){
- const elective=['11','12'].includes(classId)||['9','10'].includes(classId)&&!!electiveSlotForSubject(subject.name);
+ const elective=['11','12'].includes(classId)||['9','10'].includes(classId)&&(!!electiveSlotForSubject(subject.name)||(roster.fullRoster??roster).mode==='ready'&&!!await readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get:r=>tx.get(r)}));
  if(elective!==!!roster.electiveEvidence)throw Error('Subject enrollment scope changed; reload');
  await recheckDraftRosterTransaction({tx,api,db,school,schoolId,classId,roster:roster.fullRoster??roster});
  if(elective){

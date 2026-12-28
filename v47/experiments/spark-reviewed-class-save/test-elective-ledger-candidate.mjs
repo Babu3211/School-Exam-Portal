@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import * as api from 'firebase/firestore';
-import {letterBookCandidateRules as electiveRosterCandidateRules} from '../../diagnostics/letter-book-candidate-rules.mjs';
+import {streams910CandidateRules as electiveRosterCandidateRules} from '../../diagnostics/streams-9-10-candidate-rules.mjs';
 import {saveTeacherMarksToMainLedger} from '../../teacher-direct-main-ledger-save.mjs';
 import {readReviewedClass,saveReviewedClass} from '../../spark-reviewed-class-save.mjs';
 import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
@@ -12,7 +12,7 @@ import {saveEarlierPart,saveEarlierChoices} from '../../earlier-part-save.mjs';
 import {refreshElectiveRosterManifests} from '../../elective-roster-manifest.mjs';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
 const rules=electiveRosterCandidateRules();
-assert.equal((await import('../../diagnostics/letter-book-candidate-rules.mjs')).letterBookCandidateRules(),readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8'),'canonical Rules must equal the candidate chain head');
+assert.equal((await import('../../diagnostics/streams-9-10-candidate-rules.mjs')).streams910CandidateRules(),readFileSync(new URL('../../firestore.rules',import.meta.url),'utf8'),'canonical Rules must equal the candidate chain head');
 const projectId='demo-v47-elective-ledger',schoolId='300160003',classId='9',examId='1st';
 const MATH='optmath',ACC='optacc',NEP='nepali';
 const env=await initializeTestEnvironment({projectId,firestore:{rules}});
@@ -48,7 +48,7 @@ try{
  const manifestDoc=(db,sub,data)=>api.setDoc(p(db,'elective_roster_manifests',classId+'_'+sub),{schoolId,classId,subjectId:sub,classVersion:1,version:1,ids:['s1','s2'],updatedBy:'admin',updatedAt:api.serverTimestamp(),...data});
  await assertFails(manifestDoc(teacherDb,MATH,{updatedBy:'teacherA'}));
  await assertFails(manifestDoc(adminDb,MATH,{ids:['s1','intruder']}));          // not in the class roster
- await assertFails(manifestDoc(adminDb,NEP,{}));                                 // compulsory subject
+ await assertFails(manifestDoc(teacherDb,NEP,{updatedBy:'teacherA'}));            // compulsory subject: School Admin only as well
  await assertFails(manifestDoc(adminDb,MATH,{classVersion:2}));                  // stale class version
  await assertFails(manifestDoc(adminDb,MATH,{ids:[]}));
  await assertFails(manifestDoc(adminDb,MATH,{ids:['s1','s1']}));                 // duplicate
@@ -59,7 +59,7 @@ try{
  const again=await refresh();
  assert.ok(again.subjects.every(s=>!s.written),'unchanged refresh writes nothing');
  assert.deepEqual((await api.getDocFromServer(p(teacherDb,'elective_roster_manifests',classId+'_'+MATH))).data().ids,['s1','s2']);
- console.log('PASS elective roster: Admin-only, subset of class roster, elective subjects only, built from student choices');
+ console.log('PASS elective roster: Admin-only, subset of class roster, built from student choices');
 
  stage='Assigned Teacher saves only the students who chose the subject';
  const t1=await teacherSave({ids:['s1','s2'],rev:0});
@@ -108,6 +108,25 @@ try{
  await assert.rejects(saveTeacherMarksToMainLedger({db:teacherDb,api,auth:tAuth,actor:teacher,schoolId,classId,subjectId:NEP,examId,loadedContext:{rosterVersion:1,components,electiveStudentIds:['s1']},drafts:[{studentId:'s1',values:{th:20}}],expectedSaveRevision:0}));
  const full=await saveTeacherMarksToMainLedger({db:teacherDb,api,auth:tAuth,actor:teacher,schoolId,classId,subjectId:NEP,examId,loadedContext:{rosterVersion:1,components},drafts:['s1','s2','s3','s4'].map(studentId=>({studentId,values:{th:20}})),expectedSaveRevision:0});
  assert.equal(full.rosterCount,4);
+
+ stage='General and Technical students in one class: a compulsory subject with its own list';
+ const listed=(ids,rev,db=teacherDb,actor=teacher,auth=tAuth)=>saveTeacherMarksToMainLedger({db,api,auth,actor,schoolId,classId,subjectId:NEP,examId,loadedContext:{rosterVersion:1,components,...(ids.length<4?{electiveStudentIds:ids}:{})},drafts:ids.map(studentId=>({studentId,values:{th:25}})),expectedSaveRevision:rev});
+ await assertSucceeds(manifestDoc(adminDb,NEP,{ids:['s1','s2','s3']}));
+ await assert.rejects(listed(['s1','s2','s3','s4'],1));await assert.rejects(listed(['s1','s2'],1));
+ assert.equal((await listed(['s1','s2','s3'],1)).rosterCount,3);
+ const nepRef=p(teacherDb,'spark_reviewed_class_saves',sid(NEP)),nep=(await api.getDocFromServer(nepRef)).data();
+ await assertFails(api.setDoc(nepRef,{...nep,saveRevision:3,savedAt:api.serverTimestamp(),draft:{...nep.draft,revision:3,rosterCount:4,updatedAt:api.serverTimestamp(),entries:{...nep.draft.entries,s4:nep.draft.entries.s1}}})); // the Rules hold it too
+ assert.deepEqual((await readReviewedClass({db:adminDb,api,auth:aAuth,actor:admin,schoolId,classId,subjectId:NEP,examId})).entries.map(e=>e.studentId),['s1','s2','s3']);
+ await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'class_roster_manifests',classId),{version:2}));
+ await assert.rejects(readReviewedClass({db:adminDb,api,auth:aAuth,actor:admin,schoolId,classId,subjectId:NEP,examId}),/सूची/); // an older list closes nothing silently: it must be carried on
+ await refresh();
+ assert.deepEqual((({ids,classVersion,version})=>({ids,classVersion,version}))((await api.getDocFromServer(p(adminDb,'elective_roster_manifests',classId+'_'+NEP))).data()),{ids:['s1','s2','s3'],classVersion:2,version:2});
+ assert.equal((await readReviewedClass({db:adminDb,api,auth:aAuth,actor:admin,schoolId,classId,subjectId:NEP,examId})).entries.length,3);
+ await assertFails(api.deleteDoc(p(teacherDb,'elective_roster_manifests',classId+'_'+NEP)));
+ await assertSucceeds(api.deleteDoc(p(adminDb,'elective_roster_manifests',classId+'_'+NEP)));
+ await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore(),'class_roster_manifests',classId),{version:1}));
+ for(const sub of [MATH,ACC])await env.withSecurityRulesDisabled(async c=>{const r=p(c.firestore(),'elective_roster_manifests',classId+'_'+sub);if((await api.getDoc(r)).exists())await api.updateDoc(r,{classVersion:1})});
+ console.log('PASS a compulsory subject taken by a part of the class: Admin writes the list, saves hold exactly those students, a new class version carries it on');
 
  stage='Marks of the earlier portal: a part of the class, brought in once by the School Admin';
  const accArgs={schoolId,classId,subjectId:ACC,examId},accSettings={...accArgs,id:sid(ACC),settingsId:sid(ACC),active:true,components},check=()=>{};

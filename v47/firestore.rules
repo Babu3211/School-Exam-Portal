@@ -396,7 +396,6 @@ match /accounting_salary_full_profile_review_notes/{pid} {
             && d.subjectId is string && d.subjectId.matches('^[A-Za-z0-9_-]{1,128}$')
             && eid==d.classId+'_'+d.subjectId
             && sub.schoolId==sid && sub.class==d.classId && sub.active==true && sub.name is string
-            && (d.classId in ['11','12'] || sub.name.lower().matches('.*(ऐच्छिक\\s*(द्वितीय|दोस्रो|२|2|प्रथम|पहिलो|१|1)|optional\\s*(ii|2|second|i|1|first)\\b|\\bopt\\.?\\s*(ii|i)\\b).*'))
             && r.schoolId==sid && r.classId==d.classId && r.version==d.classVersion
             && r.ids is list && d.ids is list && d.ids.size()>=1 && d.ids.size()<=100
             && d.ids.toSet().size()==d.ids.size() && r.ids.hasAll(d.ids)
@@ -409,8 +408,8 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           && resource.data.schoolId==sid
           && request.resource.data.version==resource.data.version+1;
         allow list,delete: if false;
-        // Classes 11/12: back to "the whole class takes this subject".
-        allow delete: if smOpen() && resource.data.get('schoolId','') == sid && resource.data.classId in ['11','12'];
+        // Back to "the whole class takes this subject". (An optional subject of Class 9/10 without a list stays closed.)
+        allow delete: if smOpen() && resource.data.get('schoolId','') == sid && resource.data.classId in ['9','10','11','12'];
         allow delete: if smOpen() && resource.data.get('schoolId','') == sid && smSubjectGone(resource.data.get('subjectId',''));
         allow delete: if smOpen() && resource.data.get('schoolId','') == sid && resource.data.ids.size() == 1 && studentGone(resource.data.ids[0]);
       }
@@ -1052,7 +1051,9 @@ match /accounting_salary_full_profile_review_notes/{pid} {
     function electiveIds(e,r){return e.classVersion==r.version ? e.ids : null;}
     // Classes 11/12: a saved list says who takes the subject; without one the whole class does.
     function upperIds(d,r){return exists(/databases/$(database)/documents/schools/$(sid)/elective_roster_manifests/$(d.classId+'_'+d.subjectId)) ? electiveDoc(d).ids : r.ids;}
-    function rosterFor(d,r,sub){return d.classId in ['11','12'] ? upperIds(d,r) : isElective(d,sub) ? electiveIds(electiveDoc(d),r) : r.ids;}
+    // Classes 9/10 with a Technical stream: the same for the other subjects, but the list must be of today's class list.
+    function streamIds(d,r){return exists(/databases/$(database)/documents/schools/$(sid)/elective_roster_manifests/$(d.classId+'_'+d.subjectId)) ? electiveIds(electiveDoc(d),r) : r.ids;}
+    function rosterFor(d,r,sub){return d.classId in ['11','12'] ? upperIds(d,r) : isElective(d,sub) ? electiveIds(electiveDoc(d),r) : d.classId in ['9','10'] ? streamIds(d,r) : r.ids;}
     function adminRosterOk(d,ids){return d.draft.rosterCount==ids.size() && d.draft.entries.size()==ids.size();}
     // The first Save of a subject may bring in the marks of only a part of the class (marks kept
     // from the earlier portal). Every later Save must hold exactly today's students.

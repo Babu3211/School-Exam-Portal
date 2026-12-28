@@ -108,7 +108,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
      status.dataset.loadPhase='read-shared-main-ledger';ledgerSnap=await serverApi.getDoc(api.doc(db,'schools',schoolId,'spark_reviewed_class_saves',settings.settingsId));check();
     }
     const electiveDoc=ledgerSnap?.exists()&&scoped.elective?await readElectiveManifest({db,api:serverApi,schoolId,classId,subjectId,get:r=>serverApi.getDoc(r)}):undefined;check();
-    const savedLedger=ledgerSnap?.exists()?verifyReviewedClassSnapshot({schoolId,...context,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data(),elective:electiveDoc}):null;
+    const savedLedger=ledgerSnap?.exists()?verifyReviewedClassSnapshot({schoolId,...context,manifest:manifestSnap.data(),settings:{...settings,id:settings.settingsId},saved:ledgerSnap.data(),elective:electiveDoc}):null;
     await duty(subjectId,classId,check);
     return {scope:{name:assignedSubject.subjectName,context,settings,schema,studentIds:scoped.studentIds,classRosterCount:roster.count,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map((savedLedger?.entries??[]).map(row=>[row.studentId,row])),revision:savedLedger?.saveRevision??0}};
    },check);

@@ -1,6 +1,6 @@
 // Read-only elective enrollment review. Never authorize a subject-subset Draft
 // until its manifest, rules and trusted publication contracts are implemented.
-import {electiveSlotForSubject,reviewElectiveRosters} from './elective-roster-review.mjs';
+import {electiveSlotForSubject,reviewElectiveRosters,mayHaveSubjectList} from './elective-roster-review.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
 import {readUpperSubjectRoster} from './upper-subject-roster.mjs';
@@ -25,7 +25,7 @@ export async function readElectiveSubjectRoster({db,api,actor,schoolId,classId,s
  await assertCurrent();
  const subject=subjects.find(s=>s.id===subjectId);
  if(!subject||subject.active!==true)throw Error('Active class subject missing');
- if(upper(classId)){
+ if(mayHaveSubjectList(classId,subject.name)){
   // No saved list means the whole class takes the subject.
   const chosen=await readUpperSubjectRoster({db,api,schoolId,classId,subjectId});await assertCurrent();
   if(!chosen)return null;
@@ -34,7 +34,6 @@ export async function readElectiveSubjectRoster({db,api,actor,schoolId,classId,s
   const ids=new Set(chosen),students=roster.students.filter(s=>ids.has(s.id)),studentIds=roster.studentIds.filter(id=>ids.has(id));
   return {students,studentIds,count:studentIds.length,classCount:roster.count,complete:true,missingSelections:0,unresolvedSelections:0,writeAuthorized:false};
  }
- if(!electiveSlotForSubject(subject.name))return null;
  // A compact names-only manifest cannot supply optionalSubject1/2.
  const roster=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId,maxStudents:1500});
  await assertCurrent();
@@ -69,12 +68,13 @@ export async function refreshSubjectDraftRoster({roster,assertCurrent=()=>{},...
 
 // Pure report enrollment: all configured subject rows must be based on the
 // verified full active catalogue, never on a subset inferred from marks.
-// upperRosters (Classes 11/12): subject id -> chosen student ids; a subject without a list is taken by the whole class.
+// upperRosters (Classes 9–12): subject id -> chosen student ids; a subject without a list is taken by the whole class.
 // openChoices (saved ledgers and Grade Sheets): a student whose optional subject is not chosen yet does not
 // close the class. They stand in every subject of that group without marks ('—'), so their result stays incomplete.
 export function configuredReportEnrollment({schoolId,classId,students,subjects,registeredSubjects=subjects,upperRosters=null,openChoices=false}){
  const ids=students.map(s=>s.id).sort(),result=new Map(subjects.map(s=>[s.id,ids]));
- if(upper(classId)){for(const s of subjects){const chosen=upperRosters?.get(s.id);if(chosen){const set=new Set(chosen);result.set(s.id,ids.filter(id=>set.has(id)))}}return result}
+ for(const s of subjects){const chosen=mayHaveSubjectList(classId,s.name)&&upperRosters?.get(s.id);if(chosen){const set=new Set(chosen);result.set(s.id,ids.filter(id=>set.has(id)))}}
+ if(upper(classId))return result;
  if(!['9','10'].includes(classId)||!subjects.some(s=>electiveSlotForSubject(s.name)))return result;
  const active=registeredSubjects.filter(s=>s.active===true);
  const review=reviewElectiveRosters({schoolId,classId,students,subjects:active});
@@ -84,7 +84,8 @@ export function configuredReportEnrollment({schoolId,classId,students,subjects,r
  for(const sub of subjects){
   const row=review.rows.find(r=>r.subjectId===sub.id);
   if(!row||row.name!==sub.name||!openChoices&&!row.count)throw fail();
-  result.set(sub.id,row.slot&&undecided?.get(row.slot).size?[...row.studentIds,...undecided.get(row.slot)].sort():row.studentIds);
+  if(!row.slot)continue;
+  result.set(sub.id,undecided?.get(row.slot).size?[...row.studentIds,...undecided.get(row.slot)].sort():row.studentIds);
  }
  return result;
 }
@@ -92,7 +93,7 @@ export function configuredReportEnrollment({schoolId,classId,students,subjects,r
 export function undecidedElectiveStudents(review,studentIds){
  const result=new Map();
  for(const slot of ['optionalSubject1','optionalSubject2']){
-  const chosen=new Set(review.rows.filter(r=>r.slot===slot).flatMap(r=>r.studentIds));
+  const chosen=new Set([...review.rows.filter(r=>r.slot===slot).flatMap(r=>r.studentIds),...review.notTaken[slot]]);
   result.set(slot,new Set(studentIds.filter(id=>!chosen.has(id))));
  }
  return result;

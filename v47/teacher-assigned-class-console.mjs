@@ -314,7 +314,7 @@ $('loadTeacherDraft').onclick=async()=>{
   const manifestSnap=directLedger?await api.getDocFromServer(api.doc(db,'schools',id,'class_roster_manifests',classId)):null;
   stage='Main Mark Ledger: saved record';
   const ledgerSnap=directLedger?await api.getDocFromServer(api.doc(db,'schools',id,'spark_reviewed_class_saves',settings.settingsId)):null;
-  const savedLedger=ledgerSnap?.exists?.()?verifyReviewedClassSnapshot({schoolId:id,classId,subjectId,examId,manifest:manifestSnap.data(),settings,saved:ledgerSnap.data(),elective:directLedger&&roster.elective?await readElectiveManifest({db,api,schoolId:id,classId,subjectId}):undefined}):null;
+  const savedLedger=ledgerSnap?.exists?.()?verifyReviewedClassSnapshot({schoolId:id,classId,subjectId,examId,manifest:manifestSnap.data(),settings:{...settings,id:settings.settingsId},saved:ledgerSnap.data(),elective:directLedger&&roster.elective?await readElectiveManifest({db,api,schoolId:id,classId,subjectId}):undefined}):null;
   let restored=null;
   if(!directLedger){
    stage='सुरक्षित Draft';

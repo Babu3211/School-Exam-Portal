@@ -1,4 +1,4 @@
-import {isUpperClass} from './class-scope.mjs';
+import {hasSubjectLists} from './class-scope.mjs';
 import {readUpperSubjectRoster} from './upper-subject-roster.mjs';
 import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
@@ -85,7 +85,7 @@ export async function tryReadyClassDraftSave({db,api,actor,schoolId,classId,subj
   if(before&&!sameMarkJson(before.settings.components,current.settings.components))throw Error('Examination Settings changed before Draft commit');
   checkPinned(current);
   // Whole class: make sure no subject list was saved meanwhile.
-  if(!elective&&isUpperClass(classId)&&await readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get:r=>tx.get(r)}))throw Error('Loaded elective roster changed; reload');
+  if(!elective&&hasSubjectLists(classId)&&await readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get:r=>tx.get(r)}))throw Error('Loaded elective roster changed; reload');
   if(elective){
    current.elective=await recheckElectiveDraftRoster({db,api,get:r=>tx.get(r),schoolId,classId,subjectId,roster:current.roster,catalogue,check});
    if(!sameMarkJson(current.elective.studentIds,pinned.electiveStudentIds))throw Error('Loaded elective roster changed; reload');
