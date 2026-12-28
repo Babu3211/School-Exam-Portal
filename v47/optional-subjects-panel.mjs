@@ -9,6 +9,7 @@ import {savedRowIds} from './class-scope.mjs';
 import {MAIN_TERMS,np} from './subject-manager-core.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {byStudentName} from './class-roll.mjs';
+import {legacySettingsSubjectKey} from './preview-v46-mark-settings-migration.mjs';
 export const OPTIONAL_SLOTS=Object.freeze([['optionalSubject1','Optional I'],['optionalSubject2','Optional II']]);
 const OPEN='__open__'; // nothing usable chosen yet
 const norm=v=>typeof v==='string'?v.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' '):'';
@@ -34,6 +35,24 @@ export function planOptionalChoices({rows,options,picked}){
   if(Object.keys(next).length)changes.push({studentId:row.id,name:row.name,next,seen,moved});
  }
  return changes;
+}
+// The subject each student took in the First Term of the earlier portal: its marks say it; without marks, the
+// choice kept on the student record under another spelling. More than one subject in a group is left to the Admin.
+// Returns student id -> {slot: subject name}.
+const OLD_FIELDS={optionalSubject1:['optionalSubject1','optionalI','optionalFirstSubject'],optionalSubject2:['optionalSubject2','optionalII','optionalSecondSubject']};
+export function earlierOptionalChoices({classId,students,options,records}){
+ const key=name=>typeof name==='string'&&name.trim()?legacySettingsSubjectKey(name,classId):null,result=new Map();
+ for(const [slot] of OPTIONAL_SLOTS){
+  const list=options[slot].map(o=>({...o,key:key(o.name)})),byKey=k=>{const same=k?list.filter(o=>o.key===k):[];return same.length===1?same[0]:null};
+  const one=rows=>{const found=new Set(rows.map(r=>(list.find(o=>o.id===r.subjectId)??byKey(key(r.subject)))?.name).filter(Boolean));return found.size===1?[...found][0]:found.size?null:undefined};
+  for(const st of students){
+   const rows=records.filter(r=>r.studentId===st.id);let name=one(rows);
+   if(name===null)name=one(rows.filter(r=>r.isAbsent!==true));
+   if(name===undefined)name=OLD_FIELDS[slot].map(f=>byKey(key(st[f]))?.name).find(Boolean);
+   if(name)result.set(st.id,{...result.get(st.id),[slot]:name});
+  }
+ }
+ return result;
 }
 // All choices together or none of them; a record changed meanwhile by someone else stops the Save.
 export async function saveOptionalChoices({db,api,auth,actor,schoolId,classId,changes,check=()=>{}}){
@@ -70,8 +89,10 @@ export function optionalSubjectButton(ctx){
 async function openOptional({el,db,api,auth,actor,schoolId,view,run,load,status,editor,closeEditor}){
  const cls=view.cls,options=electiveOptionsForClass(cls,view.subjects);
  if(OPTIONAL_SLOTS.every(([slot])=>!options[slot].length))throw Error('यो कक्षामा Optional विषय छैन। "+ New Subject" बाट "Optional I: ..." वा "Optional II: ..." नामको विषय थप्नुहोस्।');
- const roster=await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId:cls,activeOnly:true,maxStudents:1500});
+ const [roster,old]=await Promise.all([loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId:cls,activeOnly:true,maxStudents:1500}),
+  api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'marks'),api.where('class','==',cls),api.where('term','==','1st'),api.limit(3001)))]);
  if(!roster.students.length)throw Error('यो कक्षामा विद्यार्थी छैनन्। पहिले विद्यार्थी थप्नुहोस्।');
+ const earlier=earlierOptionalChoices({classId:cls,students:roster.students,options,records:old.docs.length>3000?[]:old.docs.map(d=>d.data())});
  const rows=reviewOptionalChoices({students:[...roster.students].sort(byStudentName),options});
  // A group without subjects is shown only when a student still has something written in it.
  const columns=OPTIONAL_SLOTS.filter(([slot])=>options[slot].length||rows.some(r=>r.slots[slot].seen)),selects=new Map(rows.map(r=>[r.id,{}]));
@@ -104,6 +125,18 @@ async function openOptional({el,db,api,auth,actor,schoolId,view,run,load,status,
   }
   body.append(tr);
  });
+ // Empty choices are filled from the First Term at once; a choice made here changes only by the button.
+ const other=[];let filled=0;
+ for(const r of rows){
+  let any=false;
+  for(const [slot] of columns){
+   const name=earlier.get(r.id)?.[slot],now=r.slots[slot],s=selects.get(r.id)[slot];if(!name)continue;
+   if(now.open){s.value=name;any=true}else if(now.known.name!==name)other.push([s,name,r.id]);
+  }
+  if(any)filled++;
+ }
+ const differ=new Set(other.map(x=>x[2])).size,note=el('p',{class:'meta',id:'optionalFilled'},filled?np(filled)+' जनाको बाँकी विषय First Term मा जे थियो त्यही राखियो। मिल्यो भने Save थिच्नुहोस्।':'');note.hidden=!filled;
+ const same=el('button',{type:'button',class:'light',id:'sameAsFirstTerm',onclick:()=>{for(const [s,name] of other)s.value=name;same.hidden=true;note.hidden=false;note.textContent=np(differ)+' जनाको विषय First Term मा जे थियो त्यही राखियो। मिल्यो भने Save थिच्नुहोस्।';mark()}},'Same as First Term ('+differ+')');same.hidden=!differ;
  mark();
  const save=el('button',{type:'button',id:'saveStudentSubjects'},'Save');
  save.onclick=()=>run('सेभ गर्दै',async()=>{
@@ -114,7 +147,7 @@ async function openOptional({el,db,api,auth,actor,schoolId,view,run,load,status,
   closeEditor();await load();
   status('Class '+cls+': '+np(changes.length)+' विद्यार्थीको Optional Subject Save भयो।'+(complete?' अब Marks Entry मा यी विषय खुल्छन्।':' केही विद्यार्थीको विषय छान्न अझै बाँकी छ। सबैको छानेपछि मात्र Marks Entry मा यी विषय खुल्छन्।'));
  });
- editor('Class '+cls+' — Optional Subjects',left,el('div',{class:'tw'},el('table',{class:'v46 choices optional-choices'},el('thead',{},head),body)),
+ editor('Class '+cls+' — Optional Subjects',left,note,same,el('div',{class:'tw'},el('table',{class:'v46 choices optional-choices'},el('thead',{},head),body)),
   el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'Cancel')));
  status('');
 }

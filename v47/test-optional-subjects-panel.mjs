@@ -11,3 +11,12 @@ assert.throws(()=>plan({b:{optionalSubject1:''}}),/फेरि खोल्न�
 console.log('PASS optional subject choices: open, unknown and unchanged ones told apart; only real changes planned');
 import {shortName} from './optional-subjects-panel.mjs';
 assert.deepEqual(['Optional I: Economics','Optional II - Computer','Economics','Optional I:'].map(shortName),['Economics','Computer','Economics','Optional I:']);
+import {earlierOptionalChoices} from './optional-subjects-panel.mjs';
+const took=(records,student={})=>earlierOptionalChoices({classId:'9',options,students:[{id:'a',...student}],records:records.map(r=>({studentId:'a',...r}))}).get('a')?.optionalSubject1;
+assert.equal(took([{subjectId:'e'}]),eco.name);
+assert.equal(took([{subject:'optional i:  economics'}]),eco.name,'marks that carry only the name');
+assert.equal(took([{subjectId:'e'}],{optionalSubject1:mat.name}),eco.name,'marks count before the text on the record');
+assert.equal(took([{subjectId:'e'},{subjectId:'m',isAbsent:true}]),eco.name,'absent in the other one');
+assert.equal(took([{subjectId:'e'},{subjectId:'m'}]),undefined,'two subjects: the Admin decides');
+assert.equal(took([],{optionalFirstSubject:'OPTIONAL I: Economics'}),eco.name);assert.equal(took([{subjectId:'x',subject:'Science'}]),undefined);
+console.log('PASS First Term subjects of the earlier portal: from marks, then from the kept choice, never guessed');
