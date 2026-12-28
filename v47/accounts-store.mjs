@@ -21,9 +21,11 @@ export function emptyAccountBook(){
   budget:{},incomeEstimate:{},opening:{cash:0,banks:{main:0},advances:[],deposits:[],tds:0},
   nextNo:1,closedMonths:[]};
 }
+// What the bank's own statement showed at the end of a month, kept with the account: {month: paisa}.
+function statementsOf(x){const list=Object.entries(x.statements??{}).filter(([m,n])=>FISCAL_MONTHS.includes(Number(m))&&Number.isSafeInteger(n)&&n>=0);return list.length?{statements:Object.fromEntries(list)}:{}}
 export function cleanAccountBook(b){
  const e=emptyAccountBook(),src=b??{};
- const banks=(Array.isArray(src.banks)&&src.banks.length?src.banks:e.banks).slice(0,10).map(x=>({id:id(x.id),name:text(x.name),branch:text(x.branch),accountNo:text(x.accountNo,40)}));
+ const banks=(Array.isArray(src.banks)&&src.banks.length?src.banks:e.banks).slice(0,10).map(x=>({id:id(x.id),name:text(x.name),branch:text(x.branch),accountNo:text(x.accountNo,40),...statementsOf(x)}));
  const head=(h,kind)=>({id:id(h.id),code:text(h.code,12),name:text(h.name,120)||'शीर्षक',...(kind?{kind:h.kind==='capital'?'capital':'recurrent'}:{})});
  const heads={income:(src.heads?.income??e.heads.income).slice(0,150).map(h=>head(h)),expense:(src.heads?.expense??e.heads.expense).slice(0,150).map(h=>head(h,true))};
  const money=(o)=>{const r={};for(const [h,v] of Object.entries(o??{})){const s={};for(const [k,a] of Object.entries(v??{}))if(SOURCES[k]&&paisa(a))s[k]=paisa(a);if(Object.keys(s).length)r[id(h)]=s}return r};
@@ -63,6 +65,20 @@ export async function saveAccountSettings({db,api,auth,schoolId,fy,book,expected
   if(s.exists())clean={...clean,nextNo:Math.max(clean.nextNo,s.data().book.nextNo)};
   tx.set(ref,{schoolId,fiscalYear:fy,version:cur+1,book:clean,updatedBy:uid,updatedAt:api.serverTimestamp()});
   return {version:cur+1,book:clean};
+ });
+}
+// Keeps the statement balances of one month and nothing else of the settings. values: {bankId: paisa or null}.
+export async function saveStatements({db,api,auth,schoolId,fy,month,values}){
+ const uid=auth?.currentUser?.uid;if(!uid)throw new Error('Login आवश्यक छ');
+ if(!FISCAL_MONTHS.includes(month))throw new RangeError('महिना मिलेन');
+ const ref=bookRef({db,api,schoolId,fy});
+ return api.runTransaction(db,async tx=>{
+  const s=await tx.get(ref);if(!s.exists())throw new Error('पहिले यो आर्थिक वर्षको लेखा सेटिङ Save गर्नुहोस्');
+  const d=s.data(),banks=cleanAccountBook(d.book).banks.map(b=>{
+   if(!(b.id in values))return b;const kept={...b.statements};if(values[b.id]==null)delete kept[month];else kept[month]=paisa(values[b.id]);
+   const {statements,...rest}=b;return Object.keys(kept).length?{...rest,statements:kept}:rest});
+  tx.set(ref,{schoolId,fiscalYear:fy,version:d.version+1,book:{...d.book,banks},updatedBy:uid,updatedAt:api.serverTimestamp()});
+  return {version:d.version+1,before:d.version,banks};
  });
 }
 function conflict(){const e=new Error('अर्को प्रयोगकर्ताले भर्खर परिवर्तन गर्नुभयो। Refresh गरेर फेरि गर्नुहोस्; तपाईंको परिवर्तन सुरक्षित भएको छैन।');e.code='smss/accounts-conflict';return e}

@@ -265,17 +265,18 @@ export function buildReport(id,{book,vouchers,stock=null,period='year',value=nul
   const banks=bankId?[book.banks.find(b=>b.id===bankId)].filter(Boolean):book.banks;
   // Form 16 goes from the school's own balance to what the bank should show.
   out.headers=['सि.नं.','मिति','चेक / बैंक भौचर / विद्युतीय कारोबार नं.','विवरण','रकम रु.'];
-  const line=(mark,label,n)=>out.rows.push([mark,'','',label,R(n)]),part=(mark,label,list,sum)=>{out.rows.push([mark,'','',label,'']);list.forEach((x,i)=>out.rows.push([no(i),x.v.date,x.v.chequeNo||x.v.bankVoucherNo||'भौचर '+x.v.no,[x.v.party,story(x.v)].filter(Boolean).join(' — ')||typeName(x.v),R(x.amount)]));line('','जम्मा',sum)};
+  const line=(mark,label,n)=>out.rows.push([mark,'','',label,n==null?'':R(n)]),part=(mark,label,list,sum)=>{out.rows.push([mark,'','',label,'']);list.forEach((x,i)=>out.rows.push([no(i),x.v.date,x.v.chequeNo||x.v.bankVoucherNo||'भौचर '+x.v.no,[x.v.party,story(x.v)].filter(Boolean).join(' — ')||typeName(x.v),R(x.amount)]));line('','जम्मा',sum)};
   for(const b of banks){
+   const known=!statements||statements[b.id]!=null;
    const r=bankReconciliation(book,vouchers,{bankId:b.id,statementBalance:Number(statements?statements[b.id]:statementBalance)||0,uptoMonth:lastMonth});
    out.rows.push(section('बैंकको नाम र खाता नं.: '+[b.name||'बैंक',b.accountNo].filter(Boolean).join(' — '),5));
    line('क','श्रेस्ता अनुसारको मौज्दात',r.bookBalance);
    part('ख','जोड्ने: श्रेस्तामा भुक्तानी जनाइएको तर बैंकबाट भुक्तानी नभएको',r.unclearedOut,r.outSum);
    part('ग','घटाउने: श्रेस्तामा आम्दानी जनाइएको तर बैंकमा जम्मा नभएको',r.unclearedIn,r.inSum);
    line('घ','कायम हुने बैंकको मौज्दात (क + ख − ग)',r.bookBalance+r.outSum-r.inSum);
-   line('ङ','बैंक स्टेटमेन्ट अनुसारको मौज्दात',r.statementBalance);
-   line('च','फरक रकम (घ − ङ)',0-r.difference);
-   if(r.difference&&statements&&statements[b.id]==null)out.note='बैंक स्टेटमेन्टको रकम नभरिएका खाताको फरक मिलाउन बाँकी छ।';
+   line('ङ','बैंक स्टेटमेन्ट अनुसारको मौज्दात',known?r.statementBalance:null);
+   line('च','फरक रकम (घ − ङ)',known?0-r.difference:null);
+   if(!known)out.note||='बैंक स्टेटमेन्टको रकम नभरिएका खाताको फरक मिलाउन बाँकी छ।';
    else if(r.difference)out.note='⚠ फरक देखियो: बैंक स्टेटमेन्ट मौज्दात र "बैंकमा देखियो" चिन्ह जाँच्नुहोस्।';
   }break}
  case 'trial':{

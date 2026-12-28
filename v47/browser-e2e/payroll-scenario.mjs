@@ -203,7 +203,7 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  await p.locator('#entryDone [data-list]').click();assert.equal(await p.locator('#voucherRows tr').count(),1);await shot('accounts-list');
  // The 2076 manual is the menu: its chapters, all forty forms once each, and a way back from every form.
  await p.locator('#tabs [data-tab=reports]').click();const chapters=await p.locator('#formIndex [data-topic]').evaluateAll(x=>x.map(b=>b.dataset.topic)),numbers=[];
- for(const id of chapters){await p.locator('#formIndex [data-topic='+id+']').click();numbers.push(...(await p.locator('#formIndex .no').allTextContents()).map(t=>+digits(t)));await shot('accounts-topic-'+id);await p.locator('#formIndex [data-topic=""]').click()}
+ for(const id of chapters){await p.locator('#formIndex [data-topic='+id+']').click();numbers.push(...(await p.locator('#formIndex [data-open] .no').allTextContents()).map(t=>+digits(t)));await shot('accounts-topic-'+id);await p.locator('#formIndex [data-topic=""]').click()}
  assert.deepEqual(numbers.sort((a,b)=>a-b),Array.from({length:40},(_,i)=>i+1));
  await openForm('report:budget');assert.match(await p.locator('#reportTitle').textContent(),/फा\. १३/);await shot('accounts-reports');
  await p.locator('#formView [data-back]').click();assert.match(await p.locator('#formIndex h3').textContent(),/आय-व्ययको लेखाङ्कन/);
@@ -255,5 +255,32 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  for(const [width,height] of [[390,800],[1280,900]]){await p.setViewportSize({width,height});
   for(const t of ['home','entry','vouchers','reports','settings']){await p.locator('#tabs [data-tab='+t+']').click();if(t==='settings')await p.locator('#set-bank>summary').click();await shot('accounts-'+t+'-'+width);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,t+' overflow '+width)}
   await openForm('report:cashbook');await shot('accounts-cashbook-'+width);await p.locator('#homeGo [data-start=expense]').evaluate(b=>b.click());await shot('accounts-expense-'+width);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'overflow '+width)}
+ // Five bank accounts: every one is compared with its own statement, kept, and printed on its own sheet.
+ await p.locator('#tabs [data-tab=settings]').click();if(!await p.locator('#addBank').isVisible())await p.locator('#set-bank>summary').click();
+ for(let i=1;i<5;i++){await p.locator('#addBank').click();await p.locator('[data-bank="'+i+'.name"]').fill('परीक्षण बैंक '+(i+1));await p.locator('[data-bank="'+i+'.accountNo"]').fill('20'+i);const open=p.locator('[data-bankopen]').nth(i);await open.fill(String(i*1000));await open.blur()}
+ await p.locator('#saveSettings').click();await said('Save भयो');
+ await openForm('report:bankrec');assert.equal(await p.locator('#reportBank').inputValue(),'');assert.equal(await p.locator('[data-rec]').count(),5);
+ const due=digits(await p.locator('#reportHost tbody tr').filter({hasText:'कायम हुने बैंकको मौज्दात'}).first().locator('td').last().textContent()).replace(/,/g,'');
+ const fillRec=async(i,v)=>{await p.locator('[data-rec]').nth(i).fill(v);await p.locator('[data-rec]').nth(i).blur()};
+ await fillRec(0,String(Number(due)-10));for(let i=1;i<5;i++)await fillRec(i,String(i*1000));
+ assert.match(await p.locator('#recRows tr').first().textContent(),/10\.00/);assert.match(await p.locator('#recRows .sum-line').textContent(),/मिलेको छैन/);
+ await fillRec(0,due);assert.match(await p.locator('#recRows .sum-line').textContent(),/सबै मिल्यो/);await p.locator('#recSave').click();await said('स्टेटमेन्ट रकम Save भयो');
+ for(const width of [390,1280]){await p.setViewportSize({width,height:width===390?800:900});await shot('accounts-five-banks-'+width);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'five banks overflow '+width);assert.equal(await p.locator('#recBox .scroll').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,'bank table '+width)}
+ {const [w]=await Promise.all([p.waitForEvent('popup'),p.locator('#reportPrint').click()]);await w.locator('.page').nth(4).waitFor();assert.equal(await w.locator('.page').count(),5);await w.close()}
+ // Read again from the server: the five amounts are still there, and a setting saved afterwards does not lose them.
+ await p.locator('#tabs [data-tab=settings]').click();await p.locator('#saveSettings').click();await said('Save भयो');await p.locator('#reload').click();await p.waitForTimeout(800);
+ await openForm('report:bankrec');await p.locator('#recRows .sum-line').filter({hasText:'सबै मिल्यो'}).waitFor();
+ await openForm('report:cashbook');assert.equal(await p.locator('#reportBank option').count(),6);
+ await openForm('reg:f39');await p.locator('[data-reg="0.bank"]').selectOption('परीक्षण बैंक 3');assert.equal(await p.locator('[data-reg="0.account"]').inputValue(),'202');
+ {const [w]=await Promise.all([p.waitForEvent('popup'),p.locator('[data-regprint="0"]').click()]);await w.locator('h2').waitFor();assert.match(await w.locator('body').innerText(),/परीक्षण बैंक 3 मा रहेको बैंक खाता नं. 202 मा/);await w.close();await p.locator('#regSave').click();await said('Save भयो')}
+ // All forty forms also print empty, for writing by hand, each on one sheet.
+ let empties=0;for(const t of topicOf.filter(t=>t.parts.some(([,i])=>i.some(x=>x[0])))){await p.locator('#tabs [data-tab=reports]').click();await p.locator('#formIndex [data-topic='+t.id+']').click();await p.locator('#blankForms>summary').click();
+  if(t.id==='ledger')await shot('accounts-blank-list');
+  for(const b of await p.locator('[data-blankform]').all()){const to=await b.getAttribute('data-blankform'),[w]=await Promise.all([p.waitForEvent('popup'),b.click()]);await w.locator('h2,.school').first().waitFor();
+   const wide=await w.evaluate(()=>[...document.styleSheets].some(x=>[...x.cssRules].some(r=>/landscape/.test(r.cssText)))),size=wide?{width:1047,height:718}:{width:718,height:1047};await w.setViewportSize(size);
+   const got=await w.evaluate(()=>({right:Math.max(...[...document.querySelectorAll('table')].map(t=>Math.ceil(t.getBoundingClientRect().right)),0),low:Math.max(...[...document.querySelectorAll('.sign,.voucher')].map(t=>Math.ceil(t.getBoundingClientRect().bottom))),text:document.body.innerText}));
+   if(process.env.V47_EVERY_FORM)await w.screenshot({path:'v47-online-result-artifacts/blank-'+to.replace(':','-')+'.png',fullPage:true});
+   assert.doesNotMatch(got.text,/undefined|NaN|null|0\.00/,to);assert.ok(got.right<=size.width&&got.low<=size.height,to+' blank '+JSON.stringify([size,got.right,got.low]));await w.close();empties++}}
+ assert.equal(empties,40);
  console.log('PASS staff import, gaps, paid history, double-payment warning, one-tap salary vouchers, balanced and posted once');
 }

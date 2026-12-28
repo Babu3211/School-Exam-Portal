@@ -44,3 +44,14 @@ assert.ok(AUDIT_PACKET.includes('bank_summary'));
 assert.match(voucherForm(book,[t],'२०८३/०८४'),/बैंक खाताबीच रकमान्तर/);assert.deepEqual(journalLines(t).map(l=>[l.acct,l.dr,l.cr]),[['bank:b2',5000,0],['bank:main',0,5000]]);
 assert.ok(VOUCHER_TYPES.bank_transfer);
 console.log('PASS four bank accounts: 400 entries, balances, transfers, cash book, monthly summary, reconciliation and balance sheet agree');
+
+// The statement balance is kept with its account; anything that is not a whole amount of a real month is dropped.
+const kept=cleanAccountBook({...raw,banks:[{...raw.banks[0],statements:{6:12345,13:5,7:-1,8:'9'}},raw.banks[1]]});
+assert.deepEqual(kept.banks[0].statements,{6:12345});assert.ok(!('statements' in kept.banks[1]));
+// An account whose statement is not typed yet shows no difference, only an empty place to write.
+const open=buildReport('bankrec',{book,vouchers:only,statements:{main:495000}}).rows.filter(r=>r[0]==='च').map(r=>r[4]);assert.deepEqual(open,[{money:0},'','','']);
+const [{blankReport,blankRegister,blankSheet},{MANUAL_TOPICS}]=await Promise.all([import('./accounts-blank.mjs'),import('./accounts-registers.mjs')]);
+for(const [,,to] of MANUAL_TOPICS.flatMap(t=>t.parts.flatMap(p=>p[1])).filter(x=>x[0])){const [kind,id]=to.split(':');if(!['report','reg'].includes(kind))continue;
+ const sheet=kind==='reg'&&blankSheet(id,''),t=sheet?sheet.table??{headers:[],rows:[]}:kind==='reg'?blankRegister(id,book):blankReport(id,book);
+ for(const r of [...t.rows,...(t.foot?[t.foot]:[])]){assert.equal(r.length,t.headers.length,to);assert.ok(r.every(c=>typeof c!=='object'),to)}}
+console.log('PASS statement balances kept by account and month; empty forms carry no figures');

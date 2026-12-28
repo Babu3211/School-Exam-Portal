@@ -51,7 +51,7 @@ td button{white-space:nowrap}.scroll th{white-space:nowrap}td.long{min-width:210
 .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border-bottom:2px solid #d3dfeb}.tabs button{background:none;color:#33506d;border:0;border-bottom:3px solid transparent;border-radius:0;margin:0 0 -2px;padding:10px 4px;font-weight:600}
 .tabs button[aria-selected=true]{background:none;color:#1764b2;border-bottom-color:#1764b2}
 .yearline{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.yearline label{display:flex;gap:8px;align-items:center;margin:0;white-space:nowrap}.yearline select{width:auto;margin:0}
-@media(max-width:700px){main{padding:8px}section{padding:10px}.card{padding:10px}.card b{font-size:16px}#homeMore{grid-template-columns:1fr 1fr}
+@media(max-width:700px){#recBox table{font-size:12px}#recBox th,#recBox td{padding:4px 3px;overflow-wrap:anywhere}#recBox td input{min-width:0;width:84px;padding:6px 4px;font-size:13px}#recBox th{white-space:normal}#recBox td .hint{font-size:11px;white-space:normal}main{padding:8px}section{padding:10px}.card{padding:10px}.card b{font-size:16px}#homeMore{grid-template-columns:1fr 1fr}
 .stack th{white-space:nowrap}.stack td{padding:4px}.stack td input,.stack td select{min-height:42px;min-width:120px}
 .sum{grid-template-columns:1fr 1fr}.sum b{font-size:17px}.types{grid-template-columns:1fr 1fr}.topics{grid-template-columns:1fr}
 [data-panel=vouchers]>.grid,#formView>.grid{grid-template-columns:1fr 1fr;gap:4px 10px}[data-panel=vouchers]>.grid>label:last-child{grid-column:1/-1}
@@ -125,8 +125,9 @@ td button{white-space:nowrap}.scroll th{white-space:nowrap}td.long{min-width:210
 <label id="toWrap" hidden>कहिलेसम्म<select id="reportTo"></select></label><label id="headWrap" hidden>शीर्षक<select id="reportHead"></select></label>
 <label id="bankWrap">बैंक खाता<select id="reportBank"></select></label>
 <label hidden>फाराम<select id="reportSelect"></select></label>
-<label id="stmtWrap">बैंक स्टेटमेन्टमा भएको रकम (रु.)<input id="statementBalance" inputmode="decimal" placeholder="0.00"></label></div>
-<div><button id="reportPrint">प्रिन्ट</button><button id="reportExcel" class="light">Excel</button></div>
+</div>
+<div id="recBox" hidden><p class="hint">बैंकको स्टेटमेन्टमा महिनाको अन्त्यमा देखिएको रकम हरेक खातामा लेखेर Save थिच्नुहोस्।</p><div class="scroll"><table class="stack"><thead><tr><th>बैंक खाता</th><th>हाम्रो लेखामा (रु.)</th><th>बैंक स्टेटमेन्टमा (रु.)</th><th>फरक (रु.)</th></tr></thead><tbody id="recRows"></tbody></table></div><button id="recSave">Save</button></div>
+<div><button id="reportPrint">प्रिन्ट</button><button id="reportExcel" class="light">Excel</button><button id="reportBlank" class="light">खाली फाराम प्रिन्ट</button></div>
 <div id="reportHost" class="scroll"></div></div></div>
 
 <div data-panel="payroll"><div class="formhead"><button type="button" class="light back" data-back>‹ सबै फाराम</button><h3>तलब भौचर</h3></div><p class="hint">Salary Setup मा "भुक्तानी भयो" गरेको तलब यहाँ आउँछ। बटन थिचेपछि लेखामा आफैं लेखिन्छ।</p>
@@ -147,7 +148,7 @@ td button{white-space:nowrap}.scroll th{white-space:nowrap}td.long{min-width:210
 
 <div data-panel="registers"><div class="formhead"><button type="button" class="light back" data-back>‹ सबै फाराम</button><h3 id="regTitle"></h3></div><label hidden>फाराम<select id="regSelect"></select></label>
 <p id="regHelp"></p><p class="hint" id="regNote"></p>
-<div><button id="regAdd" class="light">+ नयाँ पङ्क्ति</button><button id="regSave">Save</button><button id="regPrint" class="light">प्रिन्ट</button><button id="regExcel" class="light">Excel</button> <span id="regState"></span></div>
+<div><button id="regAdd" class="light">+ नयाँ पङ्क्ति</button><button id="regSave">Save</button><button id="regPrint" class="light">प्रिन्ट</button><button id="regExcel" class="light">Excel</button><button id="regBlank" class="light">खाली फाराम प्रिन्ट</button> <span id="regState"></span></div>
 <div class="scroll" id="regHost"></div></div>
 
 <div data-panel="audit"><div class="formhead"><button type="button" class="light back" data-back>‹ सबै फाराम</button><h3>लेखापरीक्षण</h3></div><p>लेखापरीक्षक र सामाजिक परीक्षणका लागि वर्षभरका सबै मुख्य फाराम एकैपटक प्रिन्ट वा Excel मा निकाल्नुहोस्। (आय व्यय विवरण, वासलात, सन्तुलन परीक्षण, बजेट खाता, आम्दानी/खर्च खाता, बैंक नगदी किताब, पेश्की, धरौटी, बैंक मिलान, परिवर्तनको अभिलेख र भौचर किताब)</p>
@@ -173,4 +174,4 @@ td button{white-space:nowrap}.scroll th{white-space:nowrap}td.long{min-width:210
 <details class="fold" id="set-backup"><summary>७. Backup</summary><p>पूरा वर्षको लेखा (सेटिङ र सबै भौचर) JSON फाइलमा डाउनलोड गरेर सुरक्षित राख्नुहोस्।</p><button id="exportBackup" class="light">Backup (.json) डाउनलोड</button></details></div>
 </section>
 <p id="message" role="status" aria-live="polite">Loading…</p>
-</main><script type="module" src="./accounts-console.mjs?v=manual-1"></script></body></html>
+</main><script type="module" src="./accounts-console.mjs?v=manual-2"></script></body></html>
