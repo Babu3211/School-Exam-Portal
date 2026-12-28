@@ -31,6 +31,16 @@ for(const d of oldMarks.docs){
  if(!e)r.noExam++;else if(String(e.className)!==String(m.className)||e.termKey!==m.termKey||String(e.academicYear)!==String(m.academicYear))r.examDiffers++;
  if(!students[m.studentId])r.noStudent++;
 }
+// What the activity log says about marks: saved when, for which class and subject, how many records. No person, no ID.
+const day=t=>{try{return t.toDate().toISOString().slice(0,16)}catch{return '?'}};
+const lines=(await from.collection('audit_logs').get()).docs.map(d=>d.data()).filter(x=>x.module==='marks'||['delete','rename-propagated','restore','import'].includes(x.action)).sort((x,y)=>day(x.createdAt).localeCompare(day(y.createdAt)));
+console.log('\n=== Activity log: marks, and anything deleted or renamed ===');
+for(const x of lines){
+ const parts=String(x.recordId??'').split(':'),e=exams[parts[0]],what=['marks','subjects','classes','exams'].includes(x.module)?String(x.detail??'').slice(0,80):'(not shown)';
+ console.log([day(x.createdAt),x.module,x.action,x.module==='marks'?[e?label(e.className)+' '+label(e.termKey):'exam not found',...parts.slice(1)].join(' | '):'',what].join(' ; '));
+}
+console.log('\n=== Exams ===');
+for(const d of oldExams.docs)console.log([label(d.data().className),label(d.data().termKey),label(d.data().academicYear),oldMarks.docs.filter(m=>m.data().examId===d.id).length+' marks'].join(' | '));
 const only=Object.keys(copies).filter(id=>!seen[id]).length;
 console.log('\nOld marks: '+oldMarks.size+' | in the copy: '+copied+' | only in the copy: '+only);
 console.log('class | term | subject : old, filled, copied, changed after the copy, not copied, exam missing, exam differs, student missing');
