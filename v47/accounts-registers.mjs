@@ -85,14 +85,15 @@ export function budgetForm(book,{last=null,before=null}={}){
  const R=n=>({money:n}),sum=m=>Object.values(m??{}).reduce((a,b)=>a+(b||0),0),same=(a,b)=>a.code?a.code===b.code:a.id===b.id;
  const side=(kind,map)=>book.heads[kind].map(h=>{
   const old=last?.book.heads[kind].find(x=>same(h,x)),older=before?headMatrix(before.book,before.vouchers,kind).find(r=>same(h,r.head)):null;
-  return {code:h.code,name:h.name,actual:older?.total??0,revised:sum(old&&last.book[map]?.[old.id]),approved:sum(book[map]?.[h.id])};
+  return {code:h.code,name:h.name,actual:before?older?.total??0:h.past?.before??0,revised:last?sum(old&&last.book[map]?.[old.id]):h.past?.budget??0,approved:sum(book[map]?.[h.id])};
  }).filter(r=>r.actual||r.revised||r.approved);
- const inc=side('income','incomeEstimate'),exp=side('expense','budget'),cells=r=>r?[r.code,r.name,before?R(r.actual):'',last?R(r.revised):'',R(r.approved)]:['','','','',''];
- const all=(list,k)=>list.reduce((a,r)=>a+r[k],0),foot=list=>['','कुल जम्मा',before?R(all(list,'actual')):'',last?R(all(list,'revised')):'',R(all(list,'approved'))];
+ const typed=k=>[...book.heads.income,...book.heads.expense].some(h=>h.past?.[k]),hasBefore=!!before||typed('before'),hasLast=!!last||typed('budget');
+ const inc=side('income','incomeEstimate'),exp=side('expense','budget'),cells=r=>r?[r.code,r.name,hasBefore?R(r.actual):'',hasLast?R(r.revised):'',R(r.approved)]:['','','','',''];
+ const all=(list,k)=>list.reduce((a,r)=>a+r[k],0),foot=list=>['','कुल जम्मा',hasBefore?R(all(list,'actual')):'',hasLast?R(all(list,'revised')):'',R(all(list,'approved'))];
  const cols=(side,x)=>['शीर्षक नं.','शीर्षकको नाम','गत आ.व. को यथार्थ '+x,'चालु आ.व. को संशोधित '+x,'स्वीकृत रकम'].map(n=>side+' — '+n);
  const need=all(exp,'approved')-all(inc,'approved');
  return {id:'f1',blankZero:true,form:'फा. १',title:'वार्षिक बजेट तर्जुमा फाराम',headers:[...cols('आय','आय'),...cols('व्यय','व्यय'),'कैफियत'],rows:Array.from({length:Math.max(inc.length,exp.length)},(_,i)=>[...cells(inc[i]),...cells(exp[i]),'']),foot:[...foot(inc),...foot(exp),''],sign:['तयार गर्ने','प्रधानाध्यापक','वि.व्य.स. अध्यक्ष'],
-  note:(need>0?'⚠ अनुमानित आयभन्दा व्यय बजेट रु. '+rupees(need)+' बढी छ (घाटा बजेट)।':'आयभन्दा व्यय बजेट बढी छैन।')+(last&&before?'':' पोर्टलमा अघिल्ला वर्षको हिसाब नभएकाले त्यसका महल खाली छन्।')};
+  note:(need>0?'⚠ अनुमानित आयभन्दा व्यय बजेट रु. '+rupees(need)+' बढी छ (घाटा बजेट)।':'आयभन्दा व्यय बजेट बढी छैन।')+(hasLast&&hasBefore?'':' अघिल्ला वर्षको रकम सेटिङको "गत वर्षको रकम" मा एकपटक राखेपछि यहाँ आफैं आउँछ।')};
 }
 // Form 2: teacher salary demand from the V47 Salary Book (calculated rows for the period).
 export function salaryDemandForm(salaryCalc,months,{dress=false}={}){

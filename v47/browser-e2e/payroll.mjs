@@ -58,7 +58,7 @@ try{
   await p.locator('#schoolId').fill(sid);await p.locator('#email').fill(email(uid));await p.locator('#password').fill(password);await p.locator('#login').click();
  };
  const a=await session({viewport:{width:1280,height:900}}),p=a.page;
- await runPayroll({page:p,openSalary:()=>login(p,'pay-admin'),
+ await runPayroll({page:p,pupil:async on=>{const at=db.doc(base+'/students/fee1');return on?at.set({schoolId:sid,class:'6',active:true,name:'Synthetic Pupil',studentNameNepali:'परीक्षण विद्यार्थी',rollNo:'1'}):at.delete()},openSalary:()=>login(p,'pay-admin'),
   openAccounts:async tab=>{await p.goto('about:blank');await p.goto(origin+'/accounts.html?schoolId='+sid+'#'+tab)},
   registerPerson:()=>db.doc(base+'/staff/pay9').set({schoolId:sid,name:'Hari Magar',nameEnglish:'Hari Magar',nameNepali:'हरि मगर',levelCategory:'प्राथमिक तृतीय',appointmentType:'permanent',status:'कार्यरत'}),
   schoolProfile:PROFILE,

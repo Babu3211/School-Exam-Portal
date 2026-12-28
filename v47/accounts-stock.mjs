@@ -14,11 +14,14 @@ export const ITEM_DETAILS=Object.freeze([['ledgerPage','जिन्सी ख�
 // Full cost of goods received: price, VAT and other cost (carriage, loading).
 export const costOf=m=>Math.round(m.qty*m.rate/1000)+(m.vat||0)+(m.other||0);
 export function emptyStock(){return {items:[],moves:[],nextNo:1,inspection:{}}}
+// What the inspection committee found (form 37), as quantities.
+function checkOf(i){const c={};for(const k of ['bad','idle','repair','sell','drop','keep']){const n=i.check?.[k];if(Number.isSafeInteger(n)&&n>0)c[k]=n}return Object.keys(c).length?{check:c}:{}}
 export function cleanItem(i){
  return {id:/^[A-Za-z0-9_-]{1,40}$/.test(String(i.id??''))?String(i.id):'it'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
   code:text(i.code,30),name:text(i.name)||'सामान',unit:text(i.unit,20)||'वटा',kind:i.kind==='nonconsumable'?'nonconsumable':'consumable',
   location:text(i.location,80),openingQty:typeof i.openingQty==='number'?Math.max(0,Math.round(i.openingQty)):toQty(i.openingQty||'0'),
   openingRate:typeof i.openingRate==='number'?Math.max(0,Math.round(i.openingRate)):toPaisa(i.openingRate||'0'),
+  ...(['furniture','machine','vehicle','other'].includes(i.asset)?{asset:i.asset}:{}),...checkOf(i),
   ...Object.fromEntries(ITEM_DETAILS.map(([k])=>[k,text(i[k])]).filter(([,v])=>v))};
 }
 export function normaliseMove(input,{fyKey,items}){

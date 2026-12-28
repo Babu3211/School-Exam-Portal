@@ -25,9 +25,14 @@ export function emptyAccountBook(){
 function statementsOf(x){const list=Object.entries(x.statements??{}).filter(([m,n])=>FISCAL_MONTHS.includes(Number(m))&&Number.isSafeInteger(n)&&n>=0);return list.length?{statements:Object.fromEntries(list)}:{}}
 export function cleanAccountBook(b){
  const e=emptyAccountBook(),src=b??{};
- const banks=(Array.isArray(src.banks)&&src.banks.length?src.banks:e.banks).slice(0,10).map(x=>({id:id(x.id),name:text(x.name),branch:text(x.branch),accountNo:text(x.accountNo,40),...statementsOf(x)}));
- const head=(h,kind)=>({id:id(h.id),code:text(h.code,12),name:text(h.name,120)||'शीर्षक',...(kind?{kind:h.kind==='capital'?'capital':'recurrent'}:{})});
+ const banks=(Array.isArray(src.banks)&&src.banks.length?src.banks:e.banks).slice(0,10).map(x=>({id:id(x.id),name:text(x.name),branch:text(x.branch),accountNo:text(x.accountNo,40),...(x.deposit===true?{deposit:true}:{}),...statementsOf(x)}));
+ // past: amounts of the years before the portal was used, typed once {before, budget, actual}.
+ const past=h=>{const p={};for(const k of ['before','budget','actual'])if(h.past?.[k])p[k]=paisa(h.past[k]);return Object.keys(p).length?{past:p}:{}};
+ const head=(h,kind)=>({id:id(h.id),code:text(h.code,12),name:text(h.name,120)||'शीर्षक',...(kind?{kind:h.kind==='capital'?'capital':'recurrent'}:{}),...past(h)});
  const heads={income:(src.heads?.income??e.heads.income).slice(0,150).map(h=>head(h)),expense:(src.heads?.expense??e.heads.expense).slice(0,150).map(h=>head(h,true))};
+ // Every change of the budget during the year (form 13); the budget itself is the final one.
+ const changes=(src.heads?.changes??[]).slice(0,300).filter(c=>['add','cut','head','source'].includes(c?.kind)&&Number.isSafeInteger(c.amount)&&c.amount>0&&SOURCES[c.source]).map(c=>({id:id(c.id),date:text(c.date,10),kind:c.kind,head:id(c.head),source:c.source,...(c.kind==='head'?{fromHead:id(c.fromHead)}:{}),...(c.kind==='source'&&SOURCES[c.fromSource]?{fromSource:c.fromSource}:{}),amount:c.amount,note:text(c.note)}));
+ if(changes.length)heads.changes=changes;
  const money=(o)=>{const r={};for(const [h,v] of Object.entries(o??{})){const s={};for(const [k,a] of Object.entries(v??{}))if(SOURCES[k]&&paisa(a))s[k]=paisa(a);if(Object.keys(s).length)r[id(h)]=s}return r};
  const op=src.opening??{};
  const parties=list=>(list??[]).slice(0,300).map(a=>({party:text(a.party),amount:paisa(a.amount),note:text(a.note)})).filter(a=>a.party&&a.amount);

@@ -5,7 +5,7 @@ export const PAYROLL_STAFF=[
  {name:'राम थापा',nameNepali:'राम थापा',nameEnglish:'Ram Thapa',levelCategory:'मा.वि. तृतीय',appointmentType:'permanent',status:'कार्यरत'},
  {name:'सीता राई',nameNepali:'सीता राई',nameEnglish:'Sita Rai',levelCategory:'प्राथमिक तृतीय',appointmentType:'relief',status:'कार्यरत'},
  {name:'गीता मगर',nameNepali:'गीता मगर',nameEnglish:'Gita Magar',position:'Office',appointmentType:'officeHelper',status:'कार्यरत'}];
-export async function runPayroll({page:p,openSalary,staffPage=null,registerPerson=null,schoolProfile=null,openAccounts,readVouchers,keep=null,keepFile=null,shot=async()=>{}}){
+export async function runPayroll({page:p,openSalary,staffPage=null,registerPerson=null,pupil=null,schoolProfile=null,openAccounts,readVouchers,keep=null,keepFile=null,shot=async()=>{}}){
  const dialogs=[];let answer=()=>true;
  // Salary pages stand in groups: open the group first, then the page.
  const openPart=async tab=>{const b=p.locator('#tabs [data-tab='+tab+']');if(!await b.isVisible())await p.locator('#tabs [data-group='+await b.evaluate(x=>x.parentElement.dataset.sub)+']').click();await b.click()};
@@ -273,6 +273,25 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
  await openForm('report:cashbook');assert.equal(await p.locator('#reportBank option').count(),6);
  await openForm('reg:f39');await p.locator('[data-reg="0.bank"]').selectOption('परीक्षण बैंक 3');assert.equal(await p.locator('[data-reg="0.account"]').inputValue(),'202');
  {const [w]=await Promise.all([p.waitForEvent('popup'),p.locator('[data-regprint="0"]').click()]);await w.locator('h2').waitFor();assert.match(await w.locator('body').innerText(),/परीक्षण बैंक 3 मा रहेको बैंक खाता नं. 202 मा/);await w.close();await p.locator('#regSave').click();await said('Save भयो')}
+ // The forms fill themselves: a change of budget, earlier years, staff, orders, cash, budget lines and the inspection.
+ const fill=async(sel,v)=>{await p.locator(sel).fill(v);await p.locator(sel).blur()};
+ await p.locator('#tabs [data-tab=settings]').click();if(!await p.locator('#budgetChange').isVisible())await p.locator('#set-budget>summary').click();await p.locator('#budgetChange>summary').click();
+ await p.locator('#chHead').selectOption('e_misc');await p.locator('#chAmount').fill('2500');await p.locator('#chAdd').click();await said('बजेट मिलाइयो');await shot('accounts-budget-change');
+ if(!await p.locator('#pastRows').isVisible())await p.locator('#set-past>summary').click();await fill('[data-past^="expense."][data-past$=".actual"] >> nth=0','777');await shot('accounts-past');
+ await p.locator('#saveSettings').click();await said('Save भयो');
+ await openForm('report:budget');assert.match(await p.locator('#reportHost tr').filter({hasText:'थप बजेट विनियोजन'}).textContent(),/2,500\.00/);
+ await openForm('report:ie_year');assert.match(await p.locator('#reportHost').textContent(),/777\.00/);
+ await openForm('reg:f22');await p.locator('#rl_staffName option').first().waitFor({state:'attached'});const who=await p.locator('#rl_staffName option').first().getAttribute('value');await p.locator('#regAdd').click();await fill('[data-reg="0.staffName"]',who);
+ assert.ok(await p.locator('[data-reg="0.position"]').inputValue(),'post from the Salary Book');for(const [k,v] of [['destination','गजुरी'],['start','2083-06-01'],['end','2083-06-03']])await fill('[data-reg="0.'+k+'"]',v);await p.locator('#regSave').click();await said('Save भयो');
+ await openForm('reg:f23');await p.locator('#regAdd').click();await fill('[data-reg="0.orderNo"]','1');assert.deepEqual([await p.locator('[data-reg="0.staffName"]').inputValue(),await p.locator('[data-reg="0.days"]').inputValue(),await p.locator('[data-reg="0.toPlace"]').inputValue()],[who,'3','गजुरी']);
+ await p.locator('[data-regmore="0"]').click();assert.equal(await p.locator('[data-reg="1.staffName"]').inputValue(),who);await shot('accounts-travel');await p.locator('#regSave').click();await said('Save भयो');
+ await openForm('reg:f38');await p.locator('#regBring').click();await said('विवरण आयो');assert.ok(await p.locator('#regHost tbody tr').count()>0);await p.locator('#regSave').click();await said('Save भयो');
+ await openForm('reg:f8');await pupil?.(true);await p.locator('#regClass').selectOption('6');await p.locator('#regBring').click();if(pupil){await said('विवरण आयो');assert.equal(await p.locator('[data-reg="0.student"]').inputValue(),'परीक्षण विद्यार्थी');await p.locator('#regSave').click();await said('Save भयो');await pupil(false)}
+ await openForm('tab:stock');await p.locator('#addItem').click();await fill('[data-item="0.name"]','परीक्षण डेस्क');await p.locator('[data-item="0.kind"]').selectOption('nonconsumable');await fill('[data-item="0.openingQty"]','10');await fill('[data-item="0.openingRate"]','500');await fill('[data-count]','9');
+ await p.locator('#checkFold>summary').click();await fill('[data-check="0.repair"]','2');await shot('accounts-inspection');await p.locator('#saveItems').click();await said('Save भयो');
+ await openForm('report:stock_inspection');assert.match(await p.locator('#reportHost tbody tr').first().innerText(),/9\s+0\s+1\s+500\.00\s+9\s+0\s+2\s+0\s+0\s+0\s+9/);
+ await openForm('report:balance_sheet');assert.match(await p.locator('#reportHost tbody tr').filter({hasText:'फर्निचर'}).textContent(),/5,000\.00/);
+ await p.setViewportSize({width:390,height:800});for(const to of ['reg:f23','report:deposit_statement','tab:stock']){await openForm(to);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,to+' phone')}await p.locator('#tabs [data-tab=settings]').click();await shot('accounts-budget-change-390');assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'settings phone');assert.equal(await p.locator('#set-past .scroll').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,'earlier years phone');await p.setViewportSize({width:1280,height:900});
  // All forty forms also print empty, for writing by hand, each on one sheet.
  let empties=0;for(const t of topicOf.filter(t=>t.parts.some(([,i])=>i.some(x=>x[0])))){await p.locator('#tabs [data-tab=reports]').click();await p.locator('#formIndex [data-topic='+t.id+']').click();await p.locator('#blankForms>summary').click();
   if(t.id==='ledger')await shot('accounts-blank-list');

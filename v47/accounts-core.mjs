@@ -122,6 +122,8 @@ export function normaliseVoucher(input,{fyKey,heads,banks}){
  }else{delete v.lines;if(v.type!=='expense')v.tds=0;if(v.type!=='advance_settle'){v.returned=0;v.extraPaid=0}if(!(v.amount>0))throw new RangeError('रकम लेख्नुहोस्')}
  if(v.amount>1e13)throw new RangeError('रकम धेरै ठूलो भयो');
  for(const k of ['party','pan','chequeNo','receiptNo','bankVoucherNo','narration','activityCode','ledgerPage'])v[k]=String(v[k]??'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,k==='narration'?300:120);
+ // What the advance is for (forms 14 and 15); left out when it is not known.
+ if(v.type!=='advance_issue'||!exp.has(v.forHead))delete v.forHead;
  v.dueDate=v.type==='advance_issue'&&String(v.dueDate??'').trim()?parseBsDate(v.dueDate,null).date:'';
  if(v.dueDate&&v.dueDate<v.date)throw new RangeError('पेश्की बुझाउने अन्तिम मिति पेश्की दिएको मितिभन्दा अघि भयो');
  v.attachments=Math.max(0,Math.min(999,parseInt(ascii(v.attachments),10)||0));
@@ -269,10 +271,14 @@ export function bankSummary(book,vouchers,months=FISCAL_MONTHS){
   return {...r,closing:r.opening+r.received+r.movedIn-r.paid-r.movedOut};
  });
 }
-export function bankReconciliation(book,vouchers,{bankId,statementBalance,uptoMonth}){
+// `older`: entries of the year before. A cheque of that year which the bank had not paid yet is still on its way.
+export function bankReconciliation(book,vouchers,{bankId,statementBalance,uptoMonth,older=[]}){
  const acct='bank:'+bankId,limit=fiscalIndex(uptoMonth);
  let bookBal=book.opening?.banks?.[bankId]||0;const unclearedIn=[],unclearedOut=[];
  for(const v of sortVouchers(active(vouchers))){if(fiscalIndex(v.month)>limit)continue;for(const l of journalLines(v))if(l.acct===acct){bookBal+=l.dr-l.cr;if(!seenInBank(v,bankId)){if(l.dr)unclearedIn.push({v,amount:l.dr});else unclearedOut.push({v,amount:l.cr})}}}
+ const before=active(older).filter(v=>journalLines(v).some(l=>l.acct===acct));
+ // Only when that year's entries were compared with the bank at all.
+ if(before.some(v=>seenInBank(v,bankId)))for(const v of sortVouchers(before).reverse())if(!seenInBank(v,bankId))for(const l of journalLines(v))if(l.acct===acct)(l.dr?unclearedIn:unclearedOut).unshift({v,amount:l.dr||l.cr,older:true});
  const inSum=unclearedIn.reduce((a,x)=>a+x.amount,0),outSum=unclearedOut.reduce((a,x)=>a+x.amount,0);
  const adjusted=statementBalance+inSum-outSum;
  return {bookBalance:bookBal,statementBalance,unclearedIn,unclearedOut,inSum,outSum,adjusted,difference:adjusted-bookBal};
