@@ -1,6 +1,6 @@
 // The salary sheet (तलवी भरपाइ): the columns of the school's earlier system, of which each school shows
 // the ones it needs. Showing or hiding a column never changes the calculation.
-import {money} from './salary-calc.mjs?v=payroll-7';
+import {money} from './salary-calc.mjs?v=payroll-8';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ADD='थप रकम',MONTH='१ महिना कट्टी',PERIOD='अवधि कट्टी';

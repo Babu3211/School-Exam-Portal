@@ -131,6 +131,18 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
   const [printed]=await Promise.all([p.context().waitForEvent('page'),p.locator('#pdfPrint').click()]);await printed.locator('img').first().waitFor();assert.equal(await printed.locator('img').evaluateAll(l=>l.every(i=>i.complete&&i.naturalWidth>1000)),true);await printed.close();
   await p.locator('#pdfClose').click();await p.setViewportSize(size);await shot('bank-letter');await p.locator('#tabs [data-tab=school]').click();
  }
+ // The files for the online portals carry the published headings; what is missing is said beside them.
+ {
+  const get=async kind=>{await p.locator('#tabs [data-tab='+kind+']').click();const wait=p.waitForEvent('download');await p.locator('[data-export='+kind+']').click();const d=await wait,chunks=[];for await(const c of await d.createReadStream())chunks.push(c);return {name:d.suggestedFilename(),bytes:Buffer.concat(chunks)}};
+  const wide=t=>Buffer.from(t,'utf16le');
+  const tds=await get('tds');assert.match(tds.name,/_TDS\.xls$/);assert.equal(tds.bytes.subarray(0,4).toString('hex'),'d0cf11e0');assert.ok(tds.bytes.includes(wide('T Date'))&&tds.bytes.includes(wide('2083.06.30')));
+  assert.match(await p.locator('#tdsProblems').textContent(),/PAN नभएका: /);
+  await p.locator('#tdsDate').fill('२०८३/६/२५');await p.locator('#tdsDate').press('Tab');assert.equal(await p.locator('#tdsDate').inputValue(),'2083-06-25');assert.match(await p.locator('#tdsHost').textContent(),/2083\.06\.25/);
+  await p.locator('#tabs [data-tab=epf]').click();assert.match(await p.locator('#epfProblems').textContent(),/कार्यालय कोड/);await p.locator('#epfOffice').fill('४३००१०७');await p.locator('#epfOffice').press('Tab');assert.equal(await p.locator('#epfOffice').inputValue(),'4300107');assert.doesNotMatch(await p.locator('#epfProblems').textContent(),/कार्यालय कोड/);
+  const epf=await get('epf');assert.match(epf.name,/_EPF\.xls$/);assert.ok(epf.bytes.includes(wide('PF Contribution by Employeer')));
+  const size=p.viewportSize();await shot('upload-epf');await p.setViewportSize({width:390,height:800});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await shot('upload-epf-phone');await p.locator('#tabs [data-tab=tds]').click();await shot('upload-tds-phone');await p.setViewportSize(size);
+  await p.locator('#tabs [data-tab=school]').click();
+ }
  assert.match(await bank.textContent(),/बाँकी/);
  await p.locator('[data-bank=bankName]').fill('परीक्षण बैंक');await p.locator('[data-bank=bankName]').press('Tab');await bank.filter({hasText:'मिलेको'}).waitFor();await shot('salary-school');
  {const size=p.viewportSize();await p.setViewportSize({width:390,height:800});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await shot('salary-school-phone');await p.setViewportSize(size)}
