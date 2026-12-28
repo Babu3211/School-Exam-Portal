@@ -125,6 +125,11 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
   const saved=async click=>{const wait=p.waitForEvent('download');await click();const d=await wait,chunks=[];for await(const c of await d.createReadStream())chunks.push(c);return {name:d.suggestedFilename(),bytes:Buffer.concat(chunks)}};
   const word=await saved(()=>p.locator('#letterWord').click()),inside=word.bytes.toString('utf8');
   assert.match(word.name,/_Bank_Letter\.docx$/);assert.ok(inside.includes('word/media/logo.png')&&inside.includes('r:embed="rId1"'));for(const v of Object.values(schoolProfile))assert.ok(inside.includes(v),'docx '+v);
+  // On a phone the letter itself fits the screen: nothing runs out at the side, also with a logo.
+  {const size=p.viewportSize();for(const width of [320,390]){await p.setViewportSize({width,height:800});
+   const fit=await p.locator('#letterHost').evaluate(h=>{const box=h.getBoundingClientRect(),out=[...h.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>box.right+1.5||e.getBoundingClientRect().left<box.left-1.5||e.matches('td,th')&&e.scrollWidth>e.clientWidth+2);return {page:document.documentElement.scrollWidth<=innerWidth,out:out.map(e=>e.tagName+' '+e.textContent.slice(0,30))}});
+   assert.deepEqual(fit,{page:true,out:[]},'bank letter at '+width)}
+  await shot('bank-letter-phone');await p.setViewportSize(size)}
   const size=p.viewportSize();await p.setViewportSize({width:390,height:800});await p.locator('#letterPdf').click();await p.locator('#pdfPages img').first().waitFor();
   assert.equal(await p.locator('#pdfDialog').evaluate(d=>d.scrollWidth<=d.clientWidth+2&&d.getBoundingClientRect().right<=innerWidth),true);await shot('bank-letter-pdf-phone');
   const pdf=await saved(()=>p.locator('#pdfSave').click());assert.match(pdf.name,/_Bank_Letter\.pdf$/);assert.ok(pdf.bytes.toString('latin1').startsWith('%PDF-')&&pdf.bytes.toString('latin1').includes('/Count 1>>'));

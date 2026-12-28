@@ -77,6 +77,12 @@ body:not(.verified-school) .login-card .social-credit{margin-top:8px!important;p
  .verified-school.module-workspace-open #verifiedSidebar>.portal-brand small{display:none}
  .verified-school.module-workspace-open #sidebarSchoolName{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
  .verified-school.module-workspace-open #verifiedSidebar>.portal-brand>div{flex:1 1 0;min-width:0}
+ /* The opened menu fills the whole width, each entry on its own full line. */
+ .verified-school .portal-sidebar.mobile-menu-open .portal-menu{align-items:stretch}
+ .verified-school .portal-sidebar.mobile-menu-open .portal-menu>*{width:100%;max-width:none;box-sizing:border-box}
+ .verified-school #verifiedOverview .dashboard-heading #dashboardLogout{font-size:13px}
+ .verified-school #verifiedOverview .dashboard-heading #dashboardToday{font-size:12px}
+ .verified-school #verifiedOverview #dashboardMetricCards small{font-size:12px}
  .verified-school.module-workspace-open .portal-shell main>footer{display:none}
  .verified-school #dashboardMetricCards .metric-card:last-child:nth-child(odd){grid-column:1/-1}
  /* Home: icon beside the name, so the same menu takes about half the height. */

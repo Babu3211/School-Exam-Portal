@@ -32,6 +32,7 @@ export const V46_CSS=`.v46{--blue:#1769d2;--navy:#12345b;--line:#e4ebf4;--muted:
 .v46 section{background:none;border:0;border-radius:0;margin:0;padding:0}.v46 label{display:inline;margin:0;gap:normal;flex-direction:row}.v46 .panel .fields>label{gap:9px}
 /* Phone: one frame instead of four, and a mark's name, date and rating side by side without moving the table. */
 @media screen and (max-width:700px){
+.v46 :is(select,input:not([type=checkbox]):not([type=radio])){font-size:16px!important}
 .v46{margin:0 -8px}
 .v46 .panel{border:0;border-radius:0;box-shadow:none;padding:0}
 .v46 .fields{gap:0}.v46 .panel .fields>label{padding:0;border:0;background:none;min-height:0}

@@ -45,11 +45,13 @@ export const examScreen=`@media screen {
  @media(max-width:700px){
   main.v46-exam :is(#work,#reportArea,#ledgerArea,#sheetArea){padding:10px!important}
   main.v46-exam :is(#work,#reportArea) :is(.marks-filters,.report-filters){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+  main.v46-exam :is(#work,#reportArea) :is(.marks-filters,.report-filters)>label:has(>:is(#term,#draftTerm)){grid-column:1/-1}
   main.v46-exam :is(.marks-filters,.report-filters,#sheetArea) select{font-size:16px;min-height:46px;padding:7px 5px}
   main.v46-exam :is(#work,#reportArea) :is(.marks-entry-mode,.marks-grid-tools,.report-tabs){
    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch
   }
   main.v46-exam #reportArea .report-actions #load{flex:1}
+  main.v46-exam #ledgerArea>#exportExcel{margin-inline-end:8px}
   main.v46-exam #reportArea .report-tabs a{width:100%!important;align-self:stretch;padding:7px 4px;overflow-wrap:anywhere}
   main.v46-exam #work :is(.marks-grid-tools,.marks-entry-mode)>button:not([hidden]){width:100%!important;padding:8px 4px}
  }
