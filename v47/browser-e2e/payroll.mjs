@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {runPayroll,PAYROLL_STAFF} from './payroll-scenario.mjs';
 import {runCertificates,runPortalCertificates} from './certificate-scenario.mjs';
+import {runPortalLetters} from './letters-scenario.mjs';
 import {createRequire} from 'node:module';
 import {once} from 'node:events';
 import {mkdtemp,writeFile,readFile,rm,mkdir,copyFile} from 'node:fs/promises';
@@ -130,6 +131,9 @@ try{
   assert.deepEqual([seen.at(-1).shown,seen.at(-1).locked],[true,false]);assert.ok(seen.every(s=>!/जडान|खुल्दैछ/.test(s.text)),href);
  }
  await runPortalCertificates({page:q,menu,shot:w=>q.screenshot({path:shots+'/portal-certificate-'+w+'.png',fullPage:true})});
+ await runPortalLetters({page:q,menu,stored:async()=>(await Promise.all((await db.collection(base+'/letter_books').get()).docs.map(d=>db.collection(base+'/letter_books/'+d.id+'/letters').get()))).flatMap(x=>x.docs.map(d=>d.data())),
+  shot:(n,w)=>w?.saveAs?w.saveAs(shots+'/letters-'+n+'.xlsx'):(w??q).screenshot({path:shots+'/letters-'+n+'.png',fullPage:true}),
+  dropAnswer:async()=>{let done=false;const hold=async route=>{if(done||!route.request().url().includes('commit'))return route.fallback();done=true;await route.fetch();await route.abort()};await portal.context.route('**/*',hold);return ()=>portal.context.unroute('**/*',hold)}});
  // Another menu entry of the open page keeps what was typed; leaving it asks first.
  await menu('./salary.html#staff');await q.locator('#staffRows tr').first().waitFor();await menu('./salary.html#bank-letter');await q.locator('#nativePage [data-panel=bank-letter]').waitFor();
  await menu('./salary.html#reference-backup');await q.locator('#nativePage [data-panel=import]').waitFor();
