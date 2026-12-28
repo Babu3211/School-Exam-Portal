@@ -12,6 +12,7 @@
 
 ## Classes 11 and 12, late students, banks (since 2083-09-09 B.S.)
 - Classes 11/12 and the 3rd Term use the Main Mark Ledger like every other class (`v47/class-scope.mjs`). Who takes a subject: `elective_roster_manifests/{class}_{subject}`; no document = the whole class. Grades: `v47/upper-grading.mjs` (Theory 35%, Internal 40%, credit-weighted GPA). The old `neb-*` private route is no longer reachable.
+- Streams: every General and Technical subject of Classes 9–12 is in `v47/stream-subject-catalog.mjs`. In 11/12 a student's stream is not stored: it is the subjects they take (`streamOf`), chosen in "Subjects of Each Student". Technical subjects with other credit hours than the General one carry " (Technical)" in the name.
 - Classes 9/10: each student's Optional I/II is set in one table, Students > Optional Subjects (`v47/optional-subjects-panel.mjs`); marks saved in an earlier choice stay stored.
 - Saved marks follow the class: a student who joins or leaves later does not close a ledger; a new Save must hold exactly today's students.
 - V46 marks (`marks`) are closed on every screen since 2026-12-28, by the owner's decision: only the Main Ledger is shown and filled in. The records stay stored; "Bring Earlier Marks" (`v47/bring-earlier-marks.mjs`, Marks Entry) still finds any that never came over and saves them after the Admin's own Save, also where only a part of the class has marks (`v47/earlier-part-save.mjs`). Keep that page.
