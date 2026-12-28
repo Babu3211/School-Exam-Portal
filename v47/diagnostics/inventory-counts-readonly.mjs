@@ -1,38 +1,38 @@
-// READ-ONLY inventory. Prints collection names and document COUNTS only.
-// Never prints names, emails, IDs, marks or any field value (public CI logs).
+// READ-ONLY. Compares the marks of the old portal with their copy: COUNTS by class, term and subject only.
+// Never prints student names, emails, IDs, school codes or a mark (public CI logs).
 import {createRequire} from 'node:module';
 const require=createRequire(new URL('../../v47-runtime/package.json',import.meta.url));
 const admin=require('firebase-admin');
 const {getFirestore}=require('firebase-admin/firestore');
-const {getAuth}=require('firebase-admin/auth');
-function app(name,raw){
+function db(name,raw){
  if(!raw)throw Error(name+' credential missing');
  const cred=JSON.parse(raw);
- return admin.initializeApp({credential:admin.credential.cert(cred),projectId:cred.project_id},name);
+ return getFirestore(admin.initializeApp({credential:admin.credential.cert(cred),projectId:cred.project_id},name));
 }
-const count=async ref=>(await ref.count().get()).data().count;
-async function collections(db,ref,depth,label,out,budget){
- const cols=ref?await ref.listCollections():await db.listCollections();
- for(const c of cols){
-  const n=await count(c);out.push([label+c.id,n]);
-  if(depth>0&&n>0&&budget.docs>0){
-   // Sub-collections of at most 25 parent docs per collection (bounded reads).
-   const docs=await c.listDocuments();
-   let i=0;
-   for(const d of docs){ if(i++>=25||budget.docs--<=0)break; const subs=await d.listCollections(); for(const s of subs){out.push([label+c.id+'/{doc'+i+'}/'+s.id,await count(s)]);} }
-  }
- }
+const from=db('old',process.env.SOURCE_KEY),to=db('copy',process.env.TARGET_KEY);
+const label=x=>String(x??'?').trim().slice(0,40);
+const value=m=>JSON.stringify([m.isAbsent===true,(Array.isArray(m.scores)?m.scores:[]).map(s=>[s?.name??null,s?.fullMarks??null,s?.obtained??null]),m.totalObtained??null]);
+const filled=m=>m.isAbsent===true||(Array.isArray(m.scores)&&m.scores.some(s=>s?.obtained!==null&&s?.obtained!==undefined&&s?.obtained!==''));
+console.log('=== Old portal collections (documents) ===');
+for(const c of await from.listCollections())console.log(String((await c.count().get()).data().count).padStart(6)+'  '+c.id);
+const [oldMarks,oldExams,oldStudents,schools]=await Promise.all([from.collection('marks').get(),from.collection('exams').get(),from.collection('students').get(),to.collection('schools').listDocuments()]);
+const copies={};let copied=0;
+for(const s of schools)for(const d of (await s.collection('marks').get()).docs){copies[d.id]=d.data();copied++}
+const exams={},students={};
+for(const d of oldExams.docs)exams[d.id]=d.data();
+for(const d of oldStudents.docs)students[d.id]=true;
+const rows={};
+const row=m=>rows[[label(m.className),label(m.termKey),label(m.subject)].join(' | ')]??={old:0,filled:0,copied:0,changed:0,notCopied:0,noExam:0,examDiffers:0,noStudent:0};
+const seen={};
+for(const d of oldMarks.docs){
+ const m=d.data(),r=row(m),c=copies[d.id],e=exams[m.examId];seen[d.id]=true;
+ r.old++;if(filled(m))r.filled++;
+ if(!c)r.notCopied++;else{r.copied++;if(value(c)!==value(m))r.changed++}
+ if(!e)r.noExam++;else if(String(e.className)!==String(m.className)||e.termKey!==m.termKey||String(e.academicYear)!==String(m.academicYear))r.examDiffers++;
+ if(!students[m.studentId])r.noStudent++;
 }
-async function inventory(tag,a){
- const db=getFirestore(a),out=[],budget={docs:60};
- await collections(db,null,1,'',out,budget);
- let users=0,token;do{const r=await getAuth(a).listUsers(1000,token);users+=r.users.length;token=r.pageToken}while(token);
- console.log('\n=== '+tag+' ('+a.options.projectId+') ===');
- console.log('Auth users: '+users);
- if(!out.length)console.log('(no Firestore collections)');
- for(const [k,v] of out)console.log(String(v).padStart(7)+'  '+k);
-}
-const src=app('v46',process.env.SOURCE_KEY),dst=app('v47',process.env.TARGET_KEY);
-await inventory('V46 SOURCE',src);
-await inventory('V47 TARGET',dst);
+const only=Object.keys(copies).filter(id=>!seen[id]).length;
+console.log('\nOld marks: '+oldMarks.size+' | in the copy: '+copied+' | only in the copy: '+only);
+console.log('class | term | subject : old, filled, copied, changed after the copy, not copied, exam missing, exam differs, student missing');
+for(const k of Object.keys(rows).sort((a,b)=>a.localeCompare(b,'en',{numeric:true})))console.log(k+' : '+Object.values(rows[k]).join(', '));
 console.log('\nREAD-ONLY: no write, delete or update call exists in this script.');
