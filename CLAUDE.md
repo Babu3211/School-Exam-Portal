@@ -13,7 +13,7 @@
 ## Classes 11 and 12, late students, banks (since 2083-09-09 B.S.)
 - Classes 11/12 and the 3rd Term use the Main Mark Ledger like every other class (`v47/class-scope.mjs`). Who takes a subject: `elective_roster_manifests/{class}_{subject}`; no document = the whole class. Grades: `v47/upper-grading.mjs` (Theory 35%, Internal 40%, credit-weighted GPA). The old `neb-*` private route is no longer reachable.
 - Saved marks follow the class: a student who joins or leaves later does not close a ledger; a new Save must hold exactly today's students.
-- Every change of `v47/firestore.rules` needs its step in `v47/diagnostics/*-candidate-rules.mjs` (head: `classes-11-12-candidate-rules.mjs`).
+- Every change of `v47/firestore.rules` needs its step in `v47/diagnostics/*-candidate-rules.mjs` (head: `letter-book-candidate-rules.mjs`).
 - Accounts: `bank_transfer` moves money between the school's own accounts and is ticked in each bank's statement (`cleared`, `clearedTo`).
 - Run the browser tests without Firebase: `node --import ./hosting/test/browser-hooks.mjs v47/browser-e2e/run.mjs` with the variables of `hosting-server.yml`.
 

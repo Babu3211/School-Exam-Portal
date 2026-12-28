@@ -560,6 +560,49 @@ match /accounting_salary_full_profile_review_notes/{pid} {
           allow delete: if false;
         }
       }
+      // Darta / Chalani: registers of incoming and outgoing letters. School Admin only. The book holds the
+      // last number of each register; it moves by one, only together with the letter that takes the number.
+      // A letter is never deleted and a cancelled one never changes.
+      match /letter_books/{fy} {
+        function lastNo(b, kind) { return kind=='in' ? b.lastIn : b.lastOut; }
+        function letterPath(kind, no) { return /databases/$(database)/documents/schools/$(sid)/letter_books/$(fy)/letters/$(kind+'_'+string(no)); }
+        function nextNo(before, after) { return after is int && after<=99999 && (before==0 ? after>=1 : after==before+1); }
+        function takes(kind, before, after) { return nextNo(before,after) && !exists(letterPath(kind,after)) && existsAfter(letterPath(kind,after)); }
+        function validLetterBook(d, oldIn, oldOut) {
+          return d.keys().size()==6 && d.keys().hasOnly(['schoolId','fiscalYear','lastIn','lastOut','updatedBy','updatedAt'])
+            && d.schoolId==sid && fy.matches('^20[0-9]{2}-[0-9]{2}$') && d.fiscalYear==fy
+            && d.updatedBy==request.auth.uid && d.updatedAt==request.time
+            && ((d.lastOut==oldOut && takes('in',oldIn,d.lastIn)) || (d.lastIn==oldIn && takes('out',oldOut,d.lastOut)));
+        }
+        allow get,list: if memberRole(sid,'school_admin');
+        allow create: if memberRole(sid,'school_admin') && validLetterBook(request.resource.data,0,0);
+        allow update: if memberRole(sid,'school_admin') && validLetterBook(request.resource.data,resource.data.lastIn,resource.data.lastOut);
+        allow delete: if false;
+        match /letters/{id} {
+          function short(v, most) { return v is string && v.size()<=most; }
+          function validLetter(d) {
+            return d.keys().size()==24 && d.keys().hasOnly(['schoolId','fiscalYear','kind','no','version','status','token','date','time','party','subject','letterNo','letterDate','person','personDate','peon','file','remark','cancelReason','history','createdBy','createdAt','updatedBy','updatedAt'])
+              && d.schoolId==sid && d.fiscalYear==fy && d.kind in ['in','out'] && d.no is int && id==d.kind+'_'+string(d.no)
+              && d.date is string && d.date.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$') && short(d.time,5) && short(d.token,40)
+              && short(d.party,200) && d.party.size()>=1 && short(d.subject,300) && d.subject.size()>=1
+              && short(d.letterNo,80) && short(d.letterDate,10) && short(d.person,120) && short(d.personDate,10)
+              && short(d.peon,40) && short(d.file,120) && short(d.remark,300) && short(d.cancelReason,200)
+              && d.history is list && d.history.size()<=50 && d.updatedBy==request.auth.uid && d.updatedAt==request.time;
+          }
+          function bookAfter() { return getAfter(/databases/$(database)/documents/schools/$(sid)/letter_books/$(fy)).data; }
+          allow get,list: if memberRole(sid,'school_admin');
+          allow create: if memberRole(sid,'school_admin') && validLetter(request.resource.data)
+            && request.resource.data.version==1 && request.resource.data.status=='active' && request.resource.data.history.size()==0
+            && request.resource.data.createdBy==request.auth.uid && request.resource.data.createdAt==request.time
+            && lastNo(bookAfter(),request.resource.data.kind)==request.resource.data.no;
+          allow update: if memberRole(sid,'school_admin') && validLetter(request.resource.data)
+            && resource.data.status=='active' && request.resource.data.version==resource.data.version+1
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['kind','no','token','createdBy','createdAt'])
+            && request.resource.data.history.size()>=1
+            && (request.resource.data.status=='active' || (request.resource.data.status=='cancelled' && request.resource.data.cancelReason.size()>=1));
+          allow delete: if false;
+        }
+      }
       // Subject manager (School Admin): edit subjects/settings and cascade delete.
       // A record that belongs to a removed subject, or to a removed class/subject/term
       // setting, may be removed by the School Admin (same batch or a later cleanup).
