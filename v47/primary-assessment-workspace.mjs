@@ -83,7 +83,7 @@ export function mountPrimaryAssessmentWorkspace({host,connection=null,schoolId,e
    const people=data.students.map(s=>[s.id,(s.roll?neDigits(s.roll)+'. ':'')+s.name]);
    options(f('who'),[['','सबै विद्यार्थी'],...people]);
    if(!data.students.length){say('यस कक्षामा सक्रिय विद्यार्थी छैनन्।','bad');return}
-   if(!list.length){say('यस कक्षामा CDC मूल्याङ्कनका विषय दर्ता छैनन्। Subject Management मा विषय थप्नुहोस्।','bad');return}
+   if(!list.length){say('यस कक्षामा CDC मूल्याङ्कनका विषय दर्ता छैनन्। Assessment Settings मा विषय थप्नुहोस्।','bad');return}
    await chooseSubject();
   }catch(e){if(active()&&no===loadNo)say('कक्षा खोल्न सकिएन: '+neError(e),'bad')}
  }

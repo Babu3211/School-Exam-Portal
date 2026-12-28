@@ -1309,3 +1309,6 @@ html,body{max-width:100%;margin:0}
 .verified-school .analytics-bar-fill[style*="height: 0%"]::before,.verified-school .analytics-bar-fill[style*="height: 0%"]::after{content:none}
 @media(min-width:851px){.verified-school .analytics-bar-track{--bar-depth:13px}}
 
+
+/* One place for subjects: a School Admin adds, corrects and removes them in Assessment Settings; the list to read is for the others. */
+body[data-school-role="school_admin"] a[href="./subjects.html"]{display:none!important}

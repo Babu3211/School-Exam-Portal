@@ -211,6 +211,7 @@ export function mountNativeMarksEntry({host,connection,member,isCurrent,navigate
  void Promise.all([authorization,controller]).then(([allowed,{mountMarksEntry}])=>{
   if(disposed||!isCurrent()||allowed!==true)return;
   entryController=dispose=mountMarksEntry({root,connection,requestedSchool:member.schoolId,expectedRole:member.role,isCurrent,initialClass:settingsMode?destination.searchParams.get('classId'):null});
+  if(member.role==='school_admin')for(const link of root.querySelectorAll('a[href="./subjects.html"]'))link.setAttribute('href','./subject-manager.html');
   if(member.role==='school_admin'&&!settingsMode){
    const disposeGrid=gridController=mountV46GridWorkspace({root,connection,member,isCurrent});
    const disposeMode=arrangeNativeEntryMode(root);

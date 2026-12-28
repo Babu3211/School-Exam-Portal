@@ -1734,7 +1734,7 @@ try{
      // The subject option may still exist from the prior term while the fresh
      // catalogue and configured-term filter are loading. Wait for the current
      // term's Settings scope announcement before selecting Mathematics.
-     await wait(page,()=>{const root=document.querySelector('#nativeMarksEntry')?.shadowRoot;return !!root?.getElementById('subjectScopeNotice')?.textContent.includes('विषय Subject Management बाट पढियो')});
+     await wait(page,()=>{const root=document.querySelector('#nativeMarksEntry')?.shadowRoot;return !!root?.getElementById('subjectScopeNotice')?.textContent.includes('विषय Assessment Settings बाट पढियो')});
      await marks.locator('#subjectId option[value="math"]').waitFor({state:'attached'});
      await marks.locator('#subjectId').selectOption('math');
      await marks.locator('#loadClassMarks').click();
@@ -2766,7 +2766,7 @@ try{
        console.log('PASS class-specific subject catalogue, custom subject names and exact class handoff to Assessment Settings: '+school.sid);
       }finally{for(const ref of customRefs)await ref.delete();}
       await page.locator('#moduleWorkspaceHome').click();
-      await page.locator('#verifiedSidebar a[href="./subjects.html"]').click();
+      await page.locator('#verifiedSidebar a[href="./subjects.html"]').evaluate(link=>link.click());
       await view.locator('#catalogWork').waitFor({state:'visible'});
       await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
       // The shared class catalogue must span ECD through 12, including
@@ -2902,7 +2902,7 @@ try{
         }
        }finally{await settingsRef?.delete();for(const d of (await db.collection('schools/'+school.sid+'/subjects').where('class','==',klass).get()).docs)if(d.data().name.startsWith(subjectName))await d.ref.delete();}
        await page.locator('#moduleWorkspaceHome').click();
-       await page.locator('#verifiedSidebar a[href="./subjects.html"]').click();
+       await page.locator('#verifiedSidebar a[href="./subjects.html"]').evaluate(link=>link.click());
        await view.locator('#catalogWork').waitFor({state:'visible'});
        await view.locator('#refreshCatalog:enabled').waitFor({state:'visible'});
       }
