@@ -20,13 +20,17 @@ export function compactDraftRoster(snapshot,schoolId,classId){
  return {mode:'ready',version:d.version,studentIds,students:studentIds.map(id=>({id,schoolId,class:classId,active:true})),count:studentIds.length};
 }
 export async function loadDraftRoster({db,api,actor,schoolId,classId}){
+ // Asked for side by side (one trip). The class list counts only after the school record says it is ready;
+ // in a legacy school its answer, even a refusal, is not looked at.
+ const list=typeof api.getDocFromServer==='function'?Promise.resolve(api.getDocFromServer(api.doc(db,'schools',schoolId,'class_roster_manifests',classId))):null;
+ list?.catch(()=>{});
  const registry=await (api.getDocFromServer??api.getDoc)(api.doc(db,'schools',schoolId));
  if(mode(registry,schoolId)==='legacy'){
   const rosterApi={...api,getDocs:api.getDocsFromServer??api.getDocs};
   return {...await loadCompleteClassRoster({db,api:rosterApi,actor,schoolId,classId,maxStudents:1500}),mode:'legacy'};
  }
- if(typeof api.getDocFromServer!=='function')throw Error('Server roster read required');
- return compactDraftRoster(await api.getDocFromServer(api.doc(db,'schools',schoolId,'class_roster_manifests',classId)),schoolId,classId);
+ if(!list)throw Error('Server roster read required');
+ return compactDraftRoster(await list,schoolId,classId);
 }
 export function sameDraftRoster(a,b){
  return a.mode===b.mode&&a.version===b.version&&a.studentIds.length===b.studentIds.length&&a.studentIds.every((id,i)=>id===b.studentIds[i]);

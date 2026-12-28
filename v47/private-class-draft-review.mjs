@@ -1,4 +1,4 @@
-import {readUpperSubjectRoster} from './upper-subject-roster.mjs';
+import {readUpperSubjectRoster,upperRosterRef} from './upper-subject-roster.mjs';
 import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
 import {readElectiveDraftCatalogue,recheckElectiveDraftRoster} from './elective-draft-transaction.mjs';
@@ -29,13 +29,17 @@ export function sameDraftSnapshot(a,b){
 // re-reads every dependency before recording or verifying a private review.
 async function privateReviewRoster({db,api,actor,schoolId,classId,subjectId,check}){
  check();
- const full=await loadDraftRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId});
+ // Class list, subject and the subject's own student list are asked for side by side (one trip).
+ const lists=['9','10','11','12'].includes(classId);
+ const [full,snap,listSnap]=await Promise.all([
+  loadDraftRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId}),
+  lists?api.getDocFromServer(api.doc(db,'schools',schoolId,'subjects',subjectId)):null,
+  ['9','10'].includes(classId)?api.getDocFromServer(upperRosterRef(api,db,schoolId,classId,subjectId)):null]);
  check();if(full.count>MAX_CLASS_STUDENTS)throw new RangeError('A class may have at most 100 students for private Draft review.');if(full.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Active full class roster required');
- if(!['9','10','11','12'].includes(classId))return full;
- const snap=await api.getDocFromServer(api.doc(db,'schools',schoolId,'subjects',subjectId));check();
+ if(!lists)return full;
  const sub=snap.data();
  if(!snap.exists()||sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true)throw Error('Active subject required');
- if(!['11','12'].includes(classId)&&!electiveSlotForSubject(sub.name)&&!(full.mode==='ready'&&await readUpperSubjectRoster({db,api,schoolId,classId,subjectId})))return full;
+ if(!['11','12'].includes(classId)&&!electiveSlotForSubject(sub.name)&&!(full.mode==='ready'&&await readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get:async()=>listSnap})))return full;
  check();
  const catalogue=await readElectiveDraftCatalogue({db,api,schoolId,classId,check});
  const evidence=await recheckElectiveDraftRoster({db,api,get:r=>api.getDocFromServer(r),schoolId,classId,subjectId,roster:full,catalogue,check});
@@ -45,9 +49,12 @@ function sameReviewRoster(a,b){
  return sameDraftRoster(a.fullRoster??a,b.fullRoster??b)&&sameMarkJson(a.electiveEvidence??null,b.electiveEvidence??null);
 }
 async function recheckPrivateReviewRoster({tx,api,db,school,schoolId,classId,subjectId,subject,roster,check}){
- const elective=['11','12'].includes(classId)||['9','10'].includes(classId)&&(!!electiveSlotForSubject(subject.name)||(roster.fullRoster??roster).mode==='ready'&&!!await readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get:r=>tx.get(r)}));
+ const full=roster.fullRoster??roster,slot=['9','10'].includes(classId)&&!!electiveSlotForSubject(subject.name);
+ const [list]=await Promise.all([
+  ['9','10'].includes(classId)&&!slot&&full.mode==='ready'?readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get:r=>tx.get(r)}):null,
+  recheckDraftRosterTransaction({tx,api,db,school,schoolId,classId,roster:full})]);
+ const elective=['11','12'].includes(classId)||slot||!!list;
  if(elective!==!!roster.electiveEvidence)throw Error('Subject enrollment scope changed; reload');
- await recheckDraftRosterTransaction({tx,api,db,school,schoolId,classId,roster:roster.fullRoster??roster});
  if(elective){
   const current=await recheckElectiveDraftRoster({db,api,get:r=>tx.get(r),schoolId,classId,subjectId,roster:roster.fullRoster,catalogue:roster.electiveEvidence.catalogue,check});
   if(!sameMarkJson(current,roster.electiveEvidence))throw Error('Elective enrollment changed during review');

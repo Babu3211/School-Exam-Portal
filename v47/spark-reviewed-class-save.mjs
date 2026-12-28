@@ -45,11 +45,12 @@ function requireEnabled(school,write=false){
 const get=async(tx,ref)=>{const r=await tx.get(ref);return r.exists()?r.data():null};
 // Reads the subject and, for a Classes 9/10 optional subject, its elective roster.
 // Returns undefined for ordinary subjects (class roster applies).
-async function electiveFor(tx,r,s){
- const subject=await get(tx,r.subject);
+// The two are asked for together with the other records of the same transaction (`subjectRecords`), one trip less each.
+const subjectRecords=(tx,r,s)=>Promise.all([get(tx,r.subject),['9','10','11','12'].includes(s.classId)?get(tx,r.elective()):null]);
+function electiveFor([subject,list],s){
  if(subject?.schoolId!==s.schoolId||subject.class!==s.classId||subject.active!==true||typeof subject.name!=='string')throw Error('Active class subject required');
- if(mayHaveSubjectList(s.classId,subject.name))return await get(tx,r.elective())??undefined;
- return isElectiveSubject(s.classId,subject.name)?await get(tx,r.elective()):undefined;
+ if(mayHaveSubjectList(s.classId,subject.name))return list??undefined;
+ return isElectiveSubject(s.classId,subject.name)?list:undefined;
 }
 export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision,expectedSaveRevision=0,expectedDraftSnapshot=null,assertCurrent=()=>{},...input}){
  const s=scope(input),i=identity(s,actor,auth,true),r=refs(db,api,s,i.uid);
@@ -57,10 +58,10 @@ export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision
  assertCurrent();
  const result=await api.runTransaction(db,async tx=>{
   assertCurrent();
-  const [school,mem,manifest,settings,stored,prior,review]=await Promise.all([r.school,r.member,r.manifest,r.settings,r.source,r.saved,r.review(expectedDraftRevision)].map(x=>get(tx,x)));
+  const [subject,school,mem,manifest,settings,stored,prior,review]=await Promise.all([subjectRecords(tx,r,s),...[r.school,r.member,r.manifest,r.settings,r.source,r.saved,r.review(expectedDraftRevision)].map(x=>get(tx,x))]);
   assertCurrent();i.check();member(s,i,school,mem);requireEnabled(school,true);
   if(expectedDraftSnapshot!==null&&!same(expectedDraftSnapshot,stored))throw Error('Reviewed Draft changed; reload');
-  const elective=await electiveFor(tx,r,s);
+  const elective=electiveFor(subject,s);
   const verified=validateData({s,manifest,settings,stored,elective});
   if(verified.revision!==expectedDraftRevision||(prior?.saveRevision??0)!==expectedSaveRevision)throw Error('Saved marks or Draft changed; reload');
   if(review?.format!=='smss-v47-private-class-review-v1'||review.schoolId!==s.schoolId||review.draftId!==s.id||review.reviewedBy!==i.uid||!same(review.draft,stored)||!same(review.components,settings.components))throw Error('Exact current Admin review required');
@@ -74,9 +75,9 @@ export async function saveReviewedClass({db,api,auth,actor,expectedDraftRevision
 export async function readReviewedClass({db,api,auth,actor,...input}){
  const s=scope(input),i=identity(s,actor,auth,false),r=refs(db,api,s,i.uid);
  const result=await api.runTransaction(db,async tx=>{
-  const [school,mem,manifest,settings,saved]=await Promise.all([r.school,r.member,r.manifest,r.settings,r.saved].map(x=>get(tx,x)));
+  const [subject,school,mem,manifest,settings,saved]=await Promise.all([subjectRecords(tx,r,s),...[r.school,r.member,r.manifest,r.settings,r.saved].map(x=>get(tx,x))]);
   i.check();member(s,i,school,mem);requireEnabled(school);
-  const elective=await electiveFor(tx,r,s);
+  const elective=electiveFor(subject,s);
   return verifyReviewedClassSnapshot({...s,manifest,settings,saved,elective});
  });
  i.check();return Object.freeze(result);
