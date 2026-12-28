@@ -24,6 +24,7 @@ import {orderV46SubjectRows} from './v46-subject-order.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {enforceSchoolIdle} from './school-firebase-client.mjs';
 import {gridTerms} from './configured-v46-entry-grid.mjs';
+import {compareWithLedger,unplacedRecords} from './earlier-marks-compare.mjs';
 import {askOption} from './exam-choice.mjs';
 import {neError} from './nepali-feedback.mjs';
 
@@ -51,9 +52,9 @@ export async function reviewEarlierClass({db,api,actor,schoolId,classId,examId,c
  const raw=await api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'marks'),api.where('class','==',classId),api.where('term','==',examId),api.limit(3001)));check();
  if(raw.docs.length>3000)throw Error('Marks history limit exceeded');
  const records=raw.docs.map(d=>d.data()),rows=[];
- if(!records.length)return {classId,records:0,rows};
  const optional=['9','10'].includes(classId);
- const [school,subjects,roster,profiles]=await Promise.all([api.getDocFromServer(at()),readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:classId,assertCurrent:check}),loadDisplayClassRoster({db,api,actor,schoolId,classId}),optional?loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId,maxStudents:1500}):null]);check();
+ const compared=[];
+ const [school,subjects,roster,profiles]=await Promise.all([api.getDocFromServer(at()),readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:classId,assertCurrent:check}),loadDisplayClassRoster({db,api,actor,schoolId,classId}),optional?loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId,maxStudents:1500}):null]).catch(e=>{if(!records.length)e.noRecords=true;throw e});check();
  if(!school.exists()||roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in roster');
  const inventory=await readConfiguredSubjectScope({db,api,schoolId,classId,examId,assertCurrent:check,subjects:subjects.map(s=>({...s,schoolId,class:classId}))});
  const studentReader=createLegacyGridStudentReader({db,api,actor,schoolId,classId,term:examId,assertCurrent:check,roster});
@@ -70,6 +71,17 @@ export async function reviewEarlierClass({db,api,actor,schoolId,classId,examId,c
   if(same.length===1&&!source.has(same[0].id))source.set(same[0].id,subjectId);
   else rows.push({classId,subjectId,name:label,records:n,state:'left',reason:'यो विषय यहाँ Class '+classId+' को Subject सूचीमा छैन। सूचीमा थपेपछि आउँछ।'});
  }
+ // Every subject of the class, old marks beside the marks here; also those without a single old mark.
+ compared.push(...await Promise.all(orderV46SubjectRows([...active.values()],classId).map(async sub=>{
+  const context={schoolId,classId,subjectId:sub.id,examId},from=source.get(sub.id),snap=await api.getDocFromServer(at('spark_reviewed_class_saves',completeClassDraftId(context)));
+  return {classId,subjectId:sub.id,name:sub.name,...compareWithLedger({context,records:from===undefined?[]:records.filter(r=>group(r)===from),ledger:snap.exists()?snap.data():null,inClass})};
+ })));check();
+ const elsewhere=[...new Set(compared.flatMap(c=>c.outside.map(r=>r.studentId)))].slice(0,300),where=new Map(await Promise.all(elsewhere.map(async id=>{const s=await api.getDocFromServer(at('students',id));return [id,s.exists()?studentDisplayName(s.data())+' (Class '+s.data().class+')':null]})));check();
+ for(const c of compared){
+  c.different=c.different.map(d=>({...d,name:name(d.studentId)}));c.missing=c.missing.map(r=>name(r.studentId));
+  c.outside=c.outside.map(r=>where.get(r.studentId)??String(r.studentName??'नाम नभएको विद्यार्थी')+' (हटाइएको)');
+ }
+ if(!records.length)return {classId,records:0,rows,compared};
  const choices=optional?earlierChoices({students:profiles.students,subjects:[...active.values()],records}):null;
  const listed=orderV46SubjectRows([...active.values()].filter(s=>source.has(s.id)),classId);
  rows.push(...(await Promise.all(listed.map(async sub=>{
@@ -111,7 +123,7 @@ export async function reviewEarlierClass({db,api,actor,schoolId,classId,examId,c
    return [{...row,records:entries.length+gone,state:'ready',students:entries.length,gone,none,plan:{context,settings,studentIds:scoped.studentIds,loadedContext,drafts,revision,part:!whole,choices:slot?entries.map(e=>choices.choice(sub.id,e.studentId)).filter(Boolean):null}},...kept(out)];
   }catch(e){check();return left(neError(e))}
  }))).flat());
- return {classId,records:records.length,rows};
+ return {classId,records:records.length,rows,compared};
 }
 
 // The ordinary verified Save, only while the Main Ledger still has nothing for this subject; then read back and compared.
@@ -161,8 +173,15 @@ export function mountEarlierMarks({after,connection,member,isCurrent}){
  // Shows what is in V46 for the whole term. Returns the groups; writes nothing.
  async function review(check){
   const examId=term.value,all=[];
-  for(const classId of V46_CLASSES){status.textContent='Class '+classId+' जाँच हुँदैछ…';all.push(await reviewEarlierClass({db,api,actor,schoolId,classId,examId,check}));check()}
+  for(const classId of V46_CLASSES){
+   status.textContent='Class '+classId+' जाँच हुँदैछ…';
+   try{all.push(await reviewEarlierClass({db,api,actor,schoolId,classId,examId,check}))}
+   catch(e){check();if(e?.noRecords!==true)throw e;all.push({classId,records:0,rows:[],compared:[]})} // a class not set up here and without old marks
+   check();
+  }
   const total=(await api.getCountFromServer(api.query(api.collection(db,'schools',schoolId,'marks'),api.where('term','==',examId)))).data().count;check();
+  const everything=await api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'marks'),api.limit(6001)));check();
+  const unplaced=unplacedRecords(everything.docs.map(d=>d.data()),V46_CLASSES,Object.keys(gridTerms)),compared=all.flatMap(c=>c.compared);
   const rows=all.flatMap(c=>c.rows),of=s=>rows.filter(r=>r.state===s),sum=x=>x.reduce((n,r)=>n+r.records,0),saved=of('saved'),left=of('left');
   ready=of('ready');const other=total-all.reduce((n,c)=>n+c.records,0);
   const gone=ready.reduce((n,r)=>n+r.gone,0);
@@ -170,9 +189,14 @@ export function mountEarlierMarks({after,connection,member,isCurrent}){
    ...table('Ready to Save',['Class','Subjects','Marks'],V46_CLASSES.map(c=>ready.filter(r=>r.classId===c)).filter(x=>x.length).map(x=>[x[0].classId,x.map(r=>r.name).join(', '),sum(x)])),
    ...(gone?[make('p',{textContent:'यीमध्ये '+gone+' अङ्क अहिले कक्षामा नभएका विद्यार्थीका हुन्, ती पुरानो पोर्टलमै रहन्छन्।'})]:[]),
    ...table('Not Matched',['Class','Subject','Reason'],left.map(r=>[r.classId,r.name+' ('+r.records+')',r.reason+(r.missing?.length?': '+r.missing.join('; '):'')])),
-   ...table('No Earlier Marks',['Class','Subject','Students'],ready.filter(r=>r.none.length).map(r=>[r.classId,r.name,r.none.length+' विद्यार्थीको अङ्क पुरानो पोर्टलमै छैन: '+r.none.slice(0,8).join(', ')+(r.none.length>8?' …':'')])));
+   ...table('No Earlier Marks',['Class','Subject','Students'],ready.filter(r=>r.none.length).map(r=>[r.classId,r.name,r.none.length+' विद्यार्थीको अङ्क पुरानो पोर्टलमै छैन: '+r.none.slice(0,8).join(', ')+(r.none.length>8?' …':'')])),
+   ...table('Different Marks',['Class','Subject','Student','Earlier','Here'],compared.flatMap(c=>c.different.map(d=>[c.classId,c.name,d.name,d.old,d.here]))),
+   ...table('Students Not in the Class Now',['Class','Subject','Students'],compared.filter(c=>c.outside.length).map(c=>[c.classId,c.name,c.outside.join(', ')])),
+   ...table('Class or Term Not Known',['Class','Subject','Term','Marks'],unplaced.map(u=>[u.classId,u.subject,u.term,u.records])),
+   ...table('All Subjects',['Class','Subject','Earlier','Here','Same','Different','Not Here'],compared.map(c=>[c.classId,c.name,c.old,c.here,c.same,c.different.length,c.missing.length])));
   save.hidden=!ready.length;save.textContent='Save '+ready.length+' Subjects';
-  return {total,text:total?'पुरानो पोर्टलमा '+total+' अङ्क छन्। यहाँ भइसकेका विषयका: '+sum(saved)+'। ल्याउन तयार: '+sum(ready)+'। नमिलेका: '+(sum(left)+other)+(other?' (तीमध्ये '+other+' को कक्षा चिनिएन)':'')+'।':'यस Exam Type को अङ्क पुरानो पोर्टलमा छैन।'};
+  const odd=compared.reduce((n,c)=>n+c.different.length,0);
+  return {total,text:total?'पुरानो पोर्टलमा '+total+' अङ्क छन्। यहाँ भइसकेका विषयका: '+sum(saved)+'। ल्याउन तयार: '+sum(ready)+'। नमिलेका: '+(sum(left)+other)+(other?' (तीमध्ये '+other+' को कक्षा चिनिएन)':'')+'।'+(odd?' यहाँ फरक अङ्क भएका: '+odd+'।':''):'यस Exam Type को अङ्क पुरानो पोर्टलमा छैन।'};
  }
  look.onclick=async()=>{
   if(busy||disposed)return;if(!term.value){status.textContent='पहिले Exam Type छान्नुहोस्।';term.focus();return}
