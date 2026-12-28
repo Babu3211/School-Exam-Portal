@@ -13,6 +13,7 @@ import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
 import {buildDisplayRosterCandidate} from '../display-roster-candidate.mjs';
 import {runSchoolReport} from './school-report-scenario.mjs';
 import {runSubjectNames} from './subject-names-scenario.mjs';
+import {runOptionalSubjects} from './optional-subjects-scenario.mjs';
 const projectId='demo-smss-v47-browser';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')
  throw Error('Refuse browser E2E without exact synthetic project and local emulators');
@@ -197,6 +198,7 @@ try{
  const full=await login('dw-admin');await runSchoolReport({page:full.page,db,base,open});assert.deepEqual(full.errors,[]);await full.context.close();
  const noReport=await login('dw-viewer');assert.equal(await noReport.page.locator('#verifiedSidebar a[href="./school-report.html"]:not([aria-disabled=true])').count(),0,'School Admin only');await noReport.context.close();
  await runSubjectNames({login,open,db,sid,base});
+ await runOptionalSubjects({login,open,db,sid,base});
 }finally{
  await browser?.close();server?.close();await rm(temp,{recursive:true,force:true});await deleteApp(app);
 }

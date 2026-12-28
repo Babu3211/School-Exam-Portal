@@ -324,6 +324,8 @@ function showWorkspace(destination,link,member,{authorization}={}){
    if(member.role==='school_admin'&&destination.pathname.endsWith('/subjects.html')&&next.pathname.endsWith('/marks-entry.html')&&next.hash==='#settingsCreateArea'&&/^(?:ECD|LKG|UKG|[1-9]|1[012])$/.test(klass??'')){
     classNavigationHints.set(selected,klass);
    }
+   // Students > Optional Subjects opens the table of that class.
+   if(member.role==='school_admin'&&destination.pathname.endsWith('/students.html')&&next.pathname.endsWith('/subject-manager.html')&&/^(?:9|1[012])$/.test(klass??''))classNavigationHints.set(selected,klass);
    const fromNebReport=member.role==='school_admin'&&destination.pathname.endsWith('/report-preview.html')&&next.pathname.endsWith('/grade-ledger.html')&&['11','12'].includes(klass);
    if((reportRoute(destination.pathname)||fromNebReport)&&reportRoute(next.pathname)){
     const term=next.searchParams.get('term');
@@ -970,6 +972,7 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
    nativeDestination.searchParams.set('schoolId',current.schoolId);
    if(reportHint&&reportRoute(nativeDestination.pathname)){nativeDestination.searchParams.set('classId',reportHint.classId);nativeDestination.searchParams.set('term',reportHint.term);}
    if(initialClass&&current.role==='school_admin'&&nativeDestination.pathname.endsWith('/marks-entry.html')&&nativeDestination.hash==='#settingsCreateArea')nativeDestination.searchParams.set('classId',initialClass);
+   if(initialClass&&current.role==='school_admin'&&nativeDestination.pathname.endsWith('/subject-manager.html')){nativeDestination.searchParams.set('classId',initialClass);nativeDestination.searchParams.set('open','student-subjects');}
    // Render the static native route in the same click; authorize its data
    // separately. No school records are requested until both guards pass.
    const authorization=new Promise(resolve=>{finishNative=resolve});

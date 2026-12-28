@@ -161,7 +161,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     readAdminGridDraftInventory({db,api,schoolId,classId,examId,check})
    ]);check();
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in roster');
-   const scopes=[],skipped=[];
+   const scopes=[],skipped=[],undecided=[],untaken=[];
    // Main Mark Ledger (saved by Admin or an assigned Teacher): shown in the grid when present,
    // so Admin always sees the current saved marks. Read only when the school uses the shared ledger.
    const ledgerOn=school?.sparkReviewedClassSavesEnabled===true&&school?.rosterManifestMode==='ready'&&roster.mode==='ready';
@@ -172,7 +172,7 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
     const settings={...inventory.settings.find(x=>x.subjectId===sub.id),settingsId};
     let schema;try{schema=configuredGridSchema({...context,settings})}catch{return {skipped:sub.name}}
     const elective=await readElectiveSubjectRoster({db,api,actor,schoolId,classId,subjectId:sub.id,expectedStudentIds:roster.studentIds,assertCurrent:check});check();
-    if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){return {skipped:sub.name}}
+    if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){return elective.complete&&roster.mode==='ready'?{untaken:sub.name}:{undecided:sub.name}}
     const scoped=selectSubjectDraftRoster(roster,elective);
     const stored=draftInventory.get(settingsId);
     const restored=stored?verifyStoredCompleteClassDraftFor({...context,settings,expectedStudentIds:scoped.studentIds,stored}):null;
@@ -193,11 +193,13 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
    },check);
    for(const item of loaded){
     if(item.skipped!==undefined){skipped.push(item.skipped);continue}
+    if(item.undecided!==undefined){undecided.push(item.undecided);continue}
+    if(item.untaken!==undefined){untaken.push(item.untaken);continue}
     scopes.push(item.scope);
    }
    if(scopes.length){assertDistinctGridSubjects(scopes);if(roster.count*scopes.length>12000)throw Error('Class grid too large; use subject-specific entry');}
    await verify(check);check();
-   return {inventory,roster,scopes,skipped,school};
+   return {inventory,roster,scopes,skipped,undecided,untaken,school};
  }
  const gridKey=(classId,examId)=>JSON.stringify([seq,actor.uid,schoolId,classId,examId]);
  function schedulePreparation(){
@@ -222,11 +224,11 @@ export function mountV46GridWorkspace({root,connection,member,isCurrent}){
   previous=filters.map(f=>f.value);const n=seq,classId=$('schoolClass').value,examId=$('term').value,check=scopeCheck(n,classId,examId);setBusy(true);
   try{
    status.textContent='Loading…';
-   const {inventory,roster,scopes,skipped,school}=await ready.take(gridKey(classId,examId),()=>prepareGrid(classId,examId,check));check();
+   const {inventory,roster,scopes,skipped,undecided,untaken,school}=await ready.take(gridKey(classId,examId),()=>prepareGrid(classId,examId,check));check();
    await verify(check);reviewedSchool=school;
    // Only configured subjects are selectable. Keep an actionable Settings notice separate from the picker.
    const names=inventory.unconfiguredSubjects.map(s=>s.name);
-   missing.textContent=[reportSubjectNames(names,names.length).trim(),skipped.length?'Single Subject मा खोल्नुहोस्: '+skipped.join(', ')+'।':''].filter(Boolean).join(' ');
+   missing.textContent=[reportSubjectNames(names,names.length).trim(),skipped.length?'Single Subject मा खोल्नुहोस्: '+skipped.join(', ')+'।':'',undecided.length?'केही विद्यार्थीको Optional Subject छानिएको छैन, त्यसैले यी विषय खुलेनन्: '+undecided.join(', ')+'। Students > Class '+classId+' > Optional Subjects मा छान्नुहोस्।':'',untaken.length?'कुनै विद्यार्थीले नलिएको विषय: '+untaken.join(', ')+'।':''].filter(Boolean).join(' ');
    missing.hidden=!missing.textContent;
    if(!scopes.length){status.textContent='अङ्क राख्न मिल्ने विषय भेटिएन।';return;}
    const students=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true,sensitivity:'base'})||a.id.localeCompare(b.id)).map(s=>({...s,studentNameEnglish:studentDisplayName(s)}));

@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {reviewOptionalChoices,planOptionalChoices} from './optional-subjects-panel.mjs';
+const eco={id:'e',name:'Optional I: Economics'},mat={id:'m',name:'Optional I: Mathematics'},options={optionalSubject1:[eco,mat],optionalSubject2:[]};
+const rows=reviewOptionalChoices({options,students:[{id:'a',name:'A'},{id:'b',name:'B',optionalSubject1:'optional i:  economics'},{id:'c',name:'C',optionalSubject1:'Geography',optionalSubject2:'Computer'}]});
+assert.deepEqual(rows.map(r=>[r.slots.optionalSubject1.open,r.slots.optionalSubject2.open]),[[true,false],[false,false],[true,true]]);
+const plan=picked=>planOptionalChoices({rows,options,picked:new Map(Object.entries(picked))});
+assert.deepEqual(plan({a:{},b:{optionalSubject1:eco.name}}),[],'the same subject is no change');
+assert.deepEqual(plan({b:{optionalSubject1:mat.name}}),[{studentId:'b',name:'B',next:{optionalSubject1:mat.name},seen:{optionalSubject1:'optional i:  economics'},moved:[eco]}]);
+assert.deepEqual(plan({c:{optionalSubject1:eco.name,optionalSubject2:''}})[0].next,{optionalSubject1:eco.name,optionalSubject2:''},'text in a group without subjects can be cleared');
+assert.throws(()=>plan({b:{optionalSubject1:''}}),/फेरि खोल्नुहोस्/);assert.throws(()=>plan({a:{optionalSubject1:'Other'}}),/फेरि खोल्नुहोस्/);
+console.log('PASS optional subject choices: open, unknown and unchanged ones told apart; only real changes planned');
+import {shortName} from './optional-subjects-panel.mjs';
+assert.deepEqual(['Optional I: Economics','Optional II - Computer','Economics','Optional I:'].map(shortName),['Economics','Computer','Economics','Optional I:']);

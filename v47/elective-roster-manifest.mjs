@@ -50,7 +50,7 @@ export function planElectiveRosterManifests({schoolId,classId,manifest,students,
  const review=reviewElectiveRosters({schoolId,classId,students,subjects:active});
  let incomplete=null;
  if(!review.summary.complete){
-  const err=Error('केही विद्यार्थीको ऐच्छिक विषय छनोट छुटेको वा नमिलेको छ (छुटेको '+review.summary.missingSelections+', नमिलेको '+(review.summary.unmatchedSelections+review.summary.ambiguousSelections+review.summary.selectionWithoutSlot)+')। विद्यार्थी विवरणमा ऐच्छिक विषय मिलाएर फेरि प्रयास गर्नुहोस्।');
+  const err=Error('केही विद्यार्थीको ऐच्छिक विषय छनोट छुटेको वा नमिलेको छ (छुटेको '+review.summary.missingSelections+', नमिलेको '+(review.summary.unmatchedSelections+review.summary.ambiguousSelections+review.summary.selectionWithoutSlot)+')। Students > Optional Subjects मा विषय मिलाएर फेरि प्रयास गर्नुहोस्।');
   err.code='smss/elective-selection-incomplete';err.summary=review.summary;if(!openChoices)throw err;
   incomplete=err;
  }
