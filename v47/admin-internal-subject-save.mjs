@@ -19,7 +19,7 @@ export async function verifyAdminInternalSaveEnabled({db,api,actor,context,loade
  if(!school.exists()||!canFinalizeAdminSubject({school:school.data(),actor,...context,loadedContext}))throw Error('School-internal Save eligibility changed; reload');
 }
 
-export async function finalizeVerifiedAdminSubject({db,api,auth,actor,context,settings,studentIds,drafts,revision,check}){
+export async function finalizeVerifiedAdminSubject({db,api,auth,actor,context,settings,studentIds,drafts,revision,check,onlyNew=false}){
  check();
  // Keep the independent, existing Admin review and reviewed-save
  // transactions. Never widen permissions or write an official pointer.
@@ -44,6 +44,8 @@ export async function finalizeVerifiedAdminSubject({db,api,auth,actor,context,se
   if(existing.revision!==revision||existing.saveRevision!==prior.saveRevision||existing.rosterCount!==studentIds.length||existing.publicationAllowed!==false)throw Error('Existing internal Ledger revision could not be verified; reload');
   return existing;
  }
+ // Bringing earlier marks in never replaces what someone has saved meanwhile.
+ if(onlyNew&&prior)throw Error('Marks are already in the Main Ledger; reload');
  // Classes 9/10 optional subject: keep the elective roster (from student choices) current first.
  if(['9','10'].includes(context.classId)&&studentIds.length){
   const sub=await api.getDocFromServer(api.doc(db,'schools',context.schoolId,'subjects',context.subjectId));check();
