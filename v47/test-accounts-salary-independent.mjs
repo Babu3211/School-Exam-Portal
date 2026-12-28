@@ -33,12 +33,16 @@ for(let run=0;run<40;run++){
  let months=0;for(const m of A.FISCAL_MONTHS)months+=A.periodStatement(book,vs,[m]).expenseTotal.during;assert.equal(months,t.exp.e1+t.exp.e2,'twelve months make the year');
 }
 // Salary: the same rules written again in whole paisa.
-const r2=n=>Math.round((n+Number.EPSILON)*100)/100,near=(a,b,why)=>assert.ok(Math.abs(a-b)<.011,why+': '+a+' / '+b);let people=0;
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100,near=(a,b,why)=>assert.ok(Math.abs(a-b)<.011,why+': '+a+' / '+b);let people=0,above=0;
 for(let i=0;i<3000;i++){
  const t={scale:20000+rnd(60000),gradeCount:rnd(12),gradeRate:500+rnd(1500),appType:pick(['स्थायी','करार','राहत']),bima:pick(['Yes','No']),incentive:rnd(3)*1000,ht:rnd(2)*500,local:rnd(2)*1500,mahangi:pick(['',5000,0]),epfPercent:pick([0,20]),citType:pick(['percent','amount']),citVal:pick([0,10,3000]),advanceDed:rnd(3)*1000,gender:pick(['पुरुष','महिला','महिला (छुट बाहेक)'])},months=1+rnd(4),festivalOption=pick(['festival','dress','no']);if(t.citType==='percent'&&t.citVal>100)t.citVal=5;
- const c=calculateSalary(t,{months,festivalOption,dressAmount:5000}),basic=t.scale+t.gradeCount*t.gradeRate,insured=t.bima==='Yes'&&t.scale>30000;
+ const c=calculateSalary(t,{months,festivalOption,dressAmount:5000}),basic=t.scale+t.gradeCount*t.gradeRate,insured=t.bima==='Yes'&&(t.scale>30000||t.appType==='स्थायी');
  const gross=basic+(t.appType==='स्थायी'?basic*.1:0)+(insured?400:0)+t.incentive+t.ht+t.local+(t.mahangi===''?5000:t.mahangi),cut=r2(basic*t.epfPercent/100)+(t.citType==='percent'?r2(basic*t.citVal/100):t.citVal)+(insured?800:0),extra=festivalOption==='festival'?basic:festivalOption==='dress'?5000:0;
- near(c.monthlyGross,gross,'monthly pay');near(c.periodTotalDed,cut*months,'deductions');const taxable=gross*months+extra-cut*months;near(c.taxableGross,taxable,'taxable');near(c.taxAmount,taxable*(t.gender==='महिला'?.009:.01),'tax');near(c.netPayable,taxable-taxable*(t.gender==='महिला'?.009:.01)-t.advanceDed,'net pay');people++;
+ near(c.monthlyGross,gross,'monthly pay');near(c.periodTotalDed,cut*months,'deductions');const taxable=gross*months+extra-cut*months;near(c.taxableGross,taxable,'taxable');
+ // The year: 12 months, one festival and one dress allowance; tax written as the amount due at each step.
+ const income=gross*12+basic+5000,fund=(cut-(insured?800:0))*12,base=income-Math.min(fund,500000,income/3)-(insured?9600:0),steps=[[4000000,665000,.29],[2500000,260000,.27],[1500000,60000,.2],[1000000,10000,.1],[0,0,.01]],[from,due,rate]=steps.find(x=>base>=x[0]),yearly=(due+(base-from)*rate)*(t.gender==='महिला'?.9:1),tax=yearly*taxable/(income-cut*12);
+ assert.ok(Math.abs(c.taxAmount-tax)<.05,'tax '+c.taxAmount+' / '+tax);if(base>1000000)above++;near(c.netPayable,c.taxableGross-c.taxAmount-t.advanceDed,'net pay');people++;
 }
+assert.ok(above>100,'people above the first slab: '+above);
 const staff=[{id:'a',scale:40000,gradeCount:2,gradeRate:1000,appType:'स्थायी',gender:'पुरुष'},{id:'b',scale:30000,appType:'करार',gender:'महिला'},{id:'c',scale:99999,included:false}],k=calculateBook({settings:{fromMonth:4,toMonth:6,festivalOption:'no',dressAmount:0},staff});near(k.totals.netPayable,k.rows[0].netPayable+k.rows[1].netPayable,'sheet total');assert.equal(k.totals.count,2);
 console.log('PASS accounts: 40 books × 120 entries, up to crores, agree with a second calculation; salary: '+people+' people agree');

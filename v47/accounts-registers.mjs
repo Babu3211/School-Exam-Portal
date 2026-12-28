@@ -66,12 +66,12 @@ export function budgetForm(book){
 export function salaryDemandForm(salaryCalc,months){
  const R=n=>({money:Math.round(n*100)}),rows=salaryCalc.included.map((t,i)=>{
   const basic=t.scale*months,grade=t.gradeAmount*months,mahangi=t.mahangi*months,local=t.local*months,ht=t.ht*months,inc=t.incentive*months,fest=t.festivalAllowance;
-  const sub=basic+grade+mahangi+local+ht+inc+fest,epf=t.epfAdd*months,ins=t.insAdd*months;
+  const sub=basic+grade+mahangi+local+ht+inc+fest,epf=(t.epfAdd+(t.ssfAdd||0))*months,ins=t.insAdd*months;
   return [i+1,t.name,t.post||'',t.rank||'',t.appType||'',R(basic),R(grade),R(mahangi),R(local),R(ht),R(inc),R(fest),R(sub),R(epf),R(ins),R(sub+epf+ins),t.daysWorked<30?t.daysWorked+' दिन':''];
  });
  const sum=i=>({money:rows.reduce((a,r)=>a+r[i].money,0)});
  return {id:'f2',form:'फा. २',title:'शिक्षक तलब माग फाराम',headers:['क्र.सं.','नाम','पद','दर्जा','किसिम','सुरु तलब','ग्रेड','महँगी भत्ता','स्थानीय भत्ता','प्र.अ. भत्ता','प्रोत्साहन','चाडपर्व/पोशाक','जम्मा','सञ्चयकोष थप','बिमा थप','कुल जम्मा','कैफियत'],
-  rows,foot:rows.length?['','जम्मा','','','',...[5,6,7,8,9,10,11,12,13,14,15].map(sum),'']:null,note:'तलब विवरण "Salary Setup" को तलब किताबबाट आएको हो (दिन मिलान समेत)।'};
+  rows,foot:rows.length?['','जम्मा','','','',...[5,6,7,8,9,10,11,12,13,14,15].map(sum),'']:null,note:'तलब विवरण "Salary Setup" को तलब किताबबाट आएको हो (दिन मिलान समेत)।'+(salaryCalc.included.some(t=>t.ssfAdd)?' सञ्चयकोष थपमा सामाजिक सुरक्षा कोषको विद्यालय योगदान (२०%) समेत छ।':'')};
 }
 
 // Map of every form in the 2076 manual and where it is in V47.

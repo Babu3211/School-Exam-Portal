@@ -5,19 +5,20 @@ import {brandingMain} from './school-branding.mjs';
 import {bsToday} from './bs-today.mjs';
 import {establishedBs} from './school-settings-profile.mjs?v=estd-1';
 import {openPrintable} from './print-preview.mjs';
-import {SHEET_COLUMNS,cleanSheet,sheetKeys,sheetSigns,columnName,emptyColumns,hiddenAmounts,sheetTable,signsHtml,sheetExcel} from './salary-sheet.mjs?v=payroll-7';
-import {letterHtml,letterDocx,letterPages,pagesPdf,pngLogo,schoolLines} from './bank-letter.mjs?v=payroll-7';
+import {SHEET_COLUMNS,cleanSheet,sheetKeys,sheetSigns,columnName,emptyColumns,hiddenAmounts,sheetTable,signsHtml,sheetExcel} from './salary-sheet.mjs?v=payroll-8';
+import {epfFile,citFile,tdsFile,TDS_TYPE,bsDate,periodLastDate} from './fund-files.mjs?v=payroll-8';
+import {letterHtml,letterDocx,letterPages,pagesPdf,pngLogo,schoolLines} from './bank-letter.mjs?v=payroll-8';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle} from './school-firebase-client.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {readV47StudentXlsx} from './read-v47-student-xlsx.mjs';
-import {NEPALI_MONTHS,APPOINTMENT_TYPES,GENDERS,POSTS,calculateBook,calculateSalary,periodText,periodEndDate,MAX_SCALES,SCALE_SOURCES,epfSplit,amountInNepaliWords,money,rateTimeline,withRateTimeline,fiscalIndex} from './salary-calc.mjs?v=payroll-7';
+import {NEPALI_MONTHS,APPOINTMENT_TYPES,GENDERS,POSTS,calculateBook,calculateSalary,periodText,periodEndDate,MAX_SCALES,SCALE_SOURCES,epfSplit,amountInNepaliWords,money,rateTimeline,withRateTimeline,fiscalIndex} from './salary-calc.mjs?v=payroll-8';
 import {emptyBook,cleanBook,cleanStaff,newStaffId,fiscalYearKey,fiscalYearLabel,toNepaliDigits,toAsciiDigits,cleanScale,bookFromBackup,backupJson,
- SALARY_EXCEL_HEADERS,staffFromExcelRows,staffExcelRow,listSalaryYears,loadSalaryBook,saveSalaryBook} from './salary-book-store.mjs?v=payroll-7';
-import {followEnglishName} from './nepali-name.mjs?v=payroll-7';
+ SALARY_EXCEL_HEADERS,staffFromExcelRows,staffExcelRow,listSalaryYears,loadSalaryBook,saveSalaryBook} from './salary-book-store.mjs?v=payroll-8';
+import {followEnglishName} from './nepali-name.mjs?v=payroll-8';
 import {narrowNamesOnScroll} from './narrow-names.mjs';
-import {syncStaff,salaryGaps,paidConflicts,paidRecord,nextPeriod,splitText,changeInPaidPeriod,withStandardScales,scaleGroups,scaleSource,staffFromType,incentivePct} from './salary-extras.mjs?v=payroll-7';
+import {syncStaff,salaryGaps,paidConflicts,paidRecord,nextPeriod,splitText,changeInPaidPeriod,withStandardScales,scaleGroups,scaleSource,staffFromType,incentivePct} from './salary-extras.mjs?v=payroll-8';
 
 const TAB_ALIASES={'reference-import':'import','reference-backup':'import','monthly-advance':'monthly','paid-period':'paid','reference-cit':'cit','reference-tds':'tds','reference-epf':'epf','reference-insurance':'insurance','restricted-epfFatwari':'epf','restricted-insuranceFatwari':'insurance'};
 const errText=e=>/[\u0900-\u097F]/.test(String(e?.message??''))?e.message:neError(e);
@@ -110,7 +111,7 @@ async function openYear(key,years,ahead=null){
   book=emptyBook(fiscalYearLabel(key));
   if(base){book.scales=base.scales;book.bank=base.bank;book.school=base.school;book.staff=base.staff.map(({rateHistory,...t})=>({...t,advanceDed:0,partialDays:30,included:true}))}
   book.settings.fiscalYear=fiscalYearLabel(key);
-  for(const k of ['removedStaff','staffSynced','sheet'])if(base?.settings[k])book.settings[k]=base.settings[k];
+  for(const k of ['removedStaff','staffSynced','sheet','epfOffice'])if(base?.settings[k])book.settings[k]=base.settings[k];
  }
  for(const k of ['name','nameEn','address','addressEn','estd'])if(!book.school[k])book.school[k]=schoolInfo[k]||'';
  // School Profile is the source of these; an earlier year keeps what it was saved with.
@@ -196,6 +197,10 @@ function renderAll(){
  $('sheetNote').textContent='भरपाइमा '+c.totals.count+' जना।';renderSheetSetup(c);
  $('sheetHost').innerHTML=salarySheetHtml(c);
  for(const k of ['epf','insurance','cit','tds'])$(k+'Host').innerHTML=reportTable(k,c)+splitNoteHtml(c,k);
+ $('ssfPanel').hidden=!(c.totals.ssfPeriod>0);$('ssfHost').innerHTML=reportTable('ssf',c);
+ const higher=c.included.filter(t=>t.year.taxable>1_000_000);
+ $('taxHigher').textContent=higher.length?'वार्षिक करयोग्य आय १० लाख नाघेका: '+higher.map(t=>t.name+' (करयोग्य रु. '+money(t.year.taxable)+', वर्षको कर रु. '+money(t.year.tax)+')').join(', ')+'।':'';
+ renderUploads(c);
  $('bankLetterDate').value=s.bankLetterDate||letterToday();$('letterToday').hidden=!s.bankLetterDate;$('letterCheque').value=s.letterCheque??'';
  $('letterHost').innerHTML=bankLetterHtml(c);
  // still to fill in
@@ -239,12 +244,39 @@ function renderSheetSetup(c){
 function setSheet(change){const next=cleanSheet({columns:sheetKeys(book.settings.sheet),signs:sheetSigns(book.settings.sheet),...change});if(next)book.settings.sheet=next;else delete book.settings.sheet;changed()}
 function reportData(kind,c){
  const L=c.included,s=book.settings;
- if(kind==='epf'){let i=0;return {title:'कर्मचारी सञ्चय कोष',headers:['S.NO','Designation','NAME','PF Number','Total Fund Deducted','PF Deducted from Employee','PF Contribution by Employer'],rows:L.filter(t=>t.epfDedMonthly>0).map(t=>{const x=epfSplit(t.epfDedMonthly);return [++i,t.post||'शिक्षक',t.nameEn||t.name,t.epfNo,x.total,x.employee,x.employer]}),money:[4,5,6]}}
+ if(kind==='epf'){let i=0;return {title:'कर्मचारी सञ्चय कोष',headers:['S.NO','Designation','NAME','PF Number','Total Fund Deducted','PF Deducted from Employee','PF Contribution by Employer'],rows:L.filter(t=>t.epfDedMonthly>0).map(t=>{const x=epfSplit(t.epfDedMonthly,t.epfAdd>0);return [++i,t.post||'शिक्षक',t.nameEn||t.name,t.epfNo,x.total,x.employee,x.employer]}),money:[4,5,6]}}
  if(kind==='insurance')return {title:'शिक्षक बिमा',headers:['AC NO','OLD AC NO','EMP SERIAL NO','AMOUNT','CUSTOMER NAME'],rows:L.filter(t=>t.hasBima).map(t=>[t.bimaCard,'','',t.insPeriod,t.nameEn||t.name]),money:[3]};
  if(kind==='cit')return {title:'नागरिक लगानी कोष',headers:['AC NO','OLD AC NO','EMP SERIAL NO','AMOUNT','CUSTOMER NAME'],rows:L.filter(t=>t.citDedMonthly>0).map(t=>[t.citNo,'','',t.citPeriod,t.nameEn||t.name]),money:[3]};
- const tDate=periodEndDate(fiscalYearKeyLabel(),s.toMonth);
- return {title:'सामाजिक सुरक्षा कर (TDS)',headers:['Pan','Name','TDate','Date Type','Payment Amount','TDS Amount','TDS Type'],rows:L.map(t=>[t.pan,t.nameEn||t.name,tDate,'BS',t.taxableGross,t.taxAmount,33]),money:[4,5]};
+ if(kind==='ssf')return {title:'सामाजिक सुरक्षा कोष',headers:['S.NO','Name','SSF Number','Employee 11%','Employer 20%','Total 31%'],rows:L.filter(t=>t.ssfPeriod>0).map((t,i)=>{const own=Math.round(t.ssfPeriod*1100/31)/100;return [i+1,t.nameEn||t.name,t.ssfNo,own,Math.round((t.ssfPeriod-own)*100)/100,t.ssfPeriod]}),money:[3,4,5]};
+ const tDate=tdsDay().replaceAll('-','.');
+ return {title:'तलबमा कर (TDS)',headers:['Pan','Name','T Date','Date Type','Payment Amount','TDS Amount','TDS Type'],rows:L.filter(t=>t.taxAmount>0).map(t=>[t.pan,t.nameEn||t.name,tDate,'BS',t.taxableGross,t.taxAmount,TDS_TYPE]),money:[4,5]};
 }
+// ---------------- files for the online portals ----------------
+let portalDates={};// typed on this page only, for the chosen period
+const periodKey=()=>[fyKey,book.settings.fromMonth,book.settings.toMonth].join('_');
+const typedDate=k=>portalDates.period===periodKey()?portalDates[k]:undefined;
+const tdsDay=()=>typedDate('tds')??periodLastDate(fyKey,book.settings.toMonth);
+const epfDay=()=>typedDate('epf')??bsToday().replaceAll('/','-');
+function uploadFile(kind,c){
+ const s=book.settings;
+ if(kind==='epf')return epfFile(c.included,{fyKey,fromMonth:s.fromMonth,toMonth:s.toMonth,schoolName:book.school.nameEn||book.school.name,officeCode:s.epfOffice,depositDate:epfDay()});
+ return kind==='tds'?tdsFile(c.included,{date:tdsDay()}):citFile(c.included,kind);
+}
+const PORTALS={epf:['सञ्चय कोषको Office Login','https://officelogin.epf.org.np/'],insurance:['नागरिक लगानी कोषको eService (योजनामा शिक्षक बिमा छान्ने)','https://eservice.nlk.org.np/'],cit:['नागरिक लगानी कोषको eService','https://eservice.nlk.org.np/'],tds:['IRD को e-TDS (Load Excel File)','https://taxpayerportalb.ird.gov.np/e-tds']};
+function renderUploads(c){
+ if(root.activeElement!==$('epfOffice'))$('epfOffice').value=book.settings.epfOffice??'';
+ $('epfDate').value=epfDay();$('tdsDate').value=tdsDay();
+ for(const [k,[name,url]] of Object.entries(PORTALS)){
+  const f=uploadFile(k,c);
+  $(k+'File').innerHTML='Upload गर्ने फाइलमा: '+toNepaliDigits(f.count)+' जना, '+esc(periodText(book.settings.fromMonth,book.settings.toMonth))+' को जम्मा रु. '+money(f.total)+'। राख्ने ठाउँ: <a href="'+url+'" target="_blank" rel="noopener">'+esc(name)+'</a>।';
+  $(k+'Problems').textContent=f.problems.length?'Upload गर्नुअघि मिलाउनुहोस्: '+f.problems.join(' '):'';
+ }
+}
+$('epfOffice').onchange=e=>{const v=toAsciiDigits(e.target.value).trim();if(v)book.settings.epfOffice=v;else delete book.settings.epfOffice;changed()};
+for(const [id,k] of [['epfDate','epf'],['tdsDate','tds']])$(id).onchange=e=>{
+ if(portalDates.period!==periodKey())portalDates={period:periodKey()};
+ const v=e.target.value.trim();if(v)portalDates[k]=bsDate(v)||v;else delete portalDates[k];renderAll();
+};
 function reportTable(kind,c){
  const d=reportData(kind,c);
  const total=d.money.map(i=>d.rows.reduce((a,r)=>a+Number(r[i]),0));
@@ -276,7 +308,11 @@ $('sheetExcel').onclick=()=>{
 };
 root.addEventListener('click',e=>{
  const ex=e.target.closest('[data-export]')?.dataset.export,pr=e.target.closest('[data-print]')?.dataset.print;
- if(ex){const d=reportData(ex,calc());download(excelWorkbook(d.headers,d.rows.map(r=>r.map(v=>v??'')),{sheetName:ex.toUpperCase()}),fileBase()+'_'+ex.toUpperCase()+'.xlsx')}
+ if(ex){
+  const f=uploadFile(ex,calc());if(!f.count){message(f.problems[0],'err');return}
+  download(f.blob(),fileBase()+'_'+ex.toUpperCase()+'.'+f.extension);
+  message(f.problems.length?'फाइल Download भयो, तर Upload गर्नुअघि मिलाउनुहोस्: '+f.problems.join(' '):'फाइल Download भयो।',f.problems.length?'err':'');
+ }
  if(pr){const d=reportData(pr,calc());printHtml(d.title,withLogo(schoolHead()+'<p style="text-align:center">'+esc(d.title)+' — आ.व. '+esc(fyText())+', '+esc(periodText(book.settings.fromMonth,book.settings.toMonth))+'</p>')+reportTable(pr,calc())+splitNoteHtml(calc(),pr))}
 });
 $('letterPrint').onclick=()=>printHtml('बैंक पत्र',bankLetterHtml(calc()));
@@ -451,7 +487,7 @@ function openStaff(id,type=''){
 }
 followEnglishName(F('nameEn'),F('name'));
 function formStaff(){const o={};for(const el of form.elements)if(el.name)o[el.name]=el.value;return o}
-function previewStaff(){const t=calculateSalary(cleanStaff(formStaff()),{months:1,festivalOption:'no'});$('staffPreview').textContent='मासिक कुल: रू. '+money(t.monthlyGross)+' · मासिक कट्टी: रू. '+money(t.epfDedMonthly+t.citDedMonthly+t.insDedMonthly)+(t.hasBima?' · बिमा लागू':'')}
+function previewStaff(){const t=calculateSalary(cleanStaff(formStaff()),{months:1,festivalOption:'no'});$('staffPreview').textContent='मासिक कुल: रू. '+money(t.monthlyGross)+' · मासिक कट्टी: रू. '+money(t.epfDedMonthly+t.citDedMonthly+t.insDedMonthly+t.ssfDedMonthly)+(t.hasBima?' · बिमा लागू':'')+' · वर्षको करयोग्य आय: रू. '+money(t.year.taxable)+' · वर्षको कर: रू. '+money(t.year.tax)}
 form.addEventListener('input',previewStaff);
 // Choosing a type fills everything the table knows about it; each value can still be changed.
 function chooseType(name){

@@ -85,7 +85,7 @@ const ref=window.calculateTeacherSalary;
 let seed=7;const rnd=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648;
 const pick=a=>a[Math.floor(rnd()*a.length)];
 const keys=['gradeAmount','gradeInclusiveBasic','epfAdd','insAdd','incAdd','mahangi','ht','local','incentive','monthlyGross','epfDedMonthly','citDedMonthly','insDedMonthly','periodTotalDed','festivalAllowance','taxableGross','taxAmount','advanceDed','netPayable','daysWorked','hasBima'];
-let cases=0;
+let cases=0,higher=0;
 for(let i=0;i<5000;i++){
  const t={scale:pick([0,26000,36199,38203,48058,53610,61830,30000,30001]),gradeCount:Math.floor(rnd()*12),gradeRate:pick([0,867,1206,1273,1602,1787,2061]),
   appType:pick(['स्थायी','अस्थायी','अस्थायी (करार)','करार',' स्थायी ']),bima:pick(['Yes','No',true]),
@@ -94,9 +94,13 @@ for(let i=0;i<5000;i++){
   mahangi:pick([undefined,0,5000,2000]),advanceDed:pick([0,0,1000,2500.5]),partialDays:pick([undefined,30,30,15,1,29])};
  const months=pick([1,2,3,4,6,12]),fest=pick(['festival','dress','no']),dress=pick([5000,7000]);
  const a=ref({...t},months,fest,dress),b=calculateSalary({...t},{months,festivalOption:fest,dressAmount:dress});
- for(const k of keys)assert.equal(b[k],a[k],k+' differs for '+JSON.stringify({t,months,fest}));
+ // Changed on purpose, 2083-09-13: insurance for every permanent teacher, and the year's tax slabs instead of a flat 1%.
+ if(t.appType.trim()==='स्थायी'&&t.scale<=30000&&t.bima!=='No'){assert.equal(b.insDedMonthly,Math.round(800*(t.partialDays??30)/30*100)/100);continue}
+ const flat=b.year.taxable<=1000000&&(b.taxRate===.01||b.taxRate===.009);if(!flat)higher++;
+ for(const k of keys)if(flat||!['taxAmount','netPayable'].includes(k))assert.equal(b[k],a[k],k+' differs for '+JSON.stringify({t,months,fest}));
  cases++;
 }
+assert.ok(cases>4000&&higher>100&&higher<cases/2,'flat '+cases+', higher '+higher);
 assert.equal(periodMonths(4,6),3);assert.equal(periodMonths(10,3),6);assert.equal(periodMonths(5,5),1);assert.equal(periodMonths(1,12),12);
 assert.equal(periodText(4,6),'साउन देखि असोज सम्म');assert.equal(periodText(7,7),'कात्तिक महिना');
 assert.equal(periodEndDate('२०८३/०८४',6),'२०८३.06.30');
@@ -130,6 +134,30 @@ assert.equal(fiscalYearKey('२०८३/०८४'),'2083-84');assert.equal(fis
 assert.throws(()=>cleanBook({staff:Array(201).fill({name:'x'})}),/२००/);
 console.log('PASS earlier-system backup and 26-column Excel import, V47 backup round trip');
 console.log('V47 salary formulas equal the earlier system for '+cases+' random cases; period, Nepali words and EPF split passed.');
+
+// The year's tax, against the Inland Revenue Department's table for 2083/84 and by hand.
+{
+ const {yearTax}=await import('./salary-calc.mjs');const tax=(income,o={})=>yearTax({income,...o});
+ for(const [income,due] of [[0,0],[1000000,10000],[1500000,60000],[2500000,260000],[4000000,665000],[6000000,1245000]])assert.equal(tax(income).tax,due);
+ assert.equal(tax(6000000,{noSst:true}).tax,1235000);assert.equal(tax(1500000,{female:true}).tax,54000);
+ // Retirement contributions: the lowest of what was paid, Rs 5 lakh and a third of the income; life insurance up to Rs 40,000.
+ assert.equal(tax(1200000,{retirement:300000}).taxable,900000);assert.equal(tax(900000,{retirement:400000}).taxable,600000);assert.equal(tax(3000000,{retirement:800000}).taxable,2500000);assert.equal(tax(900000,{insurance:60000,otherRelief:10000}).taxable,850000);
+ // A first class secondary teacher with 8 grades: 62,466 + 16,656 = 79,122 basic.
+ const t={scale:62466,gradeCount:8,gradeRate:2082,appType:'स्थायी',bima:'Yes',epfPercent:20,mahangi:5000,incentive:6246.6,gender:'पुरुष'},c=calculateSalary(t,{months:1,festivalOption:'no'});
+ const income=(79122+7912.2+400+5000+6246.6)*12+79122+5000,taxable=income-15824.4*12-9600,due=10000+(taxable-1000000)*.1;
+ assert.equal(c.year.taxable,Math.round(taxable*100)/100);assert.equal(c.year.tax,Math.round(due*100)/100);
+ assert.ok(Math.abs(c.taxAmount-due*c.taxableGross/taxable)<.02);
+ // Twelve months with one festival and one dress allowance add up to the year's tax.
+ const all=calculateSalary(t,{months:10,festivalOption:'no'}).taxAmount+calculateSalary(t,{months:1,festivalOption:'festival'}).taxAmount+calculateSalary(t,{months:1,festivalOption:'dress'}).taxAmount;assert.ok(Math.abs(all-due)<.05,all+' '+due);
+ // Social security fund: 20% added, 31% deposited, no 1% tax; contributory pension: no 1% tax either.
+ const s=calculateSalary({scale:20000,appType:'निजी स्रोत',mahangi:0,ssf:'Yes'},{months:2,festivalOption:'no'});assert.deepEqual([s.monthlyGross,s.ssfDedMonthly,s.ssfPeriod,s.taxAmount,s.netPayable],[24000,6200,12400,0,35600]);
+ assert.equal(calculateSalary({...t,scale:38203,noSst:'Yes'}).taxAmount,0);
+ const {cleanStaff}=await import('./salary-book-store.mjs');const kept=cleanStaff({name:'क',ssf:'Yes',ssfNo:'१२',noSst:'Yes',taxFree:'५०००'});assert.deepEqual([kept.ssf,kept.ssfNo,kept.noSst,kept.taxFree],['Yes','१२','Yes',5000]);assert.deepEqual(cleanStaff(kept),kept);assert.equal('ssf' in cleanStaff({name:'क',ssf:'',noSst:'',taxFree:''}),false);
+ // After a promotion the whole year counts, month by month, and every period uses the same rate.
+ const book=(from,to)=>calculateBook({settings:{fromMonth:from,toMonth:to,festivalOption:'no',dressAmount:5000},staff:[{...t,rateHistory:[{month:9,day:16,rank:'क',scale:53611,gradeCount:8,gradeRate:1787,incentive:5361.1}]}]}).rows[0];
+ assert.equal(book(4,4).taxRate,book(10,3).taxRate);assert.ok(book(4,4).year.taxable<c.year.taxable&&book(4,4).taxRate<c.taxRate);
+ console.log('PASS tax of the year: slabs, limits, women, social security fund, promotion');
+}
 
 // Promotion inside a month: old rate up to the day before, new rate from that day, 30-day months.
 {

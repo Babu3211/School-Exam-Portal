@@ -73,7 +73,7 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
   await ram.locator('td[data-label=PAN]').filter({hasText:'123456789'}).waitFor();assert.equal(await ram.locator('button.gap').count(),gaps-1);
   // Edit opens one form with every detail of the person; it fits the phone.
   await p.setViewportSize({width:390,height:800});assert.deepEqual(await ram.locator('.act button').allTextContents(),['Edit','बढुवा','Delete']);
-  await ram.locator('.act [data-edit]').click();assert.equal(await p.locator('#staffForm [name]').count(),24);assert.equal(await p.locator('#staffForm [name=name]').inputValue(),'राम थापा');
+  await ram.locator('.act [data-edit]').click();assert.equal(await p.locator('#staffForm [name]').count(),28);assert.equal(await p.locator('#staffForm [name=name]').inputValue(),'राम थापा');
   assert.equal(await p.locator('#staffDialog').evaluate(d=>d.scrollWidth<=d.clientWidth+2&&d.getBoundingClientRect().right<=innerWidth),true);await shot('salary-staff-edit-phone');await p.locator('#staffForm button[value=cancel]').click();
   await ram.locator('[data-edit].light').click();await p.locator('#staffForm [name=pan]').fill('');await p.locator('#staffSave').click();await ram.locator('td[data-label=PAN] button.gap').waitFor();
   await p.setViewportSize(size); }
@@ -130,6 +130,26 @@ export async function runPayroll({page:p,openSalary,staffPage=null,registerPerso
   const pdf=await saved(()=>p.locator('#pdfSave').click());assert.match(pdf.name,/_Bank_Letter\.pdf$/);assert.ok(pdf.bytes.toString('latin1').startsWith('%PDF-')&&pdf.bytes.toString('latin1').includes('/Count 1>>'));
   const [printed]=await Promise.all([p.context().waitForEvent('page'),p.locator('#pdfPrint').click()]);await printed.locator('img').first().waitFor();assert.equal(await printed.locator('img').evaluateAll(l=>l.every(i=>i.complete&&i.naturalWidth>1000)),true);await printed.close();
   await p.locator('#pdfClose').click();await p.setViewportSize(size);await shot('bank-letter');await p.locator('#tabs [data-tab=school]').click();
+ }
+ // The files for the online portals carry the published headings; what is missing is said beside them.
+ {
+  const get=async kind=>{await p.locator('#tabs [data-tab='+kind+']').click();const wait=p.waitForEvent('download');await p.locator('[data-export='+kind+']').click();const d=await wait,chunks=[];for await(const c of await d.createReadStream())chunks.push(c);return {name:d.suggestedFilename(),bytes:Buffer.concat(chunks)}};
+  const wide=t=>Buffer.from(t,'utf16le');
+  const tds=await get('tds');assert.match(tds.name,/_TDS\.xls$/);assert.equal(tds.bytes.subarray(0,4).toString('hex'),'d0cf11e0');assert.ok(tds.bytes.includes(wide('T Date'))&&tds.bytes.includes(wide('2083.06.30')));
+  assert.match(await p.locator('#tdsProblems').textContent(),/PAN नभएका: /);
+  await p.locator('#tdsDate').fill('२०८३/६/२५');await p.locator('#tdsDate').press('Tab');assert.equal(await p.locator('#tdsDate').inputValue(),'2083-06-25');assert.match(await p.locator('#tdsHost').textContent(),/2083\.06\.25/);
+  await p.locator('#tabs [data-tab=epf]').click();assert.match(await p.locator('#epfProblems').textContent(),/कार्यालय कोड/);await p.locator('#epfOffice').fill('४३००१०७');await p.locator('#epfOffice').press('Tab');assert.equal(await p.locator('#epfOffice').inputValue(),'4300107');assert.doesNotMatch(await p.locator('#epfProblems').textContent(),/कार्यालय कोड/);
+  const epf=await get('epf');assert.match(epf.name,/_EPF\.xls$/);assert.ok(epf.bytes.includes(wide('PF Contribution by Employeer')));
+  const size=p.viewportSize();await shot('upload-epf');await p.setViewportSize({width:390,height:800});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);await shot('upload-epf-phone');await p.locator('#tabs [data-tab=tds]').click();await shot('upload-tds-phone');await p.setViewportSize(size);
+  // Above Rs 10 lakh a year: the higher rates, still one line of type 33. Then a contributor to the social security fund.
+  const edit=async(name,v)=>{await p.locator('#tabs [data-tab=staff]').click();await p.locator('#staffRows tr').filter({hasText:name}).locator('.act [data-edit]').click();const was={};for(const [k,x] of Object.entries(v)){const el=p.locator('#staffForm [name='+k+']');was[k]=await el.inputValue();if(await el.evaluate(e=>e.tagName)==='SELECT')await el.selectOption(x);else await el.fill(x)}
+   const text=await p.locator('#staffPreview').textContent();await shot('salary-tax-form');await p.locator('#message').evaluate(e=>{e.textContent=''});await p.locator('#staffSave').click();await said(name);return {was,text}};
+  const high=await edit('राम थापा',{scale:'62466',gradeCount:'12',gradeRate:'2082',mahangi:'5000'});assert.match(high.text,/वर्षको करयोग्य आय: रू\. 1[0-9],/);
+  await p.locator('#tabs [data-tab=tds]').click();assert.match(await p.locator('#taxHigher').textContent(),/१० लाख नाघेका: राम थापा/);assert.equal(await p.locator('#tdsHost tbody tr').filter({hasText:/Ram Thapa.*33$/}).count(),1);await shot('salary-tax-higher');
+  await edit('राम थापा',high.was);assert.equal(await p.locator('#taxHigher').textContent(),'');
+  assert.equal(await p.locator('#ssfPanel').evaluate(e=>e.hidden),true);const ssf=await edit('सीता राई',{ssf:'Yes',ssfNo:'123'});await p.locator('#tabs [data-tab=epf]').click();assert.match(await p.locator('#ssfHost').textContent(),/Sita Rai.*123/);await shot('salary-ssf');
+  await edit('सीता राई',ssf.was);assert.equal(await p.locator('#ssfPanel').evaluate(e=>e.hidden),true);
+  await p.locator('#tabs [data-tab=school]').click();
  }
  assert.match(await bank.textContent(),/बाँकी/);
  await p.locator('[data-bank=bankName]').fill('परीक्षण बैंक');await p.locator('[data-bank=bankName]').press('Tab');await bank.filter({hasText:'मिलेको'}).waitFor();await shot('salary-school');

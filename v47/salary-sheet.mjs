@@ -1,6 +1,6 @@
 // The salary sheet (तलवी भरपाइ): the columns of the school's earlier system, of which each school shows
 // the ones it needs. Showing or hiding a column never changes the calculation.
-import {money} from './salary-calc.mjs?v=payroll-7';
+import {money} from './salary-calc.mjs?v=payroll-8';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ADD='थप रकम',MONTH='१ महिना कट्टी',PERIOD='अवधि कट्टी';
@@ -10,11 +10,11 @@ export const SHEET_COLUMNS=Object.freeze([
  {k:'rank',h:'दर्जा',x:'दर्जा',text:true},
  {k:'post',h:'पद',x:'पद',text:true,off:true},{k:'account',h:'खाता नं.',x:'खाता नं.',text:true,off:true},{k:'pan',h:'PAN',x:'PAN',text:true,off:true},{k:'partialDays',h:'दिन',x:'दिन',plain:true,off:true},
  {k:'scale',h:'तलब स्केल',x:'तलब स्केल',split:true},{k:'gradeCount',h:'ग्रेड',x:'ग्रेड',split:true,plain:true},{k:'gradeAmount',h:'ग्रेड रकम',x:'ग्रेड रकम',split:true},{k:'gradeInclusiveBasic',h:'जम्मा',x:'जम्मा',split:true},
- {k:'epfAdd',h:'क.सं.को.',g:ADD,x:'क.सं.को थप',split:true},{k:'insAdd',h:'बिमा',g:ADD,x:'बिमा थप',split:true},{k:'incAdd',h:'प्रोत्साहन',g:ADD,x:'प्रोत्साहन थप',split:true},
+ {k:'epfAdd',h:'क.सं.को.',g:ADD,x:'क.सं.को थप',split:true},{k:'insAdd',h:'बिमा',g:ADD,x:'बिमा थप',split:true},{k:'ssfAdd',h:'सा.सु.को.',g:ADD,x:'सा.सु.को थप',split:true,off:true},{k:'incAdd',h:'प्रोत्साहन',g:ADD,x:'प्रोत्साहन थप',split:true},
  {k:'mahangi',h:'महँगी',x:'महँगी'},{k:'ht',h:'प्र.अ.',x:'प्र.अ.'},{k:'local',h:'स्थानीय',x:'स्थानीय'},{k:'incentive',h:'प्रोत्साहन',x:'प्रोत्साहन भत्ता',split:true},
  {k:'monthlyGross',h:'मासिक कुल',x:'मासिक कुल',sum:true},
- {k:'epfDedMonthly',h:'क.सं.को.',g:MONTH,x:'क.सं.को (१ महिना)',sum:true},{k:'citDedMonthly',h:'ना.ल.को',g:MONTH,x:'ना.ल.को (१ महिना)',sum:true},{k:'insDedMonthly',h:'बिमा',g:MONTH,x:'बिमा (१ महिना)',sum:true},
- {k:'epfPeriod',h:'क.सं.को.',g:PERIOD,x:'क.सं.को अवधि',sum:true},{k:'citPeriod',h:'ना.ल.को',g:PERIOD,x:'ना.ल.को अवधि',sum:true},{k:'insPeriod',h:'बिमा',g:PERIOD,x:'बिमा अवधि',sum:true},{k:'periodTotalDed',h:'जम्मा',g:PERIOD,x:'जम्मा कट्टी',sum:true},
+ {k:'epfDedMonthly',h:'क.सं.को.',g:MONTH,x:'क.सं.को (१ महिना)',sum:true},{k:'citDedMonthly',h:'ना.ल.को',g:MONTH,x:'ना.ल.को (१ महिना)',sum:true},{k:'insDedMonthly',h:'बिमा',g:MONTH,x:'बिमा (१ महिना)',sum:true},{k:'ssfDedMonthly',h:'सा.सु.को.',g:MONTH,x:'सा.सु.को (१ महिना)',sum:true,off:true},
+ {k:'epfPeriod',h:'क.सं.को.',g:PERIOD,x:'क.सं.को अवधि',sum:true},{k:'citPeriod',h:'ना.ल.को',g:PERIOD,x:'ना.ल.को अवधि',sum:true},{k:'insPeriod',h:'बिमा',g:PERIOD,x:'बिमा अवधि',sum:true},{k:'ssfPeriod',h:'सा.सु.को.',g:PERIOD,x:'सा.सु.को अवधि',sum:true,off:true},{k:'periodTotalDed',h:'जम्मा',g:PERIOD,x:'जम्मा कट्टी',sum:true},
  {k:'festivalAllowance',h:'चाडपर्व',x:'चाडपर्व/पोशाक',sum:true},{k:'taxableGross',h:'कर सहित',x:'कर सहित',sum:true},{k:'taxAmount',h:'सा.सु. कर',x:'सा.सु. कर',sum:true},{k:'advanceDed',h:'पेश्की',x:'पेश्की',sum:true},
  {k:'netPayable',h:'खुद पाउने',x:'खुद',sum:true,must:true},{k:'sign',h:'हस्ताक्षर',sign:true}]);
 export const DEFAULT_SIGNS=Object.freeze(['तयार गर्ने','लेखापाल','प्रधानाध्यापक']);
@@ -36,7 +36,7 @@ const sumOf=(rows,k)=>rows.reduce((a,t)=>a+(Number(t[k])||0),0);
 // Columns in which nobody has an amount this time.
 export const emptyColumns=(rows,sheet)=>shown(sheet).filter(c=>!c.text&&!c.must&&!c.sign&&rows.every(t=>!Number(t[c.k]))).map(c=>c.k);
 // Hidden parts of the pay that somebody has: without them the shown figures do not add up.
-export const hiddenAmounts=(rows,sheet)=>{const keys=new Set(sheetKeys(sheet));return SHEET_COLUMNS.filter(c=>['mahangi','ht','local','incentive','festivalAllowance','taxAmount','advanceDed','periodTotalDed'].includes(c.k)&&!keys.has(c.k)&&rows.some(t=>Number(t[c.k])))};
+export const hiddenAmounts=(rows,sheet)=>{const keys=new Set(sheetKeys(sheet));return SHEET_COLUMNS.filter(c=>['mahangi','ht','local','incentive','festivalAllowance','taxAmount','advanceDed','periodTotalDed','ssfAdd','ssfPeriod'].includes(c.k)&&!keys.has(c.k)&&rows.some(t=>Number(t[c.k])))};
 
 export function sheetTable(rows,sheet,festival=''){
  const cols=shown(sheet),grouped=cols.some(c=>c.g),span=grouped?' rowspan="2"':'',tint={netPayable:'#fef9c3',sign:'#dbeafe'};
