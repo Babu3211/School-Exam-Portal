@@ -141,7 +141,7 @@ function resetSystemTest(){resetRoleTest();systemTestRequest++;systemTestReport=
    No new browser storage, role, credential, or publication permission is introduced. */
 let workspaceFrame=null,workspaceDestination=null,workspaceMember=null,workspaceTimer=null,workspaceResizeCleanup=null,workspaceNativeDispose=null;
 // One-use display hint for the authorized Subject Settings route only.
-const classNavigationHints=new WeakMap();
+const classNavigationHints=new WeakMap(),classPageOnly=new WeakSet();
 // Non-authoritative, one-click filter hints between the four native report tabs.
 const reportNavigationHints=new WeakMap();
 const reportRoute=path=>/\/(?:mark-entry-ledger|mark-ledger|grade-ledger|grade-sheet)\.html$/.test(path);
@@ -326,12 +326,14 @@ function showWorkspace(destination,link,member,{authorization}={}){
    }
    // Students > Optional Subjects opens the table of that class.
    if(member.role==='school_admin'&&destination.pathname.endsWith('/students.html')&&next.pathname.endsWith('/subject-manager.html')&&/^(?:9|1[012])$/.test(klass??''))classNavigationHints.set(selected,klass);
+   // Subject Management > Choose by Stream opens Assessment Settings on that class.
+   if(member.role==='school_admin'&&destination.pathname.endsWith('/subjects.html')&&next.pathname.endsWith('/subject-manager.html')&&/^(?:9|1[012])$/.test(klass??'')){classNavigationHints.set(selected,klass);classPageOnly.add(selected)}
    const fromNebReport=member.role==='school_admin'&&destination.pathname.endsWith('/report-preview.html')&&next.pathname.endsWith('/grade-ledger.html')&&['11','12'].includes(klass);
    if((reportRoute(destination.pathname)||fromNebReport)&&reportRoute(next.pathname)){
     const term=next.searchParams.get('term');
     if(/^(?:[1-9]|1[012])$/.test(klass??'')&&['1st','2nd','3rd','final'].includes(term))reportNavigationHints.set(selected,{classId:klass,term});
    }
-   try{selected.click();}finally{classNavigationHints.delete(selected);reportNavigationHints.delete(selected);}
+   try{selected.click();}finally{classNavigationHints.delete(selected);classPageOnly.delete(selected);reportNavigationHints.delete(selected);}
   }});
   const disposeNative=workspaceNativeDispose,disposePresentation=installNativeAcademicPresentation({host,pathname:destination.pathname});
   const close=()=>{disposePresentation();disposeNative?.()};
@@ -953,7 +955,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventListener('click',async event=>{
  event.preventDefault();
- const initialClass=classNavigationHints.get(link);classNavigationHints.delete(link);
+ const initialClass=classNavigationHints.get(link),pageOnly=classPageOnly.has(link);classNavigationHints.delete(link);
  const reportHint=reportNavigationHints.get(link);reportNavigationHints.delete(link);
  if(link.hasAttribute('data-post-release'))return;
  if(!verified){message('पहिले विद्यालयको Login प्रमाणित गर्नुहोस्।');return}
@@ -972,7 +974,7 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
    nativeDestination.searchParams.set('schoolId',current.schoolId);
    if(reportHint&&reportRoute(nativeDestination.pathname)){nativeDestination.searchParams.set('classId',reportHint.classId);nativeDestination.searchParams.set('term',reportHint.term);}
    if(initialClass&&current.role==='school_admin'&&nativeDestination.pathname.endsWith('/marks-entry.html')&&nativeDestination.hash==='#settingsCreateArea')nativeDestination.searchParams.set('classId',initialClass);
-   if(initialClass&&current.role==='school_admin'&&nativeDestination.pathname.endsWith('/subject-manager.html')){nativeDestination.searchParams.set('classId',initialClass);nativeDestination.searchParams.set('open','student-subjects');}
+   if(initialClass&&current.role==='school_admin'&&nativeDestination.pathname.endsWith('/subject-manager.html')){nativeDestination.searchParams.set('classId',initialClass);if(!pageOnly)nativeDestination.searchParams.set('open','student-subjects');}
    // Render the static native route in the same click; authorize its data
    // separately. No school records are requested until both guards pass.
    const authorization=new Promise(resolve=>{finishNative=resolve});

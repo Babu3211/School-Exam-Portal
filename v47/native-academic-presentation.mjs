@@ -197,7 +197,7 @@ export function phoneAcademicPresentationStyle(route){
  }
  main :is(.student-list-actions,.subject-list-actions) label{min-width:0;margin:0}
  main :is(.student-list-actions,.subject-list-actions) select{width:100%;min-height:44px;font-size:16px}
- main #catalogWork #subjectAssessmentSettingsLink:not([hidden]){display:inline-flex;align-items:center;min-height:44px;max-width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #bdd4eb;border-radius:8px;color:#175e9e;text-decoration:none;font-size:13px;font-weight:650}
+ main #catalogWork :is(#subjectAssessmentSettingsLink,#subjectStreamLink):not([hidden]){display:inline-flex;align-items:center;min-height:44px;max-width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #bdd4eb;border-radius:8px;color:#175e9e;text-decoration:none;font-size:13px;font-weight:650}
  main #catalogWork :is(#catalogMode,#catalogStatus){font-size:12px;line-height:1.45;margin:6px 0}
  main :is(.student-list-actions,.subject-list-actions)>button[hidden]{display:none!important}
 }`;

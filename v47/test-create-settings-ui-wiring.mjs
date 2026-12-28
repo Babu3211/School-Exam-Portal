@@ -99,5 +99,5 @@ const nativeMarkup=nativeView.slice(nativeStart,nativeEnd);
 assert.match(nativeMarkup,/Set Independent Term Components/);
 assert.match(nativeMarkup,/हरेक Term का आफ्नै स्वतन्त्र Assessment Settings हुन्छन्/);
 assert.doesNotMatch(nativeMarkup,/additionalSettingsTerms|Apply identical settings to additional terms|Prepare Later Term from First Term|First Term बाट समीक्षा नमुना/);
-assert.match(nativeMarkup,/छानिएको Term का Subject Settings मात्र समीक्षा हुन्छन्/);
+assert.match(nativeMarkup,/छानिएको Term का Assessment Settings मात्र समीक्षा हुन्छन्/);
 console.log('PASS native Assessment Settings UI matches independent per-term settings; no cross-term copy controls or stale First-Term guidance');
