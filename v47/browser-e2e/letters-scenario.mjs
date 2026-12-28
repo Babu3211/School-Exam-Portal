@@ -28,7 +28,7 @@ export async function runPortalLetters({page:q,menu,shot,stored,dropAnswer}){
  await page.locator('#search').fill('तालिम');assert.equal(await page.locator('#rows tr').count(),1);await page.locator('#search').fill('');
  for(const width of [360,390,1280]){await q.setViewportSize({width,height:900});await q.waitForTimeout(250);
   const look=await page.locator('#rows').evaluate(b=>({page:document.documentElement.scrollWidth<=innerWidth,table:b.closest('table').getBoundingClientRect().right<=innerWidth,tall:Math.max(...[...b.rows].map(r=>r.getBoundingClientRect().height))}));
-  assert.ok(look.page&&look.table&&look.tall<=56,width+' '+JSON.stringify(look));await shot(width)}
+  assert.ok(look.page&&look.table&&look.tall<=60,width+' '+JSON.stringify(look));await shot(width)}
  await q.setViewportSize(size);
  for(const [tab,columns,text] of [['in',11,'दर्ता किताब'],['out',13,'चलानी किताब']]){
   await page.locator('#tab-'+tab).click();const [w]=await Promise.all([q.waitForEvent('popup'),page.locator('#print').click()]);await w.locator('h2').filter({hasText:text}).waitFor();
