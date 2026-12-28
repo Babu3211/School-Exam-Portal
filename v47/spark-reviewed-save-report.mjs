@@ -38,7 +38,9 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
  await verify();
  const fullRoster=async()=>{const roster=await loadCompleteClassRoster({db,api:serverApi,actor,schoolId,classId:classNo});check();if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in reviewed roster');return roster;};
  const cacheKey=schoolId+'|'+classNo+'|'+uid;
+ // Classes 9/10: a changed optional subject does not change the class list's version, so the students are read fresh.
  const cachedRoster=async()=>{
+  if(['9','10'].includes(classNo))return fullRoster();
   const hit=reuseRoster===true?rosterCache.get(cacheKey):null;
   if(hit&&Date.now()-hit.at<ROSTER_TTL_MS){
    const m=await api.getDocFromServer(api.doc(db,'schools',schoolId,'class_roster_manifests',classNo));check();
@@ -101,9 +103,11 @@ export async function loadSparkReviewedSaveReport({db,api,auth,actor,schoolId,cl
    if(electiveSubject){
     const e=await tx.get(electiveManifestRef(api,db,schoolId,classNo,subject.id));check();
     elective=e.exists()?e.data():null;
-    const ids=verifyElectiveManifest({schoolId,classId:classNo,subjectId:subject.id,manifest,elective});
     // Students who have not chosen yet are on no list.
     const want=expectedIds.filter(id=>!undecided.get(electiveSlotForSubject(subject.name)).has(id)).sort();
+    // Nobody takes the subject any more: its last list cannot be empty, and it closes nothing for the others.
+    if(!want.length){bySubject.set(subject.id,{components:config.components,entries:[]});continue;}
+    const ids=verifyElectiveManifest({schoolId,classId:classNo,subjectId:subject.id,manifest,elective});
     if(ids.length!==want.length||ids.some((x,i)=>x!==want[i]))throw Object.assign(Error('ऐच्छिक विषय '+subject.name+' को सुरक्षित विद्यार्थी सूची र विद्यार्थीको हालको छनोट मिलेन। Admin ले "ऐच्छिक सूची अद्यावधिक" गरेर सम्बन्धित अङ्क फेरि Save गर्नुपर्छ।'),{code:'smss/elective-roster-stale',subjectName:subject.name});
    }
    const verified=verifyReviewedClassSnapshot({schoolId,classId:classNo,subjectId:subject.id,examId:term,manifest,settings:config,saved:stored.data(),elective});

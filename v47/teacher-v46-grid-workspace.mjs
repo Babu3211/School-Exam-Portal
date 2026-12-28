@@ -86,13 +86,13 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
    status.dataset.loadPhase='verify-assigned-subjects';const assigned=await boundedReadBatch(ids,2,subjectId=>duty(subjectId,classId,check),check);
    status.dataset.loadPhase='load-class-roster';const roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId,classId});check();
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive roster');
-   const scopes=[],skipped=[];
+   const scopes=[],skipped=[],undecided=[];
    const loaded=await boundedReadBatch(assigned,2,async assignedSubject=>{
     const subjectId=assignedSubject.subjectId,context={schoolId,classId,subjectId,examId};
     status.dataset.loadPhase='load-subject-settings';const settings=await discoverVerifiedSubjectExamSettings({db,api:serverApi,...context,revalidate:check});check();
     let schema;try{schema=configuredGridSchema({...context,settings})}catch{return {skipped:assignedSubject.subjectName}}
     status.dataset.loadPhase='load-elective-roster';const elective=await readElectiveSubjectRoster({db,api:serverApi,actor,schoolId,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:check});check();
-    if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){return {skipped:assignedSubject.subjectName};}
+    if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready')){return {undecided:assignedSubject.subjectName};}
     const scoped=selectSubjectDraftRoster(roster,elective);
     // Main Mark Ledger is the sole live teacher save source.
     // Firestore Rules intentionally deny reads of the class manifest and
@@ -112,9 +112,9 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
     await duty(subjectId,classId,check);
     return {scope:{name:assignedSubject.subjectName,context,settings,schema,studentIds:scoped.studentIds,classRosterCount:roster.count,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map((savedLedger?.entries??[]).map(row=>[row.studentId,row])),revision:savedLedger?.saveRevision??0}};
    },check);
-   for(const item of loaded){if(item.skipped!==undefined)skipped.push(item.skipped);else scopes.push(item.scope);}
+   for(const item of loaded){if(item.skipped!==undefined)skipped.push(item.skipped);else if(item.undecided!==undefined)undecided.push(item.undecided);else scopes.push(item.scope);}
    status.dataset.loadPhase='final-session-check';await verify(check);if(scopes.length){assertDistinctGridSubjects(scopes);if(roster.count*scopes.length>12000)throw Error('Grid too large; use Single Subject');}
-   return {roster,scopes,skipped};
+   return {roster,scopes,skipped,undecided};
  }
  const gridKey=(classId,examId,ids)=>JSON.stringify([seq,uid,schoolId,classId,examId,ids]);
  const preparationCheck=(n,classId,examId,ids)=>{const check=scopeCheck(n,classId,examId),key=JSON.stringify(ids);return ()=>{check();if(refresh.disabled||JSON.stringify(selected())!==key)throw Error('Teacher assignment selection changed; Refresh');}};
@@ -136,7 +136,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   previous=filters.map(f=>f.value);const n=seq,classId=filters[0].value,examId=filters[1].value,ids=selected(),check=preparationCheck(n,classId,examId,ids);
   setBusy(true);status.textContent='Loading…';status.dataset.loadPhase='prepare-grid';
   try{
-   const {roster,scopes,skipped}=await ready.take(gridKey(classId,examId,ids),()=>prepareGrid(classId,examId,ids,check));check();
+   const {roster,scopes,skipped,undecided}=await ready.take(gridKey(classId,examId,ids),()=>prepareGrid(classId,examId,ids,check));check();
    await verify(check);
    await boundedReadBatch(ids,8,subjectId=>duty(subjectId,classId,check),check);
    await verify(check);
@@ -145,7 +145,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
    const applicable=(student,name)=>scopes.find(s=>s.name===name)?.studentIds.includes(student.id)===true;
    grid=new ConfiguredV46Grid(body,{classNo:classId,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===uid&&applicable(student,name),message:s=>{status.textContent=s}});
    grid.selectedSubjects.add(0);grid.render();
-   status.textContent=roster.count+' विद्यार्थी · '+scopes.length+' विषय'+(skipped.length?' · Single Subject: '+skipped.join(', '):'');
+   status.textContent=roster.count+' विद्यार्थी · '+scopes.length+' विषय'+(skipped.length?' · Single Subject: '+skipped.join(', '):'')+(undecided.length?' · विद्यार्थीको Optional Subject छान्न बाँकी: '+undecided.join(', ')+'। School Admin लाई भन्नुहोस्।':'');
   }catch(e){if(n===seq&&!disposed){const phase=status.dataset.loadPhase??'unknown';status.dataset.errorCode=String(e?.code??'unknown');status.dataset.errorMessage=String(e?.message??e).slice(0,240);clear();status.dataset.loadPhase=phase;status.dataset.errorCode=String(e?.code??'unknown');status.dataset.errorMessage=String(e?.message??e).slice(0,240);status.textContent='अङ्क खोल्न सकिएन: '+neError(e)}}
   finally{setBusy(false)}
  };

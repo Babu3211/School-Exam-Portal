@@ -14,6 +14,8 @@ export function installStudentWorkspace(root){
  for(const cls of SCHOOL_CLASSES){const option=make('option',/^[0-9]+$/.test(cls)?'Class '+cls:cls);option.value=cls;classFilter.append(option)}
  const all=make('option','All classes');all.value='all';classFilter.append(all);classFilter.value='1';filterLabel.append(classFilter);toolbar.append(filterLabel);
  const add=$('addStudentAction')??button('+ Add Student','addStudentAction');add.textContent='+ Add Student';const exportClass=$('exportExcel'),exportSchool=$('exportAllExcel'),excel=$('studentExcelAction'),sample=$('sampleExcel');toolbar.append(add,exportClass,exportSchool,excel,sample,$('refresh'));
+ const choices=make('a','Optional Subjects');choices.id='studentOptionalSubjects';choices.className='student-link';choices.hidden=true;excel.before(choices);
+ const syncChoices=admin=>{const cls=classFilter.value;choices.hidden=!admin||!['9','10','11','12'].includes(cls);choices.href='./subject-manager.html?classId='+cls+'&open=student-subjects'};let adminView=false;classFilter.addEventListener('change',()=>syncChoices(adminView));
  const syncExport=()=>{const every=classFilter.value==='all',cls=classFilter.selectedOptions[0]?.textContent??'';exportClass.hidden=every;exportSchool.hidden=!every;exportClass.textContent='Excel Export – '+cls;exportSchool.textContent='Excel Export – All'};classFilter.addEventListener('change',syncExport);
  const heads=list.querySelectorAll('thead th');['Roll','Student Name','Class','IEMIS No.','Action'].forEach((v,i)=>{if(heads[i])heads[i].textContent=v});const sn=make('th','S.N.');sn.scope='col';heads[0].before(sn);const actionHead=heads[4];for(const head of list.querySelectorAll('thead th'))head.scope='col';
  const table=$('students').closest('table');table.classList.add('student-list-table');table.setAttribute('aria-label','Class-wise student records');const scroll=table.parentElement;scroll.classList.add('student-table-scroll');list.insertBefore($('count'),scroll);list.append($('next'));$('next').hidden=true;
@@ -29,11 +31,12 @@ export function installStudentWorkspace(root){
   }
   const other=labels.filter(l=>!used.has(l));if(other.length){const group=make('div');group.className='student-profile-group';const toggle=button('Additional Details');toggle.className='student-group-button';toggle.setAttribute('aria-expanded','false');const grid=make('div');grid.className='student-form-grid';grid.hidden=true;toggle.onclick=()=>{grid.hidden=!grid.hidden;toggle.setAttribute('aria-expanded',String(!grid.hidden));};grid.append(...other);group.append(toggle,grid);panel.append(group);}
  }
- const show=(mode,role)=>{const admin=role==='school_admin';list.hidden=mode!=='list';addArea.hidden=mode!=='add'||!admin;editArea.hidden=mode!=='edit'||!admin;excelArea.hidden=mode!=='excel'||!admin;add.hidden=excel.hidden=sample.hidden=!admin;syncExport();actionHead.hidden=!admin;for(const area of [addArea,editArea])for(const toggle of area.querySelectorAll('.student-group-button')){const grid=toggle.nextElementSibling;grid.hidden=true;toggle.setAttribute('aria-expanded','false');}};
+ const show=(mode,role)=>{const admin=role==='school_admin';list.hidden=mode!=='list';addArea.hidden=mode!=='add'||!admin;editArea.hidden=mode!=='edit'||!admin;excelArea.hidden=mode!=='excel'||!admin;add.hidden=excel.hidden=sample.hidden=!admin;adminView=admin;syncChoices(admin);syncExport();actionHead.hidden=!admin;for(const area of [addArea,editArea])for(const toggle of area.querySelectorAll('.student-group-button')){const grid=toggle.nextElementSibling;grid.hidden=true;toggle.setAttribute('aria-expanded','false');}};
  const reset=()=>{for(const area of [list,addArea,editArea,excelArea])area.hidden=true;classFilter.value='1';syncExport();};
  const style=make('style');style.textContent=`
  [hidden]{display:none!important} .student-list-actions{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:8px 0} .student-list-actions label{margin:0;min-width:130px}
  .student-list-actions select{display:block;width:100%;margin-top:4px} .student-list-actions button,.student-back{min-height:44px;margin:0}
+ .student-link{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:9px 12px;border:1px solid #a7bed6;border-radius:7px;background:white;color:#175e9e;text-decoration:none}
  .student-back{background:white;color:#175e9e;border-color:#a7bed6;margin-bottom:12px}
  ${UPLOAD_STYLE}
  #createArea label,#editArea label,#importArea label{display:block;min-width:0;font-weight:600}
