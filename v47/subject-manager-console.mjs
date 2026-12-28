@@ -142,13 +142,19 @@ function copyFirstTerm(){
  return run('First Term का विषय हेर्दै',async()=>{
   const read=async(c,...where)=>(await api.getDocs(api.query(col(c),...where))).docs.map(d=>({id:d.id,...d.data()}));
   const [subjects,first,later]=await Promise.all([read('subjects'),read('mark_settings',api.where('examId','==','1st')),read('mark_settings',api.where('examId','==',target))]);
-  const {copies,failed}=firstTermCopies({schoolId,term:target,subjects,settings:[...first,...later]}),classes=new Set(copies.map(c=>c.classId));
-  if(!copies.length){await load();status(!first.length?'First Term मा कुनै विषयको सेटिङ छैन।':failed.length?'यी विषय ल्याउन सकिएन, आफैँ थप्नुहोस्: '+failed.join(' · '):'First Term का सबै विषय '+termLabel(target)+' मा पहिल्यै छन्।');return}
-  if(!window.confirm('First Term का '+np(copies.length)+' विषय ('+np(classes.size)+' कक्षा) '+termLabel(target)+' मा थप्ने? पहिल्यै भएको सेटिङ र अङ्क बदलिँदैन।')){await load();status('रद्द गरियो।');return}
-  let done=0;const queue=[...copies];
-  await Promise.all(Array.from({length:4},async()=>{for(let c;active()&&(c=queue.shift());){try{await createSetting(c.data);done++;status(termLabel(target)+' मा थप्दै… '+np(done)+' / '+np(copies.length))}catch(e){failed.push('Class '+c.classId+' '+c.subject.name+': '+said(e))}}}));
+  const {copies,changes,failed}=firstTermCopies({schoolId,term:target,subjects,settings:[...first,...later]}),kept=[],updates=[];
+  // Full marks of a subject that already has marks in this term stay (the Rules refuse the change as well).
+  if(changes.length){
+   const held=await Promise.all(changes.map(async c=>(await Promise.all([maybeGet(ref('spark_reviewed_class_saves',c.data.id)),maybeGet(ref('class_mark_drafts',c.data.id)),api.getDocs(api.query(col('marks'),api.where('class','==',c.classId),api.where('term','==',target),api.where('subjectId','==',c.subject.id),api.limit(1)))])).some(x=>x?.docs?x.docs.length:x)));
+   changes.forEach((c,i)=>held[i]?kept.push('Class '+c.classId+' '+c.subject.name):updates.push(c));
+  }
+  const keptNote=kept.length?' अङ्क भइसकेकाले पूर्णाङ्क नबदलिएका: '+kept.join(' · '):'';
+  if(!copies.length&&!updates.length){await load();status(!first.length?'First Term मा कुनै विषयको सेटिङ छैन।':failed.length?'यी विषय ल्याउन सकिएन, आफैँ थप्नुहोस्: '+failed.join(' · '):'First Term का सबै विषय '+termLabel(target)+' मा पहिल्यै छन्।'+keptNote);return}
+  if(!window.confirm(termLabel(target)+' को पूर्णाङ्क First Term जति नै बनाउने?\n\nनयाँ थपिने विषय: '+np(copies.length)+'\nपूर्णाङ्क बदलिने विषय: '+np(updates.length)+(updates.length?' ('+updates.map(c=>'Class '+c.classId+' '+c.subject.name).join(' · ')+')':'')+'\n\nअङ्क भइसकेको विषय र First Term मा केही बदलिँदैन।'+keptNote)){await load();status('रद्द गरियो।');return}
+  let done=0,changed=0;const queue=[...copies,...updates],total=queue.length;
+  await Promise.all(Array.from({length:4},async()=>{for(let c;active()&&(c=queue.shift());){try{if(updates.includes(c)){await api.updateDoc(ref('mark_settings',c.data.id),{components:c.data.components});changed++}else{await createSetting(c.data);done++}status(termLabel(target)+' मा राख्दै… '+np(done+changed)+' / '+np(total))}catch(e){failed.push('Class '+c.classId+' '+c.subject.name+': '+said(e))}}}));
   if(!active())return;
-  await load();status('First Term का '+np(done)+' विषय '+termLabel(target)+' मा थपिए।'+(failed.length?' थपिएनन् — '+failed.join(' · '):''));
+  await load();status('First Term का '+np(done)+' विषय '+termLabel(target)+' मा थपिए।'+(changed?' '+np(changed)+' विषयको पूर्णाङ्क First Term जति नै भयो।':'')+keptNote+(failed.length?' भएनन् — '+failed.join(' · '):''));
  });
 }
 function saveRows(chosen){

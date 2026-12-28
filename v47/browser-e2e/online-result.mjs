@@ -369,7 +369,7 @@ try{
   {
    const next=db.batch(),V=(await db.collection(base+'/marks').where('class','==','4').get()).docs;
    for(const j of [0,1,2]){const id='4_c4sub'+j,cfg=(await db.doc(base+'/mark_settings/'+id+'_1st').get()).data();next.set(db.doc(base+'/mark_settings/'+id+'_2nd'),{...cfg,id:id+'_2nd',examId:'2nd'})}
-   for(const d of V)next.set(db.doc(base+'/marks/second_'+d.id),{...d.data(),term:'2nd',termKey:'second',examId:'2nd'});
+   for(const d of V){const mark={...d.data(),term:'2nd',termKey:'second',examId:'2nd'};if(mark.subjectId==='c4sub2')delete mark.subjectId;next.set(db.doc(base+'/marks/second_'+d.id),mark)} // Mathematics was not on the list when copied: name only
    await next.commit();
    const kept=async()=>JSON.stringify(await Promise.all(['marks','members','teacher_assignments'].map(async n=>(await db.collection(base+'/'+n).get()).docs.map(d=>[d.id,JSON.stringify(d.data())]).sort()))),before=await kept();
    const first=JSON.stringify([await ledger(0),await ledger(1)]),second=async j=>(await db.doc(base+'/spark_reviewed_class_saves/4_c4sub'+j+'_2nd').get()).data();

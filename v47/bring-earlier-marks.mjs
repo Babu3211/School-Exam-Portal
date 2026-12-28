@@ -59,11 +59,13 @@ export async function reviewEarlierClass({db,api,actor,schoolId,classId,examId,c
  const studentReader=createLegacyGridStudentReader({db,api,actor,schoolId,classId,term:examId,assertCurrent:check,roster});
  const names=new Map(roster.students.map(s=>[s.id,studentDisplayName(s)])),active=new Map(inventory.registeredSubjects.map(s=>[s.id,s]));
  const inClass=new Set(roster.studentIds),name=x=>names.get(x)??x;
- const counted=new Map();for(const r of records)counted.set(r.subjectId,(counted.get(r.subjectId)??0)+1);
+ // Marks of a subject that was not on the list when they were copied carry its name only.
+ const nameKey=label=>typeof label==='string'?legacySettingsSubjectKey(label,classId):null,group=r=>r.subjectId??'name:'+(nameKey(r.subject)??r.subject);
+ const counted=new Map();for(const r of records)counted.set(group(r),(counted.get(group(r))??0)+1);
  // A subject set up again here under the same name takes the marks of its earlier record.
  const source=new Map([...active.keys()].filter(id=>counted.has(id)).map(id=>[id,id]));
  for(const [subjectId,n] of counted)if(!active.has(subjectId)){
-  const label=String(records.find(r=>r.subjectId===subjectId).subject??subjectId),key=legacySettingsSubjectKey(label,classId);
+  const label=String(records.find(r=>group(r)===subjectId).subject??subjectId),key=nameKey(label);
   const same=[...active.values()].filter(s=>key&&legacySettingsSubjectKey(s.name,classId)===key);
   if(same.length===1&&!source.has(same[0].id))source.set(same[0].id,subjectId);
   else rows.push({classId,subjectId,name:label,records:n,state:'left',reason:'यो विषय यहाँ Class '+classId+' को Subject सूचीमा छैन। सूचीमा थपेपछि आउँछ।'});
@@ -78,15 +80,15 @@ export async function reviewEarlierClass({db,api,actor,schoolId,classId,examId,c
    const context={schoolId,classId,subjectId:sub.id,examId},id=completeClassDraftId(context);
    const [ledger,draft]=await Promise.all([api.getDocFromServer(at('spark_reviewed_class_saves',id)),api.getDocFromServer(at('class_mark_drafts',id))]);check();
    if(ledger.exists()){
-    const here=new Set(savedRowIds(ledger.data().draft)),out=records.filter(r=>r.subjectId===from&&inClass.has(r.studentId)&&!here.has(r.studentId));
+    const here=new Set(savedRowIds(ledger.data().draft)),out=records.filter(r=>group(r)===from&&inClass.has(r.studentId)&&!here.has(r.studentId));
     return [{...row,records:row.records-out.length,state:'saved'},...kept(out.map(r=>name(r.studentId)+' ('+oldMark(r)+')'))];
    }
    const found=inventory.settings.find(x=>x.subjectId===sub.id);if(!found)return left('Examinations मा पूर्णाङ्क राखिएको छैन');
    const settings={...found,settingsId:id},slot=optional?electiveSlotForSubject(sub.name):null;
    if(roster.mode!=='ready')return left('यो कक्षाको अङ्क Ledger मा Save गर्न मिल्दैन');
-   const history=await loadAdminLegacyMarks({...context,db,api,actor,term:examId,assertCurrent:check,studentReader,fromSubjectId:from});check();
+   const history=await loadAdminLegacyMarks({...context,db,api,actor,term:examId,assertCurrent:check,studentReader,fromSubjectId:from.startsWith('name:')?null:from});check();
    const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:roster.studentIds});
-   if(prefill.reason)return left(prefill.reason.startsWith('Multiple')?'पुरानो पोर्टलमा एकभन्दा बढी परीक्षाको अङ्क छ':'पुरानो अङ्कमा २०८३ साल लेखिएको छैन');
+   if(prefill.reason)return left(prefill.reason.startsWith('Multiple')?'पुरानो पोर्टलमा एकभन्दा बढी परीक्षाको अङ्क छ':prefill.reason.startsWith('No original')?'पुरानो पोर्टलमा यो विषयको अङ्क भेटिएन':'पुरानो अङ्कमा २०८३ साल लेखिएको छैन');
    const entries=prefill.entries.filter(e=>!slot||!choices.conflict(sub.id,e.studentId)),have=new Set(entries.map(e=>e.studentId));
    const out=history.rows.filter(r=>inClass.has(r.studentId)&&!have.has(r.studentId)).map(r=>name(r.studentId)+' ('+oldMark(r)+(slot&&choices.conflict(sub.id,r.studentId)?', अर्कै ऐच्छिक विषय छानिएको छ':', यहाँको पूर्णाङ्कसँग मिलेन')+')');
    if(!entries.length)return out.length?kept(out):left('यी विद्यार्थी अहिले यो कक्षामा छैनन्');
