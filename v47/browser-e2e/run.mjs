@@ -4063,7 +4063,7 @@ try{
       // Phone: the whole sheet fits the screen width; print/JPG keep A4.
       await p.waitForFunction(w=>{const f=document.querySelector('#nativeGradeReport')?.shadowRoot?.getElementById('sheetFrame'),box=f?.parentElement;return f&&box&&Number(f.dataset.fitZoom)<1&&f.getBoundingClientRect().width<=box.clientWidth+4},width,{timeout:10000}).catch(()=>{});
       const fitted=await sheet.locator('#gradeSheetPaperScroll').evaluate(el=>{const f=el.querySelector('iframe');return {width:el.clientWidth,scrollWidth:el.scrollWidth,zoom:Number(f.dataset.fitZoom),frameWidth:f.getBoundingClientRect().width,styled:!!f.contentDocument.getElementById('smssFitToScreen'),docFits:document.documentElement.scrollWidth<=innerWidth+2}});
-      assert.ok(fitted.docFits&&fitted.zoom>=0.35&&fitted.zoom<1&&fitted.styled&&fitted.scrollWidth<=fitted.width+4,JSON.stringify({geometry,fitted}));
+      assert.ok(fitted.docFits&&fitted.zoom>=0.3&&fitted.zoom<1&&fitted.styled&&fitted.scrollWidth<=fitted.width+4,JSON.stringify({geometry,fitted}));
      }
     }finally{if(viewport)await p.setViewportSize(viewport)}
     await sheet.locator('#term').selectOption('1st');

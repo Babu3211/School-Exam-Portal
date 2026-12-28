@@ -616,7 +616,7 @@ function fitGradeSheetToScreen(frame){
  d.getElementById('smssFitToScreen')?.remove();frame.style.width='';
  const natural=Math.ceil(d.documentElement.scrollWidth),height=Math.ceil(paper.getBoundingClientRect().height)+16;
  // The whole sheet fits the phone (two fingers enlarge it); only the two-student page keeps a little sideways scroll.
- const avail=Math.floor(box.clientWidth)-2,zoom=avail>0&&natural>avail?Math.max(paper.matches('.terminal-pair')?.6:.35,avail/natural):1;
+ const avail=Math.floor(box.clientWidth)-2,zoom=avail>0&&natural>avail?Math.max(paper.matches('.terminal-pair')?.6:.3,avail/natural):1;
  if(zoom<1){const style=d.createElement('style');style.id='smssFitToScreen';/* Safari drops 1px table lines under zoom: keep them one screen pixel. */style.textContent='@media screen{html{zoom:'+zoom.toFixed(4)+'}td,th{border-width:'+(1/zoom).toFixed(3)+'px!important}}';d.head.append(style);frame.style.width=Math.max(avail,Math.ceil(natural*zoom)+2)+'px';}
  frame.style.height=Math.max(300,Math.min(2200,Math.ceil(height*zoom)))+'px';
  frame.dataset.fitZoom=zoom.toFixed(4);
