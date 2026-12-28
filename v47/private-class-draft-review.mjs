@@ -31,15 +31,16 @@ async function privateReviewRoster({db,api,actor,schoolId,classId,subjectId,chec
  check();
  // Class list, subject and the subject's own student list are asked for side by side (one trip).
  const lists=['9','10','11','12'].includes(classId);
- const [full,snap,listSnap]=await Promise.all([
+ const [full,snap,readList]=await Promise.all([
   loadDraftRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId}),
   lists?api.getDocFromServer(api.doc(db,'schools',schoolId,'subjects',subjectId)):null,
-  ['9','10'].includes(classId)?api.getDocFromServer(upperRosterRef(api,db,schoolId,classId,subjectId)):null]);
+  // Refused in a legacy school, where it is not needed: the refusal counts only if the list is looked at below.
+  ['9','10'].includes(classId)?api.getDocFromServer(upperRosterRef(api,db,schoolId,classId,subjectId)).then(s=>()=>s,e=>()=>{throw e}):null]);
  check();if(full.count>MAX_CLASS_STUDENTS)throw new RangeError('A class may have at most 100 students for private Draft review.');if(full.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Active full class roster required');
  if(!lists)return full;
  const sub=snap.data();
  if(!snap.exists()||sub?.schoolId!==schoolId||sub.class!==classId||sub.active!==true)throw Error('Active subject required');
- if(!['11','12'].includes(classId)&&!electiveSlotForSubject(sub.name)&&!(full.mode==='ready'&&await readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get:async()=>listSnap})))return full;
+ if(!['11','12'].includes(classId)&&!electiveSlotForSubject(sub.name)&&!(full.mode==='ready'&&await readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get:async()=>readList()})))return full;
  check();
  const catalogue=await readElectiveDraftCatalogue({db,api,schoolId,classId,check});
  const evidence=await recheckElectiveDraftRoster({db,api,get:r=>api.getDocFromServer(r),schoolId,classId,subjectId,roster:full,catalogue,check});
