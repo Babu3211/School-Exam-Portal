@@ -47,6 +47,15 @@ for(const s of schools){
   for(const k of Object.keys(seenRows).sort())console.log(k+' : '+seenRows[k].docs+' records, '+seenRows[k].entries+' students');
  }
 }
+console.log('\n=== Saved ledgers: class | term | subject | day | parts | rows, with a mark, absent ===');
+for(const sch of schools){
+ const names={};for(const d of (await sch.collection('subjects').get()).docs)names[d.id]=d.data().name;
+ for(const d of (await sch.collection('spark_reviewed_class_saves').get()).docs){
+  const m=d.data(),e=Array.isArray(m.draft?.entries)?m.draft.entries:Object.values(m.draft?.entries??{}),times=Object.keys(m).filter(k=>typeof m[k]?.toDate==='function').map(k=>k+' '+m[k].toDate().toISOString().slice(0,16));
+  const last=d.updateTime.toDate().toISOString().slice(0,16),first=d.createTime.toDate().toISOString().slice(0,16);
+  console.log([label(m.classId??m.draft?.classId),label(m.examId??m.draft?.examId),label(names[m.subjectId??m.draft?.subjectId]),first+' to '+last,(m.components??[]).map(c=>c.name+' '+c.fullMarks).join(' + '),e.length+', '+e.filter(x=>Object.values(x.values??{}).some(v=>Number(v)>0)).length+', '+e.filter(x=>x.isAbsent===true).length].join(' | '));
+ }
+}
 const only=Object.keys(copies).filter(id=>!seen[id]).length;
 console.log('\nOld marks: '+oldMarks.size+' | in the copy: '+copied+' | only in the copy: '+only);
 console.log('class | term | subject : old, filled, copied, changed after the copy, not copied, exam missing, exam differs, student missing');
