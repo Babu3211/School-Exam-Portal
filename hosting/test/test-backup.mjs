@@ -14,4 +14,14 @@ await accounts.signIn('one@example.com', 'first-pass', 'x'); await assert.reject
 await restoreBackup(pool, dir, r.savedBefore); await accounts.signIn('two@example.com', 'second-pass', 'x'); // the restore itself can be undone
 for (let n = 1; n <= 400; n += 1) copyFileSync(join(dir, one.name), join(dir, `smss-${new Date(Date.UTC(2025, 0, n)).toISOString().slice(0, 10).replace(/-/g, '')}-010000.jsonl.gz`)); const last = await createBackup(pool, dir, new Date(Date.UTC(2026, 1, 5))); const left = await listBackups(dir); assert.ok(left.length >= 20 && left.length <= 30, String(left.length)); assert.ok(readdirSync(dir).every(n => !n.endsWith('.part'))); assert.ok(left.includes(last.name)); await verifyBackup(pool, join(dir, last.name));
 const x = await createBackup(pool, dir, at(9)), y = await createBackup(pool, dir, at(9)); assert.notEqual(x.name, y.name);
+// Marks that a backup holds and the portal does not have any more: counted by class, subject and term, for that school's Admin only.
+{
+  const {createBackupMarks} = await import('../backup-marks.mjs'), find = mkdtempSync(join(tmpdir(), 'smss-')), S = 'schools/300000001/', put = (p, v) => c.setDoc(c.doc(db, S + p), v), entry = n => Array.from({length: n}, (_, i) => ({studentId: 's' + i, isAbsent: false, values: {a: 7}}));
+  for (const [u, role] of [['boss', 'school_admin'], ['teach', 'teacher']]) await put('members/' + u, {uid: u, role, active: true}); await put('subjects/soc', {name: 'Social'}); await put('subjects/sci', {name: 'Science'});
+  for (const [id, term] of [['soc', '1st'], ['soc', '2nd'], ['sci', '1st']]) await put(`spark_reviewed_class_saves/7_${id}_${term}`, {classId: '7', draft: {classId: '7', subjectId: id, examId: term, entries: entry(28)}});
+  await put('marks/old', {class: '7', subjectId: 'sci', subject: 'Science', term: '1st', studentId: 's1'}); await createBackup(pool, find, at(2)); await c.deleteDoc(c.doc(db, S + 'spark_reviewed_class_saves/7_soc_1st')); await c.deleteDoc(c.doc(db, S + 'marks/old')); await createBackup(pool, find, at(3));
+  const ask = createBackupMarks({backend, pool, dir: find})['marks:backups'], as = uid => ({user: async () => uid && {uid}, body: {iemisCode: '300000001'}});
+  assert.deepEqual(await ask(as('boss')), {backups: ['2026-01-02T01:00:00Z', '2026-01-03T01:00:00Z'], lost: [{classId: '7', subject: 'Social', term: '1st', students: 28, first: '2026-01-02T01:00:00Z', last: '2026-01-02T01:00:00Z', kind: 'saved'}]});
+  for (const x of ['teach', 'one', null]) await assert.rejects(ask(as(x)), /School Admin only|Login required/); await assert.rejects(ask({...as('boss'), body: {iemisCode: '300000002'}}), /School Admin only/);
+}
 await pool.end(); console.log('PASS backup: loads back identically, damaged file refused, restore all-or-nothing, restore can be undone, logins restored, old files thinned');

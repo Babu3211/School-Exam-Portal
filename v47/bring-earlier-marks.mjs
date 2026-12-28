@@ -163,6 +163,11 @@ export function mountEarlierMarks({after,connection,member,isCurrent}){
   const m=await verifySchoolSession({schoolId,uid:actor.uid,readDocument:async path=>{const s=await api.getDocFromServer(api.doc(db,...path.split('/')));check();return s.exists()?s.data():null}});check();
   if(m.role!=='school_admin')throw Error('School Admin required');
  };
+ // Marks that one of the server's daily backups holds and the portal does not: which class, subject and term, how many students.
+ const fromBackups=async()=>{
+  const win=doc.defaultView,r=await win.fetch('/__smss/marks:backups',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await auth.currentUser.getIdToken()},body:JSON.stringify({iemisCode:schoolId}),cache:'no-store',credentials:'omit'});
+  if(!r.ok)throw Error('Backup search failed');return r.json();
+ };
  const reset=()=>{run++;ready=[];save.hidden=true;list.replaceChildren();status.textContent=''};
  term.onchange=reset;
  const table=(title,heads,rows)=>{
@@ -179,6 +184,8 @@ export function mountEarlierMarks({after,connection,member,isCurrent}){
    catch(e){check();if(e?.noRecords!==true)throw e;all.push({classId,records:0,rows:[],compared:[]})} // a class not set up here and without old marks
    check();
   }
+  status.textContent='पुराना Backup मा खोजिँदैछ…';const kept=await fromBackups().catch(()=>null);check();
+  const day=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:'Asia/Kathmandu'}),termName=t=>[...term.options].find(o=>o.value===t)?.textContent??t;
   const total=(await api.getCountFromServer(api.query(api.collection(db,'schools',schoolId,'marks'),api.where('term','==',examId)))).data().count;check();
   const everything=await api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'marks'),api.limit(6001)));check();
   const unplaced=unplacedRecords(everything.docs.map(d=>d.data()),V46_CLASSES,Object.keys(gridTerms)),compared=all.flatMap(c=>c.compared);
@@ -186,6 +193,8 @@ export function mountEarlierMarks({after,connection,member,isCurrent}){
   ready=of('ready');const other=total-all.reduce((n,c)=>n+c.records,0);
   const gone=ready.reduce((n,r)=>n+r.gone,0);
   list.replaceChildren(
+   make('p',{id:'earlierBackups',textContent:!kept?'Backup मा खोज्न सकिएन।':'Backup '+kept.backups.length+' वटा हेरियो'+(kept.backups.length?' ('+day(kept.backups[0])+' देखि '+day(kept.backups.at(-1))+')':'')+(kept.lost.length?'। अहिले नभएका अङ्क भेटिए:':'। अहिले नभएको कुनै अङ्क त्यहाँ भेटिएन।')}),
+   ...table('Only in Backups',['Class','Subject','Exam Type','Students','Backup'],(kept?.lost??[]).map(x=>[x.classId,x.subject,termName(x.term),x.students,day(x.last)])),
    ...table('Ready to Save',['Class','Subjects','Marks'],V46_CLASSES.map(c=>ready.filter(r=>r.classId===c)).filter(x=>x.length).map(x=>[x[0].classId,x.map(r=>r.name).join(', '),sum(x)])),
    ...(gone?[make('p',{textContent:'यीमध्ये '+gone+' अङ्क अहिले कक्षामा नभएका विद्यार्थीका हुन्, ती पुरानो पोर्टलमै रहन्छन्।'})]:[]),
    ...table('Not Matched',['Class','Subject','Reason'],left.map(r=>[r.classId,r.name+' ('+r.records+')',r.reason+(r.missing?.length?': '+r.missing.join('; '):'')])),
