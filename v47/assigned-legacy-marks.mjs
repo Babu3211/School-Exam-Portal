@@ -35,7 +35,7 @@ export function createLegacyGridStudentReader({db,api,actor,schoolId,classId,ter
   const result=await pending.get(studentId);assertCurrent();return result;
  };
 }
-async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,term,assertCurrent,studentReader},requiredRole){
+async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,term,assertCurrent,studentReader,fromSubjectId=subjectId},requiredRole){
  if(!['1st','2nd','3rd','final'].includes(term)||!/^(?:[1-9]|10)$/.test(classId)||typeof assertCurrent!=='function')throw Error('Verified class and term required');
  const uid=actor?.uid;
  const check=()=>{assertCurrent();if(actor?.uid!==uid||actor?.role!==requiredRole||actor?.schoolId!==schoolId||actor?.active!==true)throw Error('Teacher session changed')};
@@ -53,14 +53,14 @@ async function loadScopedLegacyMarks({db,api,actor,schoolId,classId,subjectId,te
  const assigned=await assignment();check();
  const subjectKey=legacySettingsSubjectKey(assigned.subjectName,classId);
  if(!subjectKey)throw Error('Original subject identity not verified');
- const query=api.query(api.collection(db,'schools',schoolId,'marks'),api.where('class','==',classId),api.where('term','==',term),api.where('subjectId','==',subjectId),api.limit(3001));
+ const query=api.query(api.collection(db,'schools',schoolId,'marks'),api.where('class','==',classId),api.where('term','==',term),api.where('subjectId','==',fromSubjectId),api.limit(3001));
  const snap=await api.getDocsFromServer(query);check();
  if(!Array.isArray(snap?.docs)||snap.docs.length>3000)throw Error('Marks history limit exceeded');
  const records=[],seen=new Set();
  for(const d of snap.docs){
   if(!/^[A-Za-z0-9_:-]{1,256}$/.test(d.id)||seen.has(d.id)||d.ref?.path!==undefined&&d.ref.path!=='schools/'+schoolId+'/marks/'+d.id)throw Error('Invalid original mark identity');
   seen.add(d.id);const r=d.data();
-  if(!r||r.schoolId!==schoolId||r.class!==classId||r.term!==term||r.subjectId!==subjectId||(legacySettingsSubjectKey(r.subject,classId)!==subjectKey&&!matchesReviewedClass5HistoricalLabel(r,{schoolId,classId,subjectId,subjectName:assigned.subjectName,term}))||typeof r.isAbsent!=='boolean'||!/^[A-Za-z0-9_-]{1,128}$/.test(r.studentId)||!Array.isArray(r.scores)||!r.scores.length||r.scores.length>30)throw Error('Foreign or invalid original marks');
+  if(!r||r.schoolId!==schoolId||r.class!==classId||r.term!==term||r.subjectId!==fromSubjectId||(legacySettingsSubjectKey(r.subject,classId)!==subjectKey&&!matchesReviewedClass5HistoricalLabel(r,{schoolId,classId,subjectId,subjectName:assigned.subjectName,term}))||typeof r.isAbsent!=='boolean'||!/^[A-Za-z0-9_-]{1,128}$/.test(r.studentId)||!Array.isArray(r.scores)||!r.scores.length||r.scores.length>30)throw Error('Foreign or invalid original marks');
   records.push({...r,id:d.id});
  }
  const groups=new Map();

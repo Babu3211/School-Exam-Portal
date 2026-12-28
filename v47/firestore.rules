@@ -1054,6 +1054,9 @@ match /accounting_salary_full_profile_review_notes/{pid} {
     function upperIds(d,r){return exists(/databases/$(database)/documents/schools/$(sid)/elective_roster_manifests/$(d.classId+'_'+d.subjectId)) ? electiveDoc(d).ids : r.ids;}
     function rosterFor(d,r,sub){return d.classId in ['11','12'] ? upperIds(d,r) : isElective(d,sub) ? electiveIds(electiveDoc(d),r) : r.ids;}
     function adminRosterOk(d,ids){return d.draft.rosterCount==ids.size() && d.draft.entries.size()==ids.size();}
+    // The first Save of a subject may bring in the marks of only a part of the class (marks kept
+    // from the earlier portal). Every later Save must hold exactly today's students.
+    function firstPartOk(d,ids){return resource==null && d.draft.rosterCount==d.draft.entries.size() && d.draft.entries.size()>=1 && d.draft.entries.size()<ids.size();}
     function teacherRosterOk(d,ids){return d.draft.rosterCount==ids.size() && d.draft.entries is map && d.draft.entries.size()==ids.size() && d.draft.entries.keys().hasOnly(ids);}
     function enabled(){
      let school=get(schoolPath(sid)).data;
@@ -1089,7 +1092,7 @@ match /accounting_salary_full_profile_review_notes/{pid} {
       && d.draft.schoolId==sid && d.draft.classId==d.classId && d.draft.subjectId==d.subjectId && d.draft.examId==d.examId && d.draft.settingsId==id
       && d.draft==source && review.format=='smss-v47-private-class-review-v1' && review.schoolId==sid && review.draftId==id
       && review.reviewedBy==request.auth.uid && review.draft==source && review.components==d.components
-      && current(d,r.version==d.rosterVersion) && adminRosterOk(d,rosterFor(d,r,sub));
+      && current(d,r.version==d.rosterVersion) && (adminRosterOk(d,rosterFor(d,r,sub)) || firstPartOk(d,rosterFor(d,r,sub)));
     }
     // Admin may get the prior revision even if roster/settings changed. Supported reader still validates.
     // Assignment-scoped, bounded teacher access to the shared internal ledger.

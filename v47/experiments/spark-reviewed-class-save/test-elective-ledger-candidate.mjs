@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import * as api from 'firebase/firestore';
-import {accountsBookCandidateRules as electiveRosterCandidateRules} from '../../diagnostics/accounts-book-candidate-rules.mjs';
+import {letterBookCandidateRules as electiveRosterCandidateRules} from '../../diagnostics/letter-book-candidate-rules.mjs';
 import {saveTeacherMarksToMainLedger} from '../../teacher-direct-main-ledger-save.mjs';
 import {readReviewedClass,saveReviewedClass} from '../../spark-reviewed-class-save.mjs';
 import {prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
+import {saveEarlierPart,saveEarlierChoices} from '../../earlier-part-save.mjs';
 import {refreshElectiveRosterManifests} from '../../elective-roster-manifest.mjs';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Local emulator required');
 const rules=electiveRosterCandidateRules();
@@ -107,6 +108,27 @@ try{
  await assert.rejects(saveTeacherMarksToMainLedger({db:teacherDb,api,auth:tAuth,actor:teacher,schoolId,classId,subjectId:NEP,examId,loadedContext:{rosterVersion:1,components,electiveStudentIds:['s1']},drafts:[{studentId:'s1',values:{th:20}}],expectedSaveRevision:0}));
  const full=await saveTeacherMarksToMainLedger({db:teacherDb,api,auth:tAuth,actor:teacher,schoolId,classId,subjectId:NEP,examId,loadedContext:{rosterVersion:1,components},drafts:['s1','s2','s3','s4'].map(studentId=>({studentId,values:{th:20}})),expectedSaveRevision:0});
  assert.equal(full.rosterCount,4);
+
+ stage='Marks of the earlier portal: a part of the class, brought in once by the School Admin';
+ const accArgs={schoolId,classId,subjectId:ACC,examId},accSettings={...accArgs,id:sid(ACC),settingsId:sid(ACC),active:true,components},check=()=>{};
+ await env.withSecurityRulesDisabled(async c=>{for(const id of ['s2','s3'])await api.updateDoc(p(c.firestore(),'students',id),{optionalSubject1:''})});
+ await assert.rejects(saveEarlierChoices({db:adminDb,api,auth:aAuth,actor:admin,schoolId,classId,choices:[{studentId:'s1',slot:'optionalSubject1',name:'Opt. I Accountancy',seen:''}],check}),/changed/); // a choice already made is never replaced
+ await saveEarlierChoices({db:adminDb,api,auth:aAuth,actor:admin,schoolId,classId,choices:[{studentId:'s3',slot:'optionalSubject1',name:'Opt. I Accountancy',seen:''}],check});
+ assert.deepEqual((await api.getDocFromServer(p(adminDb,'elective_roster_manifests',classId+'_'+ACC))).data().ids,['s3','s4'],'lists are kept although s2 has not chosen yet');
+ const partDrafts=[{studentId:'s4',isAbsent:false,values:{th:22}}];
+ await saveEarlierPart({db:adminDb,api,actor:admin,context:accArgs,settings:accSettings,drafts:partDrafts,check});
+ const accRef=p(adminDb,'spark_reviewed_class_saves',sid(ACC)),part=(await api.getDocFromServer(accRef)).data();
+ const partRead=await readReviewedClass({db:adminDb,api,auth:aAuth,actor:admin,...accArgs});
+ assert.deepEqual([partRead.entries.map(e=>e.values.th),partRead.missingStudentIds],[[22],['s3']]);
+ await assert.rejects(saveEarlierPart({db:adminDb,api,actor:admin,context:accArgs,settings:accSettings,drafts:partDrafts,check}),/already in the Main Ledger/);
+ const next={...part.draft,revision:2,updatedAt:api.serverTimestamp()};
+ await api.setDoc(p(adminDb,'class_mark_drafts',sid(ACC)),next);const nextSrc=(await api.getDocFromServer(p(adminDb,'class_mark_drafts',sid(ACC)))).data();
+ await api.setDoc(p(adminDb,'class_mark_draft_reviews',sid(ACC),'revisions','r2'),{format:'smss-v47-private-class-review-v1',schoolId,draftId:sid(ACC),draft:nextSrc,components,reviewedBy:'admin',reviewedAt:api.serverTimestamp()});
+ await assertFails(api.setDoc(accRef,{...part,saveRevision:2,savedAt:api.serverTimestamp(),draft:nextSrc}));   // a later Save holds everyone
+ await env.withSecurityRulesDisabled(c=>api.deleteDoc(p(c.firestore(),'spark_reviewed_class_saves',sid(ACC))));
+ await assertFails(api.setDoc(p(teacherDb,'spark_reviewed_class_saves',sid(ACC)),{...part,savedBy:'teacherA',savedAt:api.serverTimestamp()})); // not a Teacher
+ await assertSucceeds(api.setDoc(accRef,{...part,savedAt:api.serverTimestamp(),draft:nextSrc}));
+ console.log('PASS earlier marks for a part of the class: Admin only, first Save only, choices completed from marks and never replaced');
 
  stage='Term Lock blocks elective roster refresh and saves';
  await env.withSecurityRulesDisabled(c=>api.updateDoc(p(c.firestore()),{academicWriteFrozen:true}));

@@ -70,18 +70,30 @@ export async function refreshSubjectDraftRoster({roster,assertCurrent=()=>{},...
 // Pure report enrollment: all configured subject rows must be based on the
 // verified full active catalogue, never on a subset inferred from marks.
 // upperRosters (Classes 11/12): subject id -> chosen student ids; a subject without a list is taken by the whole class.
-export function configuredReportEnrollment({schoolId,classId,students,subjects,registeredSubjects=subjects,upperRosters=null}){
+// openChoices (saved ledgers and Grade Sheets): a student whose optional subject is not chosen yet does not
+// close the class. They stand in every subject of that group without marks ('—'), so their result stays incomplete.
+export function configuredReportEnrollment({schoolId,classId,students,subjects,registeredSubjects=subjects,upperRosters=null,openChoices=false}){
  const ids=students.map(s=>s.id).sort(),result=new Map(subjects.map(s=>[s.id,ids]));
  if(upper(classId)){for(const s of subjects){const chosen=upperRosters?.get(s.id);if(chosen){const set=new Set(chosen);result.set(s.id,ids.filter(id=>set.has(id)))}}return result}
  if(!['9','10'].includes(classId)||!subjects.some(s=>electiveSlotForSubject(s.name)))return result;
  const active=registeredSubjects.filter(s=>s.active===true);
  const review=reviewElectiveRosters({schoolId,classId,students,subjects:active});
  const fail=()=>Object.assign(Error('Elective report requires verified subject-specific roster'),{code:'smss/elective-roster-required'});
- if(!review.summary.complete||review.summary.activeStudents!==students.length)throw fail();
+ if(!openChoices&&!review.summary.complete||review.summary.activeStudents!==students.length)throw fail();
+ const undecided=openChoices?undecidedElectiveStudents(review,students.map(s=>s.id)):null;
  for(const sub of subjects){
   const row=review.rows.find(r=>r.subjectId===sub.id);
-  if(!row||row.name!==sub.name||!row.count)throw fail();
-  result.set(sub.id,row.studentIds);
+  if(!row||row.name!==sub.name||!openChoices&&!row.count)throw fail();
+  result.set(sub.id,row.slot&&undecided?.get(row.slot).size?[...row.studentIds,...undecided.get(row.slot)].sort():row.studentIds);
+ }
+ return result;
+}
+// Class 9/10 students without a (known) choice, by optional group: they are on no list of that group.
+export function undecidedElectiveStudents(review,studentIds){
+ const result=new Map();
+ for(const slot of ['optionalSubject1','optionalSubject2']){
+  const chosen=new Set(review.rows.filter(r=>r.slot===slot).flatMap(r=>r.studentIds));
+  result.set(slot,new Set(studentIds.filter(id=>!chosen.has(id))));
  }
  return result;
 }
