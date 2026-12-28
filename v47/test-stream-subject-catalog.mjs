@@ -1,3 +1,4 @@
+import {planUpperRosters} from './upper-subject-roster.mjs';
 import assert from 'node:assert/strict';
 import {STREAM_CLASSES,streamGroups,technicalCommon,technicalSubjects,streamOf,TECHNICAL_CHOICE_910} from './stream-subject-catalog.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
@@ -34,4 +35,7 @@ assert.deepEqual(nebParts('Applied Mechanics').map(p=>p.fullMarks),[50,50]);asse
 // The NEB table has 117 rows; one row holds two names (Jurisprudence in Class 11, Nepalese Legal System in Class 12).
 {const names=x=>['General','Traditional'].flatMap(s=>streamGroups(x,s).flatMap(g=>g.subjects)).map(s=>s.name);assert.equal(new Set([...names('11'),...names('12')]).size-1,117)}
 assert.equal(streamGroups('11','General').flatMap(g=>g.subjects).find(s=>s.name==='Horticulture').theory,null,'sources disagree: the school is asked');
+// A subject taken by all has no list, but a technical one keeps it: the chosen stream is remembered.
+{const plan=keep=>planUpperRosters({classId:'9',manifest:{ids:['a','b'],version:1},subjects:[{id:'t',name:'T'}],chosen:new Map([['t',['a','b']]]),keep});
+ assert.deepEqual([plan(new Set()),plan(new Set(['t']))],[[],[{subjectId:'t',ids:['a','b'],version:1}]]);}
 console.log('PASS subjects of Classes 9-12 by stream: official credit hours, no clash of names between streams');
