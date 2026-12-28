@@ -259,7 +259,7 @@ function accountPart({accounts,salary,today},c){
  return sections;
 }
 
-const COUNT_NAMES={class_mark_drafts:'अङ्कका Draft',attendance:'हाजिरीका अभिलेख',certificates:'पुराना प्रमाणपत्र',exams:'परीक्षा'};
+const COUNT_NAMES={marks:'पुराना अङ्कका अभिलेख',class_mark_drafts:'अङ्कका Draft',attendance:'हाजिरीका अभिलेख',certificates:'पुराना प्रमाणपत्र',exams:'परीक्षा'};
 function otherPart({school,profile,logo,released,counts},c){
  const p=profile??{};
  c.todo('विद्यालय',['विद्यालयको विवरण पूरा छ','विद्यालयको विवरणमा राख्न बाँकी'],[!text(p.nameEnglish)&&'English नाम',!text(p.nameNepali)&&'नेपाली नाम',!text(p.addressEnglish)&&'English ठेगाना',!text(p.addressNepali)&&'नेपाली ठेगाना',!text(p.establishedNepali,p.establishedEnglish)&&'स्थापना वर्ष',!logo&&'लोगो'].filter(Boolean),FIX.profile);
