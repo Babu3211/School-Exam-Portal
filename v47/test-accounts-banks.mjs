@@ -38,7 +38,7 @@ const t={...add({type:'bank_transfer',amount:5000,bankId:'main',toBankId:'b2'}),
 assert.equal(bankReconciliation(book,only,{bankId:'main',statementBalance:495000,uptoMonth:3}).difference,0);
 assert.deepEqual([bankReconciliation(book,only,{bankId:'b2',statementBalance:200000,uptoMonth:3}).difference,bankReconciliation(book,[{...t,clearedTo:true}],{bankId:'b2',statementBalance:205000,uptoMonth:3}).difference],[0,0]);
 // The audit print: each account compared with its own statement.
-const rec=buildReport('bankrec',{book,vouchers:only,statements:{main:495000,b2:200000,b3:0,b4:0}});assert.equal(rec.rows.filter(r=>r[0]==='फरक').every(r=>r[1].money===0),true);assert.equal(rec.note,'');
+const rec=buildReport('bankrec',{book,vouchers:only,statements:{main:495000,b2:200000,b3:0,b4:0}});assert.equal(rec.rows.filter(r=>r[0]==='च').map(r=>r[4].money).join(),'0,0,0,0');assert.equal(rec.note,'');
 const s=buildReport('bank_summary',{book,vouchers:vs,period:'year'});assert.equal(s.rows.length,4);assert.equal(s.foot.at(-1).money,balanceSheet(book,vs).assets.bank);
 assert.ok(AUDIT_PACKET.includes('bank_summary'));
 assert.match(voucherForm(book,[t],'२०८३/०८४'),/बैंक खाताबीच रकमान्तर/);assert.deepEqual(journalLines(t).map(l=>[l.acct,l.dr,l.cr]),[['bank:b2',5000,0],['bank:main',0,5000]]);

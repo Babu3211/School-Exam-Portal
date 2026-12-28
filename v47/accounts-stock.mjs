@@ -2,7 +2,8 @@
 // Quantities in thousandths (integer), money in paisa. Issues are valued at average cost.
 import {ascii,parseBsDate,fiscalIndex,toPaisa} from './accounts-core.mjs';
 
-export const STOCK_KINDS=Object.freeze({consumable:'खप्ने',nonconsumable:'नखप्ने'});
+// Manual 8.1.4: "खप्ने" lasts a year or more (form 32), "नखप्ने" is used up (form 33). The stored words stay as they are.
+export const STOCK_KINDS=Object.freeze({consumable:'खर्च भएर जाने (नखप्ने), जस्तै कागज',nonconsumable:'खर्च भएर नजाने (खप्ने), जस्तै डेस्क'});
 export const MOVE_TYPES=Object.freeze({in:'दाखिला (प्राप्त)',out:'निकासा / खर्च',transfer:'हस्तान्तरण',writeoff:'मिन्हा / लिलाम'});
 export const toQty=v=>{const t=ascii(v).replace(/,/g,'').trim();if(!/^\d+(\.\d{1,3})?$/.test(t))throw new RangeError('परिमाण मिलेन: '+v);return Math.round(Number(t)*1000)};
 export const qtyText=q=>{const n=(q||0)/1000;return Number.isInteger(n)?String(n):n.toFixed(3).replace(/0+$/,'')};

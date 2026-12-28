@@ -772,8 +772,8 @@ VAT बिल हो (#% जोडिएको)|VAT bill (#% added)
 वार्षिक आय व्यय विवरण|Annual Income and Expense Statement
 परिवर्तन/रद्दको अभिलेख (Audit Trail)|Audit Trail
 दाखिला प्रतिवेदन (जिन्सी प्राप्ति)|Entry Report (goods received)
-खप्ने जिन्सी सामान खाता|Consumable Goods Ledger
-नखप्ने जिन्सी सामान खाता|Non-consumable Goods Ledger
+खर्च भएर नजाने (खप्ने) जिन्सी सामान खाता|Durable Goods Ledger
+खर्च भएर जाने (नखप्ने) जिन्सी सामान खाता|Consumable Goods Ledger
 जिन्सी मौज्दातको वार्षिक विवरण|Annual Statement of Goods in Stock
 जिन्सी निरीक्षण फाराम|Goods Inspection Form
 वार्षिक बजेट (आय व्यय तर्जुमा)|Annual Budget

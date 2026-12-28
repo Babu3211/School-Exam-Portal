@@ -3,7 +3,7 @@
 import {SOURCES,journalLines,accountName,rememberParties,sortVouchers,rupees,nepaliDigits} from './accounts-core.mjs';
 import {amountInNepaliWords} from './salary-calc.mjs?v=payroll-8';
 
-const LEVEL={federal:'संघ',province:'प्रदेश',local:'स्थानीय तह',internal:'आन्तरिक',other:'अन्य'};
+const LEVEL={federal:'संघ',province:'प्रदेश',local:'स्थानीय तह',internal:'आन्तरिक',other:'अन्य',equal:'संघ',donation:'अन्य',org:'अन्य'};
 const BLANK_ROWS=15,PAYEE_ROWS=3;
 const INCOME=new Set(['income','deposit_in','deposit_forfeit']),PAID=new Set(['expense','advance_issue','advance_settle','deposit_out','tds_pay']);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

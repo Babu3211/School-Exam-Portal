@@ -1,7 +1,7 @@
 // V47 school accounts (विद्यालय लेखाङ्कन दिग्दर्शन, २०७६): simple entry forms on top of a
 // double-entry journal. Amounts are integer paisa. Pure functions, no Firestore here.
 
-export const SOURCES=Object.freeze({federal:'संघीय अनुदान',province:'प्रदेश अनुदान',local:'स्थानीय तह अनुदान',internal:'आन्तरिक आम्दानी',other:'अन्य स्रोत'});
+export const SOURCES=Object.freeze({federal:'संघीय अनुदान',province:'प्रदेश अनुदान',local:'स्थानीय तह अनुदान',internal:'आन्तरिक आम्दानी',other:'अन्य स्रोत',equal:'समानीकरण अनुदान',donation:'चन्दा / दान',org:'अन्य संघ संस्था'});
 // Nepali fiscal year: Shrawan (4) … Asar (3).
 export const FISCAL_MONTHS=Object.freeze([4,5,6,7,8,9,10,11,12,1,2,3]);
 export const MONTH_NAMES=Object.freeze(['बैशाख','जेठ','असार','साउन','भदौ','असोज','कात्तिक','मंसिर','पुष','माघ','फागुन','चैत']);
