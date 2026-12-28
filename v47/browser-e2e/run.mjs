@@ -2230,7 +2230,7 @@ try{
       if(await teacherCard.count()){
        assert.equal(await view.locator('.member-menu-row[data-for="alpha-teacher"]').isVisible(),false);
        await teacherCard.locator('.member-menu-button').click();
-       assert.deepEqual(await view.locator('.member-menu-row[data-for="alpha-teacher"] button').allTextContents(),['Class & Subject','Deactivate','Finance Role','Remove']);
+       assert.deepEqual(await view.locator('.member-menu-row[data-for="alpha-teacher"] button').allTextContents(),['Class & Subject','Deactivate','Change to View Only','Finance Role','Remove']);
        await view.locator('.member-menu-row[data-for="alpha-teacher"]').getByRole('button',{name:'Class & Subject',exact:true}).click();
        assert.equal(await view.locator('#assignmentUid').inputValue(),'alpha-teacher');assert.equal(await view.locator('#assignTeacher').isVisible(),true);assert.equal(await view.locator('#members').isVisible(),false);
        await view.locator('.part-tabs [data-pane="members"]').click();assert.equal(await view.locator('#members').isVisible(),true);assert.equal(await view.locator('#assignTeacher').isVisible(),false);
@@ -3560,6 +3560,16 @@ try{
    await wait(page,uid=>document.querySelector('.member-row[data-uid="'+uid+'"]')?.dataset.active==='true',newUid);
    const after=await newSession();try{await login(after.page,schools[0].sid,newUid,true,'1',newEmail)}finally{await after.context.close()}
    const foreign=await newSession();try{await login(foreign.page,schools[1].sid,newUid,false,'1',newEmail)}finally{await foreign.context.close()}
+   // View Only -> Teacher and back: only the role changes, and the list shows it at once.
+   for(const [button,role] of [['Change to Teacher','teacher'],['Change to View Only','viewer']]){
+    const menu=row.locator('xpath=following-sibling::tr[1]');if(!await menu.isVisible())await row.locator('.member-menu-button').click();
+    page.once('dialog',dialog=>dialog.dismiss());await menu.getByRole('button',{name:button,exact:true}).click();
+    await wait(page,()=>!document.getElementById('logout').disabled);assert.notEqual((await membership.get()).data().role,role);
+    page.once('dialog',dialog=>dialog.accept());await menu.getByRole('button',{name:button,exact:true}).click();
+    await wait(page,text=>document.getElementById('message').textContent.includes(text),role==='teacher'?'Teacher भयो':'View Only भयो');
+    assert.deepEqual((await membership.get()).data(),{uid:newUid,schoolId:schools[0].sid,role,active:true});
+    assert.equal(await page.locator('#assignmentUid option[value="'+newUid+'"]').count(),role==='teacher'?1:0);
+   }
    assert.equal((await db.doc('v47_super_admins/'+newUid).get()).exists,false);
    assert.equal((await db.doc('schools/'+schools[1].sid+'/members/'+newUid).get()).exists,false);
    assert.deepEqual(errors,[]);
