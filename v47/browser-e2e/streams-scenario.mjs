@@ -106,3 +106,27 @@ export async function runStreams910({login,open,db,sid,base}){
  assert.deepEqual(a.errors,[]);await a.context.close();
  console.log('PASS Class 9/10 streams: General and Technical students in one class, common subjects shared, Optional I only for General, marks and ledger for all');
 }
+// Class 11 with Science and Commerce students: a stream brings its usual subjects, the rest is chosen. Invented data only.
+export async function runStreams11({login,open,db,sid,base}){
+ const c='11',list=['Asha Example','Binod Example','Chand Example'].map((name,i)=>({id:'e'+(i+1),schoolId:sid,class:c,active:true,rollNo:String(i+1),name}));
+ for(const [part,key] of [['subjects','class'],['students','class'],['mark_settings','classId']])for(const d of (await db.collection(base+'/'+part).where(key,'==',c).get()).docs)await d.ref.delete();
+ for(const {id,...rest} of list)await db.doc(base+'/students/'+id).set(rest);
+ await db.doc(base+'/class_roster_manifests/11').set(buildDisplayRosterCandidate({schoolId:sid,classId:c,students:list}));
+ const a=await login('dw-admin'),p=a.page,m=p.locator('#nativePage'),says=t=>m.locator('#status').filter({hasText:t}).waitFor();
+ const add=async(stream,options,n)=>{await m.locator('#addNebSubjects:enabled').click();await m.locator('#subjectStream').selectOption(stream);for(const o of options)await m.locator('[data-stream="'+stream+'"] .neb-pick').filter({has:p.getByText(o,{exact:true})}).locator('input').check();await m.locator('#saveNebSubjects').click();await says(n+' विषय थपियो')};
+ await open(p,'./subject-manager.html');await m.locator('#cls').selectOption(c);
+ await add('Science',['Biology','Computer Science'],'७');await add('Commerce (Management)',['Business Studies'],'४');
+ const subjects=(await db.collection(base+'/subjects').where('class','==',c).get()).docs.map(d=>({id:d.id,...d.data()})),id=n=>subjects.find(s=>s.name===n).id;assert.equal(subjects.length,11);
+ await m.locator('#chooseStudentSubjects:enabled').click();const stream=n=>m.getByLabel(n+' Example — Stream',{exact:true}),tick=(n,s)=>m.getByLabel(n+' Example — '+s,{exact:true});await stream('Asha').waitFor();
+ assert.deepEqual(await stream('Asha').locator('option').allInnerTexts(),['General','Science','Commerce (Management)']);assert.equal(await stream('Asha').inputValue(),'General');
+ await m.locator('#streamForAll').selectOption('Science');await says('Biology, Computer Science मध्ये १');assert.deepEqual([await tick('Asha','Physics').isChecked(),await tick('Asha','Mathematics').isChecked(),await tick('Asha','Biology').isChecked(),await tick('Asha','Accountancy').isChecked()],[true,true,false,false]);
+ await stream('Chand').selectOption('Commerce (Management)');assert.deepEqual([await tick('Chand','Accountancy').isChecked(),await tick('Chand','Economics').isChecked(),await tick('Chand','Physics').isChecked()],[true,true,false]);
+ await m.locator('#saveStudentSubjects').click();await says('Optional विषय छान्न बाँकी: Asha Example, Binod Example, Chand Example');
+ await tick('Asha','Biology').check();await tick('Binod','Computer Science').check();await tick('Chand','Business Studies').check();await m.locator('#saveStudentSubjects').click();await says('सेभ भयो');
+ const takes=async n=>(await db.doc(base+'/elective_roster_manifests/11_'+id(n)).get()).data()?.ids;
+ assert.deepEqual([await takes('Physics'),await takes('Biology'),await takes('Computer Science'),await takes('Accountancy'),await takes('Social Studies and Life Skills Education'),await takes('Nepali')],[['e1','e2'],['e1'],['e2'],['e3'],['e3'],undefined]);
+ await m.locator('#chooseStudentSubjects:enabled').click();await stream('Asha').waitFor();assert.deepEqual([await stream('Asha').inputValue(),await stream('Binod').inputValue(),await stream('Chand').inputValue()],['Science','Science','Commerce (Management)']);
+ await p.screenshot({path:'v47-daily-work-artifacts/streams-11-students-phone.png'});
+ assert.deepEqual(a.errors,[]);await a.context.close();
+ console.log('PASS Class 11 Science and Commerce: a stream brings its subjects, open choices are asked for, saved streams come back');
+}
