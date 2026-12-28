@@ -25,4 +25,10 @@ assert.equal(area(html),area(markup));
 const duty=js.slice(js.indexOf('async function changeDuty('),js.indexOf("$('assignTeacher').onclick"));
 assert.ok(duty.indexOf('confirm(')<duty.indexOf('createTeacherAssignment(')&&duty.indexOf('createTeacherAssignment(')<duty.indexOf('setTeacherAssignmentActive('));
 assert.match(duty,/e\?\.message!=='Assignment already exists'\)throw e/);
+// One job per tab: every part of the page is behind exactly one of them, and only the list is open at first.
+for(const source of [area(html),area(markup)]){
+ const panes=source.split(/<div id="pane/).slice(1),names=['Members','Duty','Add','More'];assert.deepEqual(panes.map(p=>p.slice(0,p.indexOf('"'))),names);
+ assert.deepEqual(panes.map(p=>/^\w+" class="pane" hidden>/.test(p)),[false,true,true,true]);
+ for(const [i,ids] of [['findMemberUid','members','refresh','financeRolePanel'],['assignmentUid','assignmentClass','assignmentSubject','assignTeacher','dutyList'],['role','newMemberAccount','memberUid','add','teacherBatch'],['memberResetPanel','advancedTools','manualMemberUid']].entries())for(const id of ids)assert.ok(panes[i].includes('id="'+id+'"'),names[i]+': '+id);
+}
 console.log('PASS Users & Roles table, fresh status check, dropdown-only inputs, one-step duty and Advanced tools');

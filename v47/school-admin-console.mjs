@@ -34,6 +34,10 @@ function assertSameAdmin(session){requireCurrentAdmin();if(session.epoch!==sessi
 $('connect').onclick=async()=>{if(connection||!active())return;try{({auth,authSdk,db,api}=await connectSchoolFirebase());unsubscribe=authSdk.onAuthStateChanged(auth,user=>{if(!active())return;if(actor&&user?.uid!==actor.uid){clearMemberAccount();sessionEpoch++;memberRequest++;memberRefreshPending=false;clearMembers();memberCursor=null;memberHasMore=false;actor=null;$('schoolArea').hidden=true;$('logout').disabled=true;status('Login परिवर्तन भयो। School Admin फेरि प्रमाणित गर्नुहोस्।')}});$('connect').disabled=true;$('login').disabled=false;if(requestedSchool){$('schoolId').value=validateSchoolId(requestedSchool);if(auth.currentUser)queueMicrotask(()=>$('login').click())}status(auth.currentUser?'Loading…':'Login गर्नुहोस्।')}catch(e){status(neError(e))}};
 $('login').onclick=async()=>{if(connection||!active())return;if(busy||loggingIn||signingOut)return;loggingIn=true;clearMemberAccount();$('login').disabled=true;$('logout').disabled=false;actor=null;$('schoolArea').hidden=true;const current=++sessionEpoch;memberRequest++;memberRefreshPending=false;clearMembers();memberCursor=null;memberHasMore=false;const loginAuth=auth;try{const requestedSchool=validateSchoolId($('schoolId').value.trim());schoolId=requestedSchool;const freshSignIn=!auth.currentUser;const credential=freshSignIn?await authSdk.signInWithEmailAndPassword(auth,$('email').value,$('password').value):{user:auth.currentUser};$('password').value='';const uid=credential.user.uid;const selectedSchool=requestedSchool;if(current!==sessionEpoch){if(loginAuth.currentUser?.uid===uid)await authSdk.signOut(loginAuth);return}const session=await verifySchoolSession({schoolId:selectedSchool,uid,readDocument:async path=>{const snap=await api.getDoc(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null;}});if(current!==sessionEpoch){if(loginAuth.currentUser?.uid===uid)await authSdk.signOut(loginAuth);return}if(loginAuth.currentUser?.uid!==uid||schoolId!==selectedSchool||session.role!=='school_admin')throw new Error('School Admin membership required');actor={role:'school_admin',active:true,schoolId,uid};if(freshSignIn)startVerifiedSchoolActivity();{const activityMember=actor;bindVerifiedModuleActivity(activityMember,()=>actor===activityMember&&auth?.currentUser?.uid===activityMember.uid);}const school=await getSchoolDetails({db,api,actor,schoolId});if(current!==sessionEpoch||loginAuth.currentUser?.uid!==uid){actor=null;if(current!==sessionEpoch&&loginAuth.currentUser?.uid===uid)await authSdk.signOut(loginAuth);return}$('schoolTitle').textContent=school.name+' ('+school.id+')';$('schoolArea').hidden=false;$('logout').disabled=false;await refresh();}catch(e){if(current===sessionEpoch){actor=null;$('schoolArea').hidden=true;try{if(loginAuth?.currentUser)await authSdk.signOut(loginAuth)}catch{}status(neError(e))}}finally{loggingIn=false;$('login').disabled=signingOut;if(current===sessionEpoch&&!actor)$('logout').disabled=true}};
 $('logout').onclick=async()=>{if(connection||!active())return;if(signingOut)return;if(busy){status('सदस्यता सुरक्षित गर्ने प्रक्रिया पूरा हुन दिनुहोस्।');return}signingOut=true;clearMemberAccount();sessionEpoch++;memberRequest++;memberRefreshPending=false;clearMembers();memberCursor=null;memberHasMore=false;actor=null;$('schoolArea').hidden=true;$('logout').disabled=true;$('login').disabled=true;try{await authSdk.signOut(auth);status('सफलतापूर्वक लगआउट भयो।')}catch(e){status(neError(e))}finally{signingOut=false;$('login').disabled=false}};
+// One job at a time: every part stays loaded behind its tab.
+const PANES={members:'paneMembers',duty:'paneDuty',add:'paneAdd',more:'paneMore'},tabs=[...root.querySelectorAll('.part-tabs [data-pane]')];
+function openPane(name){for(const [key,id] of Object.entries(PANES))$(id).hidden=key!==name;for(const tab of tabs)tab.dataset.pane===name?tab.setAttribute('aria-current','page'):tab.removeAttribute('aria-current')}
+for(const tab of tabs)tab.onclick=()=>openPane(tab.dataset.pane);
 const ROLE_LABELS={school_admin:'विद्यालय प्रशासक',teacher:'शिक्षक',viewer:'हेर्ने मात्र'};
 const ROLE_ORDER=['school_admin','teacher','viewer'];
 function fillSelect(select,placeholder,rows){
@@ -43,14 +47,16 @@ function fillSelect(select,placeholder,rows){
 // Names come only from exact UID links: the Staff record, or the V46 role record of the same account.
 const memberLabel=uid=>memberAccountLabel(memberNames,uid,uid===actor?.uid?'तपाईंको खाता':undefined);
 function clearMembers(){
- members=[];memberNames=new Map();linkedAccounts=[];extraAccounts=[];subjectNames=new Map();subjectRequest++;dutyRequest++;
+ openPane('members'); members=[];memberNames=new Map();linkedAccounts=[];extraAccounts=[];subjectNames=new Map();subjectRequest++;dutyRequest++;
  clearProtectedRecordReview(root);$('members').replaceChildren();$('dutyList').replaceChildren();$('dutyArea').hidden=true;$('assignmentStatus').textContent='';$('assignmentClass').value='';$('manualMemberUid').value='';
- fillSelect($('findMemberUid'),'सबै सदस्य',[]);fillSelect($('assignmentUid'),'शिक्षक छान्नुहोस्',[]);fillSelect($('assignmentSubject'),'पहिले कक्षा छान्नुहोस्',[]);$('assignmentSubject').disabled=true;fillSelect($('memberUid'),'खाता छान्नुहोस्',[]);
+ fillSelect($('findMemberUid'),'सबै सदस्य',[]);fillSelect($('assignmentUid'),'शिक्षक छान्नुहोस्',[]);fillSelect($('assignmentSubject'),'पहिले कक्षा छान्नुहोस्',[]);$('assignmentSubject').disabled=true;fillSelect($('memberUid'),'Select Account',[]);
 }
 function renderAccountChoices(){
  const known=new Set(members.map(m=>m.uid)),rows=new Map();
  for(const [uid,label] of [...linkedAccounts,...extraAccounts])if(!known.has(uid))rows.set(uid,label);
- fillSelect($('memberUid'),rows.size?'खाता छान्नुहोस्':'थप्न बाँकी खाता छैन',[...rows]);
+ fillSelect($('memberUid'),rows.size?'Select Account':'थप्न बाँकी खाता छैन',[...rows]);
+ // With no account waiting, the only way on is a new one, so its form is already open.
+ $('accountPick').hidden=$('addStep').hidden=!rows.size;if(!rows.size)$('newMemberAccount').open=true;
 }
 function selectAccount(uid,label){extraAccounts.push([uid,label]);renderAccountChoices();$('memberUid').value=uid;return $('memberUid').value===uid}
 function renderMemberChoices(){
@@ -62,6 +68,20 @@ function renderMemberChoices(){
  renderAccountChoices();
 }
 function menuButton(label,action,className=''){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=className;b.onclick=action;return b}
+// Your own email goes on a smaller line below the name.
+function nameSpan(label){
+ const el=document.createElement('span'),own=/^(.+ )(\([^()\s]+@[^()\s]+\))$/.exec(label);el.className='member-name';
+ if(own){const mail=document.createElement('small');mail.textContent=own[2];el.append(own[1],mail)}else el.textContent=label;
+ return el;
+}
+// Leads straight to one teacher's classes and subjects.
+function openDuties(uid){$('assignmentStatus').textContent='';$('assignmentUid').value=uid;openPane('duty');void loadDuties()}
+// Shows one person in the list with the actions already open.
+function showMember(uid){
+ $('findMemberUid').value='';renderMembers();openPane('members');
+ const row=[...$('members').querySelectorAll('.member-row')].find(line=>line.dataset.uid===uid);if(!row)return;
+ row.querySelector('.member-menu-button').click();row.scrollIntoView({block:'center'});
+}
 // One table line per person; "कार्य" opens that person's actions on the line below.
 function memberRows(member,index){
  const label=memberLabel(member.uid),row=document.createElement('tr'),cell=(css,...content)=>{const td=document.createElement('td');td.className=css;td.append(...content);row.append(td)};
@@ -75,13 +95,14 @@ function memberRows(member,index){
  },'member-menu-button');
  toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label',label+' — कार्य');
  cell('num',String(index+1));
- cell('who',span('member-name',label),...(memberNames.has(member.uid)?[]:[span('member-uid','UID: '+member.uid)]));
+ cell('who',nameSpan(label),...(memberNames.has(member.uid)?[]:[span('member-uid','UID: '+member.uid)]));
  cell('role',ROLE_LABELS[member.role]);
  cell('state',span(member.active?'tag on':'tag off',member.active?'सक्रिय':'निष्क्रिय'));
  cell('act',toggle);
  menuRow.className='member-menu-row';menuRow.dataset.for=member.uid;menuRow.hidden=true;menuCell.colSpan=5;menu.className='member-menu';
+ if(member.role==='teacher'&&member.active)menu.append(menuButton('Class & Subject',()=>openDuties(member.uid),'first'));
  const managed=['teacher','viewer'].includes(member.role);
- if(managed)menu.append(menuButton(member.active?'निष्क्रिय गर्नुहोस्':'सक्रिय गर्नुहोस्',()=>void toggleMember(member,label)));
+ if(managed)menu.append(menuButton(member.active?'निष्क्रिय गर्नुहोस्':'सक्रिय गर्नुहोस्',()=>void toggleMember(member,label),member.active?'':'first'));
  menu.append(menuButton('वित्तीय जिम्मेवारी',()=>void selectFinanceRole(member,label)));
  if(managed)menu.append(menuButton('हटाउने',()=>reviewMemberDelete(member,label,menu),'danger'));
  menuCell.append(menu);menuRow.append(menuCell);return [row,menuRow];
@@ -189,22 +210,22 @@ $('createMemberAccount').onclick=async()=>{
   const result=await createIsolatedSchoolMemberAccount({appSdk,authSdk,config:V47_FIREBASE_CONFIG,actor:session.actor,schoolId:session.schoolId,role,email,password,assertCurrent:check,verifyPrivilege});
   if(!current())return;
   selectAccount(result.uid,email+' (नयाँ खाता)');
-  $('memberAccountStatus').textContent='नयाँ खाता बन्यो र तल छानियो। अब “सदस्य थप्नुहोस्” थिच्नुहोस्।';
- }catch(e){if(current())$('memberAccountStatus').textContent=e?.code==='auth/email-already-in-use'?'यो इमेल पहिल्यै दर्ता छ। तलको खाता सूचीमा नाम छान्नुहोस्। सूचीमा नभए “थप (Advanced)” मा उक्त खाताको UID राख्नुहोस्।':'खाता बनेको पुष्टि भएन। '+neError(e)+' पुनः प्रयास गर्नुअघि खाता सूची जाँच्नुहोस्। खाता बनिसकेको हुन सक्छ।'}
+  $('memberAccountStatus').textContent='नयाँ खाता बन्यो र छानियो। अब तलको “Add Member” थिच्नुहोस्।';
+ }catch(e){if(current())$('memberAccountStatus').textContent=e?.code==='auth/email-already-in-use'?'यो इमेल पहिल्यै दर्ता छ। खाता सूचीमा नाम छान्नुहोस्। सूचीमा नभए “More” को “Add by Account ID” मा उक्त खाताको ID राख्नुहोस्।':'खाता बनेको पुष्टि भएन। '+neError(e)+' पुनः प्रयास गर्नुअघि खाता सूची जाँच्नुहोस्। खाता बनिसकेको हुन सक्छ।'}
  finally{busy=false;for(const id of ['createMemberAccount','add','role','login'])$(id).disabled=false;if(current())$('logout').disabled=false}
 };
-$('add').onclick=async()=>{if(busy)return;try{const session=requireCurrentAdmin();const uid=$('memberUid').value,role=$('role').value;if(!uid){status('पहिले खाता छान्नुहोस्।');return}const label=$('memberUid').selectedOptions[0].textContent;if(!confirm(label+' लाई '+ROLE_LABELS[role]+' को रूपमा थप्ने हो? सदस्यता सुरुमा निष्क्रिय हुन्छ।'))return;assertSameAdmin(session);busy=true;$('add').disabled=true;$('logout').disabled=true;$('login').disabled=true;try{await addSchoolMember({db,api,actor:session.actor,schoolId:session.schoolId,uid,role});$('memberUid').value='';await refresh();status('सदस्य थपियो (निष्क्रिय)। व्यक्ति सही हो भनी जाँचेर “कार्य” बाट सक्रिय गर्नुहोस्।')}finally{busy=false;$('add').disabled=false;$('logout').disabled=false;$('login').disabled=false}}catch(e){status(neError(e))}};
+$('add').onclick=async()=>{if(busy)return;try{const session=requireCurrentAdmin();const uid=$('memberUid').value,role=$('role').value;if(!uid){status('पहिले खाता छान्नुहोस्।');return}const label=$('memberUid').selectedOptions[0].textContent;if(!confirm(label+' लाई '+ROLE_LABELS[role]+' को रूपमा थप्ने हो? सदस्यता सुरुमा निष्क्रिय हुन्छ।'))return;assertSameAdmin(session);busy=true;$('add').disabled=true;$('logout').disabled=true;$('login').disabled=true;try{await addSchoolMember({db,api,actor:session.actor,schoolId:session.schoolId,uid,role});$('memberUid').value='';if(await refresh())showMember(uid);status('सदस्य थपियो (निष्क्रिय)। व्यक्ति सही हो भनी जाँचेर “Activate” थिच्नुहोस्।')}finally{busy=false;$('add').disabled=false;$('logout').disabled=false;$('login').disabled=false}}catch(e){status(neError(e))}};
 
 $('useManualUid').onclick=()=>{
  if(busy||!actor)return;
  const uid=$('manualMemberUid').value.trim();
  if(!/^[A-Za-z0-9_-]{6,128}$/.test(uid)){status('मान्य UID राख्नुहोस्।');return}
  if(!selectAccount(uid,memberNames.get(uid)??'UID: '+uid)){status('यो खाता पहिल्यै सदस्य छ।');return}
- $('manualMemberUid').value='';$('memberUid').scrollIntoView({block:'center'});$('memberUid').focus({preventScroll:true});
+ $('manualMemberUid').value='';openPane('add');$('memberUid').scrollIntoView({block:'center'});$('memberUid').focus({preventScroll:true});
 };
 const validSubject=(data,classId)=>data?.schoolId===schoolId&&(!classId||data.class===classId)&&typeof data.name==='string'&&data.name.trim();
 const readDocs=query=>(api.getDocsFromServer??api.getDocs)(query);
-const dutyLabel=(classId,subjectId)=>'कक्षा '+classId+' — '+(subjectId==='attendance'?'दैनिक हाजिरी':subjectNames.get(subjectId)??subjectId);
+const dutyLabel=(classId,subjectId)=>'Class '+classId+' — '+(subjectId==='attendance'?'Daily Attendance':subjectNames.get(subjectId)??subjectId);
 $('assignmentClass').onchange=async()=>{
  const request=++subjectRequest,select=$('assignmentSubject'),classId=$('assignmentClass').value;
  select.disabled=true;fillSelect(select,classId?'Loading…':'पहिले कक्षा छान्नुहोस्',[]);
@@ -215,7 +236,7 @@ $('assignmentClass').onchange=async()=>{
   if(snap.docs.length>200)throw Error('विषय सूचीको सीमा नाघ्यो।');
   const rows=orderV46SubjectRows(snap.docs.map(d=>({...d.data(),id:d.id})).filter(r=>r.id!=='attendance'&&r.active===true&&validSubject(r,classId)),classId);
   for(const r of rows)subjectNames.set(r.id,r.name.trim());
-  fillSelect(select,'विषय छान्नुहोस्',[...rows.map(r=>[r.id,r.name.trim()]),['attendance','दैनिक हाजिरी (कक्षा शिक्षक)']]);select.disabled=false;
+  fillSelect(select,'विषय छान्नुहोस्',[...rows.map(r=>[r.id,r.name.trim()]),['attendance','Daily Attendance (Class Teacher)']]);select.disabled=false;
  }catch(e){if(request===subjectRequest){fillSelect(select,'विषय लोड भएन',[]);$('assignmentStatus').textContent='विषय सूची खुलेन। कक्षा फेरि छान्नुहोस्। '+neError(e)}}
 };
 // Active duties of the chosen teacher, so a duty can be seen and ended in one place.
@@ -232,8 +253,8 @@ async function loadDuties(){
   const subjects=await Promise.all(unnamed.map(id=>api.getDoc(api.doc(db,'schools',session.schoolId,'subjects',id))));check();
   subjects.forEach((s,i)=>{if(s.exists()&&validSubject(s.data()))subjectNames.set(unnamed[i],s.data().name.trim())});
   duties.sort((a,b)=>a.classId.localeCompare(b.classId,'en',{numeric:true})||dutyLabel(a.classId,a.subjectId).localeCompare(dutyLabel(b.classId,b.subjectId)));
-  $('dutyTitle').textContent=memberLabel(uid)+(duties.length?' — हालका जिम्मेवारी':' — अहिले कुनै जिम्मेवारी छैन');
-  $('dutyList').replaceChildren(...duties.map(d=>{const li=document.createElement('li'),text=document.createElement('span');text.textContent=dutyLabel(d.classId,d.subjectId);li.dataset.duty=d.classId+':'+d.subjectId;li.append(text,menuButton('बन्द गर्नुहोस्',()=>void changeDuty({uid,classId:d.classId,subjectId:d.subjectId,give:false})));return li}));
+  $('dutyTitle').textContent=memberLabel(uid)+(duties.length?' — Current Classes & Subjects':' — No class or subject yet');
+  $('dutyList').replaceChildren(...duties.map(d=>{const li=document.createElement('li'),text=document.createElement('span');text.textContent=dutyLabel(d.classId,d.subjectId);li.dataset.duty=d.classId+':'+d.subjectId;li.append(text,menuButton('Remove',()=>void changeDuty({uid,classId:d.classId,subjectId:d.subjectId,give:false})));return li}));
  }catch(e){if(request===dutyRequest)$('dutyTitle').textContent='हालका जिम्मेवारी लोड भएनन्। '+neError(e)}
 }
 $('assignmentUid').onchange=()=>{$('assignmentStatus').textContent='';void loadDuties()};

@@ -2230,12 +2230,15 @@ try{
       if(await teacherCard.count()){
        assert.equal(await view.locator('.member-menu-row[data-for="alpha-teacher"]').isVisible(),false);
        await teacherCard.locator('.member-menu-button').click();
-       assert.deepEqual(await view.locator('.member-menu-row[data-for="alpha-teacher"] button').allTextContents(),['Deactivate','Finance Role','Remove']);
+       assert.deepEqual(await view.locator('.member-menu-row[data-for="alpha-teacher"] button').allTextContents(),['Class & Subject','Deactivate','Finance Role','Remove']);
+       await view.locator('.member-menu-row[data-for="alpha-teacher"]').getByRole('button',{name:'Class & Subject',exact:true}).click();
+       assert.equal(await view.locator('#assignmentUid').inputValue(),'alpha-teacher');assert.equal(await view.locator('#assignTeacher').isVisible(),true);assert.equal(await view.locator('#members').isVisible(),false);
+       await view.locator('.part-tabs [data-pane="members"]').click();assert.equal(await view.locator('#members').isVisible(),true);assert.equal(await view.locator('#assignTeacher').isVisible(),false);
        assert.equal(await view.locator('#exportSchoolSnapshot').isVisible(),false);
       }
       await mkdir('v47-dashboard-visual-artifacts',{recursive:true});
       await page.screenshot({path:'v47-dashboard-visual-artifacts/users-roles-phone.png',fullPage:true});
-      console.log('PASS Users & Roles phone table, one action menu and collapsed Advanced tools');
+      console.log('PASS Users & Roles phone table, one action menu and one job per tab');
      }finally{if(adminOldViewport)await page.setViewportSize(adminOldViewport)}
      assert.match(await view.locator('#schoolTitle').textContent(),new RegExp(school.sid));
      assert.equal(await view.locator('.member-row[data-uid="'+school.accounts[0][0]+'"]').count(),1);
@@ -2245,6 +2248,7 @@ try{
      await page.setViewportSize({width:390,height:844});
      assert.equal(await view.locator('#schoolArea').isVisible(),true);
      assert.equal(await view.locator('#teacherBatchFile').isVisible(),false);
+     await view.locator('.part-tabs [data-pane="add"]').click();
      await view.locator('button[aria-controls="teacherBatch"]').click();
      assert.equal(await view.locator('#teacherBatchFile').isVisible(),true);
      await page.setViewportSize({width:1280,height:800});
@@ -3533,7 +3537,9 @@ try{
    await login(page,schools[0].sid,'alpha-admin');
    await page.goto(origin+'/school-admin.html?schoolId='+schools[0].sid);
    await wait(page,()=>!document.getElementById('schoolArea').hidden);
-   await page.locator('#newMemberAccount summary').click();
+   await wait(page,()=>!!document.querySelector('.member-row'));
+   await page.locator('.part-tabs [data-pane="add"]').click();
+   await page.locator('#newMemberAccount').evaluate(d=>{d.open=true});
    const newEmail=email('alpha-new-viewer');
    await page.locator('#role').selectOption('viewer');
    await page.locator('#newMemberEmail').fill(newEmail);
@@ -3549,7 +3555,7 @@ try{
    const row=page.locator('.member-row[data-uid="'+newUid+'"]');await row.waitFor({state:'visible'});
    assert.deepEqual((await membership.get()).data(),{uid:newUid,schoolId:schools[0].sid,role:'viewer',active:false});
    const before=await newSession();try{await login(before.page,schools[0].sid,newUid,false,'1',newEmail)}finally{await before.context.close()}
-   await row.locator('.member-menu-button').click();
+   // Adding a member leads to the list with that person's actions already open.
    page.once('dialog',dialog=>dialog.accept());await row.locator('xpath=following-sibling::tr[1]').getByRole('button',{name:'सक्रिय गर्नुहोस्',exact:true}).click();
    await wait(page,uid=>document.querySelector('.member-row[data-uid="'+uid+'"]')?.dataset.active==='true',newUid);
    const after=await newSession();try{await login(after.page,schools[0].sid,newUid,true,'1',newEmail)}finally{await after.context.close()}
@@ -3760,7 +3766,7 @@ try{
    await login(page,school.sid,'alpha-admin');
    await page.goto(origin+'/school-admin.html?schoolId='+school.sid);
    await wait(page,()=>!document.getElementById('schoolArea').hidden);
-   await page.locator('#teacherBatch summary').click();
+   await page.locator('.part-tabs [data-pane="add"]').click();await page.locator('#teacherBatch summary').click();
    await upload([['Batch Teacher',batchEmail,password],['Batch Teacher',batchEmail.toUpperCase(),password]]);
    assert.equal(await page.locator('#teacherBatchCreate').isDisabled(),true);
    assert.match(await page.locator('#teacherBatchStatus').textContent(),/दोहोरिएको/);
@@ -3783,6 +3789,7 @@ try{
    assert.deepEqual((await staffRef.get()).data(),{...staff,email:batchEmail,authUid:linkedUid});
    assert.deepEqual((await foreignStaff.get()).data(),{...staff,schoolId:foreign.sid});
    const before=await newSession();try{await login(before.page,school.sid,linkedUid,false,'1',batchEmail)}finally{await before.context.close()}
+   await page.locator('.part-tabs [data-pane="members"]').click();
    const row=page.locator('.member-row[data-uid="'+linkedUid+'"]');await row.waitFor({state:'visible'});
    await row.locator('.member-menu-button').click();
    page.once('dialog',dialog=>dialog.accept());await row.locator('xpath=following-sibling::tr[1]').getByRole('button',{name:'सक्रिय गर्नुहोस्',exact:true}).click();
@@ -3791,7 +3798,7 @@ try{
    const wrong=await newSession();try{await login(wrong.page,foreign.sid,linkedUid,false,'1',batchEmail)}finally{await wrong.context.close()}
    // Name and class-filtered subject dropdowns; one button creates and activates.
    assert.match(await page.locator('#assignmentUid option[value="'+linkedUid+'"]').textContent(),/^Batch Teacher/);
-   await page.locator('#assignmentUid').selectOption(linkedUid);await page.locator('#assignmentClass').selectOption('1');
+   await page.locator('.part-tabs [data-pane="duty"]').click();await page.locator('#assignmentUid').selectOption(linkedUid);await page.locator('#assignmentClass').selectOption('1');
    await page.locator('#assignmentSubject option[value="math"]').waitFor({state:'attached'});
    const subjectChoices=await page.locator('#assignmentSubject option').evaluateAll(o=>o.map(x=>x.value).filter(Boolean));
    const classSubjects=(await db.collection(base+'/subjects').where('class','==','1').get()).docs.filter(d=>d.data().active===true).map(d=>d.id);
