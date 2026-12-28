@@ -1,8 +1,9 @@
-// What the demo school has besides classes and marks, so that salary, accounts, cards, certificates, attendance and
+// What the demo school has besides classes and marks, so that salary, accounts, letters, cards, certificates, attendance and
 // the Class 1-5 assessment can be tried at once. Invented people only; saved by V47's own functions under V47's own Rules.
 import {nepaliName as spell} from '../v47/nepali-name.mjs'; import {APPOINTMENT_TYPES} from '../v47/staff-appointment-types.mjs';
 import {emptyBook, saveSalaryBook} from '../v47/salary-book-store.mjs'; import {syncStaff, paidRecord, nextPeriod, salaryVoucherPlan} from '../v47/salary-extras.mjs';
 import {emptyAccountBook, saveAccountSettings, addVoucher} from '../v47/accounts-store.mjs';
+import {addLetter} from '../v47/letters-book.mjs';
 import {saveLoadedClassAttendance} from '../v47/attendance-class-save.mjs'; import {saveCanonicalCdcAssessment} from '../v47/primary-assessment-canonical-save.mjs';
 const SPELL = {Bipana: 'बिपना', Dikshya: 'दीक्षा', Eshan: 'एशान', Manisha: 'मनीषा', Sabina: 'सबिना', Udaharan: 'उदाहरण', Pariksha: 'परीक्षा', Abhyas: 'अभ्यास'}, nepaliName = name => name.split(' ').map(w => SPELL[w] ?? spell(w)).join(' ');
 const FY = '2083-84', PHONE = '98XXXXXXXX', two = n => String(n).padStart(2, '0');
@@ -26,8 +27,8 @@ export async function fillDemoOffice({db, api, auth, sid, staff, students, schoo
   for (const [grade, [unit, unitEn, topics]] of Object.entries(THEMES)) for (const [i, s] of students[grade].entries()) await saveCanonicalCdcAssessment({db, api, auth, actor, assertCurrent() {}, student: {...s, schoolId: sid, class: grade}, model: {schoolId: sid, grade, subjectId: `demo_c${grade}_s2`, subjectName: 'Mathematics'}, records: topics.map(([topic, topicAlt], n) => ({kind: 'observation', unit, unitEn, topic, topicAlt, date: '2083-08-15', level: (i * 3 + n * 2) % 3 + 2, stage: 'regular'}))});
   // Salary: everyone of Teacher/Staff, the first three months paid; the visitor goes on with the next period.
   let salary = emptyBook(); salary.school = {name: school.nameNepali, nameEn: school.nameEnglish, address: school.addressNepali, addressEn: school.addressEnglish, principal: 'नमुना शिक्षक', accountOfficer: 'नमुना कर्मचारी'}; salary.bank = {...salary.bank, bankName: 'नमुना बैंक', bankBranch: 'नमुना शाखा', bankAddress: 'नमुना नगरपालिका'};
-  salary.staff = syncStaff(salary, staff, {schoolId: sid}).staff.map((t, i) => { const permanent = t.appType === 'स्थायी', helper = !t.scale && {rank: 'विद्यालय कर्मचारी (लेखा)', scale: salary.scales['विद्यालय कर्मचारी (लेखा)'].basic, mahangi: 0, included: true}; return {...t, ...helper, gender: /Sita|Gita/.test(t.nameEn) ? 'महिला' : 'पुरुष', gradeCount: permanent ? i + 2 : 0, account: '00100' + two(i + 1), pan: '00000000' + (i + 1), ...(permanent ? {epfNo: 'EPF-' + two(i + 1), citNo: 'CIT-' + two(i + 1), citType: 'amount', citVal: 1000} : {})}; });
-  salary.settings.staffSynced = true; const paid = paidRecord(salary, {date: '2083-06-30', id: 'pdemo1'}); salary.settings.paid = [paid]; salary = nextPeriod(salary);
+  salary.staff = syncStaff(salary, staff, {schoolId: sid}).staff.map((t, i) => { const permanent = t.appType === 'स्थायी', helper = !t.scale && {rank: 'विद्यालय कर्मचारी (लेखा)', scale: salary.scales['विद्यालय कर्मचारी (लेखा)'].basic, mahangi: 0, included: true}; return {...t, ...helper, gender: /Sita|Gita/.test(t.nameEn) ? 'महिला' : 'पुरुष', gradeCount: permanent ? i + 2 : 0, account: '00100' + two(i + 1), pan: '00000000' + (i + 1), ...(permanent ? {epfNo: '00000' + two(i + 1), bima: 'Yes', bimaCard: '00000' + two(i + 1), citNo: '00000' + two(i + 1), citType: 'amount', citVal: 1000} : {})}; });
+  salary.settings.staffSynced = true; salary.settings.epfOffice = '0000000'; const paid = paidRecord(salary, {date: '2083-06-30', id: 'pdemo1'}); salary.settings.paid = [paid]; salary = nextPeriod(salary);
   await saveSalaryBook({db, api, auth, schoolId: sid, fyKey: FY, book: salary, expectedVersion: 0});
   // Accounts: bank, budget, some income and expense, and the paid salary written as vouchers.
   const book = emptyAccountBook(), rs = n => n * 100; book.school = {...book.school, name: school.nameNepali, address: school.addressNepali, code: sid, headTeacher: 'नमुना शिक्षक', accountant: 'नमुना कर्मचारी', smcChair: 'नमुना अध्यक्ष'};
@@ -40,4 +41,7 @@ export async function fillDemoOffice({db, api, auth, sid, staff, students, schoo
   await write({type: 'cash_withdraw', date: '2083-05-12', amount: rs(10000), chequeNo: '1002', narration: 'सानो खर्चका लागि'});
   await write({type: 'expense', mode: 'cash', date: '2083-06-02', amount: rs(3200), headId: 'e_utility', party: 'विद्युत् प्राधिकरण', narration: 'भदौ महिनाको बिजुली'});
   for (const {input} of salaryVoucherPlan(paid, {date: '2083-06-30', bankId: 'main', source: 'local', chequeNo: '1003', heads: saved.heads}).plan) await write(input);
+  // Darta and Chalani: two letters in each book, so the next number, search and print can be tried at once.
+  const letters = {in: [['2083-08-05', 'नमुना नगरपालिका', 'विद्यार्थी विवरण पठाउने बारे', '101'], ['2083-08-20', 'नमुना शिक्षा शाखा', 'शिक्षक तालिमको सूचना', '215']], out: [['2083-08-08', 'नमुना नगरपालिका', 'विद्यार्थी विवरण पठाइएको', '1'], ['2083-08-22', 'नमुना शिक्षा शाखा', 'तालिममा सहभागी शिक्षकको नाम', '2']]};
+  for (const [kind, list] of Object.entries(letters)) for (const [n, [date, party, subject, letterNo]] of list.entries()) await addLetter({...at, kind, input: {date, party, subject, letterNo, letterDate: date, file: 'नमुना फाइल'}, token: `demo-${kind}-${n + 1}-letter`, first: 1});
 }
