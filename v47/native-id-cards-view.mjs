@@ -183,7 +183,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
     }
    }
    if(!records.length){say(mode==='teacher'?'कार्यरत शिक्षक वा कर्मचारी भेटिएन।':'यो कक्षामा विद्यार्थी छैनन्।');return}
-   const none=mode==='admit'&&!simple()&&!subjects.length;say(none?'यो कक्षामा विषय राखिएको छैन। Subject Management मा विषय थप्नुहोस्।':'',none?'err':'');
+   const none=mode==='admit'&&!simple()&&!subjects.length;say(none?'यो कक्षामा विषय राखिएको छैन। Assessment Settings मा विषय थप्नुहोस्।':'',none?'err':'');
    if(mode!=='admit')drawDesigns();else if(!simple())drawRoutine();
    drawPeople();preview();
   }catch(e){if(mine===request&&live()){records=[];say('विवरण आएन: '+neError(e),'err')}}

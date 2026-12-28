@@ -53,7 +53,7 @@ async function loadElectives(){
   const rows=await readSchoolSubjectCatalog({db,api,actor:member,schoolId:sid,schoolClass:klass,assertCurrent:current});current();
   const options=electiveOptionsForClass(klass,rows);
   for(const [key,select] of electiveInputs){for(const item of options[key])select.append(new Option(item.name,item.name));select.disabled=!options[key].length;}
-  electiveScope={klass,member,sid,options};electiveMessage.textContent=electiveSlots.some(k=>!options[k].length)?'कुनै ऐच्छिक विषय सूची खाली छ। Subject Management जाँच्नुहोस्।':'कक्षा अनुसार राखिएका ऐच्छिक विषय छान्नुहोस्।';
+  electiveScope={klass,member,sid,options};electiveMessage.textContent=electiveSlots.some(k=>!options[k].length)?'कुनै ऐच्छिक विषय सूची खाली छ। Assessment Settings जाँच्नुहोस्।':'कक्षा अनुसार राखिएका ऐच्छिक विषय छान्नुहोस्।';
  }catch(e){if(request===electiveEpoch&&active())electiveMessage.textContent='विषय सूची लोड भएन: '+neError(e);}
 }
 $('newClass').onchange=loadElectives;refreshElectives.onclick=()=>{if(!savingStudent)void loadElectives()};
@@ -169,7 +169,7 @@ $('createStudent').onclick=async()=>{
   assertCurrent();if(session.role!=='school_admin')throw Error('School Admin permission changed before save');
   let electives={};
   if(['9','10'].includes(klass)){
-   if(!electiveScope||electiveScope.klass!==klass||electiveScope.member!==member||electiveScope.sid!==sid)throw Error('पहिले Subject Management बाट ऐच्छिक विषय सूची लोड गर्नुहोस्।');
+   if(!electiveScope||electiveScope.klass!==klass||electiveScope.member!==member||electiveScope.sid!==sid)throw Error('पहिले Assessment Settings बाट ऐच्छिक विषय सूची लोड गर्नुहोस्।');
    const currentRows=await readSchoolSubjectCatalog({db,api,actor:member,schoolId:sid,schoolClass:klass,assertCurrent});assertCurrent();
    electives=validateElectiveChoices(klass,electiveOptionsForClass(klass,currentRows),selected);
   }

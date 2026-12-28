@@ -376,36 +376,7 @@ try{
   assert.equal(english.draft.entries.find(e=>e.studentId==='c4s03').isAbsent,true);assert.equal(await ledger(2),undefined,'incomplete subject must not be saved');
   assert.deepEqual((await db.collection(base+'/marks').get()).docs.map(d=>JSON.stringify(d.data())).sort(),oldBefore,'earlier marks stay untouched');
   await marks.locator('#v46GridSaveAll').waitFor({state:'hidden'});
-  // Bring Earlier Marks: the same for a whole term, shown first and written only after Save.
-  {
-   const next=db.batch(),V=(await db.collection(base+'/marks').where('class','==','4').get()).docs;
-   for(const j of [0,1,2]){const id='4_c4sub'+j,cfg=(await db.doc(base+'/mark_settings/'+id+'_1st').get()).data();next.set(db.doc(base+'/mark_settings/'+id+'_2nd'),{...cfg,id:id+'_2nd',examId:'2nd'})}
-   for(const d of V){const mark={...d.data(),term:'2nd',termKey:'second',examId:'2nd'};if(mark.subjectId==='c4sub2')delete mark.subjectId;next.set(db.doc(base+'/marks/second_'+d.id),mark)} // Mathematics was not on the list when copied: name only
-   await next.commit();
-   const kept=async()=>JSON.stringify(await Promise.all(['marks','members','teacher_assignments'].map(async n=>(await db.collection(base+'/'+n).get()).docs.map(d=>[d.id,JSON.stringify(d.data())]).sort()))),before=await kept();
-   const first=JSON.stringify([await ledger(0),await ledger(1)]),second=async j=>(await db.doc(base+'/spark_reviewed_class_saves/4_c4sub'+j+'_2nd').get()).data();
-   await marks.locator('[aria-controls=earlierMarks]').click();const box=marks.locator('#earlierMarks');
-   await box.locator('#earlierTerm').selectOption('2nd');await box.locator('#earlierCheck').click();
-   await box.locator('#earlierStatus').filter({hasText:'पुरानो पोर्टलमा '+V.length+' अङ्क छन्'}).waitFor();
-   assert.match(await box.locator('#earlierList').innerText(),/Nepali, English, Mathematics/);assert.match(await box.locator('#earlierList').innerText(),/Mathematics.*1 विद्यार्थीको अङ्क पुरानो पोर्टलमै छैन: Jeevan Rai/);
-   assert.equal(await second(0),undefined,'looking writes nothing');
-   await box.locator('#earlierSave').click();await box.locator('#earlierStatus').filter({hasText:'3 विषय, 8 अङ्क यहाँ Save भयो र पुरानो अङ्कसँग मिल्यो'}).waitFor();
-   const nep=await second(0),eng=await second(1);
-   assert.deepEqual(list.map(st=>nep.draft.entries.find(e=>e.studentId===st.id).values.obtained),[20,25,30]);assert.equal(eng.draft.entries.find(e=>e.studentId==='c4s03').isAbsent,true);assert.deepEqual((await second(2)).draft.entries.map(e=>e.studentId).sort(),V.filter(d=>d.data().subjectId==='c4sub2').map(d=>d.data().studentId).sort(),'a subject with marks for a part of the class brings exactly those students');
-   assert.equal(await kept(),before,'V46 marks, members and assignments unchanged');assert.equal(JSON.stringify([await ledger(0),await ledger(1)]),first,'marks saved earlier unchanged');
-   assert.equal(await box.locator('#earlierSave').isHidden(),true,'nothing is offered twice');
-   // Old marks show on no other screen now, but one that never came over is still found here.
-   await box.locator('#earlierTerm').selectOption('1st');await box.locator('#earlierCheck').click();
-   await box.locator('#earlierStatus').filter({hasText:'ल्याउन तयार: 2।'}).waitFor();assert.equal(await box.locator('#earlierSave').isVisible(),true);assert.match(await box.locator('#earlierList').innerText(),/Mathematics/);
-   // A saved subject is compared mark by mark, and records nobody meets by class and term are named.
-   const nepNow=await ledger(0),oldNep=V.filter(d=>d.data().subjectId==='c4sub0').map(d=>d.data())[0],entries=structuredClone(nepNow.draft.entries),at=entries.findIndex(e=>e.studentId===oldNep.studentId);entries[at].values.obtained=1;
-   await db.doc(base+'/spark_reviewed_class_saves/4_c4sub0_1st').update({'draft.entries':entries});await db.doc(base+'/marks/lost_term').set({...oldNep,subject:'Hamro Dhunibeshi',term:'x1',termKey:'odd'});await db.doc(base+'/marks/lost_student').set({...oldNep,studentId:'nobody',studentName:'Left Example'});
-   await box.locator('#earlierCheck').click();await box.locator('#earlierStatus').filter({hasText:'यहाँ फरक अङ्क भएका: '}).waitFor();
-   const shown=(await box.locator('#earlierList').innerText()).replace(/\s+/g,' ');console.log(shown);
-   assert.match(shown,/Different Marks/);assert.match(shown,/4 Hamro Dhunibeshi x1 1/);assert.match(shown,/Left Example \(हटाइएको\)/);assert.match(shown,/All Subjects/);
-   await db.doc(base+'/spark_reviewed_class_saves/4_c4sub0_1st').update({'draft.entries':nepNow.draft.entries});for(const n of ['lost_term','lost_student'])await db.doc(base+'/marks/'+n).delete();
-   console.log('PASS V46 marks brought into V47: shown first, saved and compared, students without marks named, roles and originals unchanged');
-  }
+  assert.equal(await marks.getByText('Bring Earlier Marks').count(),0);
   assert.deepEqual(a.errors,[]);
   console.log('PASS typed marks: old V46 marks not filled in, every complete subject saved with one button, incomplete subject named and left, original records unchanged');
  }

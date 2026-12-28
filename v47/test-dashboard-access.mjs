@@ -240,7 +240,7 @@ assert.match(html,/id="sidebarMarksEntry"/);
 const familiar=['Home','School Profile','Teacher | Staff','Student Record','Manage Exam','IEMIS Importer','Reports','Salary Setup','Accounting','Data Import/Export','Settings','Help &amp; Guide','Logout'];
 let previous=-1;for(const label of familiar){const next=sidebar.indexOf('>'+label+'<',previous+1);assert.ok(next>previous,'Missing or reordered sidebar item '+label);previous=next;}
 for(const route of ['./students.html','./staff.html','./attendance.html','./marks-entry.html','./teacher-assigned-class.html','./online-result-publish.html','./mark-ledger.html','./mark-entry-ledger.html','./grade-ledger.html','./grade-sheet.html','./report-preview.html','./primary-assessment.html#portfolioArea','./subjects.html','./exams.html','./question-paper.html','./primary-assessment.html','./school-settings.html','./school-admin.html','./admin.html'])assert.ok(sidebar.includes('href="'+route+'"'),'Existing V47 route lost: '+route);
-assert.match(sidebar,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/subject-manager\.html">Assessment Settings<\/a>/);
+assert.match(sidebar,/<a data-school-module data-required-role="school_admin"[^>]*href="\.\/subject-manager\.html">Subjects &amp; Assessment Settings<\/a>/);
 console.log('PASS V46 familiar sidebar ordering and retained V47 destinations');
 
 assert.match(sidebar,/<a data-school-module[^>]*href="\.\/school-settings\.html"><span class="module-icon icon-school" aria-hidden="true">🏫<\/span>School Profile<\/a>/);

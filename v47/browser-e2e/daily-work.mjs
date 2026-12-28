@@ -70,6 +70,7 @@ try{
  const open=(page,href)=>page.evaluate(h=>document.querySelector('#verifiedSidebar a[href="'+h+'"]').click(),href);
 
  const a=await login('dw-admin'),p=a.page;
+ assert.deepEqual(await p.locator('#verifiedSidebar a[href="./subjects.html"],#verifiedSidebar a[href="./subject-manager.html"]').evaluateAll(all=>all.filter(x=>getComputedStyle(x).display!=='none').map(x=>x.textContent)),['Subjects & Assessment Settings'],'one place for subjects in the School Admin menu');
  await open(p,'./subject-manager.html');
  const manager=p.locator('#nativePage');
  await manager.locator('#cls').selectOption('7');

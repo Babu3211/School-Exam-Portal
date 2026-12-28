@@ -1,11 +1,12 @@
+// Used by the Rules tests only since 2026-12-28 (the page "Bring Earlier Marks" is removed).
 // First Save of a subject from the earlier portal when only a part of the class has marks there.
 // The same three records as an ordinary Admin Save (Draft, its review, Main Ledger), but holding only the
 // students who have marks. The Rules allow this once, while the Main Ledger has nothing for the subject.
-import {completeClassDraftId,prepareCompleteClassDraft} from './complete-class-draft-document.mjs';
-import {verifyStoredCompleteClassDraft} from './restore-complete-class-draft.mjs';
-import {sameDraftSnapshot} from './private-class-draft-review.mjs';
-import {sameMarkJson} from './mark-json-equality.mjs';
-import {refreshElectiveRosterManifests} from './elective-roster-manifest.mjs';
+import {completeClassDraftId,prepareCompleteClassDraft} from '../../complete-class-draft-document.mjs';
+import {verifyStoredCompleteClassDraft} from '../../restore-complete-class-draft.mjs';
+import {sameDraftSnapshot} from '../../private-class-draft-review.mjs';
+import {sameMarkJson} from '../../mark-json-equality.mjs';
+import {refreshElectiveRosterManifests} from '../../elective-roster-manifest.mjs';
 const norm=v=>typeof v==='string'?v.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' '):'';
 
 // A student with marks in an optional subject takes that subject: written only where no known subject is chosen.
