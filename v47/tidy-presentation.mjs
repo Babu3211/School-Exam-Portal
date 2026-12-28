@@ -17,6 +17,7 @@ const lists=`@media screen{
  main :is(#refresh,#refreshCatalog,#exportExcel,#exportAllExcel,#studentExcelAction,#sampleExcel,#nepaliNamesAction,#exportAll,#staffExcelAction,#downloadStaffTemplate){${outlined}}
 }`;
 const byRoute={
+ 'school-admin':`@media screen{#schoolTitle{display:none}}`,
  students:`@media screen{#recordsArea #heading{display:none}}`,
  staff:`@media screen{#records>#heading{display:none}}`,
  subjects:`@media screen{#catalogWork>h2:first-child{display:none}}`,
