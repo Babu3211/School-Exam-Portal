@@ -47,14 +47,19 @@ for(const s of schools){
   for(const k of Object.keys(seenRows).sort())console.log(k+' : '+seenRows[k].docs+' records, '+seenRows[k].entries+' students');
  }
 }
-console.log('\n=== Saved ledgers: class | term | subject | day | parts | rows, with a mark, absent ===');
+const day=t=>{try{return t.toDate().toISOString()}catch{return '?'}};
+console.log('\n=== Kept copies of every Save, and teacher drafts: class | term | subject | first to last | saves | students, with a mark ===');
 for(const sch of schools){
- const names={};for(const d of (await sch.collection('subjects').get()).docs)names[d.id]=d.data().name;
- for(const d of (await sch.collection('spark_reviewed_class_saves').get()).docs){
-  const m=d.data(),e=Array.isArray(m.draft?.entries)?m.draft.entries:Object.values(m.draft?.entries??{}),times=Object.keys(m).filter(k=>typeof m[k]?.toDate==='function').map(k=>k+' '+m[k].toDate().toISOString().slice(0,16));
-  const last=d.updateTime.toDate().toISOString().slice(0,16),first=d.createTime.toDate().toISOString().slice(0,16);
-  console.log([label(m.classId??m.draft?.classId),label(m.examId??m.draft?.examId),label(names[m.subjectId??m.draft?.subjectId]),first+' to '+last,(m.components??[]).map(c=>c.name+' '+c.fullMarks).join(' + '),e.length+', '+e.filter(x=>Object.values(x.values??{}).some(v=>Number(v)>0)).length+', '+e.filter(x=>x.isAbsent===true).length].join(' | '));
- }
+ const names={};for(const d of (await sch.collection('subjects').get()).docs)names[d.id]=d.data().name+(d.data().active===false?' (inactive)':'');
+ const groups={};
+ const take=(kind,d,m)=>{const k=[kind,label(m.classId),label(m.examId),label(names[m.subjectId]??'(subject deleted)')].join(' | '),e=Array.isArray(m.entries)?m.entries:Object.values(m.entries??{}),t=d.createTime.toDate().toISOString().slice(0,16),g=groups[k]??={from:t,to:t,n:0,rows:0,marked:0};
+  g.n++;if(t<g.from)g.from=t;if(t>g.to)g.to=t;g.rows=Math.max(g.rows,e.length);g.marked=Math.max(g.marked,e.filter(x=>Object.values(x.values??{}).some(v=>Number(v)>0)).length)};
+ for(const p of await sch.collection('class_mark_draft_reviews').listDocuments())for(const d of (await p.collection('revisions').get()).docs)take('copy',d,d.data().draft??{});
+ for(const p of await sch.collection('teacher_mark_drafts').listDocuments())for(const c of await p.listCollections())for(const d of (await c.get()).docs)take('teacher draft',d,d.data());
+ for(const k of Object.keys(groups).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))){const g=groups[k];console.log(k+' | '+g.from+' to '+g.to+' | '+g.n+' | '+g.rows+', '+g.marked)}
+ console.log('\n--- all collections ---');for(const c of await sch.listCollections())console.log(String((await c.count().get()).data().count).padStart(6)+'  '+c.id);
+ const acts={};for(const d of (await sch.collection('audit_logs').get()).docs){const x=d.data();if(!['marks','subjects','exams'].includes(x.module)&&!/mark|subject|setting/i.test(String(x.action)+String(x.module)))continue;const k=[day(x.createdAt).slice(0,10),x.module,x.action].join(' | ');acts[k]=(acts[k]??0)+1}
+ console.log('\n--- activity in the new portal ---');for(const k of Object.keys(acts).sort())console.log(k+' : '+acts[k]);
 }
 const only=Object.keys(copies).filter(id=>!seen[id]).length;
 console.log('\nOld marks: '+oldMarks.size+' | in the copy: '+copied+' | only in the copy: '+only);
