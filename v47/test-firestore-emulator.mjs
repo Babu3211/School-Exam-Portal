@@ -442,6 +442,20 @@ try{
  await assertFails(updateDoc(doc(viewer,'schools','12345678','members','viewer_12345678'),{active:false}));
  // 69 School admin can deactivate own school's teacher
  await assertSucceeds(updateDoc(doc(admin,'schools','12345678','members','new_teacher_A'),{active:false}));
+ // School Admin may change Teacher <-> View Only, one field at a time, never the own or another Admin's role.
+ {
+  const at=(who,sid,uid)=>doc(who,'schools',sid,'members',uid),target=at(admin,'12345678','new_teacher_A');
+  await assertSucceeds(updateDoc(target,{role:'viewer'}));
+  assert.deepEqual((await getDoc(target)).data(),{uid:'new_teacher_A',schoolId:'12345678',role:'viewer',active:false});
+  await assertFails(updateDoc(target,{role:'teacher',active:true}));
+  await assertFails(updateDoc(target,{role:'super_admin'}));
+  await assertFails(updateDoc(target,{role:'school_admin'}));
+  await assertSucceeds(updateDoc(target,{role:'teacher'}));
+  await assertFails(updateDoc(at(admin,'12345678','admin_12345678'),{role:'teacher'}));
+  await assertFails(updateDoc(at(admin,'87654321','viewer_87654321'),{role:'teacher'}));
+  await assertFails(updateDoc(at(viewer,'12345678','viewer_12345678'),{role:'teacher'}));
+  await assertFails(updateDoc(at(teacher,'12345678','viewer_12345678'),{role:'teacher'}));
+ }
  // 70 Deactivated teacher membership loses access
  await assertFails(getDoc(student(db('new_teacher_A'),'12345678')));
  // 71 School admin cannot create a student claiming another school

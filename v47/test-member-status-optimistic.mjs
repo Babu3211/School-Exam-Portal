@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {setSchoolMemberActive} from './member-status-service.mjs';
+import {setSchoolMemberActive,setSchoolMemberRole} from './member-status-service.mjs';
 const schoolId='12345',uid='teacher_123',actor={uid:'admin_123',role:'school_admin',active:true,schoolId};
 let state={uid,schoolId,role:'teacher',active:false},writes=0;
 const api={doc:(db,...parts)=>parts,runTransaction:async(db,fn)=>fn({get:async()=>({exists:()=>true,data:()=>({...state})}),update:(ref,change)=>{writes++;state={...state,...change}}})};
@@ -12,4 +12,15 @@ await setSchoolMemberActive({...input,active:false,expectedActive:true});
 assert.equal(state.active,false);assert.equal(writes,2);
 await assert.rejects(()=>setSchoolMemberActive({...input,active:true,expectedActive:'false'}),/Expected active/);
 await assert.rejects(()=>setSchoolMemberActive({...input,actor:{...actor,role:'viewer'},active:true}),/School Admin/);
+// Role change: only Teacher <-> View Only, only that field, never a stale, own or Admin membership.
+state={uid,schoolId,role:'viewer',active:true};writes=0;
+await setSchoolMemberRole({...input,role:'teacher',expectedRole:'viewer'});
+assert.deepEqual(state,{uid,schoolId,role:'teacher',active:true});assert.equal(writes,1);
+await assert.rejects(()=>setSchoolMemberRole({...input,role:'teacher',expectedRole:'viewer'}),/role changed/);
+await assert.rejects(()=>setSchoolMemberRole({...input,role:'school_admin',expectedRole:'teacher'}),/between teacher and viewer/);
+await assert.rejects(()=>setSchoolMemberRole({...input,uid:actor.uid,role:'viewer',expectedRole:'teacher'}),/own membership/);
+await assert.rejects(()=>setSchoolMemberRole({...input,actor:{...actor,role:'teacher'},role:'viewer',expectedRole:'teacher'}),/School Admin/);
+await assert.rejects(()=>setSchoolMemberRole({...input,actor:{...actor,schoolId:'99999'},role:'viewer',expectedRole:'teacher'}),/School Admin/);
+state.role='school_admin';await assert.rejects(()=>setSchoolMemberRole({...input,role:'viewer',expectedRole:'teacher'}),/protected/);
+assert.equal(writes,1);
 console.log('V47 member status transactions reject stale expected states without writes');
