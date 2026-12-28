@@ -1,6 +1,7 @@
+import {readFileSync} from 'node:fs';
 import {planUpperRosters} from './upper-subject-roster.mjs';
 import assert from 'node:assert/strict';
-import {STREAM_CLASSES,streamGroups,technicalCommon,technicalSubjects,streamOf,TECHNICAL_CHOICE_910} from './stream-subject-catalog.mjs';
+import {STREAM_CLASSES,streamGroups,technicalCommon,technicalSubjects,streamOf,TECHNICAL_CHOICE_910,generalStreams} from './stream-subject-catalog.mjs';
 import {electiveSlotForSubject} from './elective-roster-review.mjs';
 import {iemisSubjectKey} from './iemis-ledger.js';
 import {nebKey,nebParts,nebSubject} from './neb-subject-catalog.mjs';
@@ -38,4 +39,15 @@ assert.equal(streamGroups('11','General').flatMap(g=>g.subjects).find(s=>s.name=
 // A subject taken by all has no list, but a technical one keeps it: the chosen stream is remembered.
 {const plan=keep=>planUpperRosters({classId:'9',manifest:{ids:['a','b'],version:1},subjects:[{id:'t',name:'T'}],chosen:new Map([['t',['a','b']]]),keep});
  assert.deepEqual([plan(new Set()),plan(new Set(['t']))],[[],[{subjectId:'t',ids:['a','b'],version:1}]]);}
+// 11/12: every stream is made of real subjects of the General list, and is read back from them.
+for(const c of ['11','12']){
+ const streams=generalStreams(c);assert.deepEqual(streams.map(g=>g.name),['Science','Commerce (Management)','Education','Arts (Humanities)','Law']);
+ assert.deepEqual(streams.map(g=>g.fixed.length),[2,2,1,0,3]);for(const g of streams){assert.equal(g.compulsory.length,3);assert.equal(new Set([...g.fixed,...g.options].map(s=>s.name)).size,g.fixed.length+g.options.length)}
+ const read=(...n)=>streamOf(c,['Nepali','English',...n]);
+ assert.deepEqual([read('Physics','Chemistry','Biology'),read('Accountancy','Economics','Business Studies'),read('Education and Development','Health and Physical Education','Economics'),read('Sociology','History','Economics'),read(...streams[4].fixed.map(s=>s.name))],streams.map(g=>g.name));
+ assert.deepEqual([read(),read('Physics','Chemistry','Accountancy','Economics'),read('Dance')],['General','General','General']);
+}
+// Every name of the usual lists exists in Class 11 or 12 (nothing dropped by a spelling mistake).
+{const src=readFileSync(new URL('./stream-subject-catalog.mjs',import.meta.url),'utf8').split('const GENERAL_STREAMS=[')[1].split('\n];')[0],real=new Set(['11','12'].flatMap(c=>streamGroups(c,'General').flatMap(g=>g.subjects.map(s=>s.name))));
+ for(const n of [...src.matchAll(/'([^']*\|[^']*)'/g)].flatMap(m=>m[1].split('|')))assert.ok(real.has(n),n);}
 console.log('PASS subjects of Classes 9-12 by stream: official credit hours, no clash of names between streams');

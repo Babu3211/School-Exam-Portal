@@ -397,6 +397,13 @@ try{
    // Old marks show on no other screen now, but one that never came over is still found here.
    await box.locator('#earlierTerm').selectOption('1st');await box.locator('#earlierCheck').click();
    await box.locator('#earlierStatus').filter({hasText:'ल्याउन तयार: 2।'}).waitFor();assert.equal(await box.locator('#earlierSave').isVisible(),true);assert.match(await box.locator('#earlierList').innerText(),/Mathematics/);
+   // A saved subject is compared mark by mark, and records nobody meets by class and term are named.
+   const nepNow=await ledger(0),oldNep=V.filter(d=>d.data().subjectId==='c4sub0').map(d=>d.data())[0],entries=structuredClone(nepNow.draft.entries),at=entries.findIndex(e=>e.studentId===oldNep.studentId);entries[at].values.obtained=1;
+   await db.doc(base+'/spark_reviewed_class_saves/4_c4sub0_1st').update({'draft.entries':entries});await db.doc(base+'/marks/lost_term').set({...oldNep,subject:'Hamro Dhunibeshi',term:'x1',termKey:'odd'});await db.doc(base+'/marks/lost_student').set({...oldNep,studentId:'nobody',studentName:'Left Example'});
+   await box.locator('#earlierCheck').click();await box.locator('#earlierStatus').filter({hasText:'यहाँ फरक अङ्क भएका: '}).waitFor();
+   const shown=(await box.locator('#earlierList').innerText()).replace(/\s+/g,' ');console.log(shown);
+   assert.match(shown,/Different Marks/);assert.match(shown,/4 Hamro Dhunibeshi x1 1/);assert.match(shown,/Left Example \(हटाइएको\)/);assert.match(shown,/All Subjects/);
+   await db.doc(base+'/spark_reviewed_class_saves/4_c4sub0_1st').update({'draft.entries':nepNow.draft.entries});for(const n of ['lost_term','lost_student'])await db.doc(base+'/marks/'+n).delete();
    console.log('PASS V46 marks brought into V47: shown first, saved and compared, students without marks named, roles and originals unchanged');
   }
   assert.deepEqual(a.errors,[]);

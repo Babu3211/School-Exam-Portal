@@ -360,8 +360,33 @@ export function technicalSubjects(classId,groupName){
  if(!own)throw Error('Technical group required');
  return [...technicalCommon(classId,groupName).map(s=>general.some(g=>g.name===s.name&&g.creditHour===s.creditHour)?s:Object.freeze({...s,name:s.name+TECHNICAL_MARK})),...own];
 }
-// The stream a student follows, read from the subjects they take; any subject of a technical group decides.
+// Classes 11/12, General: the streams schools and colleges speak of. The curriculum has one track with four optional
+// groups and names no streams, so this is the usual practice (Science, Management, Humanities, Education, Law): "fixed"
+// are the subjects every student of the stream takes, "options" those the school offers beside them. Any other subject
+// stays under General, and every tick can be changed. A student takes three optional subjects.
+export const OPTIONAL_SUBJECTS_OF_A_STUDENT=3;
+const GENERAL_STREAMS=[
+ ['Science',{11:'Physics|Chemistry',12:'Physics|Chemistry'},'Biology|Computer Science|Optional Mathematics|Environment Science','Mathematics'],
+ ['Commerce (Management)',{11:'Accountancy|Economics',12:'Accountancy|Economics'},'Business Studies|Business Mathematics|Computer Science|Hotel Management|Marketing|Finance|Tourism and Mountaineering Studies|Hospitality Management|Cooperative Management'],
+ ['Education',{11:'Education and Development',12:'Education and Development'},'Child Development and Learning|Instructional Pedagogy and Evaluation|Health and Physical Education|Population Studies|Psychology|Economics|Optional Nepali|Optional English|Optional Mathematics|Optional Social Studies and Life Skills Education|Geography|History|Sociology|Political Science|Human Value Education'],
+ ['Arts (Humanities)',{11:'',12:''},'Sociology|Psychology|Political Science|History|Geography|Mass Communication and Journalism|Rural Development|Economics|Population Studies|Linguistics|Philosophy|Gender Studies|Culture|History of Arts|Home Science|Human Rights|Optional Nepali|Optional English|Tourism and Mountaineering Studies|Computer Science'],
+ ['Law',{11:'Jurisprudence and Legal Theories|Procedural Law|Constitutional Law',12:'Nepalese Legal System|Legal Drafting|Civil and Criminal Law and Justice'},'General Law|Human Rights']
+];
+// [{name, compulsory, fixed, options}] with the subjects themselves; none for Classes 9/10.
+export function generalStreams(classId){
+ if(!['11','12'].includes(classId))return [];
+ const all=new Map(streamGroups(classId,'General').flatMap(g=>g.subjects).map(s=>[s.name,s])),pick=t=>t.split('|').filter(n=>n&&all.has(n)).map(n=>all.get(n));
+ return GENERAL_STREAMS.map(([name,fixed,options,third='Social Studies and Life Skills Education'])=>Object.freeze({name,compulsory:pick('Nepali|English|'+third),fixed:pick(fixed[classId]),
+  options:pick(options),other:pick(third==='Mathematics'?'Social Studies and Life Skills Education':'Mathematics')}));
+}
+// The stream a student follows, read from the subjects they take; any subject of a technical group decides. In 11/12
+// a General student belongs to the one stream whose fixed subjects are all taken; with several or none it is General.
 export function streamOf(classId,names,key=v=>v){
- const has=new Set(names.map(key));
- return streamGroups(classId,'Technical').find(g=>g.subjects.some(s=>has.has(key(s.name))))?.name??'General';
+ const has=new Set(names.map(key)),technical=streamGroups(classId,'Technical').find(g=>g.subjects.some(s=>has.has(key(s.name))));
+ if(technical)return technical.name;
+ const streams=generalStreams(classId),full=streams.filter(g=>g.fixed.length&&g.fixed.every(s=>has.has(key(s.name))));
+ if(full.length)return full.length===1?full[0].name:'General';
+ const arts=streams.find(g=>!g.fixed.length);if(!arts)return 'General';
+ const taken=streamGroups(classId,'General').slice(1).flatMap(g=>g.subjects).filter(s=>has.has(key(s.name))),allowed=new Set(arts.options.map(s=>s.name));
+ return taken.length&&taken.length<=OPTIONAL_SUBJECTS_OF_A_STUDENT+1&&taken.every(s=>allowed.has(s.name))?arts.name:'General';
 }
