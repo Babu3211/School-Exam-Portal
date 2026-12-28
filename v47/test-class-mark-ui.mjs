@@ -93,8 +93,11 @@ console.log('V47 full-class marks UI contract passed');
 assert.ok(js.includes("$('schoolClass').onchange=()=>{optionRequest++;invalidateClassMarks();clearSettingsAudit();"),'Class change must also clear settings audit');
 assert.ok(js.includes("$('term').onchange=()=>{clearSettingsAudit();invalidateClassMarks();"),'Term change must clear audit and marks');
 
-// Marks from V46 are never filled into the form; everything is entered here.
-assert.doesNotMatch(html+js,/prefillAdminLegacy|LegacyMarks|LegacyDraftPrefill/);
+assert.match(html,/id="prefillAdminLegacy"/);
+assert.match(js,/loadAdminLegacyMarks\(/);
+assert.match(js,/prepareLegacyDraftPrefill\(/);
+assert.match(js,/target\.exists\(\)\|\|!sameMarkJson/);
+assert.match(js,/if\(!blank\(\)\)/);
 
 assert.match(html,/id="loadSetupSubjects"[^>]*hidden/);
 assert.match(js,/readConfiguredSubjectScope\(\{db,api,schoolId:selectedSchoolId,classId:schoolClass,examId/);
