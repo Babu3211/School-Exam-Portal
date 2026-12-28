@@ -4,7 +4,7 @@
 // require a Main Ledger save to contain exactly those students.
 // Path: schools/{schoolId}/elective_roster_manifests/{classId}_{subjectId}
 import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
-import {electiveSlotForSubject,reviewElectiveRosters} from './elective-roster-review.mjs';
+import {electiveSlotForSubject,reviewElectiveRosters,mayHaveSubjectList} from './elective-roster-review.mjs';
 import {isUpperClass} from './class-scope.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 const idOk=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(v);
@@ -35,7 +35,7 @@ export function verifyElectiveManifest({schoolId,classId,subjectId,manifest,elec
 }
 // Expected Main Ledger roster for a subject: elective list for 9/10 optional subjects, else the class roster.
 export function expectedLedgerRoster({schoolId,classId,subjectId,subjectName,manifest,elective}){
- if(isElectiveSubject(classId,subjectName)||isUpperClass(classId)&&elective)return verifyElectiveManifest({schoolId,classId,subjectId,manifest,elective});
+ if(isElectiveSubject(classId,subjectName)||mayHaveSubjectList(classId,subjectName)&&elective)return verifyElectiveManifest({schoolId,classId,subjectId,manifest,elective});
  if(manifest?.schoolId!==schoolId||manifest.classId!==classId||!Array.isArray(manifest.ids))throw Error('Verified class roster required');
  return [...manifest.ids].sort();
 }
@@ -90,6 +90,12 @@ export async function refreshElectiveRosterManifests({db,api,auth,actor,schoolId
  // A choice still missing is reported, but only after the lists of those who did choose are up to date.
  const {plan,incomplete}=planElectiveRosterManifests({schoolId,classId,manifest,students,subjects,existing,openChoices:true});
  const writes=plan.filter(p=>!p.unchanged&&!p.empty);
+ // Lists of the other subjects (classes with a Technical stream) are only carried on to today's class list.
+ const others=subjects.filter(s=>s.active===true&&!isElectiveSubject(classId,s.name)),lists=await Promise.all(others.map(s=>data(electiveManifestRef(api,db,schoolId,classId,s.id))));
+ for(const [i,s] of others.entries()){
+  const old=lists[i];if(!Array.isArray(old?.ids)||old.classVersion===manifest.version)continue;
+  const ids=old.ids.filter(id=>inManifest.has(id));if(ids.length)writes.push({subjectId:s.id,name:s.name,ids,priorVersion:old.version});
+ }
  if(writes.length){
   await api.runTransaction(db,async tx=>{
    const m=await tx.get(path('class_roster_manifests',classId));verify();
@@ -116,7 +122,7 @@ export async function restampElectiveRosters({db,api,auth,actor,schoolId,classId
  const verify=()=>{check();if(!uid||auth.currentUser?.uid!==uid||actor?.uid!==uid||actor.role!=='school_admin'||actor.active!==true||actor.schoolId!==schoolId)throw Error('School session changed')};
  verify();
  const found=await api.getDocsFromServer(api.query(api.collection(db,'schools',schoolId,'subjects'),api.where('class','==',classId)));verify();
- const subjects=found.docs.filter(d=>d.data().schoolId===schoolId&&d.data().active===true&&(upper||isElectiveSubject(classId,d.data().name)));
+ const subjects=found.docs.filter(d=>d.data().schoolId===schoolId&&d.data().active===true&&(upper||typeof d.data().name==='string'));
  if(!subjects.length)return 0;
  return api.runTransaction(db,async tx=>{
   const roster=await tx.get(api.doc(db,'schools',schoolId,'class_roster_manifests',classId));

@@ -14,7 +14,8 @@ assert.equal(integratedCandidateRules(),readFileSync(new URL('../v47/diagnostics
 // Then the Leave and remarks kept beside daily attendance, and last the Darta / Chalani registers.
 const notes=await import('../v47/diagnostics/attendance-notes-candidate-rules.mjs');
 const letters=await import('../v47/diagnostics/letter-book-candidate-rules.mjs');
-assert.equal(letters.letterBookCandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
+const streams=await import('../v47/diagnostics/streams-9-10-candidate-rules.mjs');
+assert.equal(streams.streams910CandidateRules(),readFileSync(new URL('../v47/firestore.rules',import.meta.url),'utf8'));
 assert.ok(letters.BLOCK.length<5600,'Unexpected letter book rules expansion');
 assert.equal((letters.BLOCK.match(/allow\s+/g)||[]).length,8);
 assert.doesNotMatch(letters.BLOCK,/allow\s+(?:read|write)\s*:|canRead|'teacher'|'viewer'/);

@@ -7,7 +7,14 @@ import {integratedCandidateRules} from './integrated-candidate-rules.mjs';
 import {saveReviewedClass,readReviewedClass} from './class-save.mjs';
 import {loadSparkReviewedSaveReport} from './reviewed-save-report.mjs';
 const projectId='demo-v47-spark-reviewed-class-save',schoolId='44331122',foreign='44331123',classId='9',subjectId='math',examId='1st',id='9_math_1st';
-const env=await initializeTestEnvironment({projectId,firestore:{rules:integratedCandidateRules(),host:'127.0.0.1',port:8189}});
+// The preserved Rules of that time are older than the lists of "who takes the subject", which every Save reads now.
+// The read permission is the one of the live Rules; everything else stays as reviewed.
+const rulesWithLists=()=>{
+ const at='      match /class_roster_manifests/{cls} {',rules=integratedCandidateRules();
+ assert.equal(rules.split(at).length,2);
+ return rules.replace(at,()=>"      match /elective_roster_manifests/{eid} { allow get: if activeMember(sid) && rosterMode()=='ready'; }\n"+at);
+};
+const env=await initializeTestEnvironment({projectId,firestore:{rules:rulesWithLists(),host:'127.0.0.1',port:8189}});
 const path=(db,...p)=>api.doc(db,'schools',schoolId,...p);
 const scope={schoolId,classId,subjectId,examId},actor={uid:'admin',role:'school_admin',active:true,schoolId};
 const ids=Array.from({length:70},(_,i)=>'student_'+String(i).padStart(3,'0'));
@@ -50,25 +57,25 @@ try{
  }};
  const teacherSave=(rev,rows)=>tryReadyClassDraftSave({...teacher,api:teacherApi,drafts:rows,expectedRevision:rev,loadedContext:{rosterVersion:1,components},check:()=>{},postCommitError:(_p,e)=>e});
  assert.equal((await teacherSave(0,drafts)).revision,1);
- assert.equal(teacherReads,14);assert.equal(teacherWrites,1);assert.equal(teacherAttempts,1);
+ assert.equal(teacherReads,15);assert.equal(teacherWrites,1);assert.equal(teacherAttempts,1);
  teacherReads=teacherWrites=teacherAttempts=0;
  const edited=drafts.map((d,i)=>i===0?{studentId:d.studentId,values:{th:55,pr:20}}:d);
  assert.equal((await teacherSave(1,edited)).revision,2);
- assert.equal(teacherReads,14);assert.equal(teacherWrites,1);assert.equal(teacherAttempts,1);
+ assert.equal(teacherReads,15);assert.equal(teacherWrites,1);assert.equal(teacherAttempts,1);
  const teacherStored=(await api.getDocFromServer(path(teacher.db,'teacher_mark_drafts','teacher','class_drafts',id))).data();
  assert.equal(teacherStored.revision,2);assert.equal(teacherStored.entries.length,70);assert.deepEqual(teacherStored.entries[0].values,{th:55,pr:20});
  await assert.rejects(teacherSave(1,drafts));
  teacherReads=teacherWrites=teacherAttempts=0;
  const unchangedDraft=await teacherSave(2,edited);
  assert.equal(unchangedDraft.revision,2);assert.equal(unchangedDraft.unchanged,true);
- assert.equal(teacherReads,14);assert.equal(teacherWrites,0);assert.equal(teacherAttempts,1);
+ assert.equal(teacherReads,15);assert.equal(teacherWrites,0);assert.equal(teacherAttempts,1);
  const afterNoop=(await api.getDocFromServer(path(teacher.db,'teacher_mark_drafts','teacher','class_drafts',id))).data();
  assert.equal(afterNoop.revision,2);assert.ok(afterNoop.updatedAt.isEqual(teacherStored.updatedAt));
  await schoolPatch({academicWriteFrozen:true});
  await assert.rejects(teacherSave(2,edited));
  await schoolPatch({academicWriteFrozen:false});
- console.log('PASS identical Teacher Draft repeat Save: unchanged revision and timestamp, 14 SDK reads, zero SDK writes; frozen school denied');
- console.log('PASS assigned Teacher 70-student initial and edited Draft: 14 SDK reads, 1 write per save, same document, stale revision denied; Rules reads excluded');
+ console.log('PASS identical Teacher Draft repeat Save: unchanged revision and timestamp, 15 SDK reads, zero SDK writes; frozen school denied');
+ console.log('PASS assigned Teacher 70-student initial and edited Draft: 15 SDK reads, 1 write per save, same document, stale revision denied; Rules reads excluded');
  await newDraft(1);
  await assert.rejects(save(1));
  await assertFails(api.updateDoc(path(admin.db),{sparkReviewedClassSavesEnabled:true}));
@@ -113,7 +120,7 @@ try{
  const updated=await saveReviewedClass({...admin,api:countedApi,expectedDraftRevision:2,expectedSaveRevision:1});
  assert.equal(updated.saveRevision,2);
  // 8 reads: school, member, manifest, settings, Draft, prior Save, review and the class subject (elective-aware Save).
- assert.equal(attempts,1);assert.equal(clientReads,8);assert.equal(clientWrites,1);
+ assert.equal(attempts,1);assert.equal(clientReads,9);assert.equal(clientWrites,1);
  const afterEdit=await readReviewedClass(viewer);
  assert.equal(afterEdit.entries.length,70);
  assert.deepEqual(afterEdit.entries[0].values,{th:42,pr:19});
@@ -123,7 +130,7 @@ try{
  assert.equal(storedAfter.saveRevision,2);assert.equal(storedAfter.draft.entries.length,70);
  await assert.rejects(saveReviewedClass({...admin,expectedDraftRevision:2,expectedSaveRevision:1}));
  assert.equal((await api.getDoc(path(admin.db,'spark_reviewed_class_saves',id))).data().saveRevision,2);
- console.log('PASS edited marks replace same class document; absent correction; stale save rejected; 7 SDK reads and 1 SDK write, excluding Rules dependent reads');
+ console.log('PASS edited marks replace same class document; absent correction; stale save rejected; 9 SDK reads and 1 SDK write, excluding Rules dependent reads');
  assert.equal((await loadSparkReviewedSaveReport(reportArgs)).rosterCount,70);
  await env.withSecurityRulesDisabled(c=>api.updateDoc(path(c.firestore(),'subjects',subjectId),{name:'Optional II Mathematics'}));
  await assert.rejects(readReviewedClass(viewer));

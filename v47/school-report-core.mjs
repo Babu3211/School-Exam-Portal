@@ -3,7 +3,7 @@
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
 import {MAIN_TERMS} from './subject-manager-core.mjs';
 import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
-import {isLedgerClass,isUpperClass} from './class-scope.mjs';
+import {isLedgerClass,hasSubjectLists} from './class-scope.mjs';
 import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {isElectiveSubject} from './elective-roster-manifest.mjs';
 import {reviewElectiveRosters} from './elective-roster-review.mjs';
@@ -121,7 +121,7 @@ function marksPart({schoolId,saves,manifests,electives},{live,byId},active,c){
    for(const s of saved){
     const id=k+'_'+s.id+'_'+t,elective=electives.get(k+'_'+s.id),place=classLabel(k)+', '+label+', '+text(s.name);
     try{
-     const v=verifyReviewedClassSnapshot({schoolId,classId:k,subjectId:s.id,examId:t,manifest:manifests?.get(k),settings:byId.get(id),saved:saves.get(id),elective:isElectiveSubject(k,s.name)?elective??null:isUpperClass(k)?elective:undefined});
+     const v=verifyReviewedClassSnapshot({schoolId,classId:k,subjectId:s.id,examId:t,manifest:manifests?.get(k),settings:byId.get(id),saved:saves.get(id),elective:isElectiveSubject(k,s.name)?elective??null:hasSubjectLists(k)?elective:undefined});
      if(v.missingStudentIds?.length)late.push(place+': '+v.missingStudentIds.map(x=>names.get(x)??'सूचीमा नभएको विद्यार्थी').join(', '));
     }catch{broken.push(place)}
    }

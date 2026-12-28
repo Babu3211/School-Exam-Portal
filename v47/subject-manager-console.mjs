@@ -5,7 +5,7 @@ import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bind
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {schoolRouteHint,validateSchoolId} from './school-paths.mjs';
 import {isUpperClass} from './class-scope.mjs';
-import {upperSubjectButtons} from './upper-subjects-panel.mjs';
+import {upperSubjectButtons,streamButtons910} from './upper-subjects-panel.mjs';
 import {optionalSubjectButton,hasOptionalChoices} from './optional-subjects-panel.mjs';
 import {createSchoolSubject} from './subject-create-service.mjs';
 import {hasNepaliText} from './subject-english-name.mjs';
@@ -55,6 +55,11 @@ async function load(){
  if(!examOnly&&!nepaliNames.checked)await findNepaliNames();
  status(subjects.length?'कक्षा '+cls+': '+np(subjects.length)+' विषय।':'कक्षा '+cls+' मा विषय छैन। "+ New Subject" थिच्नुहोस्।');
 }
+// Classes 9/10: choose subjects by stream, each student's stream, and Optional I/II.
+function streamRow(){
+ const ctx={el,db,api,auth,actor,schoolId,view,run,load,status,editor,closeEditor};
+ return el('div',{class:'row upper-actions'},...streamButtons910(ctx),...(view.subjects.length?[optionalSubjectButton(ctx)]:[]));
+}
 function render(){
  const {cls,subjects,settings,locked}=view,list=$('list');list.replaceChildren();
  nameNotice();
@@ -69,7 +74,7 @@ function render(){
  const sb=el('tbody');subjTable.append(sb);
  subjects.forEach((s,i)=>sb.append(el('tr',{},el('td',{},String(i+1)),el('td',{class:'name'},s.name+(s.active===false?' (Inactive)':'')),el('td',{},String(s.creditHour??'—')),el('td',{},el('div',{class:'row'},btn('Edit','light',()=>openSubject(s)),btn('Delete','danger',()=>run('विषय मेटाउँदै',()=>deleteSubject(s))))))));
  if(!subjects.length)sb.append(el('tr',{},el('td',{colspan:'4',class:'meta'},'यो कक्षामा विषय छैन। "+ New Subject" थिच्नुहोस्।')));
- if(!examOnly)list.append(el('div',{class:'card'},el('h2',{},'Class '+cls+' Subjects'),isUpperClass(cls)?upperSubjectButtons({el,db,api,actor,schoolId,view,run,load,status,editor,closeEditor}):hasOptionalChoices(cls)&&subjects.length?optionalSubjectButton({el,db,api,auth,actor,schoolId,view,run,load,status,editor,closeEditor}):'',el('div',{class:'tw'},subjTable)));
+ if(!examOnly)list.append(el('div',{class:'card'},el('h2',{},'Class '+cls+' Subjects'),isUpperClass(cls)?upperSubjectButtons({el,db,api,actor,schoolId,view,run,load,status,editor,closeEditor}):hasOptionalChoices(cls)?streamRow():'',el('div',{class:'tw'},subjTable)));
  if(subjects.length)list.append(examTable());
 }
 // One table for one class and one examination: every subject with its full marks in boxes, saved from the table itself.

@@ -1,4 +1,4 @@
-import {electiveSlotForSubject} from './elective-roster-review.mjs';
+import {electiveSlotForSubject,isNotTaken,NOT_TAKEN} from './elective-roster-review.mjs';
 const slots=['optionalSubject1','optionalSubject2'];
 const norm=v=>typeof v==='string'?v.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' '):'';
 export function electiveOptionsForClass(classId,rows){
@@ -21,6 +21,7 @@ export function validateElectiveChoices(classId,options,selected){
   const value=selected?.[slot]??'';
   if(typeof value!=='string')throw Error('Invalid elective selection');
   if(!value)continue;
+  if(isNotTaken(value)&&['9','10'].includes(classId)){values[slot]=NOT_TAKEN;continue}
   if(!['9','10'].includes(classId)||!options[slot]?.some(r=>r.name===value))throw Error('Elective subject changed; reload Subject Settings');
   values[slot]=value;
  }

@@ -1,10 +1,15 @@
-// Subject Management for Classes 11 and 12: add the usual subjects in one step, and tick who takes which.
+// Subject Management for Classes 9 to 12: add the usual subjects in one step, and tick who takes which.
 import {nebKey} from './neb-subject-catalog.mjs';
-import {STREAMS,streamGroups,technicalSubjects,streamOf} from './stream-subject-catalog.mjs';
+import {STREAMS,TECHNICAL_CHOICE_910,streamGroups,technicalSubjects,streamOf} from './stream-subject-catalog.mjs';
 import {planUpperRosters,upperRosterRef,upperRosterIds} from './upper-subject-roster.mjs';
 import {loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {createSchoolSubject} from './subject-create-service.mjs';
-import {MAIN_TERMS,buildSettings,newSubjectId,np} from './subject-manager-core.mjs';
+import {isUpperClass} from './class-scope.mjs';
+import {electiveSlotForSubject,isNotTaken,NOT_TAKEN} from './elective-roster-review.mjs';
+import {saveOptionalChoices,savedInEarlierChoice} from './optional-subjects-panel.mjs';
+import {electiveOptionsForClass} from './student-elective-options.mjs';
+import {loadCompleteClassRoster} from './complete-class-roster.mjs';
+import {MAIN_TERMS,buildSettings,newSubjectId,np,partTemplates} from './subject-manager-core.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {rollOrSymbol} from './v46-ledger-layout.mjs';
 import {byStudentName} from './class-roll.mjs';
@@ -13,13 +18,25 @@ const TERMS=MAIN_TERMS;
 export function upperSubjectButtons(ctx){
  const {el,view,run}=ctx;
  return el('div',{class:'row upper-actions'},
-  el('button',{type:'button',id:'addNebSubjects',onclick:()=>openNebSubjects(ctx)},'+ Choose Class 11/12 Subjects'),
+  chooseSubjectsButton(ctx),
   ...(view.subjects.length?[el('button',{type:'button',id:'chooseStudentSubjects',onclick:()=>run('विद्यार्थीको विषय खोल्दै',()=>openChoices(ctx))},'Subjects of Each Student')]:[]));
 }
+const chooseSubjectsButton=ctx=>ctx.el('button',{type:'button',id:'addNebSubjects',onclick:()=>openNebSubjects(ctx)},'+ Choose Class '+(isUpperClass(ctx.view.cls)?'11/12':'9/10')+' Subjects');
+// Classes 9/10: Optional I/II have their own table; who follows which stream is asked only where another stream runs.
+export function streamButtons910(ctx){
+ const {view,run}=ctx,other=otherStreamKeys(view.cls);
+ return [chooseSubjectsButton(ctx),...(view.subjects.some(s=>s.active===true&&other.has(nebKey(s.name)))?[ctx.el('button',{type:'button',id:'chooseStudentStreams',onclick:()=>run('विद्यार्थीको Stream खोल्दै',()=>openChoices(ctx))},'Stream of Each Student')]:[])];
+}
+export function otherStreamKeys(cls){
+ const general=new Set(streamGroups(cls,'General')[0].subjects.map(s=>nebKey(s.name)));
+ return new Set([...streamGroups(cls,'Technical').flatMap(g=>technicalSubjects(cls,g.name)),...TECHNICAL_CHOICE_910,...streamGroups(cls,'Traditional').flatMap(g=>g.subjects)].map(s=>nebKey(s.name)).filter(k=>!general.has(k)));
+}
+// "Optional I: Economics", "Opt. I - Economics" and "Optional I Economics" are one subject.
+const pickKey=name=>(electiveSlotForSubject(name)??'')+nebKey(electiveSlotForSubject(name)?name.replace(/^\s*opt(?:ional|\.)?\s*(?:ii|i|2|1)\s*[:.\-–—]?\s*/i,''):name);
 function openNebSubjects({el,db,api,actor,schoolId,view,run,load,status,editor,closeEditor}){
- const cls=view.cls,have=new Set(view.subjects.map(s=>nebKey(s.name))),picks=new Map(),terms=[];
+ const cls=view.cls,upper=isUpperClass(cls),have=new Set(view.subjects.map(s=>pickKey(s.name))),picks=new Map(),terms=[];
  // Names used before the full list: the same subject is not offered a second time.
- for(const [was,now] of [['Social Studies and Life Skills','Social Studies and Life Skills Education'],['Mass Communication','Mass Communication and Journalism'],['Jurisprudence and Legal Theory','Jurisprudence and Legal Theories']])if(have.has(nebKey(was)))have.add(nebKey(now));
+ for(const [was,now] of [['Social Studies and Life Skills','Social Studies and Life Skills Education'],['Mass Communication','Mass Communication and Journalism'],['Jurisprudence and Legal Theory','Jurisprudence and Legal Theories']])if(have.has(pickKey(was)))have.add(pickKey(now));
  // One tick for one subject, also where several groups share it.
  const pick=s=>{
   const box=el('input',{type:'checkbox'}),known=picks.get(s.name)??{subject:s,on:false,boxes:[]};picks.set(s.name,known);known.boxes.push(box);
@@ -27,18 +44,19 @@ function openNebSubjects({el,db,api,actor,schoolId,view,run,load,status,editor,c
   const label=el('label',{class:'neb-pick'},box,el('span',{},s.name),el('small',{},[s.creditHour===null?'':'CH '+np(s.creditHour),s.theory===null?'':'TH '+np(s.theory)+' / IN '+np(s.internal)].filter(Boolean).join(' · ')));
   // Not settled by the official sources: the school writes it, nothing is guessed.
   const ask=(key,text)=>{const input=el('input',{type:'number',min:'0',step:'any','aria-label':s.name+' — '+text});input.oninput=()=>{known.typed={...known.typed,[key]:input.value}};return el('label',{class:'neb-ask'},text+' ',input)};
-  const asked=[...(s.creditHour===null?[ask('creditHour','Credit Hour')]:[]),...(s.theory===null?[ask('theory','Theory'),ask('internal','Internal / Practical')]:[])];
+  const split=()=>{const box=el('select',{'aria-label':s.name+' — Full Marks'},...[['','Full Marks…'],['75','TH 75 / IN 25'],['50','TH 50 / IN 50']].map(([v,t])=>el('option',{value:v},t)));box.onchange=()=>{known.typed={theory:box.value,internal:box.value&&String(100-Number(box.value))}};return el('label',{class:'neb-ask'},box)};
+  const asked=!upper&&s.theory===null?[split()]:[...(s.creditHour===null?[ask('creditHour','Credit Hour')]:[]),...(s.theory===null?[ask('theory','Theory'),ask('internal','Internal / Practical')]:[])];
   if(!asked.length)return label;
   const more=el('div',{class:'neb-more'},...asked),was=box.onchange;more.hidden=true;box.onchange=()=>{was();more.hidden=!box.checked};
   return el('div',{},label,more);
  };
  const fields=(name,subjects,all)=>{
-  const left=subjects.filter(s=>!have.has(nebKey(s.name)));if(!left.length)return '';
+  const left=subjects.filter(s=>!have.has(pickKey(s.name)));if(!left.length)return '';
   const set=el('fieldset',{class:'neb-group'},el('legend',{},name),...left.map(pick));
-  if(all)set.append(el('button',{type:'button',class:'light',onclick:()=>{const boxes=[...set.querySelectorAll('input')],on=boxes.some(b=>!b.checked);for(const b of boxes){b.checked=on;b.onchange()}}},'Select All'));
+  if(all)set.append(el('button',{type:'button',class:'light',onclick:()=>{const boxes=[...set.querySelectorAll('input[type=checkbox]')],on=boxes.some(b=>!b.checked);for(const b of boxes){b.checked=on;b.onchange()}}},'Select All'));
   return set;
  };
- const part=Object.fromEntries(STREAMS.map(stream=>[stream,el('div',{'data-stream':stream},...streamGroups(cls,stream).map(g=>stream==='Technical'?fields(g.name,technicalSubjects(cls,g.name),true):fields(g.name,g.subjects,false)))]));
+ const part=Object.fromEntries(STREAMS.map(stream=>[stream,el('div',{'data-stream':stream},...streamGroups(cls,stream).map(g=>stream==='Technical'?fields(g.name,technicalSubjects(cls,g.name),true):fields(g.name,!upper&&/^Optional /.test(g.name)?g.subjects.map(s=>({...s,name:g.name+': '+s.name})):g.subjects,false)),...(stream==='Technical'&&!upper?[fields('In Place of Social Studies',TECHNICAL_CHOICE_910,false)]:[]))]));
  const choose=el('select',{id:'subjectStream'},...STREAMS.map(s=>el('option',{value:s},s))),show=()=>{for(const [s,box] of Object.entries(part))box.hidden=s!==choose.value};
  choose.onchange=show;show();
  const body=[el('label',{},'Stream ',choose),...Object.values(part)];
@@ -56,18 +74,20 @@ function openNebSubjects({el,db,api,actor,schoolId,view,run,load,status,editor,c
    const id=newSubjectId(cls,s.name,ids);ids.add(id);
    await createSchoolSubject({db,api,actor,schoolId,input:{id,name:s.name,class:cls,creditHour:s.creditHour,theoryFullMarks:s.theory,practicalFullMarks:s.internal}});
    for(const examId of exams){
-    const data=buildSettings({schoolId,classId:cls,subjectId:id,examId,parts:[{name:'Theory',fullMarks:s.theory},...(s.internal?[{name:'Internal / Practical',fullMarks:s.internal}]:[])]}),r=api.doc(db,'schools',schoolId,'mark_settings',data.id);
+    const data=buildSettings({schoolId,classId:cls,subjectId:id,examId,parts:upper?[{name:'Theory',fullMarks:s.theory},...(s.internal?[{name:'Internal / Practical',fullMarks:s.internal}]:[])]:partTemplates(cls,s.internal===50?'Computer':'Nepali',examId)}),r=api.doc(db,'schools',schoolId,'mark_settings',data.id);
     await api.runTransaction(db,async tx=>{if(!(await tx.get(r)).exists())tx.set(r,data)});
    }
   }
-  closeEditor();await load();status(np(chosen.length)+' विषय थपियो। सबै विद्यार्थीले नपढ्ने विषय भए "Subjects of Each Student" मा छान्नुहोस्।');
+  closeEditor();await load();status(np(chosen.length)+' विषय थपियो। सबै विद्यार्थीले नपढ्ने विषय भए "'+(upper?'Subjects of Each Student':chosen.some(s=>electiveSlotForSubject(s.name))?'Optional Subjects of Each Student':'Stream of Each Student')+'" मा छान्नुहोस्।');
  });
  editor('Class '+cls+' — Choose Subjects',el('p',{class:'meta'},'CH = Credit Hour, TH = Theory, IN = Internal / Practical। थपेपछि पूर्णाङ्क र Credit Hour बदल्न मिल्छ। सूचीमा नभएको विषय "+ New Subject" बाट थप्नुहोस्।'),...body,termRow,
   el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'Cancel')));
 }
-async function openChoices({el,db,api,actor,schoolId,view,run,load,status,editor,closeEditor}){
- const cls=view.cls,subjects=view.subjects.filter(s=>s.active===true);
- const roster=await loadDisplayClassRoster({db,api,actor,schoolId,classId:cls});
+async function openChoices({el,db,api,auth,actor,schoolId,view,run,load,status,editor,closeEditor}){
+ const cls=view.cls,upper=isUpperClass(cls),subjects=view.subjects.filter(s=>s.active===true&&(upper||!electiveSlotForSubject(s.name)));
+ // Classes 9/10: Optional I/II is the student's own choice, kept on the student record.
+ const optional=upper?null:electiveOptionsForClass(cls,view.subjects),slots=upper?[]:Object.keys(optional).filter(k=>optional[k].length);
+ const roster=upper?await loadDisplayClassRoster({db,api,actor,schoolId,classId:cls}):await loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId:cls,activeOnly:true,maxStudents:1500});
  if(!roster.students.length)throw Error('यो कक्षामा विद्यार्थी छैनन्। पहिले विद्यार्थी थप्नुहोस्।');
  const read=async()=>new Map((await Promise.all(subjects.map(async s=>{const d=await api.getDocFromServer(upperRosterRef(api,db,schoolId,cls,s.id));return d.exists()?[s.id,{...d.data(),ids:upperRosterIds(d.data(),{schoolId,classId:cls,subjectId:s.id})}]:null}))).filter(Boolean));
  const existing=await read(),students=[...roster.students].sort(byStudentName);
@@ -99,6 +119,13 @@ async function openChoices({el,db,api,actor,schoolId,view,run,load,status,editor
   const chosen=new Map(subjects.map(s=>[s.id,[...boxes.get(s.id)].filter(([,b])=>b.checked).map(([id])=>id)]));
   const none=students.filter(st=>!subjects.some(s=>boxes.get(s.id).get(st.id).checked));
   if(none.length)throw Error('यी विद्यार्थीको एउटा पनि विषय छैन: '+none.slice(0,5).map(studentDisplayName).join(', '));
+  const changes=slots.length?students.flatMap(st=>{
+   const out=(streams.get(st.id)?.value??'General')!=='General',next={},seen={},moved=[];
+   for(const slot of slots){const now=st[slot]??'';if(out===isNotTaken(now))continue;next[slot]=out?NOT_TAKEN:'';seen[slot]=now;const was=optional[slot].find(o=>o.name===now);if(was)moved.push(was)}
+   return Object.keys(next).length?[{studentId:st.id,name:studentDisplayName(st),next,seen,moved}]:[];
+  }):[];
+  const marks=await savedInEarlierChoice({db,api,schoolId,classId:cls,changes});
+  if(marks.length&&!window.confirm('यी विद्यार्थीको Optional विषयमा अङ्क Save भइसकेको छ:\n\n'+marks.slice(0,15).join('\n')+'\n\nStream बदलेपछि त्यो अङ्क Ledger र Grade Sheet मा देखिँदैन। बदल्ने?')){status('Save भएन।');return}
   const plan=planUpperRosters({classId:cls,manifest,subjects,chosen,existing:await read()});
   for(let i=0;i<plan.length;i+=5){
    const batch=api.writeBatch(db);
@@ -106,9 +133,10 @@ async function openChoices({el,db,api,actor,schoolId,view,run,load,status,editor
     if(p.remove)batch.delete(r);else batch.set(r,{schoolId,classId:cls,subjectId:p.subjectId,classVersion:manifest.version,version:p.version,ids:p.ids,updatedBy:actor.uid,updatedAt:api.serverTimestamp()})}
    await batch.commit();
   }
+  if(!upper)await saveOptionalChoices({db,api,auth,actor,schoolId,classId:cls,changes});
   closeEditor();await load();status('कक्षा '+cls+' का विद्यार्थीको विषय सेभ भयो।');
  });
- editor('कक्षा '+cls+' — कुन विद्यार्थीले कुन विषय पढ्छ?',el('p',{class:'meta'},'पढ्ने विषयमा चिन्ह लगाउनुहोस्। सुरुमा सबैले सबै विषय पढ्ने मानिन्छ। Mark Entry, Ledger र Grade Sheet मा विद्यार्थीको आफ्नै विषय मात्र आउँछ।'),
+ editor('कक्षा '+cls+' — कुन विद्यार्थीले कुन विषय पढ्छ?',el('p',{class:'meta'},'पढ्ने विषयमा चिन्ह लगाउनुहोस्। सुरुमा सबैले सबै विषय पढ्ने मानिन्छ। Mark Entry, Ledger र Grade Sheet मा विद्यार्थीको आफ्नै विषय मात्र आउँछ।'+(upper?'':' Optional I र II अर्को तालिकामा छानिन्छ; Technical विद्यार्थीलाई त्यो चाहिँदैन। पछि विद्यार्थी थपिए यहाँ फेरि छान्नुहोस्।')),
   el('div',{class:'tw'},table),el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'Cancel')));
  status('');
 }

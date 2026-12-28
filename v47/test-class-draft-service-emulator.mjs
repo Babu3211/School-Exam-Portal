@@ -164,14 +164,14 @@ try{
  await assert.rejects(saveVerifiedCompleteClassDraft({...adminCompact,drafts:marks.slice(1)}),/Complete class/);
  const compactEdit=marks.map((m,i)=>i===0?{...m,values:{...m.values,term:9}}:m);
  const compactSaved=await saveVerifiedCompleteClassDraft({...adminCompact,api:countedApi,drafts:compactEdit});
- assert.equal(directReads,12);assert.equal(transactionReads,6);
+ assert.equal(directReads,12);assert.equal(transactionReads,7);
  assert.equal(compactSaved.revision,6);assert.equal(compactSaved.rosterCount,N);
  assert.equal((await api.getDoc(target(db))).data().entries[0].values.term,9);
  const teacherArgs={...context,api:compactApi,db:teacher,auth:{currentUser:{uid:teacherUid}},actor:{uid:teacherUid,schoolId,role:'teacher',active:true}};
  await assert.rejects(saveVerifiedTeacherClassDraft({...teacherArgs,drafts:marks.slice(1)}),/Complete class/);
  directReads=0;transactionReads=0;
  const teacherSaved=await saveVerifiedTeacherClassDraft({...teacherArgs,api:countedApi});
- assert.equal(directReads,14);assert.equal(transactionReads,7);
+ assert.equal(directReads,14);assert.equal(transactionReads,8);
  assert.equal(teacherSaved.revision,1);assert.equal(teacherSaved.rosterCount,N);
  const teacherTarget=api.doc(teacher,'schools',schoolId,'teacher_mark_drafts',teacherUid,'class_drafts',settingsId);
  assert.equal((await api.getDoc(teacherTarget)).data().entries.length,N);
@@ -207,10 +207,10 @@ try{
  await assert.rejects(saveVerifiedCompleteClassDraft({...adminCompact,expectedRevision:6,loadedContext,drafts:marks.slice(1)}),/Complete class/);
  directReads=0;transactionReads=0;
  const fastAdmin=await saveVerifiedCompleteClassDraft({...adminCompact,api:countedApi,expectedRevision:6,loadedContext});
- assert.equal(fastAdmin.revision,7);assert.equal(directReads,6);assert.equal(transactionReads,6);
+ assert.equal(fastAdmin.revision,7);assert.equal(directReads,6);assert.equal(transactionReads,7);
  directReads=0;transactionReads=0;
  const fastTeacher=await saveVerifiedTeacherClassDraft({...teacherArgs,api:countedApi,expectedRevision:1,loadedContext,drafts:compactEdit});
- assert.equal(fastTeacher.revision,2);assert.equal(directReads,7);assert.equal(transactionReads,7);
+ assert.equal(fastTeacher.revision,2);assert.equal(directReads,7);assert.equal(transactionReads,8);
  assert.equal((await api.getDoc(teacherTarget)).data().entries[0].values.term,9);
  assert.equal(fullScans,0);
  // A caller with a pinned ready context must never silently fall back to

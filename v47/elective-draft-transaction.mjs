@@ -1,7 +1,7 @@
 // Private Draft validation only. The authoritative class manifest determines
 // which student documents must be read. No browser-supplied subset is trusted.
 // Publication still requires the independent trusted server transaction.
-import {verifiedSubjectRosterCandidate,electiveSlotForSubject} from './elective-roster-review.mjs';
+import {verifiedSubjectRosterCandidate,mayHaveSubjectList} from './elective-roster-review.mjs';
 import {readUpperSubjectRoster} from './upper-subject-roster.mjs';
 import {sameMarkJson} from './mark-json-equality.mjs';
 const validId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id);
@@ -37,13 +37,12 @@ export async function recheckElectiveDraftRoster({db,api,get,schoolId,classId,su
  if(!exact(actual,catalogue))throw Error('Elective catalogue changed; reload');
  const selected=actual.find(s=>s.id===subjectId);
  if(!selected?.active)throw Error('Selected subject changed');
- if(['11','12'].includes(classId)){
+ if(mayHaveSubjectList(classId,selected.name)){
   const chosen=await readUpperSubjectRoster({db,api,schoolId,classId,subjectId,get});check();
   const ids=new Set(chosen??roster.studentIds),studentIds=[...roster.studentIds].sort().filter(id=>ids.has(id));
   if(!studentIds.length)throw Error('No student takes this subject');
   return {studentIds,catalogue:actual};
  }
- if(!electiveSlotForSubject(selected.name))throw Error('Selected elective changed');
  const students=await collect(roster.studentIds,async id=>{
   const d=await read('students',id);
   if(d.schoolId!==schoolId||d.class!==classId||Object.hasOwn(d,'active')&&d.active!==true)throw Error('Elective enrollment changed');

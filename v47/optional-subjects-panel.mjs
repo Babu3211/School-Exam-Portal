@@ -4,6 +4,7 @@
 import {electiveOptionsForClass} from './student-elective-options.mjs';
 import {refreshElectiveRosterManifests} from './elective-roster-manifest.mjs';
 import {loadCompleteClassRoster} from './complete-class-roster.mjs';
+import {isNotTaken} from './elective-roster-review.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {savedRowIds} from './class-scope.mjs';
 import {MAIN_TERMS,np} from './subject-manager-core.mjs';
@@ -18,7 +19,7 @@ export const hasOptionalChoices=classId=>['9','10'].includes(classId);
 export function reviewOptionalChoices({students,options}){
  return students.map(st=>({id:st.id,name:studentDisplayName(st),slots:Object.fromEntries(OPTIONAL_SLOTS.map(([slot])=>{
   const seen=typeof st[slot]==='string'?st[slot]:'',known=options[slot].find(o=>norm(o.name)===norm(seen))??null;
-  return [slot,{seen,known,open:options[slot].length?!known:!!norm(seen)}];
+  return [slot,{seen,known,open:isNotTaken(seen)?false:options[slot].length?!known:!!norm(seen)}];
  }))}));
 }
 // picked: student id -> {slot: subject name}. Only real changes are returned.
@@ -84,7 +85,7 @@ export async function savedInEarlierChoice({db,api,schoolId,classId,changes}){
 export const shortName=name=>name.replace(/^\s*optional\s+(?:ii|i)\s*[:\-–—]\s*(?=\S)/i,'');
 // ctx: the same as the Class 11/12 panel, with auth.
 export function optionalSubjectButton(ctx){
- return ctx.el('div',{class:'row upper-actions'},ctx.el('button',{type:'button',id:'chooseStudentSubjects',onclick:()=>ctx.run('विद्यार्थीको Optional Subject खोल्दै',()=>openOptional(ctx))},'Optional Subjects of Each Student'));
+ return ctx.el('button',{type:'button',id:'chooseStudentSubjects',onclick:()=>ctx.run('विद्यार्थीको Optional Subject खोल्दै',()=>openOptional(ctx))},'Optional Subjects of Each Student');
 }
 async function openOptional({el,db,api,auth,actor,schoolId,view,run,load,status,editor,closeEditor}){
  const cls=view.cls,options=electiveOptionsForClass(cls,view.subjects);
@@ -119,9 +120,10 @@ async function openOptional({el,db,api,auth,actor,schoolId,view,run,load,status,
   for(const [slot,label] of columns){
    const now=r.slots[slot],s=el('select',{'aria-label':r.name+' — '+label});
    if(now.open)s.append(choice(OPEN,now.seen?now.seen+' (not in the subject list)':'Select Subject',true));
+   if(isNotTaken(now.seen))s.append(choice(now.seen,now.seen));
    if(!options[slot].length)s.append(choice('','None'));
    for(const o of options[slot])s.append(choice(o.name,shortName(o.name)));
-   s.value=now.open?OPEN:now.known?.name??'';s.onchange=mark;selects.get(r.id)[slot]=s;tr.append(el('td',{},s));
+   s.value=now.open?OPEN:now.known?.name??(isNotTaken(now.seen)?now.seen:'');s.onchange=mark;selects.get(r.id)[slot]=s;tr.append(el('td',{},s));
   }
   body.append(tr);
  });
@@ -131,7 +133,7 @@ async function openOptional({el,db,api,auth,actor,schoolId,view,run,load,status,
   let any=false;
   for(const [slot] of columns){
    const name=earlier.get(r.id)?.[slot],now=r.slots[slot],s=selects.get(r.id)[slot];if(!name)continue;
-   if(now.open){s.value=name;any=true}else if(now.known.name!==name)other.push([s,name,r.id]);
+   if(now.open){s.value=name;any=true}else if(now.known&&now.known.name!==name)other.push([s,name,r.id]);
   }
   if(any)filled++;
  }

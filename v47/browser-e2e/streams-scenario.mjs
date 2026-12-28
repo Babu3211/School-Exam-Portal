@@ -42,3 +42,58 @@ export async function runStreams({login,open,db,sid,base}){
  assert.deepEqual(a.errors,[]);await a.context.close();
  console.log('PASS Class 11/12 streams: subjects added by stream, each student follows General or a technical group, marks and ledger for both together');
 }
+// One Class 9 with General and Technical students: subjects chosen by stream, the stream of each student, Optional I
+// only for the General ones, marks by the School Admin and by an assigned Teacher, one ledger. Invented data only.
+export async function runStreams910({login,open,db,sid,base}){
+ const c='9',shots='v47-daily-work-artifacts',list=['Kabir Example','Lila Example','Manoj Example','Nita Example'].map((name,i)=>({id:'n'+(i+1),schoolId:sid,class:c,active:true,rollNo:String(i+1),name}));
+ // An empty Class 9: earlier scenarios may have left subjects or students there.
+ for(const [part,key] of [['subjects','class'],['students','class'],['mark_settings','classId']])for(const d of (await db.collection(base+'/'+part).where(key,'==',c).get()).docs)await d.ref.delete();
+ for(const {id,...rest} of list)await db.doc(base+'/students/'+id).set(rest);
+ await db.doc(base+'/class_roster_manifests/9').set(buildDisplayRosterCandidate({schoolId:sid,classId:c,students:list}));
+ await db.doc(base).update({rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,sparkAssignedTeacherInternalSaveEnabled:true});
+ const a=await login('dw-admin'),p=a.page,m=p.locator('#nativePage'),says=t=>m.locator('#status').filter({hasText:t}).waitFor();
+ const page=async()=>{await open(p,'./subject-manager.html');await m.locator('#cls').selectOption(c)};
+ await page();await m.locator('#addNebSubjects:enabled').filter({hasText:'Class 9/10'}).waitFor();assert.equal(await m.locator('#chooseStudentStreams').count(),0,'nothing to choose without another stream');await m.locator('#addNebSubjects').click();
+ const box=(stream,name)=>m.locator('[data-stream="'+stream+'"] .neb-pick').filter({has:p.getByText(name,{exact:true})}).locator('input').first();
+ await box('General','Nepali').check();await box('General','Social Studies').check();await box('General','Optional I: Economics').check();
+ await m.locator('#saveNebSubjects').click();await says('Optional I: Economics को Credit Hour र पूर्णाङ्क लेख्नुहोस्');
+ await m.getByLabel('Optional I: Economics — Full Marks',{exact:true}).selectOption('75');
+ await m.locator('#subjectStream').selectOption('Technical');const civil=m.locator('[data-stream="Technical"] fieldset').filter({has:p.getByText('Civil Engineering',{exact:true})});
+ await civil.getByRole('button',{name:'Select All'}).click();await civil.scrollIntoViewIfNeeded();await p.screenshot({path:shots+'/streams-9-subjects-phone.png'});
+ await m.locator('#saveNebSubjects').click();await says('१० विषय थपियो'); // the five common subjects are one for both streams
+ const subjects=(await db.collection(base+'/subjects').where('class','==',c).get()).docs.map(d=>({id:d.id,...d.data()})).filter(s=>s.active===true),id=n=>subjects.find(s=>s.name===n).id,parts=async(n,t)=>(await db.doc(base+'/mark_settings/9_'+id(n)+'_'+t).get()).data().components.map(x=>x.fullMarks);
+ assert.deepEqual([await parts('Computer and Drawing','1st'),await parts('Computer and Drawing','final'),await parts('Optional I: Economics','1st')],[[4,36,10],[4,36,10,50],[3,16,6]]);
+ await m.locator('#chooseStudentStreams:enabled').click();const stream=n=>m.getByLabel(n+' Example — Stream',{exact:true}),tick=(n,s)=>m.getByLabel(n+' Example — '+s,{exact:true});await stream('Kabir').waitFor();
+ for(const n of ['Kabir','Lila','Manoj'])await stream(n).selectOption('General');await stream('Nita').selectOption('General');await stream('Nita').selectOption('Civil Engineering');
+ assert.deepEqual([await tick('Nita','Nepali').isChecked(),await tick('Kabir','Computer and Drawing').isChecked(),await m.getByLabel('Kabir Example — Optional I: Economics',{exact:true}).count()],[true,false,0]);
+ await p.screenshot({path:shots+'/streams-9-students-phone.png'});await m.locator('#saveStudentSubjects').click();await says('सेभ भयो');
+ const takes=async n=>(await db.doc(base+'/elective_roster_manifests/9_'+id(n)).get()).data()?.ids;
+ assert.deepEqual([await takes('Computer and Drawing'),await takes('Nepali'),(await db.doc(base+'/students/n4').get()).data().optionalSubject1],[['n4'],undefined,'Not Taken']);
+ // Optional I: the Technical student is not waited for.
+ await m.locator('#chooseStudentSubjects:enabled').click();const opt=n=>m.getByLabel(n+' Example — Optional I',{exact:true});await opt('Kabir').waitFor();assert.equal(await opt('Nita').inputValue(),'Not Taken');
+ for(const n of ['Kabir','Lila','Manoj'])await opt(n).selectOption('Optional I: Economics');await m.locator('#saveStudentSubjects').click();await says('Optional Subject Save भयो');
+ assert.deepEqual(await takes('Optional I: Economics'),['n1','n2','n3']);
+ // Marks for everybody in one Save, then the ledger of the whole class.
+ await open(p,'./marks-entry.html');const marks=p.locator('#nativeMarksEntry');await marks.locator('#schoolClass').selectOption(c);await marks.locator('#term').selectOption('1st');await marks.locator('#v46GridLoad:enabled').click();await marks.locator('#v46GridStatus').filter({hasText:'4 विद्यार्थी'}).waitFor();
+ await marks.locator('[data-grid-all-subjects]').check();const cells=marks.locator('#v46GridBody input[data-grid-key]:enabled'),n=await cells.count();for(let i=0;i<n;i++)await cells.nth(i).fill(['3','14','5'][i%3]);
+ assert.equal(n,(4*5+3+4)*3,'five common subjects for all, Optional I for the General students, four technical ones for the Technical student');
+ await marks.locator('#v46GridSaveAll:enabled').click();await marks.locator('#v46GridStatus').filter({hasText:'10 विषय सुरक्षित भयो'}).waitFor();
+ const saved=async n=>(await db.doc(base+'/spark_reviewed_class_saves/9_'+id(n)+'_1st').get()).data().draft.entries.map(r=>r.studentId);
+ assert.deepEqual([await saved('Computer and Drawing'),(await saved('Nepali')).length,await saved('Optional I: Economics')],[['n4'],4,['n1','n2','n3']]);
+ await open(p,'./grade-ledger.html');const r=p.locator('#nativeGradeReport');await r.locator('#schoolClass').selectOption(c);await r.locator('#term').selectOption('1st');await r.locator('#load:enabled').click();await r.locator('#gradeOutput tbody tr').nth(3).waitFor();
+ assert.match(await r.locator('#gradeOutput').innerText(),/Computer and Drawing/i);const lines=await r.locator('#gradeOutput tbody tr').allInnerTexts();
+ // Every student has a GPA of the own subjects only: the five common ones, then Optional I or the four technical ones.
+ const table=lines.map(x=>x.replace(/\s+/g,' ').trim());assert.equal(table.length,4);
+ for(const line of table){assert.match(line,/ \d\.\d\d$/,line);assert.doesNotMatch(line,/\bNG\b/,line)}
+ assert.deepEqual(table.map(x=>x.split('N/A').length-1),[4,4,4,1],table.join(' | '));
+ // The assigned Teacher sees and saves only the student who takes the subject.
+ await db.doc(base+'/teacher_assignments/'+[sid,'dw-teacher',c,id('Computer and Drawing')].join(':')).set({schoolId:sid,uid:'dw-teacher',classId:c,subjectId:id('Computer and Drawing'),active:true});
+ {const t=await login('dw-teacher'),q=t.page;await open(q,'./teacher-assigned-class.html');const w=q.locator('#v46GridBody');await q.locator('#classId').selectOption(c);await q.locator('#draftTerm').selectOption('1st');await q.locator('#teacherAllSubjects').click();await q.locator('#v46GridLoad:enabled').click();const own=w.locator('input[data-grid-key]:enabled');await own.first().waitFor({timeout:12000}).catch(async()=>{throw Error('Teacher grid: '+await q.locator('#v46GridStatus').evaluate(el=>JSON.stringify([el.textContent,{...el.dataset}])))});assert.equal(await own.count(),3);
+  await own.nth(1).fill('30');q.on('dialog',d=>d.accept().catch(()=>{}));await q.locator('#v46GridSave:enabled').click();const doc=db.doc(base+'/spark_reviewed_class_saves/9_'+id('Computer and Drawing')+'_1st');for(let i=0;i<60&&(await doc.get()).data().savedBy!=='dw-teacher';i++)await q.waitForTimeout(150);
+  const d=(await doc.get()).data();assert.deepEqual([d.savedBy,Object.keys(d.draft.entries)],['dw-teacher',['n4']]);await t.context.close();}
+ // Back to General: the technical subjects would have nobody left, and the portal says so instead of guessing.
+ await page();await m.locator('#chooseStudentStreams:enabled').click();await stream('Nita').waitFor();assert.equal(await stream('Nita').inputValue(),'Civil Engineering');await stream('Nita').selectOption('General');await m.locator('#saveStudentSubjects').click();await says('मा कम्तीमा एक जना विद्यार्थी चाहिन्छ');
+ assert.deepEqual([await takes('Computer and Drawing'),(await db.doc(base+'/students/n4').get()).data().optionalSubject1],[['n4'],'Not Taken']);
+ assert.deepEqual(a.errors,[]);await a.context.close();
+ console.log('PASS Class 9/10 streams: General and Technical students in one class, common subjects shared, Optional I only for General, marks and ledger for all');
+}

@@ -13,7 +13,7 @@ import {createV47StaticHandler} from '../../v47-runtime/static-handler.mjs';
 import {buildDisplayRosterCandidate} from '../display-roster-candidate.mjs';
 import {runSchoolReport} from './school-report-scenario.mjs';
 import {runSubjectNames} from './subject-names-scenario.mjs';
-import {runStreams} from './streams-scenario.mjs';
+import {runStreams,runStreams910} from './streams-scenario.mjs';
 import {runOptionalSubjects} from './optional-subjects-scenario.mjs';
 const projectId='demo-smss-v47-browser';
 if(process.env.GCLOUD_PROJECT!==projectId||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8081'||process.env.FIREBASE_AUTH_EMULATOR_HOST!=='127.0.0.1:9099')
@@ -201,6 +201,7 @@ try{
  await runSubjectNames({login,open,db,sid,base});
  await runOptionalSubjects({login,open,db,sid,base});
  await runStreams({login,open,db,sid,base});
+ await runStreams910({login,open,db,sid,base});
 }finally{
  await browser?.close();server?.close();await rm(temp,{recursive:true,force:true});await deleteApp(app);
 }

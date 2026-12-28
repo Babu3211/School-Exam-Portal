@@ -3,7 +3,7 @@
 // The routine is one small document per exam: school_settings/admit_{year}_{term} (existing Rules: School Admin only).
 import {escapeHtml as e,EMBLEM,safePicture} from './card-parts.mjs';
 import {toNepaliDigits} from './salary-book-store.mjs';
-import {electiveSlotForSubject} from './elective-roster-review.mjs';
+import {electiveSlotForSubject,isNotTaken} from './elective-roster-review.mjs';
 import {bsWeekday} from './bs-today.mjs';
 export const ADMIT_TERMS=Object.freeze([['1st','प्रथम त्रैमासिक परीक्षा','First Terminal Examination'],['2nd','दोस्रो त्रैमासिक परीक्षा','Second Terminal Examination'],['3rd','तेस्रो त्रैमासिक परीक्षा','Third Terminal Examination'],['final','अन्तिम (वार्षिक) परीक्षा','Annual (Final) Examination']]);
 const DAYS=[['आइत','Sun'],['सोम','Mon'],['मङ्गल','Tue'],['बुध','Wed'],['बिही','Thu'],['शुक्र','Fri'],['शनि','Sat']];
@@ -22,13 +22,14 @@ export function englishTime(value){
 }
 const norm=v=>typeof v==='string'?v.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' '):'';
 // Which subjects one student sits. unsure=true: the student's optional subject is not recorded, so it is left off and named to the Admin.
-export function studentSubjects({student,subjects,classId,assignments=null}){
+export function studentSubjects({student,subjects,classId,assignments=null,lists=null}){
  if(assignments){const own=assignments.get(student.id);return own?.size?{subjects:subjects.filter(s=>own.has(s.id)),unsure:false}:{subjects,unsure:true}}
  if(!['9','10'].includes(classId))return {subjects,unsure:false};
+ if(lists)subjects=subjects.filter(s=>!lists.get(s.id)||lists.get(s.id).includes(student.id));
  let unsure=false;const slots=new Map();
  for(const s of subjects){const slot=electiveSlotForSubject(s.name);if(slot)slots.set(slot,[...(slots.get(slot)??[]),s])}
  const chosen=new Set();
- for(const [slot,list] of slots){const hit=list.filter(s=>norm(s.name)===norm(student[slot]));if(hit.length===1)chosen.add(hit[0].id);else unsure=true}
+ for(const [slot,list] of slots){if(isNotTaken(student[slot]))continue;const hit=list.filter(s=>norm(s.name)===norm(student[slot]));if(hit.length===1)chosen.add(hit[0].id);else unsure=true}
  return {subjects:subjects.filter(s=>!electiveSlotForSubject(s.name)||chosen.has(s.id)),unsure};
 }
 // Dated subjects first, in exam order; undated ones keep the school's subject order.

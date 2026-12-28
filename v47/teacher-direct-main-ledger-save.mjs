@@ -7,7 +7,7 @@ import {isActiveEnrolledStudent} from './student-enrollment-status.mjs';
 import {sameFirestoreRecord as same} from './firestore-record-equality.mjs';
 import {verifyReviewedClassSnapshot} from './spark-reviewed-class-save.mjs';
 import {validateSchoolId} from './school-paths.mjs';
-import {isUpperClass} from './class-scope.mjs';
+import {mayHaveSubjectList} from './elective-roster-review.mjs';
 import {isElectiveSubject,electiveManifestRef,verifyElectiveManifest} from './elective-roster-manifest.mjs';
 
 function assertSession(auth,actor,schoolId,uid,check){
@@ -40,8 +40,8 @@ export async function saveTeacherMarksToMainLedger({db,api,auth,actor,schoolId,c
  if(roster.version!==manifest.version||roster.studentIds.length!==manifest.ids.length||roster.studentIds.some((studentId,index)=>studentId!==[...manifest.ids].sort()[index]))throw Error('Roster evidence changed; reload');
  // Classes 9/10 optional subject: the saved roster is the elective roster (V46 parity),
  // which must equal the students whose current choice names this subject.
- // Classes 11/12: a saved subject list limits the subject; without one the whole class takes it.
- const upper=isUpperClass(classId),electiveRef=upper||isElectiveSubject(classId,subject.name)?electiveManifestRef(api,db,schoolId,classId,subjectId):null;
+ // Other subjects of Classes 9–12: a saved subject list limits the subject; without one the whole class takes it.
+ const upper=mayHaveSubjectList(classId,subject.name),electiveRef=upper||isElectiveSubject(classId,subject.name)?electiveManifestRef(api,db,schoolId,classId,subjectId):null;
  let electiveDoc=electiveRef?await read(electiveRef)??(upper?undefined:null):undefined;
  const elective=electiveDoc!==undefined;
  if(!elective&&loadedContext?.electiveStudentIds)throw Error('Class roster changed; reload');
