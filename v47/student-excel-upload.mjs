@@ -83,7 +83,7 @@ export function planStudentUpload({rows,schoolId,existing,electives={}}){
     if(!v[slot])continue;
     if(!['9','10'].includes(cls))bad(title+' कक्षा 9 र 10 मा मात्र लेख्नुहोस्');
     const list=electives[cls]?.[slot]??[],found=isNotTaken(v[slot])?{name:NOT_TAKEN}:list.find(o=>sameText(o.name)===sameText(v[slot]));
-    if(!found)bad(title+' "'+v[slot]+'" मिलेन।'+(list.length?' यीमध्ये लेख्नुहोस्: '+list.map(o=>o.name).join(', '):' यो कक्षाको Subject Settings मा त्यस्तो विषय छैन'));
+    if(!found)bad(title+' "'+v[slot]+'" मिलेन।'+(list.length?' यीमध्ये लेख्नुहोस्: '+list.map(o=>o.name).join(', '):' यो कक्षाको Subject Management मा त्यस्तो विषय छैन'));
     v[slot]=found.name;
    }
    const namesake=at(known,s=>s.active&&s.names.some(n=>me.names.includes(n)));

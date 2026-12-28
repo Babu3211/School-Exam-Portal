@@ -133,7 +133,7 @@ async function render(){
   const key=selectedSubject&&primarySubjectKey(selectedSubject.name);
   if(!key||!subjectsForGrade(grade).some(([k])=>k===key)){
    $('guideLink').removeAttribute('href');$('officialLink').removeAttribute('href');$('alternateGuideArea').hidden=true;$('alternateGuideLink').removeAttribute('href');
-   $('summary').textContent=selectedSubject?selectedSubject.name+' — यस कक्षाको प्रमाणित CDC स्रोत उपलब्ध छैन। उपलब्धि वा पूर्णाङ्क अनुमान गरिँदैन।':'यस कक्षामा सक्रिय विषय दर्ता छैन। Subject Settings जाँच्नुहोस्।';
+   $('summary').textContent=selectedSubject?selectedSubject.name+' — यस कक्षाको प्रमाणित CDC स्रोत उपलब्ध छैन। उपलब्धि वा पूर्णाङ्क अनुमान गरिँदैन।':'यस कक्षामा सक्रिय विषय दर्ता छैन। Subject Management जाँच्नुहोस्।';
    return;
   }
   const ref=assessmentThemeReference({catalogue,grade,subject:key});
@@ -153,7 +153,7 @@ async function fill(){
  const request=++epoch,member=actor,grade=$('grade').value,previous=$('subject').value;
  referenceSubjects=[];$('subject').replaceChildren();$('subject').disabled=true;$('rows').replaceChildren();$('totals').replaceChildren();
  $('guideLink').removeAttribute('href');$('officialLink').removeAttribute('href');$('alternateGuideArea').hidden=true;$('alternateGuideLink').removeAttribute('href');
- $('summary').textContent='Subject Settings बाट विषय पढिँदैछन्…';
+ $('summary').textContent='Subject Management बाट विषय पढिँदैछन्…';
  const check=()=>{if(!active()||!member||request!==epoch||actor!==member||auth.currentUser?.uid!==member.uid||$('grade').value!==grade)throw Error('Reference subject scope changed')};
  try{
   await verify();check();
@@ -193,7 +193,7 @@ $('teacherGrade').onchange=()=>{if(allowClassEntryChange()){resetTeacherWorkshee
 function updateTeacherSubjectAvailability(){
  const selected=$('teacherSubject').selectedOptions[0],ready=selected?.dataset.sourceReady==='true';
  $('teacherOpenWorksheet').disabled=!ready;
- $('teacherWorksheetStatus').textContent=selected&&!ready?'यस विषयको प्रमाणित मूल्याङ्कन स्रोत उपलब्ध छैन। Subject Settings मा विषय सुरक्षित छ।':selected?'विषय छानेर Open Worksheet थिच्नुहोस्।':'यस कक्षामा तोकिएका सक्रिय विषय छैनन्।';
+ $('teacherWorksheetStatus').textContent=selected&&!ready?'यस विषयको प्रमाणित मूल्याङ्कन स्रोत उपलब्ध छैन। Subject Management मा विषय सुरक्षित छ।':selected?'विषय छानेर Open Worksheet थिच्नुहोस्।':'यस कक्षामा तोकिएका सक्रिय विषय छैनन्।';
 }
 $('teacherSubject').onchange=()=>{if(!allowClassEntryChange())return;clearTeacherModel();updateTeacherSubjectAvailability();autoOpen()};
 $('teacherLoadSubjects').onclick=async()=>{
@@ -665,7 +665,7 @@ let localEpoch=0,localPreview=null;
 function resetLocalSource(){localEpoch++;localPreview=null;$('localSourceSave').disabled=true;$('localSourcePreview').disabled=true;$('localSourceSubject').replaceChildren();$('localSourceOpen').disabled=true;$('localSourceText').value='';$('localSourceLabel').value='';$('localSourceText').readOnly=$('localSourceLabel').readOnly=true;$('localSourceStatus').textContent='';$('localSourceRows').replaceChildren();}
 $('localSourceGrade').onchange=resetLocalSource;
 function localSelection(){const request=localEpoch,member=actor,grade=$('localSourceGrade').value,subjectId=$('localSourceSubject').value;return {db,api,actor:member,schoolId:member?.schoolId,grade,subjectId,assertCurrent:()=>{if(request!==localEpoch||actor!==member||member?.role!=='school_admin'||auth.currentUser?.uid!==member.uid||$('localSourceGrade').value!==grade||$('localSourceSubject').value!==subjectId)throw Error('Local source selection changed')}}}
-$('localSourceLoad').onclick=async()=>{resetLocalSource();const args=localSelection();try{await verify();args.assertCurrent();const list=await readSchoolSubjectCatalog({...args,schoolClass:args.grade});args.assertCurrent();const local=list.filter(s=>s.active===true&&primarySubjectKey(s.name)==='hamrodhunibeshi');$('localSourceSubject').replaceChildren(...local.map(s=>new Option(s.name,s.id)));$('localSourceOpen').disabled=!local.length;$('localSourceStatus').textContent=local.length?'स्थानीय विषय छानेर Open Source थिच्नुहोस्।':'यस कक्षाको Subject Settings मा सक्रिय स्थानीय विषय भेटिएन।';}catch(e){$('localSourceStatus').textContent=neError(e)}};
+$('localSourceLoad').onclick=async()=>{resetLocalSource();const args=localSelection();try{await verify();args.assertCurrent();const list=await readSchoolSubjectCatalog({...args,schoolClass:args.grade});args.assertCurrent();const local=list.filter(s=>s.active===true&&primarySubjectKey(s.name)==='hamrodhunibeshi');$('localSourceSubject').replaceChildren(...local.map(s=>new Option(s.name,s.id)));$('localSourceOpen').disabled=!local.length;$('localSourceStatus').textContent=local.length?'स्थानीय विषय छानेर Open Source थिच्नुहोस्।':'यस कक्षाको Subject Management मा सक्रिय स्थानीय विषय भेटिएन।';}catch(e){$('localSourceStatus').textContent=neError(e)}};
 $('localSourceSubject').onchange=()=>{localEpoch++;localPreview=null;$('localSourceSave').disabled=true;$('localSourcePreview').disabled=true;$('localSourceText').value='';$('localSourceLabel').value='';$('localSourceText').readOnly=$('localSourceLabel').readOnly=true;$('localSourceRows').replaceChildren();};
 function showLocalRows(rows){$('localSourceRows').replaceChildren();for(const row of rows){const tr=document.createElement('tr');for(const v of [row.theme,row.count,row.fullMarks])cell(tr,v);$('localSourceRows').append(tr)}}
 $('localSourceOpen').onclick=async()=>{if(!$('localSourceSubject').value)return;localEpoch++;localPreview=null;$('localSourceSave').disabled=true;const args=localSelection();try{await verify();args.assertCurrent();if(!args.subjectId)throw Error('Select local subject');const saved=await readLocalAssessmentSource(args);args.assertCurrent();$('localSourceText').value=saved?.sourceText??'';$('localSourceLabel').value=saved?.sourceLabel??'';$('localSourceText').readOnly=$('localSourceLabel').readOnly=!!saved;$('localSourcePreview').disabled=!!saved;if(saved)showLocalRows(saved.rows);else $('localSourceRows').replaceChildren();$('localSourceStatus').textContent=saved?'सुरक्षित स्थानीय स्रोत। पुरानो Draft जोगाउन परिवर्तन बन्द छ।':'विद्यालयको आधिकारिक स्थानीय पाठ्यक्रमबाट थिम र उपलब्धि राख्नुहोस्।';}catch(e){$('localSourceStatus').textContent=neError(e)}};

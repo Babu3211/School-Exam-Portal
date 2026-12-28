@@ -10,22 +10,27 @@ export async function runStreams({login,open,db,sid,base}){
  await open(p,'./subject-manager.html');await m.locator('#cls').selectOption(c);await m.locator('#addNebSubjects:enabled').click();
  const box=(stream,name)=>m.locator('[data-stream="'+stream+'"] .neb-pick').filter({has:p.getByText(name,{exact:true})}).locator('input');
  for(const n of ['Nepali','English','Physics'])await box('General',n).check();
- assert.equal(await box('Technical','RCC Structure').isVisible(),false);await m.locator('#subjectStream').selectOption('Technical');assert.equal(await box('General','Physics').isVisible(),false);
+ assert.equal(await box('Civil Engineering','RCC Structure').isVisible(),false);
+ // Another stream brings its own subjects, all ticked; what is out of sight is never added.
+ await m.locator('#subjectStream').selectOption('Civil Engineering');assert.equal(await box('General','Physics').isVisible(),false);assert.equal(await m.locator('[data-stream="Civil Engineering"] input:checked').count(),9);
+ await m.locator('#subjectStream').selectOption('Computer Engineering');assert.equal(await m.locator('[data-stream="Civil Engineering"] input:checked').count(),5,'only the subjects both groups share');
  // Where official sources do not agree the school writes the marks; without them nothing is saved.
- await m.locator('#subjectStream').selectOption('General');await box('General','Horticulture').check();const ask=t=>m.getByLabel('Horticulture — '+t,{exact:true});await ask('Theory').waitFor();
+ await m.locator('#subjectStream').selectOption('General');assert.equal(await m.locator('[data-stream] input:checked').count(),0);for(const n of ['Nepali','English','Physics'])await box('General',n).check();await box('General','Horticulture').check();const ask=t=>m.getByLabel('Horticulture — '+t,{exact:true});await ask('Theory').waitFor();
  await m.locator('#saveNebSubjects').click();await says('Horticulture को Credit Hour र पूर्णाङ्क लेख्नुहोस्');assert.equal((await db.collection(base+'/subjects').where('class','==',c).get()).size,0);
  await ask('Theory').fill('50');await ask('Internal / Practical').fill('50');await box('General','Horticulture').uncheck();
- await m.locator('#subjectStream').selectOption('Traditional');await box('Traditional','Sanskrit Rachana').waitFor();await m.locator('#subjectStream').selectOption('Technical');
- const civil=m.locator('[data-stream="Technical"] fieldset').filter({has:p.getByText('Civil Engineering',{exact:true})});
- await civil.getByRole('button',{name:'Select All'}).click();assert.equal(await civil.locator('input:checked').count(),9);
+ await m.locator('#saveNebSubjects').click();await says('३ विषय थपियो');await m.locator('#addNebSubjects:enabled').click();
+ await m.locator('#subjectStream').selectOption('Traditional');await box('Traditional','Sanskrit Rachana').waitFor();await m.locator('#subjectStream').selectOption('Civil Engineering');
+ const civil=m.locator('[data-stream="Civil Engineering"] fieldset').first();assert.equal(await civil.locator('input:checked').count(),8);
  await p.waitForTimeout(200);await civil.scrollIntoViewIfNeeded();await p.screenshot({path:shots+'/stream-subjects-phone.png'});
- await m.locator('#saveNebSubjects').click();await says('११ विषय थपियो'); // English is one subject for both streams
+ await m.locator('#saveNebSubjects').click();await says('८ विषय थपियो'); // English is one subject for both streams
  const subjects=(await db.collection(base+'/subjects').where('class','==',c).get()).docs.map(d=>({id:d.id,...d.data()})),id=n=>subjects.find(s=>s.name===n).id;
  assert.deepEqual([subjects.find(s=>s.name==='Physics').creditHour,subjects.find(s=>s.name==='Physics (Technical)').creditHour],[5,3]);
  assert.deepEqual((await db.doc(base+'/mark_settings/12_'+id('RCC Structure')+'_1st').get()).data().components.map(x=>x.fullMarks),[50,50]);
  await m.locator('#chooseStudentSubjects:enabled').click();const stream=n=>m.getByLabel(n+' Example — Stream',{exact:true}),tick=(n,s)=>m.getByLabel(n+' Example — '+s,{exact:true});await stream('Gita').waitFor();
- for(const n of ['Gita','Hari','Ila'])await stream(n).selectOption('General');await stream('Jiban').selectOption('General');await stream('Jiban').selectOption('Civil Engineering');
- await tick('Gita','Physics').check();assert.equal(await tick('Gita','RCC Structure').isChecked(),false);
+ // Everybody starts as General; only the Technical student is chosen.
+ for(const n of ['Gita','Hari','Ila','Jiban'])assert.deepEqual([await stream(n).inputValue(),await tick(n,'RCC Structure').isChecked(),await tick(n,'Physics').isChecked()],['General',false,true],n);
+ await says('Technical पढ्ने विद्यार्थीको मात्र');await stream('Jiban').selectOption('Civil Engineering');
+ assert.equal(await tick('Gita','RCC Structure').isChecked(),false);
  assert.deepEqual([await tick('Jiban','Physics').isChecked(),await tick('Jiban','Physics (Technical)').isChecked(),await tick('Jiban','Nepali').isChecked(),await tick('Jiban','English').isChecked()],[false,true,false,true]);
  await p.screenshot({path:shots+'/stream-students-phone.png'});
  await m.locator('#saveStudentSubjects').click();await says('सेभ भयो');
@@ -53,18 +58,21 @@ export async function runStreams910({login,open,db,sid,base}){
  await db.doc(base).update({rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,sparkAssignedTeacherInternalSaveEnabled:true});
  const a=await login('dw-admin'),p=a.page,m=p.locator('#nativePage'),says=t=>m.locator('#status').filter({hasText:t}).waitFor();
  const page=async()=>{await open(p,'./subject-manager.html');await m.locator('#cls').selectOption(c)};
+ // The way there from Subject Management.
+ await open(p,'./subjects.html');{const w=p.locator('#catalogWork');await w.locator('#catalogClass').selectOption(c);await w.locator('#subjectStreamLink:not([hidden])').click();await m.locator('#addNebSubjects:enabled').waitFor();assert.equal(await m.locator('#cls').inputValue(),c);assert.equal(await m.locator('#chooseStudentStreams').count(),0)}
  await page();await m.locator('#addNebSubjects:enabled').filter({hasText:'Class 9/10'}).waitFor();assert.equal(await m.locator('#chooseStudentStreams').count(),0,'nothing to choose without another stream');await m.locator('#addNebSubjects').click();
  const box=(stream,name)=>m.locator('[data-stream="'+stream+'"] .neb-pick').filter({has:p.getByText(name,{exact:true})}).locator('input').first();
  await box('General','Nepali').check();await box('General','Social Studies').check();await box('General','Optional I: Economics').check();
  await m.locator('#saveNebSubjects').click();await says('Optional I: Economics को Credit Hour र पूर्णाङ्क लेख्नुहोस्');
  await m.getByLabel('Optional I: Economics — Full Marks',{exact:true}).selectOption('75');
- await m.locator('#subjectStream').selectOption('Technical');const civil=m.locator('[data-stream="Technical"] fieldset').filter({has:p.getByText('Civil Engineering',{exact:true})});
- await civil.getByRole('button',{name:'Select All'}).click();await civil.scrollIntoViewIfNeeded();await p.screenshot({path:shots+'/streams-9-subjects-phone.png'});
- await m.locator('#saveNebSubjects').click();await says('१० विषय थपियो'); // the five common subjects are one for both streams
+ await m.locator('#saveNebSubjects').click();await says('३ विषय थपियो');await m.locator('#addNebSubjects:enabled').click();
+ await m.locator('#subjectStream').selectOption('Civil Engineering');const civil=m.locator('[data-stream="Civil Engineering"] fieldset').first();assert.equal(await civil.locator('input:checked').count(),7);await civil.scrollIntoViewIfNeeded();await p.screenshot({path:shots+'/streams-9-subjects-phone.png'});
+ await m.locator('#saveNebSubjects').click();await says('७ विषय थपियो'); // the five common subjects are one for both streams
  const subjects=(await db.collection(base+'/subjects').where('class','==',c).get()).docs.map(d=>({id:d.id,...d.data()})).filter(s=>s.active===true),id=n=>subjects.find(s=>s.name===n).id,parts=async(n,t)=>(await db.doc(base+'/mark_settings/9_'+id(n)+'_'+t).get()).data().components.map(x=>x.fullMarks);
  assert.deepEqual([await parts('Computer and Drawing','1st'),await parts('Computer and Drawing','final'),await parts('Optional I: Economics','1st')],[[4,36,10],[4,36,10,50],[3,16,6]]);
  await m.locator('#chooseStudentStreams:enabled').click();const stream=n=>m.getByLabel(n+' Example — Stream',{exact:true}),tick=(n,s)=>m.getByLabel(n+' Example — '+s,{exact:true});await stream('Kabir').waitFor();
- for(const n of ['Kabir','Lila','Manoj'])await stream(n).selectOption('General');await stream('Nita').selectOption('General');await stream('Nita').selectOption('Civil Engineering');
+ for(const n of ['Kabir','Lila','Manoj','Nita'])assert.deepEqual([await stream(n).inputValue(),await tick(n,'Computer and Drawing').isChecked(),await tick(n,'Nepali').isChecked()],['General',false,true],n+' starts as General');
+ await stream('Nita').selectOption('Civil Engineering');
  assert.deepEqual([await tick('Nita','Nepali').isChecked(),await tick('Kabir','Computer and Drawing').isChecked(),await m.getByLabel('Kabir Example — Optional I: Economics',{exact:true}).count()],[true,false,0]);
  await p.screenshot({path:shots+'/streams-9-students-phone.png'});await m.locator('#saveStudentSubjects').click();await says('सेभ भयो');
  const takes=async n=>(await db.doc(base+'/elective_roster_manifests/9_'+id(n)).get()).data()?.ids;

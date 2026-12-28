@@ -176,7 +176,7 @@ async function add(ref,data){
  env.check();
  const grade=classNoFromName(data.className),student=studentOf(grade,data.studentId),subject=subjectsOf(grade,data.subject)[0];
  if(!student)throw Error('Student unavailable');
- if(!subject){env.say('यो विषय कक्षा '+grade+' मा दर्ता छैन। पहिले Subject Manager मा विषय थप्नुहोस्।');throw Error('Subject not registered')}
+ if(!subject){env.say('यो विषय कक्षा '+grade+' मा दर्ता छैन। पहिले Subject Management मा विषय थप्नुहोस्।');throw Error('Subject not registered')}
  const own={};for(const f of ref.name===BINARY?BINARY_FIELDS:ORDINARY_FIELDS)if(data[f]!==undefined&&data[f]!==null)own[f]=data[f];
  if(ref.name===ORDINARY)own.evidence??='';
  if(own.stage==='')delete own.stage;

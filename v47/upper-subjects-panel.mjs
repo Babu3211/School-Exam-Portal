@@ -56,8 +56,20 @@ function openNebSubjects({el,db,api,actor,schoolId,view,run,load,status,editor,c
   if(all)set.append(el('button',{type:'button',class:'light',onclick:()=>{const boxes=[...set.querySelectorAll('input[type=checkbox]')],on=boxes.some(b=>!b.checked);for(const b of boxes){b.checked=on;b.onchange()}}},'Select All'));
   return set;
  };
- const part=Object.fromEntries(STREAMS.map(stream=>[stream,el('div',{'data-stream':stream},...streamGroups(cls,stream).map(g=>stream==='Technical'?fields(g.name,technicalSubjects(cls,g.name),true):fields(g.name,!upper&&/^Optional /.test(g.name)?g.subjects.map(s=>({...s,name:g.name+': '+s.name})):g.subjects,false)),...(stream==='Technical'&&!upper?[fields('In Place of Social Studies',TECHNICAL_CHOICE_910,false)]:[]))]));
- const choose=el('select',{id:'subjectStream'},...STREAMS.map(s=>el('option',{value:s},s))),show=()=>{for(const [s,box] of Object.entries(part))box.hidden=s!==choose.value};
+ // One stream at a time, each technical group being one, as in a school's own list. A technical group has fixed
+ // subjects, so all of them come ticked. Only what is shown is added: ticks of a stream left behind are taken off.
+ const optionalNames=g=>!upper&&/^Optional /.test(g.name)?g.subjects.map(s=>({...s,name:g.name+': '+s.name})):g.subjects;
+ const technical=streamGroups(cls,'Technical'),choices=STREAMS.flatMap(s=>s==='Technical'?technical.map(g=>g.name):[s]);
+ const part=Object.fromEntries(choices.map(name=>{
+  const group=technical.find(g=>g.name===name),sets=group?[fields(name,technicalSubjects(cls,name),true),...(upper?[]:[fields('In Place of Social Studies',TECHNICAL_CHOICE_910,false)])]:streamGroups(cls,name).map(g=>fields(g.name,optionalNames(g),false));
+  return [name,el('div',{'data-stream':name},...(sets.some(Boolean)?sets:[el('p',{class:'meta'},'यो Stream का सबै विषय यो कक्षामा थपिइसकेका छन्।')]))];
+ }));
+ const option=s=>el('option',{value:s},s),choose=el('select',{id:'subjectStream'},option('General'),el('optgroup',{label:'Technical'},...technical.map(g=>option(g.name))),...STREAMS.filter(s=>!['General','Technical'].includes(s)).map(option));
+ const show=()=>{
+  for(const [s,box] of Object.entries(part))box.hidden=s!==choose.value;
+  for(const p of picks.values())if(p.on){p.on=false;for(const b of p.boxes){b.checked=false;b.onchange()}}
+  if(technical.some(g=>g.name===choose.value)){const first=part[choose.value].querySelector('fieldset');if(first?.querySelector('legend').textContent===choose.value)for(const b of first.querySelectorAll('input[type=checkbox]')){b.checked=true;b.onchange()}}
+ };
  choose.onchange=show;show();
  const body=[el('label',{},'Stream ',choose),...Object.values(part)];
  const termRow=el('fieldset',{class:'neb-group'},el('legend',{},'Also set full marks for these exams'),...TERMS.map(([t,label])=>{const box=el('input',{type:'checkbox'});box.checked=t!=='3rd';terms.push([box,t]);return el('label',{class:'neb-pick'},box,el('span',{},label))}));
@@ -96,7 +108,17 @@ async function openChoices({el,db,api,auth,actor,schoolId,view,run,load,status,e
  // The stream is not stored apart: it is the subjects a student takes. Choosing one ticks its subjects.
  const groups=streamGroups(cls,'Technical').filter(g=>g.subjects.some(x=>subjects.some(s=>nebKey(s.name)===nebKey(x.name)))),byKey=new Map(subjects.map(s=>[nebKey(s.name),s])),streams=new Map();
  const inGroup=new Map(groups.map(g=>[g.name,new Set(technicalSubjects(cls,g.name).map(x=>byKey.get(nebKey(x.name))?.id).filter(Boolean))]));
- const compulsory=new Set(streamGroups(cls,'General')[0].subjects.map(x=>byKey.get(nebKey(x.name))?.id).filter(Boolean)),technical=new Set([...inGroup.values()].flatMap(x=>[...x]).filter(id=>!compulsory.has(id)));
+ const compulsory=new Set(streamGroups(cls,'General')[0].subjects.map(x=>byKey.get(nebKey(x.name))?.id).filter(Boolean)),technical=new Set([...[...inGroup.values()].flatMap(x=>[...x]),...(upper?[]:TECHNICAL_CHOICE_910.map(x=>byKey.get(nebKey(x.name))?.id).filter(Boolean))].filter(id=>!compulsory.has(id)));
+ // Subjects only a General student takes: the optional ones of 11/12 (in 9/10 Optional I/II, asked in their own table).
+ const generalOwn=new Set(upper?streamGroups(cls,'General').slice(1).flatMap(g=>g.subjects).map(x=>byKey.get(nebKey(x.name))?.id).filter(id=>id&&!compulsory.has(id)&&!technical.has(id)):[]);
+ // A technical subject just added has no list yet. Nobody is put in it by itself: a student starts as General (or stays
+ // in the saved group), and only the Technical ones are chosen. A class with technical subjects alone keeps them all.
+ let preset=0;
+ const startsWithout=st=>{
+  const listed=s=>existing.get(s)?.ids,own=[...inGroup].find(([,ids])=>[...ids].some(id=>technical.has(id)&&listed(id)?.includes(st.id)));
+  const general=!own&&(upper?[...generalOwn].some(id=>!listed(id)||listed(id).includes(st.id)):slots.length>0&&!slots.every(k=>isNotTaken(st[k])));
+  return id=>technical.has(id)&&!existing.has(id)&&(own?!own[1].has(id):general);
+ };
  const follow=id=>{const box=streams.get(id);if(box)box.value=streamOf(cls,subjects.filter(s=>boxes.get(s.id).get(id).checked).map(s=>s.name),nebKey)};
  const setStream=(id,name)=>{for(const s of subjects){const b=boxes.get(s.id).get(id);if(name!=='General')b.checked=inGroup.get(name).has(s.id);else if(technical.has(s.id))b.checked=false;else if(compulsory.has(s.id))b.checked=true;count(s)}};
  const table=el('table',{class:'v46 choices'}),head=el('tr',{},el('th',{},'Student'),...(groups.length?[el('th',{},'Stream')]:[]));
@@ -108,7 +130,8 @@ async function openChoices({el,db,api,auth,actor,schoolId,view,run,load,status,e
  for(const st of students){
   const no=rollOrSymbol(st),tr=el('tr',{},el('th',{scope:'row'},(no?no+'. ':'')+studentDisplayName(st)));
   if(groups.length){const box=el('select',{'aria-label':studentDisplayName(st)+' — Stream'},...['General',...groups.map(g=>g.name)].map(n=>el('option',{value:n},n)));box.onchange=()=>setStream(st.id,box.value);streams.set(st.id,box);tr.append(el('td',{},box))}
-  for(const s of subjects){const b=el('input',{type:'checkbox','aria-label':studentDisplayName(st)+' — '+s.name});b.checked=!existing.has(s.id)||existing.get(s.id).ids.includes(st.id);b.onchange=()=>{count(s);follow(st.id)};boxes.get(s.id).set(st.id,b);tr.append(el('td',{},b))}
+  const without=startsWithout(st);
+  for(const s of subjects){const b=el('input',{type:'checkbox','aria-label':studentDisplayName(st)+' — '+s.name});b.checked=existing.has(s.id)?existing.get(s.id).ids.includes(st.id):!without(s.id);if(!existing.has(s.id)&&!b.checked)preset++;b.onchange=()=>{count(s);follow(st.id)};boxes.get(s.id).set(st.id,b);tr.append(el('td',{},b))}
   tb.append(tr);follow(st.id);
  }
  table.append(el('thead',{},head),tb);for(const s of subjects)count(s);
@@ -138,5 +161,5 @@ async function openChoices({el,db,api,auth,actor,schoolId,view,run,load,status,e
  });
  editor('कक्षा '+cls+' — कुन विद्यार्थीले कुन विषय पढ्छ?',el('p',{class:'meta'},'पढ्ने विषयमा चिन्ह लगाउनुहोस्। सुरुमा सबैले सबै विषय पढ्ने मानिन्छ। Mark Entry, Ledger र Grade Sheet मा विद्यार्थीको आफ्नै विषय मात्र आउँछ।'+(upper?'':' Optional I र II अर्को तालिकामा छानिन्छ; Technical विद्यार्थीलाई त्यो चाहिँदैन। पछि विद्यार्थी थपिए यहाँ फेरि छान्नुहोस्।')),
   el('div',{class:'tw'},table),el('div',{class:'row'},save,el('button',{type:'button',class:'light',onclick:closeEditor},'Cancel')));
- status('');
+ status(preset?'General मा राखिएको छ। Technical पढ्ने विद्यार्थीको मात्र Stream बदलेर Save गर्नुहोस्।':'');
 }

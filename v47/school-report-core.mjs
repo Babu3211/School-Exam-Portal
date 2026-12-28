@@ -37,7 +37,7 @@ function collector(){
  const add=(kind,area,[right,wrong],items,fix)=>checks.push({area,name:right,title:items.length?wrong:right,state:items.length?kind:'ok',items,...(items.length&&fix?{fix}:{})});
  return {checks,bad:(...a)=>add('bad',...a),todo:(...a)=>add('todo',...a),unread:(area,reason)=>checks.push({area,name:area,title:area+' पढ्न सकिएन, त्यसैले जाँचिएको छैन',state:'unread',items:[reason||'फेरि "ताजा गर्ने" थिच्नुहोस्।']})};
 }
-const FIX={students:['./students.html','विद्यार्थी विवरण'],staff:['./staff.html','शिक्षक/कर्मचारी विवरण'],subjects:['./subject-manager.html','Subject Settings'],marks:['./marks-entry.html','Mark Entry'],users:['./school-admin.html','Users & Roles'],salary:['./salary.html#staff','तलब विवरण'],accounts:['./accounts.html#home','लेखा'],profile:['./school-settings.html','School Settings'],attendance:['./attendance.html','हाजिरी'],assessment:['./primary-assessment.html','Assessment (१–५)']};
+const FIX={students:['./students.html','विद्यार्थी विवरण'],staff:['./staff.html','शिक्षक/कर्मचारी विवरण'],subjects:['./subject-manager.html','Assessment Settings'],marks:['./marks-entry.html','Mark Entry'],users:['./school-admin.html','Users & Roles'],salary:['./salary.html#staff','तलब विवरण'],accounts:['./accounts.html#home','लेखा'],profile:['./school-settings.html','School Settings'],attendance:['./attendance.html','हाजिरी'],assessment:['./primary-assessment.html','Assessment (१–५)']};
 
 function studentPart({students,manifests,subjects,schoolId},c){
  const active=students.filter(isActiveEnrolledStudent).sort(byClass),area='विद्यार्थी';
