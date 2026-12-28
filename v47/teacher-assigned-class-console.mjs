@@ -6,6 +6,7 @@ import {readElectiveSubjectRoster,electiveReviewNotice,selectSubjectDraftRoster,
 import {studentDisplayName} from './student-display-name.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
 import {buildClassMarksExcelSample} from './class-marks-excel-sample.mjs';
+import {prepareLegacyDraftPrefill,legacyDraftPrefillStatus} from './legacy-draft-prefill.mjs';
 import {loadAssignedLegacyMarks} from './assigned-legacy-marks.mjs';
 import {neError,confirmSaveReview} from './nepali-feedback.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,bindVerifiedModuleActivity} from './school-firebase-client.mjs';
@@ -329,7 +330,16 @@ $('loadTeacherDraft').onclick=async()=>{
   const students=[...roster.students].sort((a,b)=>
    studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true})||a.id.localeCompare(b.id));
   draftContext={schoolId:id,classId,subjectId,examId,settings,students,revision:restored?.revision??0,saveRevision:savedLedger?.saveRevision??0,loadedContext:subjectDraftLoadedContext(roster,settings)};
-  const previous=new Map((savedLedger?.entries??restored?.entries??[]).map(row=>[row.studentId,row]));
+  let prefill=null;
+  if(!restored&&['1st','2nd','3rd','final'].includes(examId)&&/^(?:[1-9]|10)$/.test(classId)){
+   const assertCurrent=()=>{if(current!==draftEpoch||request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||schoolId!==id||classId!==$('classId').value||subjectId!==$('subjectId').value||examId!==$('draftTerm').value)throw Error('Teacher Draft selection changed')};
+   stage='पुराना अङ्क';
+   const history=await loadAssignedLegacyMarks({db,api,actor,schoolId:id,classId,subjectId,term:examId,assertCurrent});
+   prefill=prepareLegacyDraftPrefill({history,settings,studentIds:roster.studentIds});
+   await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate});
+   await verifyLive();assertCurrent();
+  }
+  const previous=new Map((savedLedger?.entries??restored?.entries??prefill?.entries??[]).map(row=>[row.studentId,row]));
   const header=$('teacherDraftHeader');header.replaceChildren();
   const columns=teacherDisplayColumns(settings.components,classId);
   for(const column of [{label:'Student'},{label:'Absent'},...columns]){
@@ -361,7 +371,12 @@ $('loadTeacherDraft').onclick=async()=>{
   $('teacherDraftRows').append(fragment);
   savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));
   const status=$('teacherDraftStatus');status.removeAttribute('title');
-  status.textContent=roster.count+' विद्यार्थी · '+(savedLedger?'Main Mark Ledger Revision '+savedLedger.saveRevision+' सुरक्षित छ।':restored?'Draft Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Mark Entry।');
+  if(prefill){
+   const full=legacyDraftPrefillStatus(prefill,roster.studentIds.length);
+   const reason=({'No original marks':'पुराना अङ्क भेटिएनन्।','Multiple original exams; no automatic copy':'एकभन्दा बढी मूल परीक्षा भेटिए।','Original academic year not verified':'मूल शैक्षिक वर्ष प्रमाणित भएन।','Saved Draft retained':'पहिलेका अङ्क सुरक्षित छन्।'})[prefill.reason]??(prefill.reason?'पुराना अभिलेख जाँच आवश्यक छ।':'');
+   status.title=full;
+   status.textContent=roster.count+' विद्यार्थी · '+prefill.loaded+' पुराना अङ्क भरिए · '+(roster.count-prefill.loaded)+' बाँकी। '+(prefill.skipped?prefill.skipped+' पुराना अभिलेख जाँच आवश्यक। ':'')+(reason?reason+' ':'')+(roster.count>prefill.loaded?'प्रमाणित अङ्क मात्र भर्नुहोस्।':'');
+  }else status.textContent=roster.count+' विद्यार्थी · '+(savedLedger?'Main Mark Ledger Revision '+savedLedger.saveRevision+' सुरक्षित छ।':restored?'Draft Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Mark Entry।');
   if(students.length>MAX_CLASS_STUDENTS)status.textContent+=' एउटा कक्षामा अधिकतम १०० विद्यार्थी मात्र Save गर्न मिल्छ; समीक्षा/Excel मात्र उपलब्ध छ।';
  }catch(e){if(current===draftEpoch&&request===epoch){clearTeacherDraft();$('teacherDraftStatus').textContent='Mark Entry खोल्न सकिएन ('+stage+'): '+neError(e)}}
  finally{if(request===epoch)lock(false)}
