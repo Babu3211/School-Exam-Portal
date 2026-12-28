@@ -12,12 +12,12 @@ import {isUpperClass} from './class-scope.mjs';
 import {upperSummary,upperGpa} from './upper-grading.mjs';
 import {iemisComponentKey} from './iemis-ledger.js';
 const terms={'1st':'first','2nd':'second','3rd':'third',final:'annual'};
-export function prepareConfiguredGradeReview({schoolId,school,classNo,term,students,subjects,registeredSubjects=subjects,bySubject,upperRosters=null}){
+export function prepareConfiguredGradeReview({schoolId,school,classNo,term,students,subjects,registeredSubjects=subjects,bySubject,upperRosters=null,openChoices=false}){
  if(!/^(?:[1-9]|1[0-2])$/.test(classNo)||!Object.hasOwn(terms,term))throw Error('Configured grade preview requires Classes 1–12 and IEMIS terms');
  const primary=Number(classNo)<=5,upper=isUpperClass(classNo);
  if(typeof school?.nameEnglish!=='string'||!school.nameEnglish.trim())throw Error('Verified school name required');
  const missingSubjects=new Set();
- const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students,subjects,registeredSubjects,upperRosters});
+ const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students,subjects,registeredSubjects,upperRosters,openChoices});
  const sparse=subjects.some(s=>enrollment.get(s.id).length!==students.length);
  const names=new Set(),schemas=new Map(),records=[],summaries=new Map();
  const customSubjects=new Set();

@@ -9,14 +9,14 @@ import './iemis-importer-transfer.js';
 const iemisTransfer=globalThis.SmssIemisTransfer;
 import {validSchoolClass} from './class-catalog.mjs';
 import {validateExamTerm} from './term-catalog.mjs';
-export function prepareConfiguredMarksReview({schoolId,school=null,classNo,term,students,subjects,registeredSubjects=subjects,bySubject,committed=false,allowMissingSubjects=false,upperRosters=null}){
+export function prepareConfiguredMarksReview({schoolId,school=null,classNo,term,students,subjects,registeredSubjects=subjects,bySubject,committed=false,allowMissingSubjects=false,upperRosters=null,openChoices=false}){
  if(!/^\d{5,20}$/.test(schoolId)||!validSchoolClass(classNo)||!(bySubject instanceof Map)||!Array.isArray(students)||!students.length||students.length>1500||!Array.isArray(subjects)||!subjects.length||subjects.length>30)throw Error('Complete verified configured marks scope required');
  validateExamTerm(term);
  const ids=students.map(s=>s.id);
  if(new Set(ids).size!==ids.length||students.some(s=>s.schoolId!==schoolId||s.class!==classNo||s.active!==true)||new Set(subjects.map(s=>s.id)).size!==subjects.length||(allowMissingSubjects?(!bySubject.size||[...bySubject.keys()].some(id=>!subjects.some(s=>s.id===id))):bySubject.size!==subjects.length))throw Error('Invalid configured marks identities');
  // Reviewed-save ledgers only: subjects with no saved marks yet are shown as '—' (V46 behaviour).
  const missingIds=new Set(subjects.filter(s=>!bySubject.has(s.id)).map(s=>s.id));
- const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students,subjects,registeredSubjects,upperRosters});
+ const enrollment=configuredReportEnrollment({schoolId,classId:classNo,students,subjects,registeredSubjects,upperRosters,openChoices});
  const sparse=subjects.some(s=>enrollment.get(s.id).length!==ids.length);
  const index=new Map();let lateStudents=false;
  const enrolled=(sub,st)=>enrollment.get(sub.id).includes(st.id);

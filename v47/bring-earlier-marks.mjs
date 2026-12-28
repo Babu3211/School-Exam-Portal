@@ -5,6 +5,11 @@ import {readSchoolSubjectCatalog} from './subject-catalog-view.mjs';
 import {readConfiguredSubjectScope} from './configured-subject-scope.mjs';
 import {loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {readElectiveSubjectRoster,selectSubjectDraftRoster,subjectDraftLoadedContext} from './elective-roster-display.mjs';
+import {electiveSlotForSubject} from './elective-roster-review.mjs';
+import {loadCompleteClassRoster} from './complete-class-roster.mjs';
+import {savedRowIds} from './class-scope.mjs';
+import {legacySettingsSubjectKey} from './preview-v46-mark-settings-migration.mjs';
+import {saveEarlierPart,saveEarlierChoices} from './earlier-part-save.mjs';
 import {completeClassDraftId} from './complete-class-draft-document.mjs';
 import {inspectConfiguredClassMarks} from './configured-mark-preflight.mjs';
 import {verifyStoredCompleteClassDraftFor} from './restore-complete-class-draft.mjs';
@@ -27,6 +32,19 @@ const sameEntry=(a,b)=>!!a&&!!b&&a.isAbsent===b.isAbsent&&(a.isAbsent||Object.ke
 export const sameEntries=(a,b)=>{const by=new Map(b.map(x=>[x.studentId,x]));return a.length===b.length&&by.size===b.length&&a.every(x=>sameEntry(x,by.get(x.studentId)))};
 const asDrafts=entries=>entries.map(e=>e.isAbsent?{studentId:e.studentId,isAbsent:true}:{studentId:e.studentId,isAbsent:false,values:{...e.values}});
 
+const norm=v=>typeof v==='string'?v.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' '):'';
+const oldMark=r=>r.isAbsent?'Absent':r.scores.map(s=>s.name+' '+(s.obtained??'—')+'/'+s.fullMarks).join(', ');
+// Classes 9/10: marks in an optional subject say that the student takes it. A choice already made is never changed.
+function earlierChoices({students,subjects,records}){
+ const bySlot=new Map(['optionalSubject1','optionalSubject2'].map(slot=>[slot,subjects.filter(s=>electiveSlotForSubject(s.name)===slot)])),chosen=new Map(),conflict=new Set();
+ for(const [slot,list] of bySlot)for(const st of students){
+  const now=list.find(s=>norm(s.name)===norm(st[slot])),has=[...new Set(records.filter(r=>r.studentId===st.id&&list.some(s=>s.id===r.subjectId)).map(r=>r.subjectId))];
+  for(const id of has)if(now?now.id!==id:has.length>1)conflict.add(id+'|'+st.id);
+  if(!now&&has.length===1)chosen.set(has[0]+'|'+st.id,{studentId:st.id,slot,name:list.find(s=>s.id===has[0]).name,seen:st[slot]??''});
+ }
+ return {conflict:(sub,id)=>conflict.has(sub+'|'+id),choice:(sub,id)=>chosen.get(sub+'|'+id)};
+}
+
 // One class: every V46 record of the term is accounted for as saved here, ready, or left with its reason.
 export async function reviewEarlierClass({db,api,actor,schoolId,classId,examId,check}){
  const at=(...p)=>api.doc(db,'schools',schoolId,...p);
@@ -34,33 +52,49 @@ export async function reviewEarlierClass({db,api,actor,schoolId,classId,examId,c
  if(raw.docs.length>3000)throw Error('Marks history limit exceeded');
  const records=raw.docs.map(d=>d.data()),rows=[];
  if(!records.length)return {classId,records:0,rows};
- const [school,subjects,roster]=await Promise.all([api.getDocFromServer(at()),readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:classId,assertCurrent:check}),loadDisplayClassRoster({db,api,actor,schoolId,classId})]);check();
+ const optional=['9','10'].includes(classId);
+ const [school,subjects,roster,profiles]=await Promise.all([api.getDocFromServer(at()),readSchoolSubjectCatalog({db,api,actor,schoolId,schoolClass:classId,assertCurrent:check}),loadDisplayClassRoster({db,api,actor,schoolId,classId}),optional?loadCompleteClassRoster({db,api:{...api,getDocs:api.getDocsFromServer},actor,schoolId,classId,maxStudents:1500}):null]);check();
  if(!school.exists()||roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in roster');
  const inventory=await readConfiguredSubjectScope({db,api,schoolId,classId,examId,assertCurrent:check,subjects:subjects.map(s=>({...s,schoolId,class:classId}))});
  const studentReader=createLegacyGridStudentReader({db,api,actor,schoolId,classId,term:examId,assertCurrent:check,roster});
  const names=new Map(roster.students.map(s=>[s.id,studentDisplayName(s)])),active=new Map(inventory.registeredSubjects.map(s=>[s.id,s]));
+ const inClass=new Set(roster.studentIds),name=x=>names.get(x)??x;
  const counted=new Map();for(const r of records)counted.set(r.subjectId,(counted.get(r.subjectId)??0)+1);
- for(const [subjectId,n] of counted)if(!active.has(subjectId))rows.push({classId,subjectId,name:String(records.find(r=>r.subjectId===subjectId).subject??subjectId),records:n,state:'left',reason:'यो विषय यहाँको Subject सूचीमा छैन'});
- const listed=orderV46SubjectRows([...active.values()].filter(s=>counted.has(s.id)),classId);
- rows.push(...await Promise.all(listed.map(async sub=>{
-  const row={classId,subjectId:sub.id,name:sub.name,records:counted.get(sub.id)},left=(reason,missing=[])=>({...row,state:'left',reason,missing});
+ // A subject set up again here under the same name takes the marks of its earlier record.
+ const source=new Map([...active.keys()].filter(id=>counted.has(id)).map(id=>[id,id]));
+ for(const [subjectId,n] of counted)if(!active.has(subjectId)){
+  const label=String(records.find(r=>r.subjectId===subjectId).subject??subjectId),key=legacySettingsSubjectKey(label,classId);
+  const same=[...active.values()].filter(s=>key&&legacySettingsSubjectKey(s.name,classId)===key);
+  if(same.length===1&&!source.has(same[0].id))source.set(same[0].id,subjectId);
+  else rows.push({classId,subjectId,name:label,records:n,state:'left',reason:'यो विषय यहाँ Class '+classId+' को Subject सूचीमा छैन। सूचीमा थपेपछि आउँछ।'});
+ }
+ const choices=optional?earlierChoices({students:profiles.students,subjects:[...active.values()],records}):null;
+ const listed=orderV46SubjectRows([...active.values()].filter(s=>source.has(s.id)),classId);
+ rows.push(...(await Promise.all(listed.map(async sub=>{
+  const from=source.get(sub.id),row={classId,subjectId:sub.id,name:sub.name,records:counted.get(from)},left=reason=>[{...row,state:'left',reason}];
+  // Marks that stay out of this Save, one line for each student.
+  const kept=list=>list.length?[{...row,records:list.length,state:'left',reason:list.length+' विद्यार्थीको अङ्क आएन',missing:list}]:[];
   try{
    const context={schoolId,classId,subjectId:sub.id,examId},id=completeClassDraftId(context);
    const [ledger,draft]=await Promise.all([api.getDocFromServer(at('spark_reviewed_class_saves',id)),api.getDocFromServer(at('class_mark_drafts',id))]);check();
-   if(ledger.exists())return {...row,state:'saved'};
+   if(ledger.exists()){
+    const here=new Set(savedRowIds(ledger.data().draft)),out=records.filter(r=>r.subjectId===from&&inClass.has(r.studentId)&&!here.has(r.studentId));
+    return [{...row,records:row.records-out.length,state:'saved'},...kept(out.map(r=>name(r.studentId)+' ('+oldMark(r)+')'))];
+   }
    const found=inventory.settings.find(x=>x.subjectId===sub.id);if(!found)return left('Examinations मा पूर्णाङ्क राखिएको छैन');
-   const settings={...found,settingsId:id};
-   const elective=await readElectiveSubjectRoster({db,api,actor,schoolId,classId,subjectId:sub.id,expectedStudentIds:roster.studentIds,assertCurrent:check});check();
-   if(elective&&(!elective.complete||!elective.count||roster.mode!=='ready'))return left('विद्यार्थीको ऐच्छिक विषय छनोट पूरा छैन');
-   const scoped=selectSubjectDraftRoster(roster,elective),loadedContext=subjectDraftLoadedContext(scoped,settings);
-   const history=await loadAdminLegacyMarks({...context,db,api,actor,term:examId,assertCurrent:check,studentReader});check();
-   const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:scoped.studentIds});
+   const settings={...found,settingsId:id},slot=optional?electiveSlotForSubject(sub.name):null;
+   if(roster.mode!=='ready')return left('यो कक्षाको अङ्क Ledger मा Save गर्न मिल्दैन');
+   const history=await loadAdminLegacyMarks({...context,db,api,actor,term:examId,assertCurrent:check,studentReader,fromSubjectId:from});check();
+   const prefill=prepareLegacyDraftPrefill({history,settings,studentIds:roster.studentIds});
    if(prefill.reason)return left(prefill.reason.startsWith('Multiple')?'पुरानो पोर्टलमा एकभन्दा बढी परीक्षाको अङ्क छ':'पुरानो अङ्कमा २०८३ साल लेखिएको छैन');
-   const have=new Set(prefill.entries.map(e=>e.studentId)),recorded=new Set(history.rows.map(r=>r.studentId));
-   const missing=scoped.studentIds.filter(x=>!have.has(x)),name=x=>names.get(x)??x;
-   if(missing.length){const differ=missing.filter(x=>recorded.has(x)).map(name),none=missing.filter(x=>!recorded.has(x)).map(name);
-    return left([none.length?none.length+' विद्यार्थीको अङ्क पुरानो पोर्टलमा छैन':'',differ.length?differ.length+' विद्यार्थीको अङ्क यहाँको पूर्णाङ्कसँग मिलेन':''].filter(Boolean).join(', '),[...none,...differ]);}
-   const drafts=asDrafts(prefill.entries);
+   const entries=prefill.entries.filter(e=>!slot||!choices.conflict(sub.id,e.studentId)),have=new Set(entries.map(e=>e.studentId));
+   const out=history.rows.filter(r=>inClass.has(r.studentId)&&!have.has(r.studentId)).map(r=>name(r.studentId)+' ('+oldMark(r)+(slot&&choices.conflict(sub.id,r.studentId)?', अर्कै ऐच्छिक विषय छानिएको छ':', यहाँको पूर्णाङ्कसँग मिलेन')+')');
+   if(!entries.length)return out.length?kept(out):left('यी विद्यार्थी अहिले यो कक्षामा छैनन्');
+   const elective=slot?await readElectiveSubjectRoster({db,api,actor,schoolId,classId,subjectId:sub.id,expectedStudentIds:roster.studentIds,assertCurrent:check}):null;check();
+   const takers=slot?elective.studentIds:roster.studentIds,none=takers.filter(x=>!have.has(x)&&!history.rows.some(r=>r.studentId===x)).map(name);
+   const whole=(!slot||elective.complete)&&takers.length===have.size&&takers.every(x=>have.has(x));
+   const scoped=whole?selectSubjectDraftRoster(roster,elective):{...roster,studentIds:[...have].sort()},loadedContext=subjectDraftLoadedContext(whole?scoped:roster,settings);
+   const drafts=asDrafts(entries);
    if(!inspectConfiguredClassMarks({...context,settings,expectedStudentIds:scoped.studentIds,drafts}).complete)return left('अङ्क पूर्णाङ्कसँग मिलेन');
    if(!canFinalizeAdminSubject({school:school.data(),actor,...context,loadedContext}))return left('यो कक्षाको अङ्क Ledger मा Save गर्न मिल्दैन');
    let revision=0;
@@ -71,21 +105,27 @@ export async function reviewEarlierClass({db,api,actor,schoolId,classId,examId,c
     revision=stored.revision;
    }
    // Records of students who are no longer in the class stay in V46 only.
-   return {...row,state:'ready',students:scoped.studentIds.length,gone:row.records-scoped.studentIds.length,plan:{context,settings,studentIds:scoped.studentIds,loadedContext,drafts,revision}};
+   const gone=row.records-entries.length-out.length;
+   return [{...row,records:entries.length+gone,state:'ready',students:entries.length,gone,none,plan:{context,settings,studentIds:scoped.studentIds,loadedContext,drafts,revision,part:!whole,choices:slot?entries.map(e=>choices.choice(sub.id,e.studentId)).filter(Boolean):null}},...kept(out)];
   }catch(e){check();return left(neError(e))}
- })));
+ }))).flat());
  return {classId,records:records.length,rows};
 }
 
 // The ordinary verified Save, only while the Main Ledger still has nothing for this subject; then read back and compared.
 export async function saveEarlierSubject({db,api,auth,actor,plan,check}){
- const {context,settings,studentIds,loadedContext,drafts,revision}=plan;
+ const {context,settings,studentIds,loadedContext,drafts,revision,part,choices}=plan;
  await verifyAdminInternalSaveEnabled({db,api,actor,context,loadedContext,check});
  const now=await api.getDocFromServer(api.doc(db,'schools',context.schoolId,'spark_reviewed_class_saves',completeClassDraftId(context)));check();
  if(now.exists())return {already:true,matched:0};
- const saved=await saveVerifiedCompleteClassDraft({db,api,auth,actor,...context,drafts,expectedRevision:revision,loadedContext,assertCurrent:check});check();
- if(saved.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
- await finalizeVerifiedAdminSubject({db,api,auth,actor,context,settings,studentIds,drafts,revision:saved.revision,check,onlyNew:true});
+ if(part){
+  if(choices)await saveEarlierChoices({db,api,auth,actor,schoolId:context.schoolId,classId:context.classId,choices,check});
+  await saveEarlierPart({db,api,actor,context,settings,drafts,check});
+ }else{
+  const saved=await saveVerifiedCompleteClassDraft({db,api,auth,actor,...context,drafts,expectedRevision:revision,loadedContext,assertCurrent:check});check();
+  if(saved.rosterReverified!==true)throw Error('Saved revision verification incomplete; reload first');
+  await finalizeVerifiedAdminSubject({db,api,auth,actor,context,settings,studentIds,drafts,revision:saved.revision,check,onlyNew:true});
+ }
  const ledger=await readReviewedClass({db,api,auth,actor,...context});check();
  if(!sameEntries(asDrafts(ledger.entries),drafts))throw Error('Saved marks differ from the V46 marks');
  return {already:false,matched:ledger.entries.length};
@@ -127,7 +167,8 @@ export function mountEarlierMarks({after,connection,member,isCurrent}){
   list.replaceChildren(
    ...table('Ready to Save',['Class','Subjects','Marks'],V46_CLASSES.map(c=>ready.filter(r=>r.classId===c)).filter(x=>x.length).map(x=>[x[0].classId,x.map(r=>r.name).join(', '),sum(x)])),
    ...(gone?[make('p',{textContent:'यीमध्ये '+gone+' अङ्क अहिले कक्षामा नभएका विद्यार्थीका हुन्, ती पुरानो पोर्टलमै रहन्छन्।'})]:[]),
-   ...table('Not Matched',['Class','Subject','Reason'],left.map(r=>[r.classId,r.name+' ('+r.records+')',r.reason+(r.missing?.length?': '+r.missing.slice(0,8).join(', ')+(r.missing.length>8?' …':''):'')])));
+   ...table('Not Matched',['Class','Subject','Reason'],left.map(r=>[r.classId,r.name+' ('+r.records+')',r.reason+(r.missing?.length?': '+r.missing.join('; '):'')])),
+   ...table('No Earlier Marks',['Class','Subject','Students'],ready.filter(r=>r.none.length).map(r=>[r.classId,r.name,r.none.length+' विद्यार्थीको अङ्क पुरानो पोर्टलमै छैन: '+r.none.slice(0,8).join(', ')+(r.none.length>8?' …':'')])));
   save.hidden=!ready.length;save.textContent='Save '+ready.length+' Subjects';
   return {total,text:total?'पुरानो पोर्टलमा '+total+' अङ्क छन्। यहाँ भइसकेका विषयका: '+sum(saved)+'। ल्याउन तयार: '+sum(ready)+'। नमिलेका: '+(sum(left)+other)+(other?' (तीमध्ये '+other+' को कक्षा चिनिएन)':'')+'।':'यस Exam Type को अङ्क पुरानो पोर्टलमा छैन।'};
  }

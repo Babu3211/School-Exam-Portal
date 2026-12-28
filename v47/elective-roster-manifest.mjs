@@ -40,7 +40,7 @@ export function expectedLedgerRoster({schoolId,classId,subjectId,subjectName,man
  return [...manifest.ids].sort();
 }
 // Pure plan from the complete class students and active subject catalogue.
-export function planElectiveRosterManifests({schoolId,classId,manifest,students,subjects,existing=new Map()}){
+export function planElectiveRosterManifests({schoolId,classId,manifest,students,subjects,existing=new Map(),openChoices=false}){
  if(!['9','10'].includes(classId))throw Error('Elective rosters are for Classes 9/10 only');
  if(manifest?.schoolId!==schoolId||manifest.classId!==classId||!Number.isSafeInteger(manifest.version)||!Array.isArray(manifest.ids)||!manifest.ids.length||manifest.ids.length>MAX_CLASS_STUDENTS)throw Error('Verified class roster required');
  const ids=[...manifest.ids].sort(),got=students.map(s=>s.id).sort();
@@ -48,9 +48,11 @@ export function planElectiveRosterManifests({schoolId,classId,manifest,students,
  if(students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
  const active=subjects.filter(s=>s.active===true);
  const review=reviewElectiveRosters({schoolId,classId,students,subjects:active});
+ let incomplete=null;
  if(!review.summary.complete){
   const err=Error('केही विद्यार्थीको ऐच्छिक विषय छनोट छुटेको वा नमिलेको छ (छुटेको '+review.summary.missingSelections+', नमिलेको '+(review.summary.unmatchedSelections+review.summary.ambiguousSelections+review.summary.selectionWithoutSlot)+')। विद्यार्थी विवरणमा ऐच्छिक विषय मिलाएर फेरि प्रयास गर्नुहोस्।');
-  err.code='smss/elective-selection-incomplete';err.summary=review.summary;throw err;
+  err.code='smss/elective-selection-incomplete';err.summary=review.summary;if(!openChoices)throw err;
+  incomplete=err;
  }
  const plan=[];
  for(const row of review.rows){
@@ -59,7 +61,7 @@ export function planElectiveRosterManifests({schoolId,classId,manifest,students,
   const unchanged=!!prior&&prior.classVersion===manifest.version&&Array.isArray(prior.ids)&&prior.ids.length===row.studentIds.length&&[...prior.ids].sort().every((x,i)=>x===row.studentIds[i]);
   plan.push({subjectId:row.subjectId,name:row.name,slot:row.slot,count:row.count,ids:row.studentIds,priorVersion:prior?.version??0,unchanged,empty:row.count===0});
  }
- return plan;
+ return openChoices?{plan,incomplete}:plan;
 }
 // School Admin: rebuild every optional-subject roster of one class from student choices.
 export async function refreshElectiveRosterManifests({db,api,auth,actor,schoolId,classId,check=()=>{}}){
@@ -85,7 +87,8 @@ export async function refreshElectiveRosterManifests({db,api,auth,actor,schoolId
  const electives=subjects.filter(s=>s.active===true&&isElectiveSubject(classId,s.name));
  const existing=new Map();
  for(const s of electives){const e=await data(electiveManifestRef(api,db,schoolId,classId,s.id));if(e)existing.set(s.id,e)}
- const plan=planElectiveRosterManifests({schoolId,classId,manifest,students,subjects,existing});
+ // A choice still missing is reported, but only after the lists of those who did choose are up to date.
+ const {plan,incomplete}=planElectiveRosterManifests({schoolId,classId,manifest,students,subjects,existing,openChoices:true});
  const writes=plan.filter(p=>!p.unchanged&&!p.empty);
  if(writes.length){
   await api.runTransaction(db,async tx=>{
@@ -100,6 +103,7 @@ export async function refreshElectiveRosterManifests({db,api,auth,actor,schoolId
   },{maxAttempts:1});
  }
  verify();
+ if(incomplete)throw incomplete;
  return Object.freeze({classVersion:manifest.version,subjects:plan.map(p=>Object.freeze({subjectId:p.subjectId,name:p.name,count:p.count,written:!p.unchanged&&!p.empty,empty:p.empty}))});
 }
 // A corrected name or a deleted student raises the class roster version, but nobody's optional

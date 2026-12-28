@@ -376,14 +376,14 @@ try{
    await marks.locator('[aria-controls=earlierMarks]').click();const box=marks.locator('#earlierMarks');
    await box.locator('#earlierTerm').selectOption('2nd');await box.locator('#earlierCheck').click();
    await box.locator('#earlierStatus').filter({hasText:'पुरानो पोर्टलमा '+V.length+' अङ्क छन्'}).waitFor();
-   assert.match(await box.locator('#earlierList').innerText(),/Nepali, English/);assert.match(await box.locator('#earlierList').innerText(),/Mathematics.*1 विद्यार्थीको अङ्क पुरानो पोर्टलमा छैन: Jeevan Rai/);
+   assert.match(await box.locator('#earlierList').innerText(),/Nepali, English, Mathematics/);assert.match(await box.locator('#earlierList').innerText(),/Mathematics.*1 विद्यार्थीको अङ्क पुरानो पोर्टलमै छैन: Jeevan Rai/);
    assert.equal(await second(0),undefined,'looking writes nothing');
-   await box.locator('#earlierSave').click();await box.locator('#earlierStatus').filter({hasText:'2 विषय, 6 अङ्क यहाँ Save भयो र पुरानो अङ्कसँग मिल्यो'}).waitFor();
+   await box.locator('#earlierSave').click();await box.locator('#earlierStatus').filter({hasText:'3 विषय, 8 अङ्क यहाँ Save भयो र पुरानो अङ्कसँग मिल्यो'}).waitFor();
    const nep=await second(0),eng=await second(1);
-   assert.deepEqual(list.map(st=>nep.draft.entries.find(e=>e.studentId===st.id).values.obtained),[20,25,30]);assert.equal(eng.draft.entries.find(e=>e.studentId==='c4s03').isAbsent,true);assert.equal(await second(2),undefined,'incomplete subject is left');
+   assert.deepEqual(list.map(st=>nep.draft.entries.find(e=>e.studentId===st.id).values.obtained),[20,25,30]);assert.equal(eng.draft.entries.find(e=>e.studentId==='c4s03').isAbsent,true);assert.deepEqual((await second(2)).draft.entries.map(e=>e.studentId).sort(),V.filter(d=>d.data().subjectId==='c4sub2').map(d=>d.data().studentId).sort(),'a subject with marks for a part of the class brings exactly those students');
    assert.equal(await kept(),before,'V46 marks, members and assignments unchanged');assert.equal(JSON.stringify([await ledger(0),await ledger(1)]),first,'marks saved earlier unchanged');
    assert.equal(await box.locator('#earlierSave').isHidden(),true,'nothing is offered twice');
-   console.log('PASS V46 marks brought into V47: shown first, complete subjects saved and compared, the rest named, roles and originals unchanged');
+   console.log('PASS V46 marks brought into V47: shown first, saved and compared, students without marks named, roles and originals unchanged');
   }
   assert.deepEqual(a.errors,[]);
   console.log('PASS earlier marks: every complete subject saved with one button, incomplete subject named and left, original records unchanged');
