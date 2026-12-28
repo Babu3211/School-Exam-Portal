@@ -14,7 +14,7 @@ assert.deepEqual([6,8,10,2].map(m=>periodLastDate('2083-84',m)),['2083-06-30','2
 const epf=epfFile(rows,at);assert.deepEqual(epf.problems,[]);
 assert.deepEqual(epf.grid.slice(5,10).map(r=>r[1]),[4300107,c.totals.epfPeriod,8304,8306,20830705]);
 assert.deepEqual(epf.grid[14],['Sno','Designation','Name','PF Number','','Total Fund Deducted','PF Deducted from Employee','PF Contribution by Employeer']);
-assert.equal(epf.grid[15][3],564364);assert.equal(epf.grid[15][1],'Teacher');assert.equal(epf.count,2);for(const r of epf.grid.slice(15))assert.equal(Math.round((r[6]+r[7])*100),Math.round(r[5]*100));
+assert.deepEqual([epf.grid[3][0],epf.grid[4][0]],['Phone No','Email Id']);assert.deepEqual(epf.grid[13],['A','B','C16','D16','E','F16','G','H']);assert.equal(epf.grid[15][3],564364);assert.equal(epf.grid[15][1],'Teacher');assert.equal(epf.count,2);for(const r of epf.grid.slice(15))assert.equal(Math.round((r[6]+r[7])*100),Math.round(r[5]*100));
 assert.equal(epfFile(rows,{...at,fromMonth:1,toMonth:3}).grid[7][1],8401);
 const bad=epfFile([{...rows[0],epfNo:''},rows[1],{...rows[1],nameEn:'TWIN'}],{...at,officeCode:'12',depositDate:'x'});assert.match(bad.problems.join(' '),/७ अङ्क.*दाखिला मिति.*RAM THAPA.*दोहोरिएका: TWIN/);
 // A relief teacher who saves 10% of the own pay: nothing is added, and the whole deposit is the employee's.
@@ -26,6 +26,7 @@ assert.deepEqual(cit.grid[0],['AC_NO','OLD_AC_NO','EMP_SERIAL_NO','AMOUNT','CUST
 assert.match(citFile([{...rows[0],citNo:''}],'cit').problems[0],/RAM THAPA/);
 // Inland Revenue: PAN as a number, unless it starts with 0; an unusable PAN is left out and named.
 const tds=tdsFile(rows,{date:'2083-06-30'});assert.deepEqual(tds.problems,[]);
+{const twin=citFile([{...rows[0],citNo:' 001 kbb२ '},{...rows[1],citNo:'001KBB2'}],'cit');assert.equal(twin.grid[1][0],'001KBB2');assert.match(twin.problems.join(' '),/दोहोरिएका: SITA RAI/)}
 assert.deepEqual(tds.grid[1],[123456789,'RAM THAPA','2083.06.30','BS',rows[0].taxableGross,rows[0].taxAmount,33]);assert.equal(tds.grid[2][0],'012345678');assert.equal(tds.total,c.totals.taxAmount);
 const pans=tdsFile([{...rows[0],pan:''},{...rows[1],pan:'12'}],{date:'2083-08-30'});assert.equal(pans.grid[2][0],'');assert.match(pans.problems.join(' '),/भुक्तानी मिति.*नभएका: RAM THAPA.*९ अङ्कको नभएका: SITA RAI/);
 // Above Rs 10 lakh a year too: one line a person, type 33; nobody without tax is listed.

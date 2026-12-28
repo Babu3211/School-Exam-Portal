@@ -41,19 +41,20 @@ export function epfFile(rows,{fyKey,fromMonth,toMonth,schoolName,officeCode,depo
  if(missing.length)problems.push('क.सं.कोष नं. नभएका वा नमिलेका: '+people(missing)+'।');
  if(twice.length)problems.push('क.सं.कोष नं. दोहोरिएका: '+people(twice)+'।');
  const line=(a='',b='')=>[a,b,'','','','','',''],month=m=>yearOf(fyKey,m)%100*100+Number(m);
- const grid=[line('EMPLOYEES PROVIDENT FUND'),line(),line('Organization: '+schoolName),line(),line(),
+ const grid=[line('EMPLOYEES PROVIDENT FUND'),line(),line('Organization: '+schoolName),line('Phone No'),line('Email Id'),
   line('OFFICE CODE',code?Number(code)||code:''),line('Total Amount :',sum(body,5)),line('FROM MONTH',month(fromMonth)),line('TO MONTH',month(toMonth)),line('DEPOSIT DATE',date?Number(date.replaceAll('-','')):''),
-  line(),line(),line(),line(),['Sno','Designation','Name','PF Number','','Total Fund Deducted','PF Deducted from Employee','PF Contribution by Employeer'],...body];
- return {problems,grid,count:body.length,total:sum(body,5),extension:'xls',blob:()=>xlsWorkbook(grid[0],grid.slice(1),{sheetName:'Sheet1',skipEmptyCells:true})};
+  line(),line(),line(),['A','B','C16','D16','E','F16','G','H'],['Sno','Designation','Name','PF Number','','Total Fund Deducted','PF Deducted from Employee','PF Contribution by Employeer'],...body];
+ return {problems,grid,count:body.length,total:sum(body,5),extension:'xls',blob:()=>xlsWorkbook(grid[0],grid.slice(1),{sheetName:'Sheet1',skipEmptyCells:true,look:{widths:[16,17,24,11,4,13,13,13],money:[5,6,7]}})};
 }
 // CIT retirement fund and teacher insurance: one template for every scheme of the Trust's collection sheet.
 export const CIT_COLUMNS=Object.freeze(['AC_NO','OLD_AC_NO','EMP_SERIAL_NO','AMOUNT','CUSTOMER_NAME']);
 export function citFile(rows,kind){
- const insurance=kind==='insurance',list=rows.filter(t=>insurance?t.insPeriod>0:t.citPeriod>0),account=t=>toAsciiDigits(insurance?t.bimaCard:t.citNo).trim();
- const body=list.map(t=>[account(t),'','',insurance?t.insPeriod:t.citPeriod,nameOf(t)]),missing=list.filter(t=>!account(t)),problems=[];
+ const insurance=kind==='insurance',list=rows.filter(t=>insurance?t.insPeriod>0:t.citPeriod>0),account=t=>toAsciiDigits(insurance?t.bimaCard:t.citNo).replace(/\s/g,'').toUpperCase();
+ const body=list.map(t=>[account(t),'','',insurance?t.insPeriod:t.citPeriod,nameOf(t)]),missing=list.filter(t=>!account(t)),problems=[],numbers=list.map(account),twice=list.filter((t,i)=>numbers[i]&&numbers.indexOf(numbers[i])<i);
  if(!list.length)problems.push('यो अवधिमा यो कट्टी भएका कोही छैनन्।');
  if(missing.length)problems.push((insurance?'बिमा परिचयपत्र नं.':'ना.ल.कोष नं.')+' नभएका: '+people(missing)+'।');
- return {problems,grid:[[...CIT_COLUMNS],...body],count:body.length,total:sum(body,3),extension:'xlsx',blob:()=>excelWorkbook([...CIT_COLUMNS],body,{sheetName:'Sheet1'})};
+ if(twice.length)problems.push((insurance?'बिमा परिचयपत्र नं.':'ना.ल.कोष नं.')+' दोहोरिएका: '+people(twice)+'।');
+ return {problems,grid:[[...CIT_COLUMNS],...body],count:body.length,total:sum(body,3),extension:'xlsx',blob:()=>excelWorkbook([...CIT_COLUMNS],body,{sheetName:'Sheet1',template:[18,18,18,18,30]})};
 }
 export const TDS_COLUMNS=Object.freeze(['Pan','Name','T Date','Date Type','Payment Amount','TDS Amount','TDS Type']);
 export function tdsFile(rows,{date}){
@@ -66,5 +67,5 @@ export function tdsFile(rows,{date}){
  if(!day)problems.push('भुक्तानी मिति २०८३-०९-३० जस्तो भर्नुहोस्।');
  if(none.length)problems.push('PAN नभएका: '+people(none)+'।');
  if(wrong.length)problems.push('PAN ९ अङ्कको नभएका: '+people(wrong)+'।');
- return {problems,grid:[[...TDS_COLUMNS],...body],count:list.length,total:sum(body,5),extension:'xls',blob:()=>xlsWorkbook([...TDS_COLUMNS],body,{sheetName:'Sheet1',skipEmptyCells:true,emptySheetNames:['Sheet2','Sheet3']})};
+ return {problems,grid:[[...TDS_COLUMNS],...body],count:list.length,total:sum(body,5),extension:'xls',blob:()=>xlsWorkbook([...TDS_COLUMNS],body,{sheetName:'Sheet1',skipEmptyCells:true,emptySheetNames:['Sheet2','Sheet3'],look:{head:true,widths:[11,24,11,7,12,11,9],money:[4,5]}})};
 }
