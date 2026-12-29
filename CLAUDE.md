@@ -35,3 +35,8 @@
 
 ## Missing marks notice for teachers (since 2083-09-14 B.S.)
 - `v47/teacher-missing-marks.mjs`: on a teacher's Home and in a box that comes back every 30 minutes, what is still not in the Main Ledger by term, class and subject. Read only. A term counts when it is added in Examinations or the teacher has marks in it, unless the School Admin unticks it there (`school_settings/marks_reminder`, `off`). Never shown over Marks Entry. Test: `hosting/test/test-missing-marks.mjs`.
+
+## Home's top banners and menu (since 2083-09-14 B.S.)
+- `v47/signed-in-name.mjs`: the greeting's name comes from the account, `school_settings/member_names`, the linked Staff record, the V46 role record (Admin only), or the one Staff record with the login's email; else the first part of the email. Shown to that person only.
+- `v47/nepali-day.mjs`: weekday, date and tithi. The days on which the printed calendar differs from the calculated tithi are listed in `PRINTED` for 2083; add those of 2084 when that year starts.
+- `v47/home-notices.mjs`: the number on the bell. Teacher: subjects with marks missing. School Admin: one for each class and term with marks missing, and the end of the paid year. It follows the tick in Examinations. Test: `hosting/test/test-home-header.mjs`.

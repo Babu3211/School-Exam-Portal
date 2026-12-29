@@ -36,7 +36,7 @@ export function studentStates(report){
  });
 }
 const STYLE=`:host{display:block;font:15px system-ui,"Noto Sans Devanagari",sans-serif;color:#18344d}main{min-width:0}[hidden]{display:none!important}
-section{background:#fff;border:1px solid #dbe5f0;border-radius:12px;padding:14px;margin:0 0 12px;max-width:820px;box-sizing:border-box}h2{font-size:17px;margin:0 0 8px}p{margin:8px 0;line-height:1.5}
+section{background:#fff;border:1px solid #dbe5f0;border-radius:12px;padding:14px;margin:0 0 12px;box-sizing:border-box}h2{font-size:17px;margin:0 0 8px}p{margin:8px 0;line-height:1.5}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:460px}label{display:block;font-weight:600}select,input[type=text]{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;font:inherit;font-size:16px;padding:8px;border:1px solid #b9c9da;border-radius:8px;background:#fff;color:inherit}
 button{font:inherit;font-weight:600;min-height:44px;padding:9px 16px;border-radius:9px;border:1px solid #c7d8ea;background:#eef4fb;color:#1b4a77;cursor:pointer;margin:4px 6px 4px 0}button:disabled{opacity:.5;cursor:default}
 button.main{background:#0f766e;border-color:#0f766e;color:#fff;font-size:16px;min-height:50px}button.stop{background:#fdecec;border-color:#f1b9b9;color:#a11d1d}

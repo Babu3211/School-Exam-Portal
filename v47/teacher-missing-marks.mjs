@@ -70,8 +70,8 @@ const STYLE=`#missingMarksNotice{border:1px solid #f0b429;border-left:6px solid 
 @media print{#missingMarksNotice,#missingMarksDialog{display:none!important}}`;
 
 // The notice on Home and the box that comes back until the work is done.
-// load: reads afresh; open: opens Marks Entry on a class and term; mayShow: the page is free to be covered now.
-export function mountMissingMarks({doc,after,load,open,mayShow,isCurrent,now=Date.now,every=REMIND_EVERY_MS,tick=60_000}){
+// changed: told what is left after every count; load: reads afresh; open: opens Marks Entry on a class and term; mayShow: the page is free to be covered now.
+export function mountMissingMarks({doc,after,load,open,mayShow,isCurrent,changed=()=>{},now=Date.now,every=REMIND_EVERY_MS,tick=60_000}){
  const make=(tag,text,cls)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
  const button=(text,act)=>{const b=make('button',text);b.type='button';b.onclick=act;return b};
  const style=make('style',STYLE),notice=make('section'),dialog=make('dialog');
@@ -85,7 +85,7 @@ export function mountMissingMarks({doc,after,load,open,mayShow,isCurrent,now=Dat
  const close=()=>{if(dialog.open)dialog.close()};
  dialog.addEventListener('close',()=>{due=now()+every});
  function draw(){
-  const left=pending();
+  const left=pending();changed(left);
   if(!left.length){close();if(data.terms.some(t=>t.done.length)&&!data.terms.some(t=>t.admin.length))say('✓ '+data.terms.map(t=>t.name).join(', ')+' को तपाईंले राख्नुपर्ने सबै अङ्क राखिसकियो।',null,null,true);else notice.hidden=true;return}
   say('⚠ अङ्क राख्न बाँकी: '+left.map(t=>t.name+': '+t.todo.length+' विषयमा '+t.left+' जनाको').join(' · ')+'।','View',show);
   const header=make('header'),title=make('h2','Marks Entry Pending'),body=make('div',undefined,'mm-body'),footer=make('footer');title.id='missingMarksTitle';
