@@ -55,6 +55,7 @@ jobs:
           node hosting/build-release.mjs rel && npx esbuild hosting/server.mjs --bundle --platform=node --format=cjs --target=node20 --external:pg-native --outfile=rel/app.js && echo '{"type":"commonjs"}' > rel/package.json
           node hosting/test/test-trial.mjs rel
           node hosting/test/test-save-all.mjs rel
+          node hosting/test/test-teacher-students.mjs rel
       - name: IEMIS importer (the pages and the steps of its Android and Windows apps)
         if: matrix.part == 'iemis'
         run: |
