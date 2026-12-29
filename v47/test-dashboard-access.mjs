@@ -159,6 +159,7 @@ console.log('PASS familiar V46 emoji icons; compact V47 layout and access guards
 assert.match(html,/महत्त्वपूर्ण सूचना तथा अपडेट/);assert.match(js,/loadDashboardWork/);assert.match(js,/verified\?\.role!=='school_admin'/);
 
 await import('./test-dashboard-work-progress.mjs');
+await import('./test-teacher-missing-marks.mjs');
 
 assert.match(html,/class="dashboard-lower-grid"/);assert.match(html,/class="dashboard-left-column"/);assert.match(html,/class="dashboard-right-column"/);assert.equal((html.match(/id="schoolMapSection"/g)??[]).length,1);assert.match(js,/workSession!==selected/);
 

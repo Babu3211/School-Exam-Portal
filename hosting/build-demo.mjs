@@ -23,6 +23,7 @@ export async function buildDemoSchool() {
   for (const [uid, role, displayName] of people) { await accounts.create({uid, email: LOGIN.emails[role], password: LOGIN.password, displayName}); await put(`${base}/members/${uid}`, {uid, schoolId: sid, role, active: true}); }
   const staff = demoStaff(sid), everyone = {}; for (const {id, ...rest} of staff) await put(`${base}/staff/${id}`, rest);
   for (const term of ['1st', '2nd', 'final']) await put(`${base}/exams/${term}`, {schoolId: sid, term});
+  await put(`${base}/school_settings/marks_reminder`, {schoolId: sid, off: ['2nd', 'final']}); // the notice of missing marks shows the one subject left open in First Term
   const auth = u.getAuth(a.initializeApp({}, 'demo-template')), db = f.getFirestore(auth.app); await u.signInWithEmailAndPassword(auth, LOGIN.emails.teacher, LOGIN.password); let marks = 0;
   for (const c of Object.keys(CLASSES)) {
     const students = FIRST.map((n, i) => ({id: `demo_c${c}_${String(i + 1).padStart(2, '0')}`, schoolId: sid, class: c, active: true, rollNo: String(i + 1), name: `${n} ${LAST[(i + Number(c)) % 4]}`, gender: i % 2 ? 'Female' : 'Male', ...demoStudentDetails(`${n} ${LAST[(i + Number(c)) % 4]}`, c, i), ...(c === '9' || c === '10' ? technical(c, i) ? {optionalSubject1: NOT_TAKEN, optionalSubject2: NOT_TAKEN} : optionalOf(i) : {})})); everyone[c] = students;

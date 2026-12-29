@@ -3,6 +3,8 @@ const STYLE=":host{font:15px system-ui,sans-serif;background:#f3f7fb;color:#1834
 import {mountNativePage} from './native-page-view.mjs';
 import {askForExam,EXAM_YEAR} from './exam-choice.mjs';
 import {MAIN_TERMS,EXTRA_TERMS} from './subject-manager-core.mjs';
+import {REMINDER_DOC,reminderOff} from './teacher-missing-marks.mjs';
+import {neError} from './nepali-feedback.mjs';
 // The subjects of an added examination with their full marks, one class at a time. It is the Assessment Settings page
 // itself, limited to that examination, so a subject is seen, added and corrected in one place with the same checks.
 function mountExamSubjects({root,connection,member,isCurrent}){
@@ -23,17 +25,42 @@ function mountExamSubjects({root,connection,member,isCurrent}){
   picks.replaceChildren(...terms.map(([t,label])=>{const b=document.createElement('button');b.type='button';b.dataset.exam=t;b.textContent=label+' '+EXAM_YEAR;b.onclick=()=>{if(shown!==t&&isCurrent()&&close?.mayLeave?.()!==false)show(t)};b.setAttribute('aria-pressed',String(t===shown));return b}));
  },mayLeave:()=>close?.mayLeave?.()!==false,dispose(){close?.();close=null;panel.remove()}};
 }
+// Which examinations teachers are reminded of when their marks are missing. All are on until the School Admin turns one off.
+function mountMarksReminder({root,connection,member,isCurrent}){
+ const {db,api}=connection,panel=document.createElement('section');panel.id='marksReminder';panel.hidden=true;
+ const heading=document.createElement('h3'),hint=document.createElement('p'),picks=document.createElement('div'),status=document.createElement('p');
+ heading.textContent='Missing Marks Notice for Teachers';hint.textContent='अङ्क राख्न बाँकी भएका शिक्षकलाई सूचना देखाउने परीक्षामा मात्र चिन्ह राख्नुहोस्।';picks.className='exam-picks';status.setAttribute('role','status');
+ panel.append(heading,hint,picks,status);root.getElementById('terms').after(panel);
+ const ref=()=>api.doc(db,'schools',member.schoolId,'school_settings',REMINDER_DOC);let request=0;
+ return {async update(ids){
+  const mine=++request,terms=MAIN_TERMS.filter(([t])=>ids.includes(t));
+  panel.hidden=true;if(!terms.length)return;
+  let off;try{const snap=await api.getDocFromServer(ref());off=new Set(reminderOff(snap.exists()?snap.data():null))}catch{return}
+  if(mine!==request||!isCurrent())return;
+  picks.replaceChildren(...terms.map(([t,label])=>{
+   const row=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.dataset.remind=t;box.checked=!off.has(t);row.append(box,' '+label+' '+EXAM_YEAR);
+   box.onchange=async()=>{
+    const all=[...picks.querySelectorAll('input')],before=[...off];for(const b of all)b.disabled=true;
+    if(box.checked)off.delete(t);else off.add(t);
+    try{await api.setDoc(ref(),{schoolId:member.schoolId,off:[...off].sort(),updatedAt:api.serverTimestamp()});if(isCurrent())status.textContent='सेभ भयो।'}
+    catch(e){off=new Set(before);box.checked=!off.has(t);if(isCurrent())status.textContent='सेभ भएन: '+neError(e)}
+    finally{for(const b of all)b.disabled=false}
+   };
+   return row;
+  }));status.textContent='';panel.hidden=false;
+ },dispose(){request++;panel.remove()}};
+}
 export function mountNativeExams({host,connection,member,isCurrent,navigate,authorization=Promise.resolve(true)}){
  const element=document.createElement('div');element.id='nativeExams';
  const root=element.attachShadow({mode:'open'});
- const style=document.createElement('style');style.textContent=STYLE+'.exam-year select{display:block;width:100%;margin-top:4px}';
+ const style=document.createElement('style');style.textContent=STYLE+'.exam-year select{display:block;width:100%;margin-top:4px}#marksReminder label{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0 10px 0 0}#marksReminder input{width:20px;height:20px}';
  const main=document.createElement('main');main.innerHTML=VIEW_MARKUP;root.append(style,main);host.replaceChildren(element);
  askForExam(root.getElementById('term'));
  const history=root.getElementById('history').closest('.table-wrap');
  const description=history.previousElementSibling,heading=description.previousElementSibling;
  const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='पुराना परीक्षा';heading.before(details);details.append(summary,description,history);heading.remove();details.hidden=true;
  main.querySelector('p.warn').textContent='यहाँ यो वर्षका परीक्षा (First Term, Second Term, Final Term) थप्नुहोस्। एकपटक थपेको परीक्षा फेरि थप्नु पर्दैन।';
- let disposed=false,dispose=null,subjects=null;
+ let disposed=false,dispose=null,subjects=null,reminder=null;
  root.getElementById('message').textContent='Loading…';
  root.addEventListener('click',event=>{
   const link=event.target.closest?.('a[href]');
@@ -43,9 +70,9 @@ export function mountNativeExams({host,connection,member,isCurrent,navigate,auth
  const controller=import('./exams-console.mjs');
  void Promise.all([authorization,controller]).then(([allowed,{mountExams}])=>{
   if(disposed||!isCurrent()||allowed!==true)return;
-  if(member.role==='school_admin')subjects=mountExamSubjects({root,connection,member,isCurrent:()=>!disposed&&isCurrent()});
-  dispose=mountExams({root,connection,requestedSchool:member.schoolId,expectedRole:member.role,isCurrent,onTerms:ids=>subjects?.update(ids)});
+  if(member.role==='school_admin'){const scope={root,connection,member,isCurrent:()=>!disposed&&isCurrent()};reminder=mountMarksReminder(scope);subjects=mountExamSubjects(scope)}
+  dispose=mountExams({root,connection,requestedSchool:member.schoolId,expectedRole:member.role,isCurrent,onTerms:ids=>{subjects?.update(ids);void reminder?.update(ids)}});
  }).catch(()=>{if(!disposed&&isCurrent())root.getElementById('message').textContent='परीक्षा कार्यक्षेत्र खोल्न सकिएन। मेनुबाट फेरि खोल्नुहोस्।';});
- const leave=()=>{disposed=true;subjects?.dispose();dispose?.();element.remove();};
+ const leave=()=>{disposed=true;subjects?.dispose();reminder?.dispose();dispose?.();element.remove();};
  leave.mayLeave=()=>!isCurrent()||subjects?.mayLeave()!==false;return leave;
 }

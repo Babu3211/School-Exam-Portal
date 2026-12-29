@@ -26,7 +26,7 @@ import {loadCompleteClassRoster} from './complete-class-roster.mjs';
 import {loadDisplayClassRoster} from './draft-roster-source.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {SCHOOL_CLASSES} from './class-catalog.mjs';
-export function mountTeacherAssignedClass({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true}={}){
+export function mountTeacherAssignedClass({root=document,connection=null,requestedSchool=schoolRouteHint(location.search),expectedRole=null,isCurrent=()=>true,initialClass=null}={}){
 let disposed=false,unsubscribe=null,connecting=false;
 const active=()=>!disposed&&isCurrent();
 const $=id=>root.getElementById(id);
@@ -111,7 +111,7 @@ async function loadAssignedSubjects(chooseInitialClass){
   const assignedClasses=SCHOOL_CLASSES.filter(cls=>duties.some(d=>d.classId===cls));
   attendanceClasses=new Set(duties.filter(d=>d.subjectId==='attendance').map(d=>d.classId));
   if(chooseInitialClass||!assignedClasses.includes(classId)){
-   const first=SCHOOL_CLASSES.find(cls=>duties.some(d=>d.classId===cls&&d.subjectId!=='attendance'))??assignedClasses[0];
+   const first=chooseInitialClass&&assignedClasses.includes(initialClass)?initialClass:SCHOOL_CLASSES.find(cls=>duties.some(d=>d.classId===cls&&d.subjectId!=='attendance'))??assignedClasses[0];
    classId=first??'';
   }
   setDutyClasses(assignedClasses,classId);
