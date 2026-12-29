@@ -10,6 +10,7 @@ import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touc
 import {validateSchoolId} from './school-paths.mjs';
 import {signedInName,cleanName,firstLetter,OWN_NAMES} from './signed-in-name.mjs';
 import {nepaliDay} from './nepali-day.mjs';
+import {mountThemeChoice} from './theme-choice.mjs';
 import {mountNoticeBell,teacherNotices,loadSchoolNotices} from './home-notices.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {planStopReason,showPlanNotice} from './school-plan-notice.mjs';
@@ -654,6 +655,7 @@ function showToday(){
  place.replaceChildren(...text.map((t,i)=>{const e=document.createElement(i?'small':'strong');e.textContent=t;return e}));
 }
 setInterval(()=>{if(verified&&!document.hidden)showToday()},60_000);
+mountThemeChoice();
 document.addEventListener('visibilitychange',()=>{if(verified&&!document.hidden)showToday()});
 function lock(){
  const signedIn=!!verified;
