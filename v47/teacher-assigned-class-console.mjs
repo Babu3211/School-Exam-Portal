@@ -4,6 +4,7 @@ import {marksInputSnapshot,guardMarksFilterChange} from './marks-workspace-leave
 import {orderV46SubjectRows} from './v46-subject-order.mjs';
 import {readElectiveSubjectRoster,electiveReviewNotice,selectSubjectDraftRoster,subjectDraftLoadedContext} from './elective-roster-display.mjs';
 import {readTeacherSubjectRoster,subjectFault} from './teacher-subject-opening.mjs';
+import {ASK_EXAM_FIRST} from './exam-choice.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
 import {buildClassMarksExcelSample} from './class-marks-excel-sample.mjs';
@@ -42,6 +43,8 @@ let attendanceClasses=new Set();
 function setDutyClasses(classes,selected){$('classId').replaceChildren();for(const cls of classes){const option=document.createElement('option');option.value=cls;option.textContent=cls;$('classId').append(option)}if(classes.includes(selected))$('classId').value=selected;}
 
 const message=text=>{if(active())$('message').textContent=text};
+// Right above Show Students: why a subject does not open.
+const notice=text=>{const e=$('subjectNotice');if(e){e.textContent=text;e.hidden=!text}else if(text)message(($('message').textContent+' '+text).trim())};
 function clear(){clearTeacherDraft();epoch++;selectionEpoch++;actor=null;schoolId=null;attendanceClasses=new Set();setDutyClasses(SCHOOL_CLASSES,SCHOOL_CLASSES[0]);$('subjectId').replaceChildren();$('work').hidden=true;$('students').replaceChildren();$('count').textContent='';$('logout').disabled=true;$('load').disabled=true;$('loadAttendance').disabled=true}
 function lock(value){busy=value;lockTeacherDraft(value);for(const id of ['login','logout','load','loadAttendance','loadAssignments','classId','subjectId','schoolId','email','password'])$(id).disabled=value;if(!value){$('login').disabled=!auth;$('logout').disabled=!actor;$('load').disabled=!actor||!$('subjectId').value;$('loadAttendance').disabled=!actor||!attendanceClasses.has($('classId').value);$('loadAssignments').disabled=!actor;$('schoolId').disabled=!!actor;$('email').disabled=!!actor;$('password').disabled=!!actor}}
 async function verifiedSession(uid,id){
@@ -78,7 +81,7 @@ async function loadAssignedSubjects(chooseInitialClass){
  if(busy||!actor||!canDiscardLocalMarks())return;
  const request=epoch,selection=selectionEpoch,uid=actor.uid,id=schoolId,examId=$('draftTerm').value;
  let classId=$('classId').value;
- clearTeacherDraft();attendanceClasses=new Set();$('subjectId').replaceChildren();$('students').replaceChildren();$('count').textContent='';lock(true);message('तोकिएको कक्षा र Term का विषय जाँच हुँदैछ…');
+ notice('');clearTeacherDraft();attendanceClasses=new Set();$('subjectId').replaceChildren();$('students').replaceChildren();$('count').textContent='';lock(true);message('तोकिएको कक्षा र Term का विषय जाँच हुँदैछ…');
  const revalidate=async()=>{if(!active()||request!==epoch||selection!==selectionEpoch||auth?.currentUser?.uid!==uid||actor?.uid!==uid||actor?.role!=='teacher'||actor?.active!==true||actor?.schoolId!==id||schoolId!==id||classId!==$('classId').value||examId!==$('draftTerm').value)throw new Error('School session or selection changed')};
  // List rendering is read-only: bracket the batch with live membership checks.
  // All assignment and settings lookups remain server-only and Rules-authorized.
@@ -130,7 +133,7 @@ async function loadAssignedSubjects(chooseInitialClass){
    catch(e){if(e?.code==='smss/assigned-subject-closed')return {closed:true};throw e}
    let settings;
    try{settings=await discoverVerifiedSubjectExamSettings({db,api:serverApi,schoolId:id,classId,subjectId,examId,revalidate})}
-   catch(e){await revalidate();if(subjectFault(e))return {withoutSettings:subject.subjectName};throw e}
+   catch(e){await revalidate();if(subjectFault(e))return {withoutSettings:{id:subjectId,name:subject.subjectName}};throw e}
    if(settings.settingsId!==completeClassDraftId({classId,subjectId,examId}))throw Error('Invalid configured subject identity');
    return {id:subjectId,name:subject.subjectName};
   }));
@@ -143,10 +146,12 @@ async function loadAssignedSubjects(chooseInitialClass){
    const option=document.createElement('option');option.value=subject.id;option.textContent=subject.name;$('subjectId').append(option);
   }
   if(verified.length===1)$('subjectId').value=verified[0].id;
+  // Named in the list too, so that the teacher sees why the subject does not open.
+  for(const {id,name} of withoutSettings){const option=document.createElement('option');option.value=id;option.dataset.closed='1';option.textContent=name+' (Full marks not set)';$('subjectId').append(option)}
   $('load').disabled=true;
-  if(!subjects.length){message('यो कक्षामा तपाईंलाई दैनिक हाजिरी मात्र तोकिएको छ। विद्यार्थी Attendance मा देखिन्छन्।');return}
-  message(verified.length+' विषय उपलब्ध। '+
-   (withoutSettings.length?withoutSettings.length+' विषयको Settings बाँकी छ: '+withoutSettings.join(', ')+'। School Admin ले यो परीक्षाको पूर्णाङ्क (Assessment Settings) राखेपछि विद्यार्थी देखिन्छन्। ':'')+
+  if(!subjects.length){message('');notice('यो कक्षामा तपाईंलाई दैनिक हाजिरी मात्र तोकिएको छ। विद्यार्थी Attendance मा देखिन्छन्।');return}
+  message(verified.length+' विषय उपलब्ध।');
+  notice((withoutSettings.length?'पूर्णाङ्क राखिएको छैन: '+withoutSettings.map(s=>s.name).join(', ')+'। School Admin ले Subjects & Assessment Settings मा यो परीक्षाको पूर्णाङ्क राखेपछि विद्यार्थी देखिन्छन्। ':'')+
    (closed?closed+' तोकिएको विषय विद्यालयको सूचीबाट हटाइएको छ। School Admin ले Users & Roles मा सही विषय तोक्नुपर्छ।':''));
  }catch(e){if(request===epoch&&selection===selectionEpoch){$('subjectId').replaceChildren();message('तोकिएको विषय लोड भएन: '+neError(e))}}
  finally{if(request===epoch)lock(false)}
@@ -211,7 +216,7 @@ function lockTeacherDraft(value){
  $('teacherDraftArea').hidden=!actor;
  $('draftTerm').disabled=value||!actor;
  $('loadLegacyMarks').disabled=value||!actor||!$('subjectId').value||!['1st','2nd','3rd','final'].includes($('draftTerm').value);
- $('loadTeacherDraft').disabled=value||!actor||!$('subjectId').value;
+ $('loadTeacherDraft').disabled=value||!actor;
  $('inspectTeacherDraft').disabled=value||!draftContext||draftRecoveryRequired;
  $('saveTeacherDraft').disabled=value||!draftContext||draftContext.students.length>MAX_CLASS_STUDENTS||!draftInspected||draftRecoveryRequired;
  $('teacherExcelFile').disabled=value||!draftContext||draftRecoveryRequired;$('teacherExcelSample').disabled=value||!draftContext||draftRecoveryRequired;$('teacherExcelImport').disabled=value||!draftContext||draftRecoveryRequired||!$('teacherExcelFile').files?.length;
@@ -279,8 +284,12 @@ function collectTeacherDraft(){
  });
 }
 $('loadTeacherDraft').onclick=async()=>{
- if(busy||!actor||actor.role!=='teacher'||!$('subjectId').value||!canDiscardLocalMarks())return;
+ if(busy||!actor||actor.role!=='teacher'||!canDiscardLocalMarks())return;
  clearTeacherDraft();
+ // The button always answers: what is still to be chosen, or why the subject does not open.
+ const chosen=$('subjectId').selectedOptions[0];
+ if(!$('draftTerm').value){$('teacherDraftStatus').textContent=ASK_EXAM_FIRST;return}
+ if(!chosen?.value||chosen.dataset.closed){$('teacherDraftStatus').textContent=chosen?.dataset.closed||![...$('subjectId').options].some(o=>o.value&&!o.dataset.closed)?$('subjectNotice')?.textContent||$('message').textContent:'पहिले विषय छान्नुहोस्।';return}
  const current=++draftEpoch,request=epoch,selection=selectionEpoch,
   uid=actor.uid,id=schoolId,classId=$('classId').value,
   subjectId=$('subjectId').value,examId=$('draftTerm').value;

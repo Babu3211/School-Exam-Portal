@@ -762,8 +762,8 @@ try{
    assert.deepEqual(await page.locator('#classId option').evaluateAll(opts=>opts.map(o=>o.value)),['1'],'No unassigned class choices');
    assert.equal(await page.locator('#loadAttendance').isDisabled(),true,'Subject assignment alone cannot enable attendance');
    await page.locator('#draftTerm').selectOption('weekly');await wait(page,()=>!document.getElementById('loadAssignments').disabled);
-   await wait(page,()=>document.getElementById('message').textContent.includes('Settings बाँकी छ'));
-   assert.equal(await page.locator('#subjectId option[value="math"]').count(),0,'Assigned subject without selected-term Settings is not an entry subject');
+   await wait(page,()=>document.getElementById('message').textContent.includes('पूर्णाङ्क राखिएको छैन'));
+   assert.equal(await page.locator('#subjectId option[value="math"]:not([data-closed])').count(),0,'Assigned subject without selected-term Settings is not an entry subject');
    await page.locator('#draftTerm').selectOption('final');await wait(page,()=>!document.getElementById('loadAssignments').disabled);
    await wait(page,()=>Array.from(document.getElementById('subjectId').options).some(o=>o.value==='math'));
    await page.locator('#subjectId').selectOption('math');

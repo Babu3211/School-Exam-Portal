@@ -14,7 +14,8 @@ export function arrangeTeacherMarksWorkspace(root){
  const roster=$('students').closest('.mobile-table-scroll');
  // Keep controller compatibility nodes inert; Attendance has its own workspace.
  // Existing migrated-mark prefill remains active in the controller.
- work.append($('loadAssignments'));
+ const notice=doc.createElement('p');notice.id='subjectNotice';notice.className='warning';notice.setAttribute('role','status');notice.hidden=true;
+ work.append($('loadAssignments'));work.append(notice);
  const compatibility=doc.createElement('div');compatibility.hidden=true;compatibility.inert=true;compatibility.setAttribute('aria-hidden','true');
  compatibility.append($('load'),$('loadAttendance'),$('count'),roster,$('loadLegacyMarks').closest('section'));
  work.append(compatibility);

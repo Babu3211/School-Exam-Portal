@@ -94,7 +94,7 @@ export async function runSubjectNames({login,open,db,sid,base}){
  await settle(manager);await manager.locator('#cls').selectOption('9');await manager.locator('#examTable [data-term=final]').waitFor();await settle(manager);assert.equal(await manager.locator('#examTable [aria-pressed=true]').count(),0,'no examination is open beforehand');
  await manager.locator('#examTable [data-term=final]').click();await manager.locator('#examTable h2',{hasText:'Final Term'}).waitFor();
  await manager.locator('#addAllSettings').click();await manager.locator('#status').filter({hasText:'३ विषयको Final Term सेटिङ Save भयो'}).waitFor();await settle(manager);
- const boxes=manager.locator('.exam-table tbody tr');for(const n of [0,1])await boxes.nth(n).locator('input').first().fill('6');
+ const boxes=manager.locator('#examTable .exam-table tbody tr');for(const n of [0,1])await boxes.nth(n).locator('input').first().fill('6');
  await manager.evaluate(e=>e.shadowRoot.getElementById('examTable').scrollIntoView({block:'center'}));await p.screenshot({path:shots+'/assessment-settings-computer.png'});
  await manager.locator('#saveAllSettings').click();await manager.locator('#status').filter({hasText:'२ विषयको'}).waitFor();
  assert.equal((await db.collection(base+'/mark_settings').where('classId','==','9').get()).docs.filter(d=>d.data().components[0].fullMarks===6).length,2);
