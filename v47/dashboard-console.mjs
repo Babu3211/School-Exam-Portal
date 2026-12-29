@@ -8,7 +8,7 @@ import {neError} from './nepali-feedback.mjs';
 import {retrySchoolRead,isRecoverableSchoolSessionReadError} from './school-read-retry.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touchSchoolActivity,verifiedSchoolActivity,trustedSchoolHint,useTrustedSchoolDevice,clearTrustedSchoolSession} from './school-firebase-client.mjs';
 import {validateSchoolId} from './school-paths.mjs';
-import {signedInName,cleanName,firstLetter,OWN_NAMES} from './signed-in-name.mjs';
+import {signedInName,cleanName,realName,knownNames,firstLetter,OWN_NAMES} from './signed-in-name.mjs';
 import {nepaliDay} from './nepali-day.mjs';
 import {mountThemeChoice} from './theme-choice.mjs';
 import {mountNoticeBell,teacherNotices,loadSchoolNotices} from './home-notices.mjs';
@@ -593,7 +593,7 @@ function showPerson(member,person){
  $('dashboardAddName').hidden=!(member?.role==='school_admin'&&person&&!person.certain);
 }
 async function greetPerson(member){
- const key=member.schoolId+'|'+member.uid,user=auth?.currentUser?.uid===member.uid?auth.currentUser:null,given=cleanName(user?.displayName);
+ const key=member.schoolId+'|'+member.uid,user=auth?.currentUser?.uid===member.uid?auth.currentUser:null,given=realName(user?.displayName,user?.email);
  showPerson(member,given?{name:given,certain:true}:knownPeople.get(key));
  if(given||knownPeople.has(key)||!user||!db||!api)return;
  knownPeople.set(key,null);
@@ -602,7 +602,16 @@ async function greetPerson(member){
   const person=await signedInName({member,user,readDocument,find:async(field,value)=>(await api.getDocs(api.query(staff,api.where(field,'==',value),api.limit(2)))).docs.map(d=>({...d.data(),id:d.id}))});
   if(auth?.currentUser?.uid!==member.uid){knownPeople.delete(key);return}
   knownPeople.set(key,person);if(verified?.uid===member.uid&&verified.schoolId===member.schoolId)showPerson(verified,person);
+  if(member.role==='school_admin')setTimeout(()=>void shareKnownNames(member).catch(()=>{}),8000);
  }catch{knownPeople.delete(key)}
+}
+// Teachers cannot read the V46 role records that hold their names. The School Admin's login keeps those names, and nothing else, where the greeting finds them.
+async function shareKnownNames(member){
+ const check=()=>{if(verified?.uid!==member.uid||verified.schoolId!==member.schoolId||verified.role!=='school_admin'||auth?.currentUser?.uid!==member.uid)throw Error('School session changed')};
+ check();const {schoolId}=member,all=async(name,most)=>(await api.getDocs(api.query(api.collection(db,'schools',schoolId,name),api.limit(most)))).docs.map(d=>({...d.data(),id:d.id}));
+ const [staff,roles]=await Promise.all([all('staff',5000),all('user_roles',500)]);check();
+ const known=knownNames({staff,roles,schoolId}),ref=api.doc(db,'schools',schoolId,'school_settings',OWN_NAMES),same=old=>JSON.stringify(Object.entries(old??{}).sort(([a],[b])=>a<b?-1:1))===JSON.stringify(Object.entries(known));
+ await api.runTransaction(db,async tx=>{const found=await tx.get(ref),old=found.exists()?found.data():{};check();if(!same(old.known))tx.set(ref,{...old,schoolId,known})});
 }
 $('dashboardAddName').onclick=()=>{
  const member=verified;if(member?.role!=='school_admin')return;
@@ -610,11 +619,11 @@ $('dashboardAddName').onclick=()=>{
  box.id='ownNameDialog';box.setAttribute('aria-label','Your Name');label.textContent='Your Name';input.maxLength=100;input.required=true;input.autocomplete='name';input.id='ownName';label.append(input);say.setAttribute('role','status');save.textContent='Save';cancel.type='button';cancel.textContent='Cancel';
  form.append(label,say,save,cancel);box.append(form);document.body.append(box);cancel.onclick=()=>box.close();box.onclose=()=>box.remove();
  form.onsubmit=async event=>{
-  event.preventDefault();const name=cleanName(input.value);if(!name)return;save.disabled=true;
+  event.preventDefault();const name=realName(input.value,auth?.currentUser?.email);if(!name){say.textContent='Email होइन, आफ्नो पूरा नाम लेख्नुहोस्।';return}save.disabled=true;
   const check=()=>{if(verified!==member||auth?.currentUser?.uid!==member.uid)throw Error('School session changed')};
   try{
    const ref=api.doc(db,'schools',member.schoolId,'school_settings',OWN_NAMES);
-   await api.runTransaction(db,async tx=>{const old=await tx.get(ref);check();tx.set(ref,{schoolId:member.schoolId,names:{...(old.exists()?old.data().names:{}),[member.uid]:name}})});
+   await api.runTransaction(db,async tx=>{const old=await tx.get(ref);check();const kept=old.exists()?old.data():{};tx.set(ref,{...kept,schoolId:member.schoolId,names:{...kept.names,[member.uid]:name}})});
    check();knownPeople.set(member.schoolId+'|'+member.uid,{name,certain:true});showPerson(member,{name,certain:true});box.close();
   }catch(error){say.textContent='नाम सेभ भएन। '+neError(error);save.disabled=false}
  };
