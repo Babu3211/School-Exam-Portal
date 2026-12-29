@@ -15,8 +15,8 @@ export async function verifyTeacherSubjectAssignment({db,api,actor,schoolId,clas
  if(!data||data.schoolId!==schoolId||data.uid!==actor.uid||data.classId!==classId||data.subjectId!==subjectId||data.active!==true)throw new Error('Teacher assignment inactive or mismatched');
  const subjectSnap=await api.getDoc(api.doc(db,'schools',schoolId,'subjects',subjectId));
  await revalidate();check();
- if(!subjectSnap?.exists?.())throw new Error('Assigned subject does not exist');
+ if(!subjectSnap?.exists?.())throw Object.assign(new Error('Assigned subject does not exist'),{code:'smss/assigned-subject-closed'});
  const subject=subjectSnap.data();
- if(!subject||subject.schoolId!==schoolId||subject.class!==classId||subject.active!==true||typeof subject.name!=='string'||!subject.name.trim())throw new Error('Assigned subject inactive or mismatched');
+ if(!subject||subject.schoolId!==schoolId||subject.class!==classId||subject.active!==true||typeof subject.name!=='string'||!subject.name.trim())throw Object.assign(new Error('Assigned subject inactive or mismatched'),{code:'smss/assigned-subject-closed'});
  return Object.freeze({schoolId,classId,subjectId,subjectName:subject.name.trim(),uid:actor.uid,verified:true,writeAuthorized:false,publicationAllowed:false});
 }

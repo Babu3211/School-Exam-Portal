@@ -56,6 +56,7 @@ jobs:
           node hosting/test/test-trial.mjs rel
           node hosting/test/test-save-all.mjs rel
           node hosting/test/test-missing-marks.mjs rel
+          node hosting/test/test-teacher-students.mjs rel
       - name: IEMIS importer (the pages and the steps of its Android and Windows apps)
         if: matrix.part == 'iemis'
         run: |

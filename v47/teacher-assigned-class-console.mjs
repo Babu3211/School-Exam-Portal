@@ -2,7 +2,8 @@ import {MAX_CLASS_STUDENTS} from './class-size-limit.mjs';
 import {setRevisionAction} from './save-control-presentation.mjs';
 import {marksInputSnapshot,guardMarksFilterChange} from './marks-workspace-leave-guard.mjs';
 import {orderV46SubjectRows} from './v46-subject-order.mjs';
-import {readElectiveSubjectRoster,electiveReviewNotice,selectSubjectDraftRoster,subjectDraftLoadedContext,refreshSubjectDraftRoster} from './elective-roster-display.mjs';
+import {readElectiveSubjectRoster,electiveReviewNotice,selectSubjectDraftRoster,subjectDraftLoadedContext} from './elective-roster-display.mjs';
+import {readTeacherSubjectRoster,subjectFault} from './teacher-subject-opening.mjs';
 import {studentDisplayName} from './student-display-name.mjs';
 import {readSmssMarksExcel} from './import-class-marks-excel.mjs';
 import {buildClassMarksExcelSample} from './class-marks-excel-sample.mjs';
@@ -119,13 +120,16 @@ async function loadAssignedSubjects(chooseInitialClass){
   if(!examId){message('पहिले Exam Type छान्नुहोस्।');return;}
   await verifyLive();
   const subjects=duties.filter(d=>d.classId===classId&&d.subjectId!=='attendance').map(d=>d.subjectId);
-  const verified=[];let missingSettings=0;
+  const verified=[],withoutSettings=[];let closed=0;
   const serverApi={...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer};
   for(const subjectId of subjects){
-   const subject=await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate});
+   // A subject the school has closed since then, or one without settings, must not hide the others.
+   let subject;
+   try{subject=await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate})}
+   catch(e){if(e?.code==='smss/assigned-subject-closed'){closed++;continue}throw e}
    let settings;
    try{settings=await discoverVerifiedSubjectExamSettings({db,api:serverApi,schoolId:id,classId,subjectId,examId,revalidate})}
-   catch(e){if(e?.code==='smss/no-exam-settings'){missingSettings++;continue}throw e}
+   catch(e){await revalidate();if(subjectFault(e)){withoutSettings.push(subject.subjectName);continue}throw e}
    if(settings.settingsId!==completeClassDraftId({classId,subjectId,examId}))throw Error('Invalid configured subject identity');
    verified.push({id:subjectId,name:subject.subjectName});
   }
@@ -138,7 +142,10 @@ async function loadAssignedSubjects(chooseInitialClass){
   }
   if(verified.length===1)$('subjectId').value=verified[0].id;
   $('load').disabled=true;
-  message(verified.length+' विषय उपलब्ध। '+(missingSettings?missingSettings+' विषयको Settings बाँकी छ। ': '')+'');
+  if(!subjects.length){message('यो कक्षामा तपाईंलाई दैनिक हाजिरी मात्र तोकिएको छ। विद्यार्थी Attendance मा देखिन्छन्।');return}
+  message(verified.length+' विषय उपलब्ध। '+
+   (withoutSettings.length?withoutSettings.length+' विषयको Settings बाँकी छ: '+withoutSettings.join(', ')+'। School Admin ले यो परीक्षाको पूर्णाङ्क (Assessment Settings) राखेपछि विद्यार्थी देखिन्छन्। ':'')+
+   (closed?closed+' तोकिएको विषय विद्यालयको सूचीबाट हटाइएको छ। School Admin ले Users & Roles मा सही विषय तोक्नुपर्छ।':''));
  }catch(e){if(request===epoch&&selection===selectionEpoch){$('subjectId').replaceChildren();message('तोकिएको विषय लोड भएन: '+neError(e))}}
  finally{if(request===epoch)lock(false)}
 }
@@ -299,7 +306,7 @@ $('loadTeacherDraft').onclick=async()=>{
   stage='विद्यार्थी सूची: school registry';
   let roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId:id,classId});
   stage='विद्यार्थी सूची: elective roster';
-  const elective=await readElectiveSubjectRoster({db,api:serverApi,actor,schoolId:id,classId,subjectId,expectedStudentIds:roster.studentIds,assertCurrent:revalidate});
+  const elective=await readTeacherSubjectRoster({roster,db,api:serverApi,actor,schoolId:id,classId,subjectId,assertCurrent:revalidate});
   roster=selectSubjectDraftRoster(roster,elective);
   await revalidate();
   if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive student in class roster');
@@ -362,6 +369,7 @@ $('loadTeacherDraft').onclick=async()=>{
   savedFormSnapshot=marksInputSnapshot($('teacherDraftRows'));
   const status=$('teacherDraftStatus');status.removeAttribute('title');
   status.textContent=roster.count+' विद्यार्थी · '+(savedLedger?'Main Mark Ledger Revision '+savedLedger.saveRevision+' सुरक्षित छ।':restored?'Draft Revision '+restored.revision+' सुरक्षित छ।':'नयाँ Mark Entry।');
+  if(elective?.openChoices)status.textContent+=' '+elective.openChoices+' Optional Subject छनोट बाँकी छ; छानेका विद्यार्थी मात्र देखाइएको छ।';
   if(students.length>MAX_CLASS_STUDENTS)status.textContent+=' एउटा कक्षामा अधिकतम १०० विद्यार्थी मात्र Save गर्न मिल्छ; समीक्षा/Excel मात्र उपलब्ध छ।';
  }catch(e){if(current===draftEpoch&&request===epoch){clearTeacherDraft();$('teacherDraftStatus').textContent='Mark Entry खोल्न सकिएन ('+stage+'): '+neError(e)}}
  finally{if(request===epoch)lock(false)}
@@ -379,7 +387,8 @@ async function withTeacherExcel(action){
   if(!await enforceSchoolIdle(auth,authSdk))throw Error('Teacher session expired');
   await verifyTeacherSubjectAssignment({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,revalidate});
   const settings=await discoverVerifiedSubjectExamSettings({db,api:serverApi,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,examId:c.examId,revalidate});
-  const roster=await refreshSubjectDraftRoster({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,assertCurrent:check,roster:await loadDisplayClassRoster({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId})});
+  const classRoster=await loadDisplayClassRoster({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId});
+  const roster=selectSubjectDraftRoster(classRoster,await readTeacherSubjectRoster({roster:classRoster,db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,assertCurrent:check}));
   const names=new Map(c.students.map(s=>[s.id,studentDisplayName(s)]));
   if(settings.settingsId!==c.settings.settingsId||JSON.stringify(settings.components)!==JSON.stringify(c.settings.components)||roster.count!==c.students.length||roster.students.some(s=>!isActiveEnrolledStudent(s)||names.get(s.id)!==studentDisplayName(s)))throw Error('Roster or settings changed; reload');
   await verifyTeacherSubjectAssignment({db,api:serverApi,actor:member,schoolId:c.schoolId,classId:c.classId,subjectId:c.subjectId,revalidate});
