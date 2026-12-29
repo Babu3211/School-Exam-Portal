@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {missingFullMarks} from './missing-full-marks-panel.mjs';
+const schoolId='11111001',s=(id,c,name,active=true)=>({id,class:c,name,active}),m=(id,c,t,components,active=true)=>({subjectId:id,classId:c,examId:t,active,components});
+const pair=n=>[{key:'count',name:'No. of Learning Achievement',fullMarks:n},{key:'obtained',name:'Obtained Learning Achievement',fullMarks:n*4}];
+const subjects=[s('sci','5','Science'),s('nep','5','Nepali'),s('x','5','Old',false),s('kg','UKG','Play'),s('eng','6','English')];
+const {terms,rows}=missingFullMarks({schoolId,subjects,settings:[m('nep','5','1st',pair(9)),m('nep','5','final',pair(9)),m('eng','6','1st',[],false)],exams:['1st','2nd','weekly']});
+assert.deepEqual(terms,['1st','2nd','final']);
+assert.deepEqual(rows.map(r=>[r.classId,r.subject.id,r.missing.map(x=>x.term),r.set]),[['5','nep',['2nd'],['1st','final']],['5','sci',['1st','2nd','final'],[]],['6','eng',['1st','2nd','final'],[]]]);
+assert.equal(rows[0].missing[0].achievements,9,'the school\'s own number of another examination');
+assert.equal(rows[1].missing[0].achievements,'','never guessed');
+assert.ok(rows[2].missing[0].parts.length>=3);
+assert.equal(missingFullMarks({schoolId,subjects:[],settings:[],exams:[]}).rows.length,0);
+console.log('PASS full marks missing in any class and examination, never guessed');

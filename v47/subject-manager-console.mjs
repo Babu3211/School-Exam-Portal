@@ -8,6 +8,7 @@ import {isUpperClass} from './class-scope.mjs';
 import {upperSubjectButtons,streamButtons910} from './upper-subjects-panel.mjs';
 import {optionalSubjectButton,hasOptionalChoices} from './optional-subjects-panel.mjs';
 import {createSchoolSubject} from './subject-create-service.mjs';
+import {missingFullMarks,missingFullMarksPanel} from './missing-full-marks-panel.mjs';
 import {hasNepaliText} from './subject-english-name.mjs';
 import {isEnglishSubjectName} from './subject-validation.mjs';
 import {updateSchoolSubjectName} from './subject-name-edit.mjs';
@@ -38,7 +39,7 @@ function lock(v){busy=v;for(const b of root.querySelectorAll('button,#cls'))b.di
 async function run(label,fn){if(busy)return;lock(true);status(label+'…');try{await guard();await fn();}catch(e){status('रोकियो: '+said(e))}finally{lock(false)}}
 
 async function load(){
- const cls=$('cls').value;
+ const cls=$('cls').value,missing=examOnly?null:findMissing().catch(()=>null);
  const [subs,sets]=await Promise.all([
   api.getDocs(api.query(col('subjects'),api.where('class','==',cls))),
   api.getDocs(api.query(col('mark_settings'),api.where('classId','==',cls)))
@@ -51,9 +52,17 @@ async function load(){
   locked.set(s.id,!!(save||draft));
  }));
  view={cls,subjects,settings,locked};
+ const found=await missing,panel=found&&missingFullMarksPanel({el,schoolId,run,status,createSetting,reload:load,said,mayDiscard,found});
+ $('missing').replaceChildren(...(panel?[panel]:[]));
  render();
  if(!examOnly&&!nepaliNames.checked)await findNepaliNames();
  status(subjects.length?'कक्षा '+cls+': '+np(subjects.length)+' विषय।':'कक्षा '+cls+' मा विषय छैन। "+ New Subject" थिच्नुहोस्।');
+}
+// Every class at once, asked for together with the chosen class. A failure here never closes the page.
+async function findMissing(){
+ const rows=async c=>(await api.getDocs(col(c))).docs.map(d=>({...d.data(),id:d.id}));
+ const [subjects,settings,exams]=await Promise.all([rows('subjects'),rows('mark_settings'),rows('exams')]);
+ return missingFullMarks({schoolId,subjects,settings,exams:exams.map(e=>e.id)});
 }
 // Classes 9/10: choose subjects by stream, each student's stream, and Optional I/II.
 function streamRow(){
