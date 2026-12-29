@@ -153,7 +153,10 @@ body:not(.show-diagnostics) .dashboard-heading .dashboard-version{visibility:hid
  .verified-school .dashboard-heading .dashboard-tools .dashboard-bell{width:44px;height:44px;font-size:20px}
  .verified-school .dashboard-heading .dashboard-tools #dashboardLogout{min-height:44px;padding:8px 14px}
  .verified-school #dashboardAddName{min-height:28px;padding:2px 10px}
- .verified-school .dashboard-person:has(#dashboardAddName:not([hidden])) small{display:none}
+ .verified-school .dashboard-person b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ .verified-school #verifiedOverview .dashboard-greeting strong{font-size:14px;line-height:1.4}
+ .verified-school .dashboard-person:has(#dashboardAddName:not([hidden])){flex-wrap:nowrap}.verified-school .dashboard-person:has(#dashboardAddName:not([hidden])) b{flex:0 1 auto}.verified-school .dashboard-person:has(#dashboardAddName:not([hidden])) small{display:none}
+ .verified-school #dashboardAddName{flex:none}
  .verified-school #verifiedOverview .dashboard-heading{gap:8px;padding:10px 12px}
  .verified-school #verifiedOverview .dashboard-welcome{min-height:128px;padding:16px 18px}
  .verified-school #verifiedOverview .dashboard-welcome h2{font-size:17px}
@@ -161,7 +164,6 @@ body:not(.show-diagnostics) .dashboard-heading .dashboard-version{visibility:hid
 @media(max-width:360px){
  .verified-school #verifiedOverview .dashboard-greeting strong{font-size:13px;line-height:1.35}
  .verified-school #verifiedOverview .dashboard-greeting h2{font-size:16px}
- .verified-school .dashboard-person b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 }
 
 /* Side menu on a computer: every row the same height with the same space between, quieter cards, one typeface. */
