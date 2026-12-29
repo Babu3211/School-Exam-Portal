@@ -32,3 +32,6 @@
 - Reads asked for at the same moment go as one `batch` request (`togetherReads` in `hosting/firestore-client.mjs`, `together` in `hosting/service.mjs`); every read still passes the Rules by itself. So ask for records side by side (`Promise.all`), never one after another in a loop.
 - `hosting/build-release.mjs` strips spaces and comments and packs files with Brotli; the IEMIS files stay as they are. `menu-icons.webp` keeps one address in every release.
 - "Save all subjects" in Marks Entry saves up to six subjects at the same time (`v47/subjects-side-by-side.mjs`), each through its own unchanged verified Save; Optional I/II of 9/10 come last because the first of them may update shared lists. Test: `hosting/test/test-save-all.mjs`.
+
+## Missing marks notice for teachers (since 2083-09-14 B.S.)
+- `v47/teacher-missing-marks.mjs`: on a teacher's Home and in a box that comes back every 30 minutes, what is still not in the Main Ledger by term, class and subject. Read only. A term counts when it is added in Examinations or the teacher has marks in it, unless the School Admin unticks it there (`school_settings/marks_reminder`, `off`). Never shown over Marks Entry. Test: `hosting/test/test-missing-marks.mjs`.

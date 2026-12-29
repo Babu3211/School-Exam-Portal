@@ -23,7 +23,7 @@ import {readElectiveManifest} from './elective-roster-manifest.mjs';
 import {neError,confirmSaveReview} from './nepali-feedback.mjs';
 
 export const teacherGridEligible=(classId,examId)=>/^(?:[1-9]|1[0-2])$/.test(classId)&&Object.hasOwn(gridTerms,examId);
-export function mountTeacherV46Grid({root,connection,member,isCurrent,entryController}){
+export function mountTeacherV46Grid({root,connection,member,isCurrent,entryController,initialSubject=null}){
  if(member?.role!=='teacher'||!member.uid||!member.schoolId)throw Error('Verified Teacher required'); // verified session projection omits active; every operation rechecks live membership
  const {db,api,auth,authSdk}=connection,schoolId=member.schoolId,uid=member.uid;
  const actor=Object.freeze({uid,schoolId,role:'teacher',active:true});
@@ -154,7 +154,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
    const students=[...roster.students].sort((a,b)=>studentDisplayName(a).localeCompare(studentDisplayName(b),'en',{numeric:true,sensitivity:'base'})||a.id.localeCompare(b.id)).map(s=>({...s,studentNameEnglish:studentDisplayName(s)}));
    const applicable=(student,name)=>scopes.find(s=>s.name===name)?.studentIds.includes(student.id)===true;
    grid=new ConfiguredV46Grid(body,{classNo:classId,term:gridTerms[examId],examId,students,subjects:scopes.map(s=>s.name),scopes,records:[],canView:applicable,canEdit:(student,name)=>!disposed&&isCurrent()&&auth.currentUser?.uid===uid&&applicable(student,name),message:s=>{status.textContent=s}});
-   grid.selectedSubjects.add(0);grid.render();
+   grid.selectedSubjects.add(Math.max(0,scopes.findIndex(s=>s.context.subjectId===initialSubject)));grid.render();
    status.textContent=roster.count+' विद्यार्थी · '+scopes.length+' विषय'+(openChoices?' · '+openChoices+' Optional Subject छनोट बाँकी छ; छानेका विद्यार्थी मात्र देखाइएको छ। School Admin लाई भन्नुहोस्।':'')+notes;
   }catch(e){if(n===seq&&!disposed){const phase=status.dataset.loadPhase??'unknown';status.dataset.errorCode=String(e?.code??'unknown');status.dataset.errorMessage=String(e?.message??e).slice(0,240);clear();status.dataset.loadPhase=phase;status.dataset.errorCode=String(e?.code??'unknown');status.dataset.errorMessage=String(e?.message??e).slice(0,240);status.textContent='अङ्क खोल्न सकिएन: '+neError(e)}}
   finally{setBusy(false)}

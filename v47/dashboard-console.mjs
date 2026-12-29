@@ -141,18 +141,22 @@ function resetSystemTest(){resetRoleTest();systemTestRequest++;systemTestReport=
    No new browser storage, role, credential, or publication permission is introduced. */
 let workspaceFrame=null,workspaceDestination=null,workspaceMember=null,workspaceTimer=null,workspaceResizeCleanup=null,workspaceNativeDispose=null;
 // One-use display hint for the authorized Subject Settings route only.
+let missingMarks=null,missingMarksOf=null;
+const marksNavigationHints=new WeakMap(); // a teacher's class, subject and term, from the notice of missing marks
 const classNavigationHints=new WeakMap(),classPageOnly=new WeakSet();
 // Non-authoritative, one-click filter hints between the four native report tabs.
 const reportNavigationHints=new WeakMap();
 const reportRoute=path=>/\/(?:mark-entry-ledger|mark-ledger|grade-ledger|grade-sheet)\.html$/.test(path);
 const workspace=$('moduleWorkspace');
 function closeWorkspace({scroll=false}={}){
+ const leaving=!workspace.hidden;
  navigationRequest++;
  workspaceNativeDispose?.();workspaceNativeDispose=null;
  clearTimeout(workspaceTimer);workspaceTimer=null;
  workspaceResizeCleanup?.();workspaceResizeCleanup=null;
  workspaceFrame?.remove();workspaceFrame=null;workspaceDestination=null;workspaceMember=null;
  workspace.hidden=true;document.body.classList.remove('module-workspace-open');setMobileMenu(false);
+ if(leaving)missingMarks?.home();
  for(const link of document.querySelectorAll('[data-school-module][aria-current]'))link.removeAttribute('aria-current');
  if(scroll){window.scrollTo(0,0);if(verified)loadWorkWhenNear(verified);}
 }
@@ -299,7 +303,7 @@ function workspaceActiveLink(link){
 }
 function showWorkspace(destination,link,member,{authorization}={}){
  if(verified!==member||!workspaceRouteAllowed(destination,member))throw Error('Invalid school workspace route');
- workspaceActiveLink(link);stopWorkObserver();workspace.hidden=false;document.body.classList.add('module-workspace-open');setMobileMenu(false);
+ workspaceActiveLink(link);stopWorkObserver();missingMarks?.close();workspace.hidden=false;document.body.classList.add('module-workspace-open');setMobileMenu(false);
  $('moduleWorkspaceStatus').textContent='Loading…';
  const previous=workspaceDestination;workspaceDestination=destination;workspaceMember=member;
  // V46-style native render: this reviewed route swaps the main work area
@@ -414,6 +418,26 @@ document.querySelector('.portal-home').addEventListener('click',event=>{event.pr
 $('verifiedSidebar').querySelector('a[href="#dashboardHelp"]').addEventListener('click',event=>{if(workspace.hidden)return;event.preventDefault();if(!mayLeaveWorkspace())return;closeWorkspace();const help=$('dashboardHelp');help.open=true;help.scrollIntoView({block:'start'});});
 
 const activityGate=createActivityGate();
+// Teacher only: marks still to be entered, on Home and in a box that comes back until they are done.
+function followMissingMarks(){
+ const member=verified?.role==='teacher'?verified:null;
+ if(missingMarksOf===member)return;
+ missingMarks?.stop();missingMarks=null;missingMarksOf=member;
+ if(!member)return;
+ const isCurrent=()=>verified===member&&missingMarksOf===member&&auth?.currentUser?.uid===member.uid;
+ void import('./teacher-missing-marks.mjs').then(({loadMissingMarks,mountMissingMarks})=>{
+  if(!isCurrent())return;
+  missingMarks=mountMissingMarks({doc:document,after:document.querySelector('.dashboard-welcome'),isCurrent,
+   load:()=>loadMissingMarks({schoolId:member.schoolId,duties:member.duties,readDocument,assertSession:()=>{if(!isCurrent())throw Error('School session changed')}}),
+   // Never over Marks Entry, where the work is being done, nor while something is being typed.
+   mayShow:()=>{
+    if(Date.now()-lastActivity>=MAX_IDLE_MS||!workspace.hidden&&workspaceDestination?.pathname.endsWith('/teacher-assigned-class.html'))return false;
+    let field=document.activeElement;while(field?.shadowRoot?.activeElement)field=field.shadowRoot.activeElement;
+    return !field?.matches?.('input,select,textarea,iframe,[contenteditable]');
+   },
+   open:({classId,subjectId,term})=>{const link=$('sidebarMarksEntry');marksNavigationHints.set(link,{classId,subjectId,term});try{link.click()}finally{marksNavigationHints.delete(link)}}});
+ }).catch(()=>{if(missingMarksOf===member)missingMarksOf=null});
+}
 let autoWork=false,homeRosters=null;
 let activityRequest=0,workRequest=0,workSession=null,sessionStartedAt=null,workObserver=null;
 function stopWorkObserver(){workObserver?.disconnect();workObserver=null;}
@@ -582,6 +606,7 @@ function lock(){
  const signedIn=!!verified;
  if(!signedIn){setMobileMenu(false);resetBanner()}else void loadSchoolBanner(verified);
  if(signedIn)warmDailyWork();
+ followMissingMarks();
  for(const id of ['verifiedSidebar','verifiedOverview','verifiedDashboard','dashboardLogout'])$(id).hidden=!signedIn;
  $('dashboardLoginFields').hidden=signedIn;
  if(signedIn){publicResult?.reset();$('onlineResultPanel').hidden=true;$('onlineResultToggle').setAttribute('aria-expanded','false');}
@@ -957,6 +982,7 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
  event.preventDefault();
  const initialClass=classNavigationHints.get(link),pageOnly=classPageOnly.has(link);classNavigationHints.delete(link);
  const reportHint=reportNavigationHints.get(link);reportNavigationHints.delete(link);
+ const marksHint=marksNavigationHints.get(link);marksNavigationHints.delete(link);
  if(link.hasAttribute('data-post-release'))return;
  if(!verified){message('पहिले विद्यालयको Login प्रमाणित गर्नुहोस्।');return}
  if(!modulePermitted(verified,link)){message(link.dataset.requiredRole==='teacher'?'यो सुविधा तोकिएको शिक्षकको खाताबाट मात्र खोल्न मिल्छ।':'यो Module खोल्न School Admin अनुमति आवश्यक छ।');return}
@@ -975,6 +1001,7 @@ document.querySelectorAll('[data-school-module]').forEach(link=>link.addEventLis
    if(reportHint&&reportRoute(nativeDestination.pathname)){nativeDestination.searchParams.set('classId',reportHint.classId);nativeDestination.searchParams.set('term',reportHint.term);}
    if(initialClass&&current.role==='school_admin'&&nativeDestination.pathname.endsWith('/marks-entry.html')&&nativeDestination.hash==='#settingsCreateArea')nativeDestination.searchParams.set('classId',initialClass);
    if(initialClass&&current.role==='school_admin'&&nativeDestination.pathname.endsWith('/subject-manager.html')){nativeDestination.searchParams.set('classId',initialClass);if(!pageOnly)nativeDestination.searchParams.set('open','student-subjects');}
+   if(marksHint&&current.role==='teacher'&&nativeDestination.pathname.endsWith('/teacher-assigned-class.html')){nativeDestination.searchParams.set('classId',marksHint.classId);nativeDestination.searchParams.set('term',marksHint.term);nativeDestination.searchParams.set('subjectId',marksHint.subjectId);}
    // Render the static native route in the same click; authorize its data
    // separately. No school records are requested until both guards pass.
    const authorization=new Promise(resolve=>{finishNative=resolve});
