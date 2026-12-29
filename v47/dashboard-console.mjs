@@ -294,7 +294,7 @@ function workspaceActiveLink(link){
  const label=sidebarLink||link;
  // Join the English and Nepali parts of a menu label with a space ("Cash & Bank Book बैंक नगदी किताब").
  const labelText=node=>[...node.childNodes].map(n=>n.nodeType===3?n.textContent:labelText(n)).join(' ');
- $('moduleWorkspaceTitle').toggleAttribute('data-keep-nepali',!!label.closest('#salaryMenu,#accountingMenu')); // these two are worked in Nepali
+ $('moduleWorkspaceTitle').toggleAttribute('data-keep-nepali',!!label.closest('#salaryMenu,#accountingMenu,#lettersMenu')); // these are worked in Nepali
  $('moduleWorkspaceTitle').textContent=labelText(label.querySelector('strong')||label).trim().replace(/\s+/g,' ').slice(0,120);
 }
 function showWorkspace(destination,link,member,{authorization}={}){

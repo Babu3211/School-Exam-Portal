@@ -18,7 +18,7 @@ try{
   for(const [uid,role] of [['admin','school_admin'],['admin2','school_admin'],['teacher','teacher'],['viewer','viewer']])await api.setDoc(api.doc(db,'schools',schoolId,'members',uid),{uid,schoolId,role,active:true});
   await api.setDoc(api.doc(db,'schools','33333008','members','other'),{uid:'other',schoolId:'33333008',role:'school_admin',active:true})});
  assert.deepEqual(await loadLetterYear(A),{lastIn:0,lastOut:0,letters:[]});
- await assert.rejects(addLetter({...A,kind:'in',input,token:'a'}),/First No/);
+ await assert.rejects(addLetter({...A,kind:'in',input,token:'a'}),/सुरुको नम्बर/);
  const first=await addLetter({...A,kind:'in',input,token:'a',first:146});assert.equal(first.no,146);
  // Two people at once get two numbers, one after the other.
  const both=await Promise.all([A,B].map((x,i)=>addLetter({...x,kind:'in',input,token:'b'+i,first:900})));assert.deepEqual(both.map(l=>l.no).sort(),[147,148]);
