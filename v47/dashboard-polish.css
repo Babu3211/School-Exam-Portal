@@ -220,3 +220,27 @@ body:not(.show-diagnostics) .dashboard-heading .dashboard-version{visibility:hid
 .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>.portal-submenu>a[href]:not([aria-current=page]){color:#0f1b2d!important}
 .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>.portal-submenu>a[href]>span{color:inherit!important;font-weight:inherit!important}
 .verified-school #schoolModuleNavigation .menu-group,.verified-school #verifiedSidebar>.portal-menu-label,.verified-school #verifiedSidebar>.portal-brand small{color:#0f1b2d;font-weight:700}
+
+/* Theme: the background colour a person chose for the menu and the page (theme-choice.mjs). Without a choice nothing here applies. */
+.has-theme .verified-school{background:var(--theme-page)}
+.has-theme .verified-school #verifiedSidebar#verifiedSidebar.portal-sidebar,
+.has-theme .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu{background:var(--theme-menu)!important}
+.has-theme .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>.portal-submenu,
+.has-theme .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>.portal-submenu>a[href]{background:transparent!important}
+.has-theme .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>.portal-submenu>a[href][aria-current=page]{background:#fff!important}
+.has-theme .verified-school.module-workspace-open .module-workspace-heading{background:var(--theme-page)}
+.theme-open{box-sizing:border-box;margin:0;padding:3px 10px;border:1px solid #c9cfe2;border-radius:9px;background:#fff;color:#0f1b2d;font:700 12.5px/1.4 system-ui,"Segoe UI",sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
+.verified-school .portal-menu-label .theme-open{display:none}
+.verified-school .portal-sidebar-foot .theme-open{display:block;width:100%;min-height:30px;margin-top:6px}
+@media(max-width:700px){
+ .verified-school #verifiedSidebar>.portal-menu-label:has(.theme-open){display:flex;align-items:center;justify-content:space-between}
+ .verified-school .portal-menu-label .theme-open{display:block;min-height:44px;padding-inline:14px;font-size:14px}
+ .verified-school .portal-sidebar-foot .theme-open{display:none}
+}
+#themeBox{box-sizing:border-box;width:min(400px,calc(100vw - 24px));border:0;border-radius:16px;padding:16px;color:#0f1b2d;background:#fff;box-shadow:0 18px 60px #0b2a4a66}#themeBox::backdrop{background:#0b2a4a40}
+.theme-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.theme-head h2{margin:0;font-size:19px}
+.theme-choices{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#themeBox button{min-height:44px;border:1.5px solid #d9deee;border-radius:11px;background:#fff;color:#0f1b2d;font:700 14px/1.3 system-ui,"Segoe UI",sans-serif;cursor:pointer}
+#themeBox .theme-close{padding:0 16px}.theme-choices button{display:flex;align-items:center;gap:10px;padding:6px 10px;text-align:left}
+#themeBox [data-theme][aria-pressed=true]{border-color:#6259ca;box-shadow:0 0 0 2px #6259ca55}
+.theme-dot{flex:none;width:30px;height:30px;border:1px solid #b9c2d6;border-radius:50%}
