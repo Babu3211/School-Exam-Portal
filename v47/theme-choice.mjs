@@ -52,9 +52,11 @@ export function mountThemeChoice({doc=document,storage=()=>globalThis.localStora
  const close=make('button',{type:'button',className:'theme-close',textContent:'Close'});close.addEventListener('click',()=>box.close());
  box.append(make('div',{className:'theme-head'},make('h2',{id:'themeTitle',textContent:'Theme'}),close),choices);
  box.addEventListener('click',event=>{if(event.target===box)box.close()});doc.body.append(box);
+ // On a phone the box is a low strip at the bottom and the portal above it stays bright and can be scrolled, so each colour is seen at once.
+ const openBox=()=>{if(box.open)return;if(globalThis.matchMedia?.('(max-width:700px)').matches)box.show();else box.showModal();box.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'})};
  // On a phone the button stands beside "MAIN MENU", on a computer at the foot of the menu.
  for(const place of ['.portal-menu-label','.portal-sidebar-foot']){
-  const open=make('button',{type:'button',className:'theme-open',textContent:'🎨 Theme'});open.addEventListener('click',()=>box.showModal());doc.querySelector('#verifiedSidebar>'+place)?.append(open);
+  const open=make('button',{type:'button',className:'theme-open',textContent:'🎨 Theme'});open.addEventListener('click',openBox);doc.querySelector('#verifiedSidebar>'+place)?.append(open);
  }
  globalThis.addEventListener?.('storage',event=>{if(event.key===THEME_KEY)show(saved())});
  show(saved());
