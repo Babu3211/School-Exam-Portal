@@ -52,7 +52,7 @@ assert.match(ui,/document\.id!==id\+':'\+uid\+':'\+data\.classId\+':'\+data\.sub
 assert.match(ui,/pagination stalled/);
 assert.match(ui,/Select a verified subject/);
 assert.match(ui,/\$\('load'\)\.disabled=true/);
-assert.match(ui,/for\(const subjectId of subjects\)/);
+assert.match(ui,/await Promise\.all\(subjects\.map\(async subjectId=>\{/);
 assert.match(ui,/d\.subjectId!=='attendance'/);
 assert.match(ui,/name:subject\.subjectName/);
 assert.match(ui,/option\.textContent=subject\.name/);
@@ -96,7 +96,7 @@ assert.ok((load.match(/await verifyTeacherSubjectAssignment\(/g)||[]).length===2
 
 assert.ok(html.indexOf('id="draftTerm"')<html.indexOf('id="subjectId"'),'Choose Term before loading configured assigned subjects');
 assert.match(ui,/settings=await discoverVerifiedSubjectExamSettings\(\{db,api:serverApi,schoolId:id,classId,subjectId,examId,revalidate\}\)/);
-assert.match(ui,/e\?\.code==='smss\/assigned-subject-closed'/);assert.match(ui,/if\(subjectFault\(e\)\)\{withoutSettings\.push/);
+assert.match(ui,/e\?\.code==='smss\/assigned-subject-closed'/);assert.match(ui,/if\(subjectFault\(e\)\)return \{withoutSettings:subject\.subjectName\}/);
 assert.match(ui,/settings\.settingsId!==completeClassDraftId/);
 assert.match(ui,/\$\('draftTerm'\)\.onchange=\(\)=>\{clearTeacherDraft\(\);selectionEpoch\+\+;\$\('subjectId'\)\.replaceChildren\(\)/);
 console.log('PASS assigned subjects intersect verified school term Settings; missing term excluded; stale selection cleared');

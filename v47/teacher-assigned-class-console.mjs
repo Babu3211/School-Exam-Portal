@@ -122,17 +122,19 @@ async function loadAssignedSubjects(chooseInitialClass){
   const subjects=duties.filter(d=>d.classId===classId&&d.subjectId!=='attendance').map(d=>d.subjectId);
   const verified=[],withoutSettings=[];let closed=0;
   const serverApi={...api,getDoc:api.getDocFromServer,getDocs:api.getDocsFromServer};
-  for(const subjectId of subjects){
+  // Asked for side by side, so a class with many subjects takes as many trips to the server as a class with one.
+  const checked=await Promise.all(subjects.map(async subjectId=>{
    // A subject the school has closed since then, or one without settings, must not hide the others.
    let subject;
    try{subject=await verifyTeacherSubjectAssignment({db,api:serverApi,actor,schoolId:id,classId,subjectId,revalidate})}
-   catch(e){if(e?.code==='smss/assigned-subject-closed'){closed++;continue}throw e}
+   catch(e){if(e?.code==='smss/assigned-subject-closed')return {closed:true};throw e}
    let settings;
    try{settings=await discoverVerifiedSubjectExamSettings({db,api:serverApi,schoolId:id,classId,subjectId,examId,revalidate})}
-   catch(e){await revalidate();if(subjectFault(e)){withoutSettings.push(subject.subjectName);continue}throw e}
+   catch(e){await revalidate();if(subjectFault(e))return {withoutSettings:subject.subjectName};throw e}
    if(settings.settingsId!==completeClassDraftId({classId,subjectId,examId}))throw Error('Invalid configured subject identity');
-   verified.push({id:subjectId,name:subject.subjectName});
-  }
+   return {id:subjectId,name:subject.subjectName};
+  }));
+  for(const item of checked){if(item.closed)closed++;else if(item.withoutSettings!==undefined)withoutSettings.push(item.withoutSettings);else verified.push(item)}
   await verifyLive();
   if(classId!==$('classId').value)throw new Error('Class changed');
   $('subjectId').replaceChildren();

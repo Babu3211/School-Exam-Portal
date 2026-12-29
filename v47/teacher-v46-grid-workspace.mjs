@@ -85,7 +85,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
    if(!ids.length||new Set(ids).size!==ids.length||ids.length>100)throw Error('Verified assigned subjects required');
    // These options were enumerated by the existing duty controller; never
    // trust DOM alone. Verify every selected ID against the current server duty.
-   status.dataset.loadPhase='verify-assigned-subjects';const assigned=await boundedReadBatch(ids,2,subjectId=>duty(subjectId,classId,check),check);
+   status.dataset.loadPhase='verify-assigned-subjects';const assigned=await boundedReadBatch(ids,8,subjectId=>duty(subjectId,classId,check),check);
    status.dataset.loadPhase='load-class-roster';const roster=await loadDisplayClassRoster({db,api:serverApi,actor,schoolId,classId});check();
    if(roster.students.some(s=>!isActiveEnrolledStudent(s)))throw Error('Inactive roster');
    const scopes=[],skipped=[],undecided=[],closed=[];
@@ -115,7 +115,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
     return {openChoices:elective?.openChoices??0,scope:{name:assignedSubject.subjectName,context,settings,schema,studentIds:scoped.studentIds,classRosterCount:roster.count,loadedContext:subjectDraftLoadedContext(scoped,settings),saved:new Map((savedLedger?.entries??[]).map(row=>[row.studentId,row])),revision:savedLedger?.saveRevision??0}};
    };
    // A fault in one subject's own records closes that subject only, and says why.
-   const loaded=await boundedReadBatch(assigned,2,async assignedSubject=>{
+   const loaded=await boundedReadBatch(assigned,8,async assignedSubject=>{
     try{return await openSubject(assignedSubject)}
     catch(e){check();if(!subjectFault(e))throw e;return {closed:{name:assignedSubject.subjectName,reason:subjectFaultText(e)}}}
    },check);
