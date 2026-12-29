@@ -211,3 +211,12 @@ body:not(.show-diagnostics) .dashboard-heading .dashboard-version{visibility:hid
 .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>.portal-submenu,
 .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>.portal-submenu>a[href]{background:#fff!important}
 .menu-search input#menuSearch{background-color:#fff}
+/* All menu text is bold and dark, Nepali and English alike. */
+.verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>:is(a,button),
+.verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>summary,
+.verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>.portal-submenu>a[href]{font-weight:700!important;opacity:1}
+.verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>:is(a,button),
+.verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details:not([open])>summary,
+.verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>.portal-submenu>a[href]:not([aria-current=page]){color:#0f1b2d!important}
+.verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>.portal-submenu>a[href]>span{color:inherit!important;font-weight:inherit!important}
+.verified-school #schoolModuleNavigation .menu-group,.verified-school #verifiedSidebar>.portal-menu-label,.verified-school #verifiedSidebar>.portal-brand small{color:#0f1b2d;font-weight:700}
