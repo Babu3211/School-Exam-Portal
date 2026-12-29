@@ -202,3 +202,12 @@ body:not(.show-diagnostics) .dashboard-heading .dashboard-version{visibility:hid
  .verified-school #schoolModuleNavigation#schoolModuleNavigation.portal-menu>a[aria-current=page]{background:#e6e4fa!important;border-color:#c4bff0!important}
  .verified-school #schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu>a[href]{font-family:system-ui,"Segoe UI","Noto Sans Devanagari",sans-serif!important;font-size:13px!important}
 }
+
+/* The menu is plain white everywhere, as the owner asked: the panel, every entry, the open group and its entries. The border, text colour and side line still show what is open. */
+.verified-school #verifiedSidebar#verifiedSidebar.portal-sidebar{background:#fff!important}
+.verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu,
+.verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>:is(a,button),
+.verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>summary,
+.verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>.portal-submenu,
+.verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details>.portal-submenu>a[href]{background:#fff!important}
+.menu-search input#menuSearch{background-color:#fff}
