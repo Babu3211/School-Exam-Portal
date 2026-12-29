@@ -131,6 +131,14 @@ body:not(.show-diagnostics) .dashboard-heading .dashboard-version{visibility:hid
 #ownNameDialog{box-sizing:border-box;width:min(380px,calc(100vw - 24px));border:0;border-radius:14px;padding:18px;color:#193550;box-shadow:0 18px 60px #0b2a4a66}#ownNameDialog::backdrop{background:#0b2a4a80}
 #ownNameDialog label{display:grid;gap:6px;font-weight:650}#ownNameDialog input{box-sizing:border-box;width:100%;min-height:44px;font:inherit;font-size:16px;padding:8px 11px;border:1px solid #b8c9d9;border-radius:9px}#ownNameDialog p:empty{display:none}
 #ownNameDialog button{margin:14px 8px 0 0;min-height:42px;padding:8px 18px;border:0;border-radius:9px;background:#6259ca;color:#fff;font:inherit;font-weight:650;cursor:pointer}#ownNameDialog button[type=button]{background:#ebecf9;color:#31415f}
+@media(min-width:701px) and (max-width:1180px){
+ .verified-school #verifiedOverview .dashboard-heading{padding:7px 14px;column-gap:10px}
+ .verified-school #verifiedOverview .dashboard-greeting strong{font-size:14px;line-height:1.4}
+ .verified-school .dashboard-tools{flex:0 1 auto}
+ .verified-school #verifiedOverview .dashboard-heading #dashboardToday{padding-inline:10px;max-width:200px;box-sizing:border-box;white-space:normal}
+ .verified-school .dashboard-person{max-width:128px}.verified-school .dashboard-person b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ .verified-school #dashboardToday strong{font-size:13.5px}.verified-school #dashboardToday small{font-size:12px}
+}
 @media(min-width:701px) and (max-width:960px){
  .verified-school #verifiedOverview .dashboard-heading{flex-wrap:wrap}
  .verified-school #verifiedOverview .dashboard-heading .dashboard-greeting{flex:1 0 100%}
