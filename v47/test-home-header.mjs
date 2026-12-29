@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {signedInName,firstLetter,cleanName} from './signed-in-name.mjs';
+import {signedInName,firstLetter,cleanName,realName,knownNames} from './signed-in-name.mjs';
 import {teacherNotices,schoolNotices,loadSchoolNotices} from './home-notices.mjs';
 const sid='12345678',base='schools/'+sid+'/';
 const name=async({role='teacher',user={email:'a@example.invalid'},docs={},staff=[]})=>signedInName({member:{uid:'uid_1',schoolId:sid,role},user,readDocument:async p=>{if(docs[p]==='denied')throw Error('permission-denied');return docs[p]??null},find:async(f,v)=>staff.filter(s=>s[f]===v)});
@@ -8,12 +8,19 @@ assert.deepEqual(await name({user:{displayName:'  Invented   Person ',email:'a@e
 assert.deepEqual(await name({staff:[person('s1','Linked Teacher',{authUid:'uid_1'})]}),{name:'Linked Teacher',certain:true});
 assert.deepEqual(await name({staff:[person('s2','Same Email',{email:'a@example.invalid'})]}),{name:'Same Email',certain:true});
 // Never another person's name: a shared address, or a record that belongs to another login.
-assert.deepEqual(await name({staff:[person('s2','One',{email:'a@example.invalid'}),person('s3','Two',{email:'a@example.invalid'})]}),{name:'a',certain:false});
-assert.deepEqual(await name({staff:[person('s2','Other',{email:'a@example.invalid',authUid:'uid_2'})]}),{name:'a',certain:false});
+assert.deepEqual(await name({staff:[person('s2','One',{email:'a@example.invalid'}),person('s3','Two',{email:'a@example.invalid'})]}),{name:'',certain:false});
+assert.deepEqual(await name({staff:[person('s2','Other',{email:'a@example.invalid',authUid:'uid_2'})]}),{name:'',certain:false});
 assert.deepEqual(await name({role:'school_admin',docs:{[base+'user_roles/uid_1']:{schoolId:sid,uid:'uid_1',displayName:'Old Name',staffDocId:'s9'},[base+'staff/s9']:{schoolId:sid,nameEnglish:'Staff Name',name:'Staff Name'}}}),{name:'Staff Name',certain:true});
 assert.deepEqual(await name({role:'school_admin',docs:{[base+'user_roles/uid_1']:{schoolId:sid,uid:'uid_1',displayName:'Old Name'}}}),{name:'Old Name',certain:true});
 assert.deepEqual(await name({docs:{[base+'school_settings/member_names']:{schoolId:sid,names:{uid_1:'Own Name'}}}}),{name:'Own Name',certain:true});
-assert.deepEqual(await name({role:'school_admin',docs:{[base+'user_roles/uid_1']:'denied',[base+'school_settings/member_names']:'denied'}}),{name:'a',certain:false});
+assert.deepEqual(await name({role:'school_admin',docs:{[base+'user_roles/uid_1']:'denied',[base+'school_settings/member_names']:'denied'}}),{name:'',certain:false});
+// No part of the email is ever shown as a name, wherever it is written.
+for(const wrong of ['a','A','a@example.invalid','other@example.invalid'])assert.deepEqual(await name({user:{displayName:wrong,email:'a@example.invalid'}}),{name:'',certain:false});
+assert.deepEqual(await name({role:'school_admin',docs:{[base+'user_roles/uid_1']:{schoolId:sid,uid:'uid_1',displayName:'a',email:'a@example.invalid'}}}),{name:'',certain:false});
+assert.deepEqual(await name({docs:{[base+'school_settings/member_names']:{schoolId:sid,known:{uid_1:'Known Name'}}}}),{name:'Known Name',certain:true});
+assert.deepEqual(await name({docs:{[base+'school_settings/member_names']:{schoolId:'other',known:{uid_1:'Known Name'}}}}),{name:'',certain:false});
+assert.equal(realName('Ram Rai','ram@example.invalid'),'Ram Rai');
+assert.deepEqual(knownNames({schoolId:sid,staff:[person('s1','Linked',{authUid:'uid_1'}),person('s2','From V46')],roles:[{id:'uid_2',schoolId:sid,staffDocId:'s2',email:'b@example.invalid'},{id:'uid_3',schoolId:sid,email:'c@example.invalid'},{id:'uid_4',schoolId:sid,displayName:'d',email:'d@example.invalid'},{id:'uid_5',schoolId:'other',displayName:'Else'}]}),{uid_1:'Linked',uid_2:'From V46'});
 assert.equal(cleanName('  क  ख '),'क ख');assert.equal(firstLetter('किरण'),'कि');assert.equal(firstLetter('ram'),'R');assert.equal(firstLetter(''),'');
 
 const row=(classId,subject,state,more={})=>({classId,subjectId:'s'+subject,subject,state,entered:0,total:2,left:2,...more});
