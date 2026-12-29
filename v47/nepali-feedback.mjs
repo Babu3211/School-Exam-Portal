@@ -35,6 +35,7 @@ const exact={
  'Primary learning achievement requires whole count and obtained marks within count × 4':'कक्षा १–५ मा उपलब्धि संख्या पूर्ण अङ्कमा र प्राप्त उपलब्धि संख्या × ४ भित्र हुनुपर्छ।',
  'School ID must be an IEMIS number string (5–20 digits)':'विद्यालयको IEMIS ID ५–२० अङ्कको हुनुपर्छ।',
  'Valid school name required':'विद्यालयको मान्य नाम राख्नुहोस्।',
+ 'Verified roster manifest missing or invalid':'यो कक्षामा विद्यार्थी दर्ता छैनन् वा कक्षाको विद्यार्थी सूची तयार छैन। School Admin ले Students मा जाँच्नुहोस्।',
  'School unavailable':'विद्यालय उपलब्ध छैन वा सक्रिय छैन। IEMIS ID र विद्यालयको अवस्था जाँच्नुहोस्।',
  'Membership unavailable':'यस विद्यालयमा सक्रिय सदस्यता प्रमाणित भएन। विद्यालयको प्रशासकलाई सम्पर्क गर्नुहोस्।',
  'Sign-in required':'पहिले लगइन गर्नुहोस्।',
