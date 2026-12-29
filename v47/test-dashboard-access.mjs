@@ -160,6 +160,7 @@ assert.match(html,/महत्त्वपूर्ण सूचना तथ�
 
 await import('./test-dashboard-work-progress.mjs');
 await import('./test-teacher-missing-marks.mjs');
+await import('./test-missing-full-marks.mjs');
 await import('./test-nepali-day.mjs');
 await import('./test-home-header.mjs');
 

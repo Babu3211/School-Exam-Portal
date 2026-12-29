@@ -40,7 +40,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  const all=$('teacherAllSubjects'),one=$('teacherSingleSubject'),body=$('v46GridBody'),load=$('v46GridLoad'),save=$('v46GridSave'),sample=$('v46GridSample'),exportExcel=$('v46GridExport'),file=$('v46GridFile'),search=$('v46GridSearch'),status=$('v46GridStatus');
  let grid=null,seq=0,busy=false,recovery=false,disposed=false,preferAll=true,previous=filters.map(f=>f.value);
  const ready=createReadyGridData();let prepareTimer;
- const selected=()=>[...subject.options].filter(o=>o.value).map(o=>o.value);
+ const selected=()=>[...subject.options].filter(o=>o.value&&!o.dataset.closed).map(o=>o.value);
  const dirty=()=>!!grid&&(recovery||[...grid.drafts.values()].some(d=>d.dirty));
  // Until a Term is chosen the page already looks the way it will after the choice.
  const eligible=()=>teacherGridEligible(filters[0].value,filters[1].value||'1st'),checkMode=()=>preferAll&&eligible();
@@ -49,7 +49,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
   mode.hidden=waiting&&!grid;
   all.setAttribute('aria-pressed',String(useGrid));one.setAttribute('aria-pressed',String(!useGrid));
   panel.hidden=!useGrid;single.hidden=useGrid;subjectLabel.hidden=useGrid;
-  load.disabled=busy||refresh.disabled||!!filters[1].value&&!selected().length;
+  load.disabled=busy||refresh.disabled;
   const j=grid?.selectedSubjects.size===1?[...grid.selectedSubjects][0]:null,scope=j===null?null:grid.options.scopes[j];
   save.disabled=busy||recovery||!scope||scope.classRosterCount>MAX_CLASS_STUDENTS;sample.disabled=exportExcel.disabled=file.disabled=busy||recovery||!scope;
   search.closest('label').hidden=!grid;save.parentElement.hidden=!grid;body.inert=busy||recovery;
@@ -120,7 +120,10 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
     catch(e){check();if(!subjectFault(e))throw e;return {closed:{name:assignedSubject.subjectName,reason:subjectFaultText(e)}}}
    },check);
    let openChoices=0;
-   for(const item of loaded){openChoices=Math.max(openChoices,item.openChoices??0);if(item.closed!==undefined)closed.push(item.closed);else if(item.skipped!==undefined)skipped.push(item.skipped);else if(item.undecided!==undefined)undecided.push(item.undecided);else scopes.push(item.scope);}
+   for(const item of loaded){openChoices=Math.max(openChoices,item.openChoices??0);if(item.closed!==undefined)closed.push(item.closed);else if(item.skipped!==undefined)skipped.push(item.skipped);else if(item.undecided!==undefined)undecided.push(item.undecided);else{
+    // Two subjects of the same name: the second stays closed, the rest of the class opens.
+    try{assertDistinctGridSubjects([...scopes,item.scope])}catch{closed.push({name:item.scope.name,reason:'यही नामको विषय दोहोरो छ'});continue}
+    scopes.push(item.scope);}}
    status.dataset.loadPhase='final-session-check';await verify(check);if(scopes.length){assertDistinctGridSubjects(scopes);if(roster.count*scopes.length>12000)throw Error('Grid too large; use Single Subject');}
    return {roster,scopes,skipped,undecided,closed,openChoices};
  }
@@ -140,6 +143,7 @@ export function mountTeacherV46Grid({root,connection,member,isCurrent,entryContr
  load.onclick=async()=>{
   if(busy||!checkMode()||refresh.disabled)return;
   if(!filters[1].value){status.textContent=ASK_EXAM_FIRST;filters[1].focus();return}
+  if(!selected().length){status.textContent=$('subjectNotice')?.textContent||$('message').textContent;return}
   if(dirty()&&!window.confirm('असुरक्षित अङ्क हटाउने?'))return;
   clearTimeout(prepareTimer);if(grid)clear();
   previous=filters.map(f=>f.value);const n=seq,classId=filters[0].value,examId=filters[1].value,ids=selected(),check=preparationCheck(n,classId,examId,ids);
