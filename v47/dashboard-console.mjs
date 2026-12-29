@@ -3,13 +3,14 @@ import {mountNativeSchoolProfile} from './native-school-profile.mjs';
 let publicResult;
 import {readAcademicWorkspaceHint} from './academic-workspace-route.mjs';
 import {nepalGregorianDate} from './nepal-date.mjs';
-import {todayAssessmentDate2083} from './assessment-date-2083.mjs';
 import {loadPrimaryAssessmentCounts,loadPrimaryAssessmentClassCounts,assessmentClassChart} from './dashboard-assessment-counts.mjs';
 import {neError} from './nepali-feedback.mjs';
 import {retrySchoolRead,isRecoverableSchoolSessionReadError} from './school-read-retry.mjs';
 import {connectSchoolFirebase,startVerifiedSchoolActivity,enforceSchoolIdle,touchSchoolActivity,verifiedSchoolActivity,trustedSchoolHint,useTrustedSchoolDevice,clearTrustedSchoolSession} from './school-firebase-client.mjs';
 import {validateSchoolId} from './school-paths.mjs';
-import {verifiedMemberDisplayNames} from './teacher-staff-link.mjs';
+import {signedInName,cleanName,firstLetter,OWN_NAMES} from './signed-in-name.mjs';
+import {nepaliDay} from './nepali-day.mjs';
+import {mountNoticeBell,teacherNotices,loadSchoolNotices} from './home-notices.mjs';
 import {verifySchoolSession} from './verified-school-session.mjs';
 import {planStopReason,showPlanNotice} from './school-plan-notice.mjs';
 import {createVerifiedReads} from './verified-click-reads.mjs';
@@ -156,7 +157,7 @@ function closeWorkspace({scroll=false}={}){
  workspaceResizeCleanup?.();workspaceResizeCleanup=null;
  workspaceFrame?.remove();workspaceFrame=null;workspaceDestination=null;workspaceMember=null;
  workspace.hidden=true;document.body.classList.remove('module-workspace-open');setMobileMenu(false);
- if(leaving)missingMarks?.home();
+ if(leaving){missingMarks?.home();countNotices()}
  for(const link of document.querySelectorAll('[data-school-module][aria-current]'))link.removeAttribute('aria-current');
  if(scroll){window.scrollTo(0,0);if(verified)loadWorkWhenNear(verified);}
 }
@@ -303,7 +304,7 @@ function workspaceActiveLink(link){
 }
 function showWorkspace(destination,link,member,{authorization}={}){
  if(verified!==member||!workspaceRouteAllowed(destination,member))throw Error('Invalid school workspace route');
- workspaceActiveLink(link);stopWorkObserver();missingMarks?.close();workspace.hidden=false;document.body.classList.add('module-workspace-open');setMobileMenu(false);
+ workspaceActiveLink(link);stopWorkObserver();missingMarks?.close();bell.close();workspace.hidden=false;document.body.classList.add('module-workspace-open');setMobileMenu(false);
  $('moduleWorkspaceStatus').textContent='Loading…';
  const previous=workspaceDestination;workspaceDestination=destination;workspaceMember=member;
  // V46-style native render: this reviewed route swaps the main work area
@@ -435,7 +436,7 @@ function followMissingMarks(){
     let field=document.activeElement;while(field?.shadowRoot?.activeElement)field=field.shadowRoot.activeElement;
     return !field?.matches?.('input,select,textarea,iframe,[contenteditable]');
    },
-   open:({classId,subjectId,term})=>{const link=$('sidebarMarksEntry');marksNavigationHints.set(link,{classId,subjectId,term});try{link.click()}finally{marksNavigationHints.delete(link)}}});
+   changed:terms=>{noticesOf=member;bell.set(teacherNotices(terms))},open:openMissingMarks});
  }).catch(()=>{if(missingMarksOf===member)missingMarksOf=null});
 }
 let autoWork=false,homeRosters=null;
@@ -582,26 +583,78 @@ async function currentSalaryDraftAssignment({uid,schoolId,role}){
  if(role!=='teacher')return false;
  try{const {readSalaryDraftAssignment}=await import('./accounting/finance-hosted-salary-draft-access.mjs');await readSalaryDraftAssignment({schoolId,uid,currentUid:()=>auth?.currentUser?.uid,readDocument});return auth?.currentUser?.uid===uid;}catch{return false;}
 }
-// V46-style greeting: the signed-in person's own name from the linked Staff record (one small read).
-const greetedNames=new WeakMap();
-async function greetByStaffName(member,roleLabel){
- if(!member||!db||!api)return;
- if(greetedNames.has(member)){const n=greetedNames.get(member);if(n)$('dashboardGreeting').textContent='नमस्ते '+n+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।';return}
- greetedNames.set(member,'');
+// V46-style greeting: the name of the person who is logged in, in the greeting and beside the bell.
+const knownPeople=new Map(); // school|uid -> {name, certain}
+function showPerson(member,person){
+ const name=person?.name??'';
+ $('dashboardGreeting').textContent=!member?'':name?'नमस्ते '+name+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।':'नमस्ते, परीक्षा पोर्टलमा स्वागत छ।';
+ $('dashboardUserName').textContent=name;$('dashboardAvatar').textContent=firstLetter(name)||'●';
+ $('dashboardAddName').hidden=!(member?.role==='school_admin'&&person&&!person.certain);
+}
+async function greetPerson(member){
+ const key=member.schoolId+'|'+member.uid,user=auth?.currentUser?.uid===member.uid?auth.currentUser:null,given=cleanName(user?.displayName);
+ showPerson(member,given?{name:given,certain:true}:knownPeople.get(key));
+ if(given||knownPeople.has(key)||!user||!db||!api)return;
+ knownPeople.set(key,null);
  try{
-  for(const field of ['authUid','uid','firebaseUid','userUid']){
-   const snap=await api.getDocs(api.query(api.collection(db,'schools',member.schoolId,'staff'),api.where(field,'==',member.uid),api.limit(1)));
-   if(verified!==member)return;
-   if(snap.empty)continue;
-   const name=verifiedMemberDisplayNames([{id:snap.docs[0].id,...snap.docs[0].data()}],member.schoolId).get(member.uid);
-   if(name){greetedNames.set(member,name);$('dashboardGreeting').textContent='नमस्ते '+name+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।'}
-   return;
-  }
- }catch{}
+  const staff=api.collection(db,'schools',member.schoolId,'staff');
+  const person=await signedInName({member,user,readDocument,find:async(field,value)=>(await api.getDocs(api.query(staff,api.where(field,'==',value),api.limit(2)))).docs.map(d=>({...d.data(),id:d.id}))});
+  if(auth?.currentUser?.uid!==member.uid){knownPeople.delete(key);return}
+  knownPeople.set(key,person);if(verified?.uid===member.uid&&verified.schoolId===member.schoolId)showPerson(verified,person);
+ }catch{knownPeople.delete(key)}
+}
+$('dashboardAddName').onclick=()=>{
+ const member=verified;if(member?.role!=='school_admin')return;
+ const box=document.createElement('dialog'),form=document.createElement('form'),label=document.createElement('label'),input=document.createElement('input'),say=document.createElement('p'),save=document.createElement('button'),cancel=document.createElement('button');
+ box.id='ownNameDialog';box.setAttribute('aria-label','Your Name');label.textContent='Your Name';input.maxLength=100;input.required=true;input.autocomplete='name';input.id='ownName';label.append(input);say.setAttribute('role','status');save.textContent='Save';cancel.type='button';cancel.textContent='Cancel';
+ form.append(label,say,save,cancel);box.append(form);document.body.append(box);cancel.onclick=()=>box.close();box.onclose=()=>box.remove();
+ form.onsubmit=async event=>{
+  event.preventDefault();const name=cleanName(input.value);if(!name)return;save.disabled=true;
+  const check=()=>{if(verified!==member||auth?.currentUser?.uid!==member.uid)throw Error('School session changed')};
+  try{
+   const ref=api.doc(db,'schools',member.schoolId,'school_settings',OWN_NAMES);
+   await api.runTransaction(db,async tx=>{const old=await tx.get(ref);check();tx.set(ref,{schoolId:member.schoolId,names:{...(old.exists()?old.data().names:{}),[member.uid]:name}})});
+   check();knownPeople.set(member.schoolId+'|'+member.uid,{name,certain:true});showPerson(member,{name,certain:true});box.close();
+  }catch(error){say.textContent='नाम सेभ भएन। '+neError(error);save.disabled=false}
+ };
+ box.showModal();
+};
+// The bell. The School Admin's count is made once Home has loaded, and again when Home is opened after ten minutes.
+const NOTICE_AGE_MS=10*60*1000;
+let noticesOf=null,noticesAt=0,noticeTimer=null;
+const bell=mountNoticeBell({doc:document,bell:$('dashboardBell'),badge:$('dashboardBellCount'),
+ extra:()=>{const plan=$('schoolPlanNotice');return plan?[{title:'School Plan',detail:plan.textContent}]:[]},
+ open:({classId,subjectId,term})=>{
+  if(verified?.role==='teacher'){openMissingMarks({classId,subjectId,term});return}
+  $('progressClass').value=classId;$('progressTerm').value=term;resetWorkProgress();stopWorkObserver();$('progressLoad').click();$('schoolWorkProgress').scrollIntoView({block:'start'});
+ }});
+const openMissingMarks=({classId,subjectId,term})=>{const link=$('sidebarMarksEntry');marksNavigationHints.set(link,{classId,subjectId,term});try{link.click()}finally{marksNavigationHints.delete(link)}};
+function countNotices(){
+ const member=verified?.role==='school_admin'?verified:null;
+ if(noticesOf&&(noticesOf.uid!==verified?.uid||noticesOf.schoolId!==verified?.schoolId)){noticesOf=null;noticesAt=0;bell.reset()}
+ if(!member||noticeTimer||Date.now()-noticesAt<NOTICE_AGE_MS)return;
+ noticesOf=member;
+ noticeTimer=setTimeout(async()=>{
+  const at=Date.now(),same=()=>verified?.role==='school_admin'&&verified.uid===member.uid&&verified.schoolId===member.schoolId&&auth?.currentUser?.uid===member.uid;
+  try{
+   if(!same()||document.hidden||!workspace.hidden)return;noticesAt=at;
+   const list=async name=>{const snap=await api.getDocs(api.query(api.collection(db,'schools',member.schoolId,name),api.limit(3001)));if(snap.size>3000)throw Error('Inventory cap');return snap.docs.map(d=>({...d.data(),id:d.id}))};
+   const found=await loadSchoolNotices({schoolId:member.schoolId,readDocument,list,assertSession:()=>{if(!same())throw Error('School session changed')}});
+   if(same())bell.set(found);
+  }catch{if(same()&&noticesAt===at)noticesAt=Date.now()-NOTICE_AGE_MS+60_000}/* no number rather than a wrong one */finally{noticeTimer=null}
+ },2500);
 }
 function teacherLinkAllowed(member,link){
  return member.role!=='teacher'||teacherRouteAllowed(link.getAttribute('href'),member.duties);
 }
+// Weekday, date and tithi in the middle of the top banner; made anew after midnight.
+function showToday(){
+ const place=$('dashboardToday'),day=verified?nepaliDay():null,text=!verified?[]:day?[day.weekday+', '+day.date,'तिथि: '+day.tithi]:[nepalGregorianDate()+' A.D.'];
+ if(place.textContent===text.join(''))return;
+ place.replaceChildren(...text.map((t,i)=>{const e=document.createElement(i?'small':'strong');e.textContent=t;return e}));
+}
+setInterval(()=>{if(verified&&!document.hidden)showToday()},60_000);
+document.addEventListener('visibilitychange',()=>{if(verified&&!document.hidden)showToday()});
 function lock(){
  const signedIn=!!verified;
  if(!signedIn){setMobileMenu(false);resetBanner()}else void loadSchoolBanner(verified);
@@ -622,11 +675,9 @@ function lock(){
  for(const tile of document.querySelectorAll('.quick-action[href="./marks-entry.html"]')){const state=tile.querySelector('.tile-state');if(state)state.textContent=verified?.role==='teacher'?'तोकिएको विषय':verified?.role==='viewer'?'हेर्ने मात्र':'अङ्क राख्ने';tile.setAttribute('aria-label',verified?.role==='teacher'?'Marks Entry (Assigned Class)':verified?.role==='viewer'?'Marks Entry (Read-only)':'Marks Entry');}
  $('sidebarMarksEntry').textContent='Marks Entry';
  $('sidebarMarksEntry').title=verified?.role==='teacher'?'Assigned classes and subjects':verified?.role==='viewer'?'Read-only':'School marks';
- const displayName=auth?.currentUser?.uid===verified?.uid&&typeof auth?.currentUser?.displayName==='string'?auth.currentUser.displayName.trim().slice(0,100):'';
- $('dashboardGreeting').textContent=signedIn?'नमस्ते '+(displayName||roleLabel)+' ज्यू, परीक्षा पोर्टलमा स्वागत छ।':'';
- if(signedIn&&!displayName)void greetByStaffName(verified,roleLabel);
+ if(signedIn)void greetPerson(verified);else{knownPeople.clear();showPerson(null)}
  $('dashboardWelcome').textContent='Welcome to Exam Management Portal';
- const bs=todayAssessmentDate2083();$('dashboardToday').textContent=signedIn?(bs?bs+' B.S.':nepalGregorianDate()+' A.D.'):'';
+ showToday();
  if(!signedIn){sessionStartedAt=null;workSession=null;stopWorkObserver()}
  else if(!sessionStartedAt)sessionStartedAt=new Date();
  $('currentSessionActivity').textContent=signedIn?roleLabel+' (You) — Login':'—';
@@ -636,7 +687,7 @@ function lock(){
  $('schoolWorkProgress').hidden=verified?.role!=='school_admin';
  $('dashboardCurrentAttendance').hidden=verified?.role!=='school_admin';
  $('dashboardResultPanel').hidden=verified?.role!=='school_admin';
- document.querySelector('.dashboard-bell').hidden=verified?.role!=='school_admin';
+ $('dashboardBell').hidden=!['school_admin','teacher'].includes(verified?.role);countNotices();
  if(!signedIn){resetWorkProgress();$('progressDate').value='';}
  if(signedIn&&!$('progressDate').value)$('progressDate').value=nepalGregorianDate();
  if(signedIn){$('dashboardPassword').value='';showPassword(false);}
@@ -904,7 +955,7 @@ function offerSessionRecovery(error,schoolId,uid){
  message('विद्यालयको Session पुनः प्रमाणित हुन सकेन। कुनै Module खुलेको छैन। Password नहाली Recheck Session थिच्नुहोस्। कारण: '+neError(error));
  return true;
 }
-const planNotice=()=>{const v=verified;if(v)void showPlanNotice({auth,schoolId:v.schoolId,role:v.role,isCurrent:()=>verified===v})};
+const planNotice=()=>{const v=verified;if(v)void showPlanNotice({auth,schoolId:v.schoolId,role:v.role,isCurrent:()=>verified===v}).then(()=>bell.refresh())};
 async function restoreVerifiedSchool(){
  const saved=sessionStorage.getItem(SCHOOL_SELECTION_KEY)||trustedSchoolHint();
  const uid=auth?.currentUser?.uid;

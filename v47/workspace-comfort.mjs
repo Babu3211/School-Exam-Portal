@@ -48,7 +48,7 @@ export function installWorkspaceComfort(doc=document,win=window){
  const watch=new win.MutationObserver(resume);if(again){following=true;watch.observe(sidebar,{attributes:true,attributeFilter:['hidden']});win.setTimeout(()=>{following=false},0);resume()}
  // Search box above the menu
  const box=doc.createElement('div');box.className='menu-search';
- const input=doc.createElement('input');input.type='search';input.id='menuSearch';input.autocomplete='off';input.placeholder='Search menu / खोज्नुहोस्';input.setAttribute('aria-label','Search menu');input.setAttribute('aria-controls','menuSearchResults');
+ const input=doc.createElement('input');input.type='search';input.id='menuSearch';input.autocomplete='off';input.placeholder='Search menu';input.setAttribute('aria-label','Search menu');input.setAttribute('aria-controls','menuSearchResults');
  const results=doc.createElement('div');results.id='menuSearchResults';results.className='menu-search-results';results.hidden=true;
  box.append(input,results);nav.before(box);
  const clear=()=>{input.value='';show()};
