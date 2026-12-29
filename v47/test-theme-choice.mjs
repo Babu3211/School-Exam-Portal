@@ -1,8 +1,19 @@
 import assert from 'node:assert/strict';
-import {THEMES,themeOf} from './theme-choice.mjs';
-// White is the first and the one used when nothing, or something unknown, is stored.
-assert.equal(THEMES[0].id,'white');for(const id of [null,'','x'])assert.equal(themeOf(id),THEMES[0]);assert.equal(new Set(THEMES.map(t=>t.id)).size,THEMES.length);
-// The dark menu text and the coloured names of the open groups stay easy to read (contrast 4.5) on every menu colour.
-const light=hex=>{const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};
-for(const theme of THEMES){assert.match(theme.menu+theme.page,/^(#[0-9a-f]{6}){2}$/);for(const back of [theme.menu,theme.page])assert.ok((light(back)+.05)/(light('#0f1b2d')+.05)>=7,theme.id+' text')}
-console.log('PASS theme colours: White first, dark text readable on all');
+import {THEMES,themeOf,themeColours,isDark} from './theme-choice.mjs';
+// White is the first and the one used when nothing, or something unknown, is stored. A colour chosen before keeps its id.
+assert.equal(THEMES[0].id,'white');for(const id of [null,'','x'])assert.equal(themeOf(id),THEMES[0]);
+for(const id of ['white','sky','green','cream','pink','purple','teal','grey'])assert.equal(themeOf(id).id,id);
+for(const key of ['id','name','menu'])assert.equal(new Set(THEMES.map(t=>t[key])).size,THEMES.length,key);
+const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),light=hex=>{const [r,g,b]=rgb(hex).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};
+const contrast=(a,b)=>{const [x,y]=[light(a),light(b)].sort((m,n)=>n-m);return (x+.05)/(y+.05)};
+for(const theme of THEMES){
+ const c=themeColours(theme),read=(front,back,least)=>assert.ok(contrast(front,back)>=least,`${theme.id}: ${front} on ${back} is ${contrast(front,back).toFixed(1)}`);
+ for(const colour of Object.values(c))assert.match(colour,/^#[0-9a-f]{6}$/);
+ read(c.text,c.menu,6);read(c.text,c.entry,6);read(c.open,c.menu,4.5);read(c.open,c.entry,4.5);
+ read(c.ink,c.page,4.5);read(c.ink,c.tile,4.5);read('#ffffff',c['banner-a'],4.5);read('#ffffff',c['banner-b'],4.5);read(c.soft,c['banner-b'],3.5);
+ read('#0f1b2d',c.page,12);read('#536b91',c.page,4); // the dark and the grey writing of the pages
+}
+// No two menus look alike.
+for(const [i,a] of THEMES.entries())for(const b of THEMES.slice(i+1))assert.ok(Math.hypot(...rgb(a.menu).map((v,k)=>v-rgb(b.menu)[k]))>=28,a.id+' and '+b.id);
+assert.ok(THEMES.filter(isDark).length>=6);
+console.log('PASS '+THEMES.length+' themes: White first, text readable on all, no two alike');
