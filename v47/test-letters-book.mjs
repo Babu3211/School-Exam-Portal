@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {fiscalYearOf,normaliseLetter,filterLetters,registerHtml,today,timeNow} from './letters-book.mjs';
+import {fiscalYearOf,normaliseLetter,filterLetters,registerHtml,today,timeNow,typedNumber,nepaliNumber} from './letters-book.mjs';
 const now='2083-09-13',base={date:'२०८३-९-१',party:' नमुना   नगरपालिका ',subject:'बैठक',letterNo:'२०८३/८४',letterDate:'2083/08/29'};
 assert.equal(today(new Date('2026-12-28T03:00:00Z')),now);assert.equal(timeNow(new Date('2026-12-28T03:00:00Z')),'08:45');
 assert.deepEqual(['2083-04-01','2083-12-30','2084-03-31','2099-12-01'].map(fiscalYearOf),['2083-84','2083-84','2083-84','2099-00']);
@@ -17,4 +17,9 @@ const school={name:'नमुना विद्यालय',address:'धाद
 for(const [html,columns] of [[inHtml,11],[outHtml,13]]){assert.equal(html.split('<col style').length-1,columns);assert.equal(html.match(/<tbody><tr[^>]*>(.*?)<\/tr>/)[1].split('<td>').length-1,columns);assert.equal([...html.matchAll(/width:(\d+)%"/g)].reduce((a,m)=>a+ +m[1],0),100)}
 assert.ok(inHtml.indexOf('<td>१</td>')<inHtml.indexOf('<td>२</td>')&&inHtml.includes('&lt;b&gt;'));assert.match(outHtml,/रद्द: दोहोरियो/);
 const index=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const k of ['in','out'])assert.match(index,new RegExp('data-required-role="school_admin"[^>]*href="\\./letters\\.html#'+k+'"'));
+const typed=(keys,type)=>[...keys].reduce((v,c)=>typedNumber(v+c,type),'');
+assert.deepEqual(['20830913','2083-09-13','२०८३/९/१३','2083913','20261201','2083-1-5'].map(k=>typed(k,'date')),['2083-09-13','2083-09-13','2083-09-13','2083-09-13','2026-12-01','2083-1-5']);assert.equal(typedNumber('20830913','date'),'2083-09-13','pasted');
+assert.deepEqual(['1430','14:30','916','9:16','0005'].map(k=>typed(k,'time')),['14:30','14:30','09:16','09:16','00:05']);
+assert.deepEqual([nepaliNumber('2083/84'),nepaliNumber('14:30'),nepaliNumber('Ref-12')],['२०८३/८४','१४:३०','Ref-12']);
+{const x=normaliseLetter('in',{...base,date:'२०८३०९०१',letterDate:'20830829',time:'९:१६'},'2083-84',now);assert.deepEqual([x.date,x.letterDate,x.time],['2083-09-01','2083-08-29','09:16'])}
 console.log('PASS Darta / Chalani: dates, fiscal year, search and the printed columns');

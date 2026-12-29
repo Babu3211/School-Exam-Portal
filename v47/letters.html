@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ne"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SMSS — Darta &amp; Chalani</title>
+<title>SMSS — दर्ता तथा चलानी</title>
 <style>[hidden]{display:none!important}
 body{margin:0;background:#f3f6fb;color:#16324f;font:15px system-ui,"Noto Sans Devanagari",sans-serif}
 main{max-width:1200px;margin:auto;padding:14px}
@@ -30,43 +30,43 @@ td button{padding:5px 12px;margin:0}
 </style><link rel="stylesheet" href="./mobile-module.css">
 <style>@media(max-width:700px){main{padding:8px}section{padding:10px}.tabs button{flex:1}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}
 #list table{table-layout:fixed}#list :is(th,td){padding:7px 4px}#list .more{display:none}
-#list th:nth-child(1){width:40px}#list th:nth-child(2){width:50px}#list th:last-child{width:60px}#list td button{padding:5px 8px;min-height:38px;margin:0}
+#list th:nth-child(1){width:40px}#list th:nth-child(2){width:50px}#list th:last-child{width:76px}#list td button{padding:5px 8px;min-height:38px;margin:0}
 #filters>label{flex:1 1 45%}#filters>label:first-child{flex-basis:100%}#filters button{flex:1}}</style></head>
 <body><main>
-<h1>Darta &amp; Chalani</h1>
-<p><a href="./index.html">Dashboard</a></p>
-<section id="loginArea"><h2>School Login</h2><button id="connect">Connect</button>
-<label>School IEMIS ID<input id="schoolId" inputmode="numeric" pattern="[0-9]{5,20}" minlength="5" maxlength="20" autocomplete="off"></label>
-<label>Email<input id="email" type="email" autocomplete="username"></label>
-<label>Password<input id="password" type="password" autocomplete="current-password"></label>
-<button id="login" disabled>Verify School Login</button><button id="logout" disabled>Sign out</button></section>
+<h1>दर्ता तथा चलानी</h1>
+<p><a href="./index.html">ड्यासबोर्ड</a></p>
+<section id="loginArea"><h2>विद्यालय लगइन</h2><button id="connect">जोड्नुहोस्</button>
+<label>विद्यालयको IEMIS नं.<input id="schoolId" inputmode="numeric" pattern="[0-9]{5,20}" minlength="5" maxlength="20" autocomplete="off"></label>
+<label>इमेल<input id="email" type="email" autocomplete="username"></label>
+<label>पासवर्ड<input id="password" type="password" autocomplete="current-password"></label>
+<button id="login" disabled>लगइन गर्नुहोस्</button><button id="logout" disabled>लगआउट</button></section>
 <div id="lettersWork" hidden>
-<div class="row tabs"><button type="button" id="tab-in">Darta (Incoming)</button><button type="button" id="tab-out">Chalani (Outgoing)</button></div>
-<p id="message" role="status" aria-live="polite">Loading…</p>
+<div class="row tabs"><button type="button" id="tab-in">दर्ता (आएका पत्र)</button><button type="button" id="tab-out">चलानी (पठाएका पत्र)</button></div>
+<p id="message" role="status" aria-live="polite">खुल्दैछ…</p>
 <section><h2><span id="formTitle"></span> <span id="formNo"></span></h2>
 <form id="form" autocomplete="off" novalidate><div class="grid">
 <label class="wide"><span id="partyLabel"></span><input id="f-party" maxlength="200" list="knownParties"></label>
-<label class="wide">Subject<input id="f-subject" maxlength="300"></label>
+<label class="wide">विषय<input id="f-subject" maxlength="300"></label>
 <label><span id="dateLabel"></span><input id="f-date" maxlength="10" inputmode="numeric"></label>
-<label>Letter No.<input id="f-letterNo" maxlength="80"></label>
-<label>Letter Date<input id="f-letterDate" maxlength="10" inputmode="numeric"></label>
-<label id="firstField" hidden>First No.<input id="f-first" maxlength="5" inputmode="numeric"></label></div>
-<p class="hint" id="firstHint" hidden>First No.: नयाँ किताब भए १, यो वर्ष कागजको किताबमा नम्बर चलिसकेको भए त्यसपछिको नम्बर लेख्नुहोस्। त्यसपछि नम्बर आफैँ बढ्छ, र यो पछि बदल्न मिल्दैन।</p>
-<details id="more"><summary>More Details</summary><div class="grid">
-<label>Time<input id="f-time" type="time"></label>
+<label>पत्र संख्या<input id="f-letterNo" maxlength="80"></label>
+<label>पत्रको मिति<input id="f-letterDate" maxlength="10" inputmode="numeric"></label>
+<label id="firstField" hidden>सुरुको नम्बर<input id="f-first" maxlength="5" inputmode="numeric"></label></div>
+<p class="hint" id="firstHint" hidden>सुरुको नम्बर: नयाँ किताब भए १, यो वर्ष कागजको किताबमा नम्बर चलिसकेको भए त्यसपछिको नम्बर लेख्नुहोस्। त्यसपछि नम्बर आफैँ बढ्छ, र यो पछि बदल्न मिल्दैन।</p>
+<details id="more"><summary>थप विवरण</summary><div class="grid">
+<label>समय (२४ घण्टे)<input id="f-time" maxlength="5" inputmode="numeric"></label>
 <label><span id="personLabel"></span><input id="f-person" maxlength="120" list="knownPeople"></label>
-<label>Received Date<input id="f-personDate" maxlength="10" inputmode="numeric"></label>
-<label id="peonField">Peon Book No.<input id="f-peon" maxlength="40"></label>
-<label>File<input id="f-file" maxlength="120" list="knownFiles"></label>
-<label class="wide">Remarks<input id="f-remark" maxlength="300"></label></div>
-<p class="hint">File मा कागज राखिएको फाइलको नाम लेख्नुहोस्, पछि खोज्न सजिलो हुन्छ। गोप्य पत्रको विषयमा “गोप्य” मात्र लेख्नुहोस्।</p></details>
-<div id="changesBox" hidden><h3>Changes</h3><ul id="changes"></ul></div>
-<div class="row"><button type="submit" id="save">Save</button><button type="button" id="closeEdit" class="light" hidden>Close</button><button type="button" id="askCancel" class="danger" hidden>Cancel Entry</button></div>
-<div class="row" id="cancelBox" hidden><label style="flex:1 1 220px">Reason<input id="cancelReason" maxlength="200"></label><button type="button" id="doCancel" class="danger">Confirm Cancel</button></div>
+<label>बुझेको मिति<input id="f-personDate" maxlength="10" inputmode="numeric"></label>
+<label id="peonField">परिचर किताब नं.<input id="f-peon" maxlength="40"></label>
+<label>फाइल<input id="f-file" maxlength="120" list="knownFiles"></label>
+<label class="wide">कैफियत<input id="f-remark" maxlength="300"></label></div>
+<p class="hint">“फाइल” मा कागज राखिएको फाइलको नाम लेख्नुहोस्, पछि खोज्न सजिलो हुन्छ। गोप्य पत्रको विषयमा “गोप्य” मात्र लेख्नुहोस्।</p></details>
+<div id="changesBox" hidden><h3>पहिलेका परिवर्तन</h3><ul id="changes"></ul></div>
+<div class="row"><button type="submit" id="save"></button><button type="button" id="closeEdit" class="light" hidden>बन्द गर्नुहोस्</button><button type="button" id="askCancel" class="danger" hidden>रद्द गर्नुहोस्</button></div>
+<div class="row" id="cancelBox" hidden><label style="flex:1 1 220px">रद्द गर्नुको कारण<input id="cancelReason" maxlength="200"></label><button type="button" id="doCancel" class="danger">पक्का रद्द गर्नुहोस्</button></div>
 </form><datalist id="knownParties"></datalist><datalist id="knownPeople"></datalist><datalist id="knownFiles"></datalist></section>
-<section id="list"><div class="row" id="filters"><label>Search<input id="search" type="search" maxlength="80"></label>
-<label>Month<select id="month"></select></label><label>Fiscal Year<select id="year"></select></label>
-<button type="button" id="print" class="light">Print / PDF</button><button type="button" id="excel" class="light">Excel</button></div>
-<div class="table-wrap"><table><thead><tr><th>No.</th><th>Date</th><th id="partyHead"></th><th>Subject</th><th class="more">Letter No.</th><th class="more">Letter Date</th><th class="more">Received By</th><th class="more">File</th><th></th></tr></thead><tbody id="rows" data-keep-nepali></tbody></table></div>
+<section id="list"><div class="row" id="filters"><label>खोज्नुहोस्<input id="search" type="search" maxlength="80"></label>
+<label>महिना<select id="month"></select></label><label>आर्थिक वर्ष<select id="year"></select></label>
+<button type="button" id="print" class="light">प्रिन्ट / पीडीएफ</button><button type="button" id="excel" class="light">एक्सेल</button></div>
+<div class="table-wrap"><table><thead><tr><th>नं.</th><th>मिति</th><th id="partyHead"></th><th>विषय</th><th class="more">पत्र संख्या</th><th class="more">पत्रको मिति</th><th class="more">बुझ्नेको नाम</th><th class="more">फाइल</th><th></th></tr></thead><tbody id="rows" data-keep-nepali></tbody></table></div>
 <p class="hint" id="empty" hidden></p></section>
 </div></main><script type="module" src="./letters-console.mjs"></script></body></html>

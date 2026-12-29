@@ -27,9 +27,9 @@ main>h1,main>p:has(>a[href="./index.html"]),#loginArea,#signOutTop,.bar:has(>div
 button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}}`;
 export function mountNativePage({host,connection,member,isCurrent,authorization=Promise.resolve(true),destination}){
  const file=destination.pathname.split('/').at(-1),element=document.createElement('div');element.id='nativePage';
- // The owner's rule: Salary Setup and Accounting are worked in Nepali; every other page shows English labels.
- if(['salary.html','accounts.html'].includes(file))element.toggleAttribute('data-keep-nepali',true);
- element.textContent='Loading…';host.replaceChildren(element);
+ // The owner's rule: Salary Setup, Accounting and Darta / Chalani are worked in Nepali; every other page shows English labels.
+ if(['salary.html','accounts.html','letters.html'].includes(file))element.toggleAttribute('data-keep-nepali',true);
+ element.textContent=file==='letters.html'?'खुल्दैछ…':'Loading…';host.replaceChildren(element);
  // A page that is ready at once must not flash this word first.
  element.animate?.([{opacity:0},{opacity:0}],{duration:250});
  let disposed=false,view=null,hash=destination.hash;const active=()=>!disposed&&isCurrent();
