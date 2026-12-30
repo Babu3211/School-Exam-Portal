@@ -32,9 +32,9 @@ jobs:
           (PORT=4760 setsid node ../rel/app.js > ../srv.log 2>&1 &); (setsid node front.mjs > ../front.log 2>&1 &); sleep 4; curl -sf localhost:4760/health; curl -skf --resolve emis.cehrd.gov.np:8443:127.0.0.1 https://emis.cehrd.gov.np:8443/ | wc -c
       - name: Virtual phone
         run: |
-          set -euo pipefail; sudo chmod a+rw /dev/kvm; SM="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)"; yes | "$SM" --licenses >/dev/null || true; "$SM" emulator platform-tools "system-images;android-35;google_apis;x86_64" >/dev/null
+          set -euo pipefail; sudo chmod a+rw /dev/kvm; SM="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)"; yes | "$SM" --licenses >/dev/null || true; "$SM" emulator platform-tools "system-images;android-34;google_apis;x86_64" >/dev/null
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"; echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"; export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-          echo no | "$(dirname "$SM")/avdmanager" create avd --force --name t --device pixel_6 --package "system-images;android-35;google_apis;x86_64" >/dev/null
+          echo no | "$(dirname "$SM")/avdmanager" create avd --force --name t --device pixel_6 --package "system-images;android-34;google_apis;x86_64" >/dev/null
           AVD_DIR="$("$(dirname "$SM")/avdmanager" list avd | sed -n 's/^ *Path: //p' | head -1)"; export ANDROID_AVD_HOME="$(dirname "$AVD_DIR")"; printf 'hw.keyboard=yes\nshowDeviceFrame=no\n' >> "$AVD_DIR/config.ini"
           (setsid emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 3 > emu.log 2>&1 &)
           timeout 120 adb wait-for-device; for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; adb root; sleep 3; adb wait-for-device
