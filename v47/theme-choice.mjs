@@ -1,6 +1,7 @@
 // "Theme": the colours of the menu, the page and Home's banners, chosen by each person and kept on that phone or computer.
 // White is the look of the portal as it is; choosing it stores nothing. The menu may be dark (its text is then light); the page behind
 // the forms stays pale in every theme, because the pages write dark text on it.
+// The same box holds the look of the menu (Menu Style, below).
 // menu and text: the side menu and its writing. open: the writing of the open group and page. page: behind the pages.
 // ink: headings on the page and the text of the Quick Menu. banner: Home's two top banners, always with white text.
 export const THEMES=[
@@ -29,11 +30,20 @@ export const isDark=theme=>theme.text==='#ffffff';
 // Every colour the styles use. The entries of a dark menu are a little lighter than the menu; those of a pale one are nearly white.
 export const themeColours=t=>({menu:t.menu,text:t.text,open:t.open,page:t.page,ink:t.ink,'banner-a':t.banner[0],'banner-b':t.banner[1],
  entry:mixed(t.menu,'#ffffff',isDark(t)?.1:.72),line:mixed(t.menu,isDark(t)?'#ffffff':t.text,.24),tile:mixed(t.page,'#ffffff',.35),'tile-line':mixed(t.page,t.ink,.28),soft:mixed(t.banner[1],'#ffffff',.86)});
+// Look of the main menu and its sub-menus. Cards is the menu as it is; choosing it stores nothing. Every look takes the colours of the chosen theme.
+export const MENU_STYLES=[{id:'cards',name:'Cards'},{id:'v46',name:'V46 Style'},{id:'tiles',name:'Colour Icons'}];
+export const MENU_KEY='smssMenu';
+export const menuStyleOf=id=>MENU_STYLES.find(m=>m.id===id)??MENU_STYLES[0];
 export const THEME_KEY='smssTheme';
 export const themeOf=id=>THEMES.find(t=>t.id===id)??THEMES[0];
 export function mountThemeChoice({doc=document,storage=()=>globalThis.localStorage}={}){
  const root=doc.documentElement;
  const saved=()=>{try{return themeOf(storage().getItem(THEME_KEY))}catch{return THEMES[0]}};
+ const savedMenu=()=>{try{return menuStyleOf(storage().getItem(MENU_KEY))}catch{return MENU_STYLES[0]}};
+ const showMenu=style=>{
+  for(const m of MENU_STYLES)root.classList.toggle('menu-'+m.id,m===style&&m!==MENU_STYLES[0]);
+  for(const b of box.querySelectorAll('[data-menu-style]'))b.setAttribute('aria-pressed',String(b.dataset.menuStyle===style.id));
+ };
  const show=theme=>{
   const plain=theme===THEMES[0];root.classList.toggle('has-theme',!plain);
   for(const [part,colour] of Object.entries(themeColours(theme)))if(plain)root.style.removeProperty('--theme-'+part);else root.style.setProperty('--theme-'+part,colour);
@@ -49,15 +59,20 @@ export function mountThemeChoice({doc=document,storage=()=>globalThis.localStora
   b.addEventListener('click',()=>{try{if(theme===THEMES[0])storage().removeItem(THEME_KEY);else storage().setItem(THEME_KEY,theme.id)}catch{}show(theme)});
   return b;
  }));
+ const styles=make('div',{className:'menu-styles'},...MENU_STYLES.map(style=>{
+  const b=make('button',{type:'button',textContent:style.name});b.dataset.menuStyle=style.id;
+  b.addEventListener('click',()=>{try{if(style===MENU_STYLES[0])storage().removeItem(MENU_KEY);else storage().setItem(MENU_KEY,style.id)}catch{}showMenu(style)});
+  return b;
+ }));styles.setAttribute('role','group');styles.setAttribute('aria-label','Menu Style');
  const close=make('button',{type:'button',className:'theme-close',textContent:'Close'});close.addEventListener('click',()=>box.close());
- box.append(make('div',{className:'theme-head'},make('h2',{id:'themeTitle',textContent:'Theme'}),close),choices);
+ box.append(make('div',{className:'theme-head'},make('h2',{id:'themeTitle',textContent:'Theme & Menu'}),styles,close),choices);
  box.addEventListener('click',event=>{if(event.target===box)box.close()});doc.body.append(box);
  // On a phone the box is a low strip at the bottom and the portal above it stays bright and can be scrolled, so each colour is seen at once.
  const openBox=()=>{if(box.open)return;if(globalThis.matchMedia?.('(max-width:700px)').matches)box.show();else box.showModal();box.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'})};
  // On a phone the button stands beside "MAIN MENU", on a computer at the foot of the menu.
  for(const place of ['.portal-menu-label','.portal-sidebar-foot']){
-  const open=make('button',{type:'button',className:'theme-open',textContent:'🎨 Theme'});open.addEventListener('click',openBox);doc.querySelector('#verifiedSidebar>'+place)?.append(open);
+  const open=make('button',{type:'button',className:'theme-open',textContent:'🎨 Theme & Menu'});open.addEventListener('click',openBox);doc.querySelector('#verifiedSidebar>'+place)?.append(open);
  }
- globalThis.addEventListener?.('storage',event=>{if(event.key===THEME_KEY)show(saved())});
- show(saved());
+ globalThis.addEventListener?.('storage',event=>{if(event.key===THEME_KEY)show(saved());if(event.key===MENU_KEY)showMenu(savedMenu())});
+ show(saved());showMenu(savedMenu());
 }

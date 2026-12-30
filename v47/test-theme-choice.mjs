@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {THEMES,themeOf,themeColours,isDark} from './theme-choice.mjs';
+import {THEMES,themeOf,themeColours,isDark,MENU_STYLES,menuStyleOf} from './theme-choice.mjs';
 // White is the first and the one used when nothing, or something unknown, is stored. A colour chosen before keeps its id.
 assert.equal(THEMES[0].id,'white');for(const id of [null,'','x'])assert.equal(themeOf(id),THEMES[0]);
 for(const id of ['white','sky','green','cream','pink','purple','teal','grey'])assert.equal(themeOf(id).id,id);
@@ -16,4 +16,6 @@ for(const theme of THEMES){
 // No two menus look alike.
 for(const [i,a] of THEMES.entries())for(const b of THEMES.slice(i+1))assert.ok(Math.hypot(...rgb(a.menu).map((v,k)=>v-rgb(b.menu)[k]))>=28,a.id+' and '+b.id);
 assert.ok(THEMES.filter(isDark).length>=6);
+// Cards, the menu as it is, is the one used when nothing, or something unknown, is stored.
+assert.deepEqual(MENU_STYLES.map(m=>m.id),['cards','v46','tiles']);for(const id of [null,'','x'])assert.equal(menuStyleOf(id).id,'cards');
 console.log('PASS '+THEMES.length+' themes: White first, text readable on all, no two alike');
