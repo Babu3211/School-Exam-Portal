@@ -21,3 +21,7 @@ menu-icons.webp is made from Microsoft Fluent Emoji (https://github.com/microsof
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE
+
+menu-tiles.webp ("Colour Icons" and "Round Icons") and menu-symbols.webp ("Bold Colours" and "Simple Lines") hold, cell by cell in the same order as
+menu-icons.webp, symbols of Microsoft Fluent UI System Icons
+(https://github.com/microsoft/fluentui-system-icons, Copyright (c) Microsoft Corporation) on coloured squares or alone, under the same MIT License.
