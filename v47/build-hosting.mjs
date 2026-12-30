@@ -74,7 +74,7 @@ assets.add(savePresentation);
 if(!available.has('page-door.mjs'))throw Error('Missing page door');
 assets.add('page-door.mjs');
 // The styles ask for them by their root address, the same in every release, and only when a Menu Style that shows them is chosen.
-for(const name of ['menu-tiles.webp','menu-symbols.webp']){
+for(const name of ['menu-tiles.webp','menu-duo.webp','menu-pictures.webp','menu-neon.webp','menu-block.webp','menu-line.webp']){
  if(!available.has(name))throw Error('Missing menu pictures '+name);
  assets.add(name);
 }
