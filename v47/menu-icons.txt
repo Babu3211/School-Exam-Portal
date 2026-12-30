@@ -22,6 +22,11 @@ menu-icons.webp is made from Microsoft Fluent Emoji (https://github.com/microsof
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE
 
-menu-tiles.webp ("Colour Icons" and "Round Icons") and menu-symbols.webp ("Bold Colours" and "Simple Lines") hold, cell by cell in the same order as
-menu-icons.webp, symbols of Microsoft Fluent UI System Icons
-(https://github.com/microsoft/fluentui-system-icons, Copyright (c) Microsoft Corporation) on coloured squares or alone, under the same MIT License.
+The other looks of the menu (Menu Style) have pictures of their own, cell by cell in the same order as menu-icons.webp:
+menu-tiles.webp: Microsoft Fluent UI System Icons (https://github.com/microsoft/fluentui-system-icons, Copyright (c) Microsoft Corporation), MIT License as above.
+menu-duo.webp: Phosphor Icons, duotone (https://github.com/phosphor-icons/core, Copyright (c) Phosphor Icons), MIT License as above.
+menu-pictures.webp: Flat Color Icons (https://github.com/icons8/flat-color-icons, Copyright (c) Icons8), MIT License as above.
+menu-neon.webp: Tabler Icons (https://github.com/tabler/tabler-icons, Copyright (c) Pawel Kuna), MIT License as above.
+menu-line.webp: Iconoir (https://github.com/iconoir-icons/iconoir, Copyright (c) Luca Burgio), MIT License as above.
+menu-block.webp: Material Symbols (https://github.com/google/material-design-icons, Copyright Google LLC), Apache License 2.0
+(https://www.apache.org/licenses/LICENSE-2.0); drawn here in one colour on a white disc.

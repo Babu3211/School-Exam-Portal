@@ -31,7 +31,7 @@ export const isDark=theme=>theme.text==='#ffffff';
 export const themeColours=t=>({menu:t.menu,text:t.text,open:t.open,page:t.page,ink:t.ink,'banner-a':t.banner[0],'banner-b':t.banner[1],
  entry:mixed(t.menu,'#ffffff',isDark(t)?.1:.72),line:mixed(t.menu,isDark(t)?'#ffffff':t.text,.24),tile:mixed(t.page,'#ffffff',.35),'tile-line':mixed(t.page,t.ink,.28),soft:mixed(t.banner[1],'#ffffff',.86)});
 // Look of the main menu and its sub-menus. Cards is the menu as it is; choosing it stores nothing. Every look takes the colours of the chosen theme.
-export const MENU_STYLES=[{id:'cards',name:'Cards'},{id:'v46',name:'V46 Style'},{id:'tiles',name:'Colour Icons'},{id:'round',name:'Round Icons'},{id:'soft',name:'Soft Colours'},{id:'bold',name:'Bold Colours'},{id:'lines',name:'Simple Lines'},{id:'grid',name:'Grid'}];
+export const MENU_STYLES=[{id:'cards',name:'Cards'},{id:'v46',name:'V46 Style'},{id:'tiles',name:'Colour Icons'},{id:'duo',name:'Two-Tone'},{id:'pictures',name:'Picture Grid'},{id:'neon',name:'Neon'},{id:'block',name:'Solid Block'},{id:'line',name:'Line Art'}];
 export const MENU_KEY='smssMenu';
 export const menuStyleOf=id=>MENU_STYLES.find(m=>m.id===id)??MENU_STYLES[0];
 export const THEME_KEY='smssTheme';
