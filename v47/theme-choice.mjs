@@ -31,7 +31,7 @@ export const isDark=theme=>theme.text==='#ffffff';
 export const themeColours=t=>({menu:t.menu,text:t.text,open:t.open,page:t.page,ink:t.ink,'banner-a':t.banner[0],'banner-b':t.banner[1],
  entry:mixed(t.menu,'#ffffff',isDark(t)?.1:.72),line:mixed(t.menu,isDark(t)?'#ffffff':t.text,.24),tile:mixed(t.page,'#ffffff',.35),'tile-line':mixed(t.page,t.ink,.28),soft:mixed(t.banner[1],'#ffffff',.86)});
 // Look of the main menu and its sub-menus. Cards is the menu as it is; choosing it stores nothing. Every look takes the colours of the chosen theme.
-export const MENU_STYLES=[{id:'cards',name:'Cards'},{id:'v46',name:'V46 Style'},{id:'tiles',name:'Colour Icons'}];
+export const MENU_STYLES=[{id:'cards',name:'Cards'},{id:'v46',name:'V46 Style'},{id:'tiles',name:'Colour Icons'},{id:'round',name:'Round Icons'},{id:'soft',name:'Soft Colours'},{id:'bold',name:'Bold Colours'},{id:'lines',name:'Simple Lines'},{id:'grid',name:'Grid'}];
 export const MENU_KEY='smssMenu';
 export const menuStyleOf=id=>MENU_STYLES.find(m=>m.id===id)??MENU_STYLES[0];
 export const THEME_KEY='smssTheme';
@@ -45,7 +45,7 @@ export function mountThemeChoice({doc=document,storage=()=>globalThis.localStora
   for(const b of box.querySelectorAll('[data-menu-style]'))b.setAttribute('aria-pressed',String(b.dataset.menuStyle===style.id));
  };
  const show=theme=>{
-  const plain=theme===THEMES[0];root.classList.toggle('has-theme',!plain);
+  const plain=theme===THEMES[0];root.classList.toggle('has-theme',!plain);root.classList.toggle('dark-menu',isDark(theme));
   for(const [part,colour] of Object.entries(themeColours(theme)))if(plain)root.style.removeProperty('--theme-'+part);else root.style.setProperty('--theme-'+part,colour);
   for(const b of box.querySelectorAll('[data-theme]'))b.setAttribute('aria-pressed',String(b.dataset.theme===theme.id));
  };
@@ -68,7 +68,7 @@ export function mountThemeChoice({doc=document,storage=()=>globalThis.localStora
  box.append(make('div',{className:'theme-head'},make('h2',{id:'themeTitle',textContent:'Theme & Menu'}),styles,close),choices);
  box.addEventListener('click',event=>{if(event.target===box)box.close()});doc.body.append(box);
  // On a phone the box is a low strip at the bottom and the portal above it stays bright and can be scrolled, so each colour is seen at once.
- const openBox=()=>{if(box.open)return;if(globalThis.matchMedia?.('(max-width:700px)').matches)box.show();else box.showModal();box.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'})};
+ const openBox=()=>{if(box.open)return;if(globalThis.matchMedia?.('(max-width:700px)').matches)box.show();else box.showModal();for(const b of box.querySelectorAll('[aria-pressed=true]'))b.scrollIntoView({block:'nearest',inline:'center'})};
  // On a phone the button stands beside "MAIN MENU", on a computer at the foot of the menu.
  for(const place of ['.portal-menu-label','.portal-sidebar-foot']){
   const open=make('button',{type:'button',className:'theme-open',textContent:'🎨 Theme & Menu'});open.addEventListener('click',openBox);doc.querySelector('#verifiedSidebar>'+place)?.append(open);

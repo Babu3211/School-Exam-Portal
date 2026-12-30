@@ -73,9 +73,11 @@ assets.add(savePresentation);
 // Added to the module pages by hosting/build-release.mjs.
 if(!available.has('page-door.mjs'))throw Error('Missing page door');
 assets.add('page-door.mjs');
-// The styles ask for it by its root address, the same in every release, and only when the "Colour Icons" menu is chosen.
-if(!available.has('menu-tiles.webp'))throw Error('Missing menu pictures');
-assets.add('menu-tiles.webp');
+// The styles ask for them by their root address, the same in every release, and only when a Menu Style that shows them is chosen.
+for(const name of ['menu-tiles.webp','menu-symbols.webp']){
+ if(!available.has(name))throw Error('Missing menu pictures '+name);
+ assets.add(name);
+}
 // Search discovery files are not linked from any page, so list them explicitly.
 for(const name of ['robots.txt','sitemap.xml']){
  if(!available.has(name))throw Error('Missing search discovery file '+name);

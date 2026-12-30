@@ -17,5 +17,5 @@ for(const theme of THEMES){
 for(const [i,a] of THEMES.entries())for(const b of THEMES.slice(i+1))assert.ok(Math.hypot(...rgb(a.menu).map((v,k)=>v-rgb(b.menu)[k]))>=28,a.id+' and '+b.id);
 assert.ok(THEMES.filter(isDark).length>=6);
 // Cards, the menu as it is, is the one used when nothing, or something unknown, is stored.
-assert.deepEqual(MENU_STYLES.map(m=>m.id),['cards','v46','tiles']);for(const id of [null,'','x'])assert.equal(menuStyleOf(id).id,'cards');
+assert.deepEqual(MENU_STYLES.map(m=>m.id),['cards','v46','tiles','round','soft','bold','lines','grid']);for(const id of [null,'','x'])assert.equal(menuStyleOf(id).id,'cards');
 console.log('PASS '+THEMES.length+' themes: White first, text readable on all, no two alike');
