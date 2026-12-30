@@ -29,7 +29,7 @@ const link=h=>`js:[...document.querySelectorAll('a[href="./${h}.html"]')].find(a
 try{
  sh('am start -W -n com.smss.examportal/.MainActivity');await page('smss.');for(let i=0;i<120&&!await web.run(`document.getElementById('dashboardLogin')&&!document.getElementById('dashboardLogin').disabled`).catch(()=>false);i++)await wait(500);await wait(2500);
  await step('login',async()=>{await type('#dashboardSchool','999999999');await type('#dashboardEmail','admin@demo.invalid');await type('#dashboardPassword','Demo@2083');await wclick('#dashboardLogin',500);for(let i=0;i<120&&!await web.run(`document.body.classList.contains('verified-school')`);i++)await wait(500);await wait(5000);await shot()});
- await step('menu',async()=>{await wclick('#mobileMenuToggle',1200);await wclick('#iemisImporterMenu > summary',900);await wclick('#iemisImporterMenu a[href="./iemis-mobile.html"]',4500)});
+ await step('menu',async()=>{await wclick('#iemisImporterMenu > summary',900);await wclick('#iemisImporterMenu a[href="./iemis-mobile.html"]',4500)});
  await step('open',async()=>{const B=`js:[...document.querySelectorAll('#mobileIemisRoot button')].find(b=>/Open IEMIS/.test(b.textContent))`,C='section[aria-label="Native Marks Review Pilot"] input[type=checkbox]';await wclick(C,700);await wclick(B,6000);await page('emis.');await wait(1500);await shot()});
  await step('home',async()=>{await npoint(/IEMIS Login/);await wclick('#go',2500)});
  await step('class',async()=>{await pick('#ddlClass','8');await pick('#ddlTerm','Second Term')});

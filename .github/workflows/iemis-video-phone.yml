@@ -54,8 +54,15 @@ jobs:
           curl -fLsS https://github.com/Babu3211/School-Exam-Portal/releases/download/v47-android-470012/SMSS-Exam-Portal-V47.apk -o app.apk; echo 'db96f5c42ed3e426138b825c02effea16f5a08dcb2a96f7cb333056da7d772ac  app.apk' | sha256sum -c; adb install app.apk | tail -1; adb shell wm size; adb shell wm density
       - name: Use the App
         run: timeout 900 node iemis-video/phone.mjs phone
-      - if: always()
-        run: adb logcat -d | grep -iE 'cert|ssl|chromium|examportal|FATAL' | tail -40 || true; tail -5 srv.log front.log || true; cd phone 2>/dev/null && ls *.png | xargs -P4 -I{} sh -c 'convert {} -quality 93 $(basename {} .png).jpg && rm {}' || true
-      - uses: actions/upload-artifact@v4
+      - name: Pictures, written into this log (all when finished, the last one when not)
         if: always()
-        with: {name: phone, path: phone, retention-days: 3, if-no-files-found: warn}
+        run: |
+          tail -3 srv.log front.log || true; pip install --user -q --break-system-packages pillow; cd phone
+          if [ '${{ job.status }}' = success ]; then L=$(ls *.png); else L=$(ls *.png | tail -2); fi
+          python3 - $L <<'P'
+          import sys
+          from PIL import Image
+          from concurrent.futures import ThreadPoolExecutor as T
+          list(T(4).map(lambda f:Image.open(f).convert('RGB').save(f[:-4]+'.webp',quality=86,method=4),sys.argv[1:]))
+          P
+          echo; tar c t.json *.webp | base64 -w 6000 | sed 's/^/PIC:/'
