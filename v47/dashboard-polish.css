@@ -516,7 +516,7 @@ body:not(.verified-school) #themeBox{display:none}
 .menu-block .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu{--row:32px}
 .menu-line .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu{--row:32px}
 }
-/* Straight lines: in every look a sub-menu's name stands level with its picture, and pictures and names stand right below those of the main menu.
+/* Straight lines: in every look a sub-menu's name stands level with its picture, and the pictures and the names each stand in one column.
    In Cards the side line runs through the middle of the main pictures. */
 .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu>a[href]{line-height:22px!important}
 .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu>a[href]>span{line-height:inherit!important}
@@ -552,6 +552,25 @@ body:not(.verified-school) #themeBox{display:none}
 .menu-neon .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu{margin-left:2px!important}
 .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu>a[href]{padding-left:32px!important}
 .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu>a[href]::before{left:0!important}
+}
+/* A step inwards: an open sub-menu stands a little to the right of its main menu, pictures and names alike, as the owner asked. Picture Grid sets it on a panel. */
+.menu-v46 .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu{margin-left:20px!important}
+.menu-tiles .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu{margin-left:34px!important}
+.menu-duo .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu{margin-left:25px!important}
+.menu-neon .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu{margin-left:25px!important}
+.menu-line .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu{margin-left:20px!important}
+.menu-block .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu>a[href]{padding-left:78px!important}
+.menu-block .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu>a[href]::before{left:34px!important}
+.menu-pictures .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu{padding:8px!important;border-radius:20px!important;background:var(--theme-line,#e6e8f3)!important}
+@media(min-width:701px){
+.menu-v46 .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu{margin-left:13px!important}
+.menu-tiles .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu{margin-left:21px!important}
+.menu-duo .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu{margin-left:18px!important}
+.menu-neon .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu{margin-left:15px!important}
+.menu-line .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu{margin-left:13px!important}
+.menu-block .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu>a[href]{padding-left:56px!important}
+.menu-block .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu>a[href]::before{left:22px!important}
+.menu-pictures .verified-school #schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation#schoolModuleNavigation.portal-menu>details[id]>.portal-submenu{padding:5px!important;border-radius:15px!important}
 }
 .theme-head{flex-wrap:wrap;gap:10px}.menu-styles{order:1;display:grid;grid-template-columns:repeat(4,1fr);gap:9px;width:100%}
 #themeBox [data-menu-style]{padding:0 6px}#themeBox [data-menu-style][aria-pressed=true]{border-color:#6259ca;background:#eeecfb;box-shadow:0 0 0 2px #6259ca55}
