@@ -23,7 +23,8 @@ export function staffCardHtml({design:d,person,school,valid,ne,hasLogo,hasSign,q
   '<div class="st-title">'+(ne?'शिक्षक परिचय-पत्र':'TEACHER ID CARD')+'</div></div></div>';
 }
 export const STAFF_CARD_CSS=`.wallet.st{--ink:#12263f}.wallet.st .wallet-art{font-family:Arial,"Noto Sans Devanagari","Nirmala UI",Mangal,sans-serif;box-shadow:inset 0 0 0 2px #c7d3e4;background:#fff}
-.st .wallet-head{color:var(--ink)}.wallet.st .wallet-head>div{text-align:center;padding:0;font-size:1em;color:inherit;font-weight:600}.wallet.st .wallet-head>.wallet-school{font-size:1.36em;font-weight:800}.wallet.st .wallet-head>div:last-child{font-size:.86em}
+.st .wallet-head{color:var(--ink)}.wallet.st .wallet-head>div{text-align:center;padding:0;font-size:1em;color:inherit;font-weight:600}.wallet.st .wallet-head>.wallet-school{font-size:1.36em;font-weight:800}
+.wallet.st .wallet-head>.wallet-school{font-size:1.04em;line-height:1.12;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-wrap:balance}.wallet.st .wallet-head>div:last-child{font-size:.86em}
 .st .st-who{text-align:center}.st .st-name{font-size:1.34em;font-weight:800;line-height:1.25;color:var(--accent)}.st .st-role{font-size:.95em;line-height:1.3;color:var(--ink)}
 .st .st-title{left:0;right:0;bottom:0;height:46px;line-height:46px;text-align:center;background:var(--accent);color:#fff;font-weight:800;font-size:1em;letter-spacing:.03em}
 .wallet.st .wallet-row:first-child .v{color:inherit;font-weight:600}.st .wallet-seal{display:none}
