@@ -51,7 +51,7 @@ export function idCardCss({logo='',sign=''}={}){
 .wallet.nep .wallet-art{font-family:"Noto Sans Devanagari","Kohinoor Devanagari","Nirmala UI",Mangal,sans-serif}
 .wallet-art{width:100%;height:100%;position:relative;isolation:isolate;overflow:hidden;box-shadow:inset 0 0 0 3px var(--ink);font-weight:600}
 .wallet-art>*{position:absolute}
-.wallet-qr{z-index:4;right:18px;top:18px;width:140px;height:140px;padding:3px;background:#fff;border:2px solid #fff;border-radius:5px;box-shadow:0 1px 5px #102d6440;display:grid;place-items:center}.wallet-qr svg{display:block;width:100%;height:100%;shape-rendering:crispEdges}
+.wallet-qr{z-index:4;right:28px;top:34px;width:112px;height:112px;padding:3px;background:#fff;border:2px solid #fff;border-radius:8px;box-shadow:0 2px 8px #102d6440;display:grid;place-items:center}.wallet-qr svg{display:block;width:100%;height:100%;shape-rendering:crispEdges}
 .wallet-head{right:175px}
 .wallet.upright .wallet-qr{right:12px;top:0;width:116px;height:116px}.wallet.upright .wallet-head{inset:136px 140px auto 15px}
 .wallet.st.across .wallet-head{right:175px}
