@@ -1,3 +1,4 @@
+// QR generation and layout regression test for V47 ID cards.
 import assert from 'node:assert/strict';
 import {idCardQrSvg} from './id-card-qr.mjs';
 import {designsFor,idCardHtml} from './id-card-designs.mjs';
