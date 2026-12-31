@@ -46,4 +46,7 @@ export const STAFF_CARD_CSS=`.wallet.st{--ink:#12263f}.wallet.st .wallet-art{fon
 .wallet.st.across[data-design=staff-6] .wallet-head{right:210px}
 .wallet.st[data-design=staff-7] .wallet-head{right:210px}
 .wallet.st.upright .wallet-head{inset:164px 140px auto 34px}
-.wallet.st.upright[data-design=staff-5] .wallet-head{right:175px}`;
+.wallet.st.upright[data-design=staff-5] .wallet-head{right:175px}
+/* Reserve a clear right-hand column for the QR code on every teacher layout. */
+.wallet.st .wallet-head{right:210px}
+.wallet.st.upright .wallet-head{right:176px}`;
