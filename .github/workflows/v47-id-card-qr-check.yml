@@ -27,5 +27,10 @@ jobs:
           node --check v47/id-card-designs.mjs
           node --check v47/staff-card-designs.mjs
           node --check v47/native-id-cards-view.mjs
+      - name: Build isolated V47 static bundle without deployment
+        run: |
+          node v47/build-hosting.mjs
+          test -f v47/dist/id-card-qr.mjs
+          test -f v47/dist/qrcode-generator.mjs
       - name: Verify QR generation on every student and teacher template
         run: node v47/test-id-card-qr.mjs
