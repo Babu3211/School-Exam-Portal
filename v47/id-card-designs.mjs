@@ -24,7 +24,7 @@ const LABELS={name:['नाम','Name'],guardian:['अभिभावक','Paren
 export function idCardHtml({design,person,school,valid='',language='ne',teacher=false,hasLogo=false,hasSign=false,schoolId='',academicYear=''}){
  const d=idCardDesign(design),ne=language==='ne',wide=!d.upright,strip=d.id==='id-10',i=ne?0:1,e=escapeHtml;
  const line=(text,cls='')=>'<div'+(cls?' class="'+cls+'"':'')+'>'+e(text)+'</div>';
- const qrFields=teacher?{'SMSS ID CARD':'TEACHER','School':school.name,'School ID':schoolId,'Teacher':person.name,'Teacher ID':person.serial||person.id,'Position':person.position,'Subject / Responsibility':person.subject,'Status':person.working?'Working':'Not active','Academic Year':academicYear,'Valid Until':valid}:{'SMSS ID CARD':'STUDENT','School':school.name,'School ID':schoolId,'Student':person.name,'Student ID':person.serial||person.id,'Class':person.klass||person.grade,'Section':person.section,'Roll No.':person.roll,'Academic Year':academicYear,'Valid Until':valid};
+ const qrFields=teacher?{'TYPE':'SMSS TEACHER ID','SCHOOL':school.name,'SCHOOL ID':schoolId,'NAME':person.name,'ID':person.serial||person.id,'POSITION':person.position,'SUBJECT':person.subject,'STATUS':person.working?'Working':'Not active','YEAR':academicYear,'VALID':valid}:{'TYPE':'SMSS STUDENT ID','SCHOOL':school.name,'SCHOOL ID':schoolId,'NAME':person.name,'ID':person.serial||person.id,'CLASS':person.klass||person.grade,'ROLL':person.roll,'YEAR':academicYear,'VALID':valid};
  const qr=idCardQrSvg(qrFields);
  if(d.staff)return staffCardHtml({design:d,person,school,valid,ne,hasLogo,hasSign,qr});
  const value={...person,workplace:school.name,valid};
@@ -51,11 +51,11 @@ export function idCardCss({logo='',sign=''}={}){
 .wallet.nep .wallet-art{font-family:"Noto Sans Devanagari","Kohinoor Devanagari","Nirmala UI",Mangal,sans-serif}
 .wallet-art{width:100%;height:100%;position:relative;isolation:isolate;overflow:hidden;box-shadow:inset 0 0 0 3px var(--ink);font-weight:600}
 .wallet-art>*{position:absolute}
-.wallet-qr{z-index:4;right:20px;top:18px;width:116px;height:116px;padding:3px;background:#fff;border:2px solid #fff;border-radius:5px;box-shadow:0 1px 5px #102d6440;display:grid;place-items:center}.wallet-qr svg{display:block;width:100%;height:100%;shape-rendering:crispEdges}
-.wallet-head{right:150px}
-.wallet.upright .wallet-qr{right:13px;top:12px;width:104px;height:104px}.wallet.upright .wallet-head{right:15px}
-.wallet.st.across .wallet-head{right:150px}
-.wallet[data-design=id-10] .wallet-qr{right:24px;top:350px;width:112px;height:112px}
+.wallet-qr{z-index:4;right:18px;top:18px;width:140px;height:140px;padding:3px;background:#fff;border:2px solid #fff;border-radius:5px;box-shadow:0 1px 5px #102d6440;display:grid;place-items:center}.wallet-qr svg{display:block;width:100%;height:100%;shape-rendering:crispEdges}
+.wallet-head{right:175px}
+.wallet.upright .wallet-qr{right:12px;top:12px;width:116px;height:116px}.wallet.upright .wallet-head{inset:136px 140px auto 15px}
+.wallet.st.across .wallet-head{right:175px}
+.wallet[data-design=id-10] .wallet-qr{right:24px;top:350px;width:130px;height:130px}
 .wallet[data-design=id-10] .wallet-foot{height:145px;bottom:-95px;padding-top:16px}
 .wallet[data-design=id-10] .eng-valid{left:160px;width:440px;text-align:left}
 .wallet-wave{inset:0 0 auto;height:198px;background:var(--trim);clip-path:polygon(0 0,100% 0,100% 79%,96% 87%,91% 93%,85% 96%,78% 96%,70% 92%,49% 72%,36% 65%,24% 63%,14% 66%,5% 77%,0 88%)}
