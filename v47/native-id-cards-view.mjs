@@ -24,7 +24,7 @@ export const className=(c,ne)=>ne?NE_CLASS[c]??toNepaliDigits(c):c;
 const text=(...v)=>v.map(x=>typeof x==='string'||typeof x==='number'?String(x).trim():'').find(Boolean)??'';
 export function studentPerson(s,ne){
  const nepali=text(s.studentNameNepali,s.nameNepali),english=text(s.nameEnglish,s.nameEn,s.name),name=ne?nepali||english:english||nepali;
- const p={id:s.id,name,guardian:text(s.guardianName,s.fatherName,s.motherName),home:text(s.permanentAddress,s.temporaryAddress),dob:nepaliDate(text(s.dob),ne?'ne':'en'),contact:text(s.phone),serial:text(s.studentIemisId,s.admissionNo),symbol:text(s.symbolNo),registration:text(s.nebRegNo),roll:className(text(s.rollNo),ne)};
+ const p={id:s.id,name,guardian:text(s.guardianName,s.fatherName,s.motherName),home:text(s.permanentAddress,s.temporaryAddress),dob:nepaliDate(text(s.dob),ne?'ne':'en'),gender:text(s.gender,s.sex),contact:text(s.phone),serial:text(s.studentIemisId,s.admissionNo),admissionNo:text(s.admissionNo),iemisId:text(s.studentIemisId),symbol:text(s.symbolNo),registration:text(s.nebRegNo),roll:className(text(s.rollNo),ne)};
  p.klass=className(s.class,ne)+(text(s.section)?' ('+text(s.section)+')':'');
  p.grade=p.klass+(p.roll?(ne?', रोल नं. ':', Roll No. ')+p.roll:'');
  p.noEnglish=!ne&&!/[A-Za-z]/.test(name);
