@@ -121,7 +121,7 @@ ${L?'.wallet-logo,.wallet-seal{background-image:url('+L+')}':''}
 .wallet[data-design=id-10] .wallet-seal{inset:206px auto auto 219px;width:213px;height:213px;opacity:.08}
 .wallet .eng-valid{inset:384px auto auto 40px;width:540px;text-align:center;color:#cf1429;font-size:1.06em}
 .wallet[data-design=id-10] .wallet-foot{inset:auto -13% -95px;height:210px;padding:35px 12% 0;justify-content:center;align-content:flex-start;flex-wrap:wrap;gap:4px 18px;background:var(--accent);border-top:8px solid #df172b;box-shadow:inset 0 5px #fff;border-radius:50% 50% 0 0/20% 20% 0 0;font-size:.9em}
-.wallet[data-design=id-10] .wallet-foot>div:first-child{width:100%;text-align:center;font-size:1.16em}`+STAFF_CARD_CSS;
+.wallet[data-design=id-10] .wallet-foot>div:first-child{width:100%;text-align:center;font-size:1.16em}`+STAFF_CARD_CSS+`\n/* Keep the school heading completely outside the QR-code footprint. */\n.wallet:not([data-design=id-10]) .wallet-head{right:210px}\n.wallet.upright:not([data-design=id-10]) .wallet-head{right:176px}\n.wallet.st.upright:not([data-design=id-10]) .wallet-head{right:176px}`;
 }
 // Sheets: A4 with 10 across or 9 upright cards, or one card per page for a PVC card printer.
 export function idCardPages(cards,{upright=false,paper='a4'}={}){
