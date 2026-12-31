@@ -95,7 +95,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
   const sample=people()[0]??(tab==='teacher'?{name:ne()?'शिक्षकको नाम':'Teacher Name',position:ne()?'माध्यमिक शिक्षक':'Secondary Teacher',home:'—',serial:'T-001',contact:'98XXXXXXXX'}:{name:ne()?'विद्यार्थीको नाम':'Student Name',guardian:'—',home:'—',grade:ne()?'१०':'10',dob:'—',contact:'98XXXXXXXX',serial:'001'});
   $('designs').replaceChildren(...designsFor(tab==='teacher').map(d=>{
    const b=doc.createElement('button');b.type='button';b.dataset.design=d.id;b.setAttribute('aria-pressed',String(d.id===chosen[tab]));
-   b.innerHTML='<span class="mini'+(d.upright?' tall':'')+'">'+idCardHtml({design:d.id,person:sample,school:schoolText(),valid:nepaliDate($('valid').value,lang()),language:lang(),teacher:tab==='teacher',hasLogo:!!logo})+'</span><span></span>';b.lastChild.textContent=d.name;b.firstChild.setAttribute('aria-hidden','true');b.setAttribute('aria-label',d.name);
+   b.innerHTML='<span class="mini'+(d.upright?' tall':'')+'">'+idCardHtml({design:d.id,person:sample,school:schoolText(),valid:nepaliDate($('valid').value,lang()),language:lang(),teacher:tab==='teacher',hasLogo:!!logo,schoolId:member.schoolId,academicYear:year})+'</span><span></span>';b.lastChild.textContent=d.name;b.firstChild.setAttribute('aria-hidden','true');b.setAttribute('aria-label',d.name);
    b.onclick=()=>{chosen[tab]=d.id;for(const x of $('designs').children)x.setAttribute('aria-pressed',String(x===b));preview()};return b;
   }));fitCards($('designs'));
  }
@@ -139,7 +139,7 @@ export function mountNativeIdCards({host,connection,member,isCurrent,destination
    if(list.length)fitAdmits(pages);
   }else{
    const d=design();
-   pages.innerHTML=idCardPages(list.map(p=>idCardHtml({design:d.id,person:p,school:schoolText(),valid:nepaliDate($('valid').value,lang()),language:lang(),teacher:tab==='teacher',hasLogo:!!logo,hasSign:!!sign})),{upright:!!d.upright,paper:$('paper').value});
+   pages.innerHTML=idCardPages(list.map(p=>idCardHtml({design:d.id,person:p,school:schoolText(),valid:nepaliDate($('valid').value,lang()),language:lang(),teacher:tab==='teacher',hasLogo:!!logo,hasSign:!!sign,schoolId:member.schoolId,academicYear:year})),{upright:!!d.upright,paper:$('paper').value});
    if(list.length)fitCards(pages);
   }
   const wide=$('previewBox').clientWidth-20;if(wide>0&&(tab==='admit'||$('paper').value==='a4'))pages.style.zoom=String(Math.min(1,wide/(simple()?1123:794)));
