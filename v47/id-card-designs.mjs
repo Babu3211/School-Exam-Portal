@@ -24,7 +24,7 @@ const LABELS={name:['नाम','Name'],guardian:['अभिभावक','Paren
 export function idCardHtml({design,person,school,valid='',language='ne',teacher=false,hasLogo=false,hasSign=false,schoolId='',academicYear=''}){
  const d=idCardDesign(design),ne=language==='ne',wide=!d.upright,strip=d.id==='id-10',i=ne?0:1,e=escapeHtml;
  const line=(text,cls='')=>'<div'+(cls?' class="'+cls+'"':'')+'>'+e(text)+'</div>';
- const qrFields=teacher?{'TYPE':'SMSS TEACHER ID','SCHOOL':school.name,'SCHOOL ID':schoolId,'NAME':person.name,'ID':person.serial||person.id,'POSITION':person.position,'SUBJECT':person.subject,'STATUS':person.working?'Working':'Not active','YEAR':academicYear,'VALID':valid}:{'TYPE':'SMSS STUDENT ID','SCHOOL':school.name,'SCHOOL ID':schoolId,'NAME':person.name,'ID':person.serial||person.id,'CLASS':person.klass||person.grade,'ROLL':person.roll,'YEAR':academicYear,'VALID':valid};
+ const qrFields=teacher?{'TYPE':'TEACHER','SCHOOL':school.name,'SCHOOL ID':schoolId,'NAME':person.name,'ID':person.serial||person.id,'POSITION':person.position,'SUBJECT':person.subject,'STATUS':person.working?'Working':'Not active','YEAR':academicYear,'VALID':valid}:{'TYPE':'STUDENT','SCHOOL':school.name,'SCHOOL ID':schoolId,'NAME':person.name,'ID':person.serial||person.id,'CLASS':person.klass||person.grade,'ROLL':person.roll,'YEAR':academicYear,'VALID':valid};
  const qr=idCardQrSvg(qrFields);
  if(d.staff)return staffCardHtml({design:d,person,school,valid,ne,hasLogo,hasSign,qr});
  const value={...person,workplace:school.name,valid};
