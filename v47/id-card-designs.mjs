@@ -51,11 +51,11 @@ export function idCardCss({logo='',sign=''}={}){
 .wallet.nep .wallet-art{font-family:"Noto Sans Devanagari","Kohinoor Devanagari","Nirmala UI",Mangal,sans-serif}
 .wallet-art{width:100%;height:100%;position:relative;isolation:isolate;overflow:hidden;box-shadow:inset 0 0 0 3px var(--ink);font-weight:600}
 .wallet-art>*{position:absolute}
-.wallet-qr{z-index:4;right:28px;top:34px;width:112px;height:112px;padding:3px;background:#fff;border:2px solid #fff;border-radius:8px;box-shadow:0 2px 8px #102d6440;display:grid;place-items:center}.wallet-qr svg{display:block;width:100%;height:100%;shape-rendering:crispEdges}
-.wallet-head{right:175px}
-.wallet.upright .wallet-qr{right:12px;top:0;width:116px;height:116px}.wallet.upright .wallet-head{inset:136px 140px auto 15px}
-.wallet.st.across .wallet-head{right:175px}
-.wallet[data-design=id-10] .wallet-qr{right:24px;top:350px;width:130px;height:130px}
+.wallet-qr{z-index:4;right:18px;top:18px;width:176px;height:176px;padding:3px;background:#fff;border:2px solid #fff;border-radius:8px;box-shadow:0 2px 8px #102d6440;display:grid;place-items:center}.wallet-qr svg{display:block;width:100%;height:100%;shape-rendering:crispEdges}
+.wallet-head{right:210px}
+.wallet.upright .wallet-qr{right:8px;top:8px;width:160px;height:160px}.wallet.upright .wallet-head{inset:164px 140px auto 15px}
+.wallet.st.across .wallet-head{right:210px}
+.wallet[data-design=id-10] .wallet-qr{right:18px;top:340px;width:150px;height:150px}
 .wallet[data-design=id-10] .wallet-foot{height:145px;bottom:-95px;padding-top:16px}
 .wallet[data-design=id-10] .eng-valid{left:160px;width:440px;text-align:left}
 .wallet-wave{inset:0 0 auto;height:198px;background:var(--trim);clip-path:polygon(0 0,100% 0,100% 79%,96% 87%,91% 93%,85% 96%,78% 96%,70% 92%,49% 72%,36% 65%,24% 63%,14% 66%,5% 77%,0 88%)}
@@ -88,7 +88,7 @@ ${L?'.wallet-logo,.wallet-seal{background-image:url('+L+')}':''}
 .wallet[data-design=id-8] .wallet-art{background:linear-gradient(132deg,#fff 2%,#eaf6ff 62%,#cfeafa);border-radius:23px;box-shadow:inset 0 0 0 3px #6492b8}
 .wallet[data-design=id-8] .wallet-wave,.wallet[data-design=id-8] .wallet-seal{display:none}
 .wallet[data-design=id-8] .wallet-head,.wallet[data-design=id-8] .wallet-head>div{color:#9d1948}
-.wallet[data-design=id-8] .wallet-head{right:175px}
+.wallet[data-design=id-8] .wallet-head{right:210px}
 .wallet[data-design=id-8] .wallet-title{background:linear-gradient(105deg,#0a447d,#176bad);color:#fff;border:0;border-left:6px solid #b92048;border-radius:16px}
 .wallet[data-design=id-8] .wallet-foot{background:#153d73}
 .wallet.upright .wallet-wave{height:238px;clip-path:ellipse(78% 100% at 50% 0)}
