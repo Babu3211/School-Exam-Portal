@@ -23,10 +23,10 @@ const LABELS={name:['नाम','Name'],guardian:['अभिभावक','Paren
 // person: {name,guardian,home,grade,dob,contact,position,serial,photo}; school: {name,address,established,phone,email}
 export function idCardHtml({design,person,school,valid='',language='ne',teacher=false,hasLogo=false,hasSign=false,schoolId='',academicYear=''}){
  const d=idCardDesign(design),ne=language==='ne',wide=!d.upright,strip=d.id==='id-10',i=ne?0:1,e=escapeHtml;
- if(d.staff)return staffCardHtml({design:d,person,school,valid,ne,hasLogo,hasSign});
  const line=(text,cls='')=>'<div'+(cls?' class="'+cls+'"':'')+'>'+e(text)+'</div>';
  const qrFields=teacher?{'SMSS ID CARD':'TEACHER','School':school.name,'School ID':schoolId,'Teacher':person.name,'Teacher ID':person.serial||person.id,'Position':person.position,'Subject / Responsibility':person.subject,'Status':person.working?'Working':'Not active','Academic Year':academicYear,'Valid Until':valid}:{'SMSS ID CARD':'STUDENT','School':school.name,'School ID':schoolId,'Student':person.name,'Student ID':person.serial||person.id,'Class':person.klass||person.grade,'Section':person.section,'Roll No.':person.roll,'Academic Year':academicYear,'Valid Until':valid};
  const qr=idCardQrSvg(qrFields);
+ if(d.staff)return staffCardHtml({design:d,person,school,valid,ne,hasLogo,hasSign,qr});
  const value={...person,workplace:school.name,valid};
  const keys=strip?(teacher?['name','position','home','contact']:['name','grade','home','dob','contact']):teacher?['name','position','home','workplace','serial','contact','valid']:['name','guardian','home','grade','dob','contact','valid'];
  const title=teacher?['शिक्षक परिचय-पत्र','TEACHER ID CARD'][i]:strip?['विद्यार्थी परिचय-पत्र','STUDENT IDENTITY CARD'][i]:['विद्यार्थी परिचय-पत्र','IDENTITY-CARD'][i];
