@@ -17,7 +17,7 @@ qrcode.stringToBytes=utf8Bytes;
 export function idCardQrSvg(fields){
  const lines=Object.entries(fields??{}).filter(([,value])=>value!==''&&value!==null&&value!==undefined);
  if(!lines.length)return '';
- const payload=lines.map(([key,value])=>key+': '+String(value)).join('\n');
+ const payload=lines.map(([key,value])=>key+'='+String(value)).join('\n');
  const qr=qrcode(0,'L');
  qr.addData(payload,'Byte');
  qr.make();
