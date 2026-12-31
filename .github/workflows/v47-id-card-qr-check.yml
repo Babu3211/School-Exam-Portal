@@ -1,0 +1,36 @@
+name: V47 ID card QR isolated checks
+on:
+  push:
+    branches: [v47-id-card-qr]
+    paths:
+      - 'v47/id-card-qr.mjs'
+      - 'v47/qrcode-generator.mjs'
+      - 'v47/id-card-designs.mjs'
+      - 'v47/staff-card-designs.mjs'
+      - 'v47/native-id-cards-view.mjs'
+      - 'v47/test-id-card-qr.mjs'
+      - '.github/workflows/v47-id-card-qr-check.yml'
+permissions:
+  contents: read
+jobs:
+  qr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          node --check v47/id-card-qr.mjs
+          node --check v47/qrcode-generator.mjs
+          node --check v47/id-card-designs.mjs
+          node --check v47/staff-card-designs.mjs
+          node --check v47/native-id-cards-view.mjs
+      - name: Build isolated V47 static bundle without deployment
+        run: |
+          node v47/build-hosting.mjs
+          test -f v47/dist/id-card-qr.mjs
+          test -f v47/dist/qrcode-generator.mjs
+      - name: Verify QR generation on every student and teacher template
+        run: node v47/test-id-card-qr.mjs
