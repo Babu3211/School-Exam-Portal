@@ -65,6 +65,7 @@ export function idCardCss({logo='',sign=''}={}){
 ${L?'.wallet-logo,.wallet-seal{background-image:url('+L+')}':''}
 .wallet-head{top:17px;left:178px;right:175px;text-align:center;color:#fff;font:700 .89em/1.32 Arial,"Noto Sans Devanagari","Nirmala UI",Mangal,sans-serif}
 .wallet-school{font-size:1.31em;font-weight:800;letter-spacing:-.02em}
+.wallet-school{font-size:1.02em;line-height:1.12;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-wrap:balance}
 .wallet-head>div:nth-child(2){color:#fff599}
 .wallet-head>div:last-child{font-size:.86em;text-align:right;padding-right:10%}
 .wallet-title{top:164px;left:36%;padding:7px 30px 6px;background:var(--ink);border-bottom:5px solid #b22e35;border-radius:44px;color:#fff696;font-size:1.38em;font-weight:900;white-space:nowrap;letter-spacing:.012em}
