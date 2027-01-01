@@ -13,6 +13,7 @@ import {verifySchoolSession} from './verified-school-session.mjs';
 import {validateSchoolId,schoolRouteHint} from './school-paths.mjs';
 import {excelWorkbook} from './excel-workbook.mjs';
 import {readV47StudentXlsx} from './read-v47-student-xlsx.mjs';
+import {mountSalaryBankCheck} from './salary-bank-check.mjs';
 import {NEPALI_MONTHS,APPOINTMENT_TYPES,GENDERS,POSTS,calculateBook,calculateSalary,periodText,periodEndDate,MAX_SCALES,SCALE_SOURCES,epfSplit,amountInNepaliWords,money,rateTimeline,withRateTimeline,fiscalIndex} from './salary-calc.mjs?v=payroll-8';
 import {emptyBook,cleanBook,cleanStaff,newStaffId,fiscalYearKey,fiscalYearLabel,toNepaliDigits,toAsciiDigits,cleanScale,bookFromBackup,backupJson,
  SALARY_EXCEL_HEADERS,staffFromExcelRows,staffExcelRow,listSalaryYears,loadSalaryBook,saveSalaryBook} from './salary-book-store.mjs?v=payroll-8';
@@ -33,6 +34,7 @@ narrowNamesOnScroll(root,'.lines .who');
 const $=id=>root.getElementById(id);
 let auth,authSdk,api,db,actor=null,busy=false,epoch=0;
 let book=null,version=0,newestYear=true,fyKey='',dirty=false,typed=false,autosaveTimer=null,schoolInfo={},profileInfo={},schoolLogo='',pendingImport=null,editingId=null;
+const bankCheck=mountSalaryBankCheck({host:root.querySelector('[data-panel="staff"]'),context:()=>active()&&actor?.role==='school_admin'&&book?{book,busy,dirty}:null});
 const message=(text,kind='')=>{const m=$('message');m.textContent=text;m.className=kind};
 const readDocument=async path=>{const snap=await api.getDocFromServer(api.doc(db,...path.split('/')));return snap.exists()?snap.data():null};
 
@@ -43,7 +45,7 @@ function lock(v){
  if(!v){$('login').disabled=!auth||!!actor;$('logout').disabled=!auth?.currentUser;for(const id of ['schoolId','email','password'])$(id).disabled=!!actor}
  for(const id of ['saveBook','reloadBook','yearSelect'])$(id).disabled=v||!actor;
 }
-function resetWork(){epoch++;actor=null;book=null;version=0;dirty=false;clearTimeout(autosaveTimer);$('salaryWork').hidden=true;$('salaryWork').inert=false;$('loginArea').hidden=false}
+function resetWork(){bankCheck.clear();epoch++;actor=null;book=null;version=0;dirty=false;clearTimeout(autosaveTimer);$('salaryWork').hidden=true;$('salaryWork').inert=false;$('loginArea').hidden=false}
 // Inside the portal the page itself shows at once; it cannot be used until this year's book has arrived.
 function showFrame(){$('yearSelect').replaceChildren(new Option(fiscalYearLabel(defaultYearKey()),defaultYearKey()));$('salaryWork').hidden=false;$('salaryWork').inert=true;$('loginArea').hidden=true;showTab(currentHashTab())}
 $('connect').onclick=async()=>{
@@ -98,6 +100,7 @@ function fillYearSelect(years){
  sel.value=years[0]||defaultYearKey();
 }
 async function openYear(key,years,ahead=null){
+ bankCheck.clear();
  newestYear=!(years??[]).some(y=>y>key);
  // The staff list is read together with the book, not after it.
  const staff=newestYear?ahead?.staff??readStaff():null;staff?.catch(()=>{});
@@ -158,6 +161,7 @@ addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='
 // ---------------- tabs ----------------
 function currentHashTab(){const h=route.get().slice(1);return TAB_ALIASES[h]??(root.querySelector('[data-panel="'+CSS.escape(h)+'"]')?h:'dashboard')}
 function showTab(tab){
+ if(tab!=='staff')bankCheck.clear();
  for(const p of root.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==tab;
  // Five groups on top; the pages of the open group stand below them.
  const group=root.querySelector('#tabs [data-sub]:has([data-tab="'+tab+'"])')?.dataset.sub;
@@ -174,6 +178,7 @@ const calc=()=>calculateBook(book);
 const n=v=>'<td class="n">'+money(v)+'</td>';
 function renderAll(){
  if(!book)return;
+ bankCheck.clear();
  const c=calc(),s=book.settings;
  // dashboard
  $('dashCards').innerHTML=[['कुल शिक्षक/कर्मचारी',c.totals.count+' जना'],['अवधि',periodText(s.fromMonth,s.toMonth)+' ('+c.months+' महिना)'],['खुद निकासा','रू. '+money(c.totals.netPayable)],['कुल कट्टी','रू. '+money(c.totals.periodTotalDed)],['सा.सु. कर','रू. '+money(c.totals.taxAmount)],['पेश्की कट्टी','रू. '+money(c.totals.advanceDed)]]
@@ -639,3 +644,4 @@ return {openHash(){if(!actor)return false;showTab(currentHashTab());return true}
  dispose(){resetWork();ending.abort();unsubscribe?.()}};
 }
 if(location.pathname.endsWith('/salary.html'))mountSalaryBook();
+
