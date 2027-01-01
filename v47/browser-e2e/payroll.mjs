@@ -1,6 +1,8 @@
 // Salary Book and school accounts, end to end: real Chromium, canonical V47 Rules
 // and synthetic Auth/Firestore emulator data only.
 import assert from 'node:assert/strict';
+import '../test-salary-bank-check.mjs';
+import {excelWorkbook} from '../excel-workbook.mjs';
 import {runPayroll,PAYROLL_STAFF} from './payroll-scenario.mjs';
 import {runCertificates,runPortalCertificates} from './certificate-scenario.mjs';
 import {runPortalLetters} from './letters-scenario.mjs';
@@ -93,6 +95,23 @@ try{
   keep:(w,n)=>w.screenshot({path:shots+'/accounts-voucher-'+n+'.png',fullPage:true}),keepFile:f=>copyFile(f,shots+'/accounts-voucher.xlsx'),
   shot:n=>p.screenshot({path:shots+'/payroll-'+n+'.png',fullPage:true})});
  assert.equal((await db.doc(base+'/salary_books/2083-84').get()).data().book.settings.paid.length,1);
+  // Read-only local bank-account check on the synthetic saved salary book.
+  const bankRef=db.doc(base+'/salary_books/2083-84'),bankBefore=(await bankRef.get()).data();
+  const one=bankBefore.book.staff[0],two=bankBefore.book.staff[1];
+  const different=v=>v.slice(0,-1)+(v.endsWith('9')?'8':'9');
+  const inputRows=[['',1,one.name,'',one.account||'0000000000000001'],['',2,two.name,'',two.account?different(two.account):'0000000000000002'],['',3,'Synthetic unmatched name','','0000000000000003']];
+  const bankXlsx=excelWorkbook(['','क्र.स','शिक्षक कर्मचारीको नाम','','खाता न'],inputRows);
+  await p.goto('about:blank');await p.goto(origin+'/salary.html?schoolId='+sid+'#staff');
+  await p.locator('#staffRows tr').first().waitFor();await p.locator('#salaryWork').waitFor();
+  await p.locator('#bankAccountCheck summary').click();
+  await p.locator('#bankCheckFile').setInputFiles({name:'synthetic-bank-check.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(await bankXlsx.arrayBuffer())});
+  await p.locator('#bankCheckRows tr').nth(2).waitFor();
+  assert.deepEqual(await p.locator('#bankCheckRows [data-bank-check-status]').allTextContents(),[one.account?'MATCHED':'PORTAL ACCOUNT EMPTY',two.account?'NOT MATCHED':'PORTAL ACCOUNT EMPTY','NAME NOT FOUND']);
+  await p.locator('#bankCheckRows select').nth(2).selectOption(one.id);
+  assert.equal(await p.locator('#bankCheckRows [data-bank-check-status="DUPLICATE PERSON"]').count(),2);
+  await p.setViewportSize({width:390,height:800});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
+  await p.setViewportSize({width:1280,height:900});await p.locator('#bankCheckClear').click();
+  assert.equal(await p.locator('#bankCheckRows tr').count(),0);assert.deepEqual((await bankRef.get()).data(),bankBefore);
  await runCertificates({page:p,school:PROFILE.nameEn,shot:w=>p.screenshot({path:shots+'/certificate-'+w+'.png',fullPage:true}),
   open:async()=>{await p.goto('about:blank');await p.goto(origin+'/certificate-make.html?schoolId='+sid)},
   seed:async()=>{for(const [i,s] of [{name:'Hari Magar',rollNo:'1'},{name:'Sita Kumari Rai',rollNo:'2',gender:'Female',fatherName:'Ram Rai',motherName:'Gita Rai',permanentAddress:'धादिङ',dob:'2067/05/12'}].entries())await db.doc(base+'/students/cert'+i).set({schoolId:sid,class:'10',active:true,...s})},
@@ -153,3 +172,4 @@ try{
 }
 // The Excel pages of Students and Teacher/Staff are checked in the same part of the release checks.
 await import('./records-excel.mjs');
+
