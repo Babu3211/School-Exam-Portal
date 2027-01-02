@@ -1,0 +1,83 @@
+// Invented school only. Real V47 authorization, multi-stage original services and storage.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {createBackend,memoryStorage} from '../backend.mjs';
+import {encode,decode} from '../values.mjs';
+import {pgStorage,prepareDatabase} from '../pg-storage.mjs';
+import {createExperimentalAdminMarksReplay} from '../offline-admin-marks-replay.mjs';
+import {createExperimentalClassAttendanceReplay} from '../offline-class-attendance-replay.mjs';
+import {privateReceipt} from '../offline-academic-replay.mjs';
+import {draftDigest,receiptMatches} from '../offline-replay-contract.mjs';
+const rules=readFileSync(new URL('../../v47/firestore.rules',import.meta.url),'utf8'),schoolId='999990098',root='schools/'+schoolId,uid='invented_admin',teacherUid='invented_teacher',scope={schoolId,uid};
+const user=uid=>({auth:{uid,token:{sub:uid,email:uid+'@example.invalid',email_verified:true}}}),admin=user(uid),teacher=user(teacherUid),boss={unrestricted:true,auth:null};
+let pool,storage,now=Date.now();
+if(process.env.SMSS_OFFLINE_TEST_PG==='1'){
+ const pg=createRequire(import.meta.url)('pg');pool=new pg.Pool({host:'127.0.0.1',port:5432,user:'postgres',password:'postgres',database:'smss_offline_ci',max:6});await prepareDatabase(pool);storage=pgStorage(pool);
+}else storage=memoryStorage();
+const backend=createBackend({rules,storage,now:()=>now}),seed=(p,d)=>backend.commit(boss,[{op:'set',path:p,data:encode(d)}]),read=async p=>(await backend.get(boss,[p]))[0],data=async p=>{const r=await read(p);return r.data===undefined?null:decode(r.data);};
+const cfg={rules,storage,signingKey:new Uint8Array(32).fill(48),allowSchool:s=>s===schoolId,now:()=>now,ticketTtlMs:60000};
+const a=createExperimentalAdminMarksReplay(cfg),b=createExperimentalClassAttendanceReplay(cfg);
+const sel={classId:'8',subjectId:'math',examId:'1st'},id='8_math_1st',source=root+'/class_mark_drafts/'+id,ledger=root+'/spark_reviewed_class_saves/'+id,review=r=>root+'/class_mark_draft_reviews/'+id+'/revisions/r'+r;
+const opt={classId:'9',subjectId:'opt',examId:'2nd'};
+const components=[{key:'th',name:'Theory',fullMarks:50}],ids=['pupil_A','pupil_B'];
+const school=extra=>seed(root,{id:schoolId,name:'Invented School',iemisCode:schoolId,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,...extra});
+const roster=(classId,version=1)=>seed(root+'/class_roster_manifests/'+classId,{schoolId,classId,version,ids});
+const setting=(s,comps=components)=>seed(root+'/mark_settings/'+s.classId+'_'+s.subjectId+'_'+s.examId,{schoolId,...s,id:s.classId+'_'+s.subjectId+'_'+s.examId,active:true,components:comps});
+const mark=(n,id='pupil_A')=>({studentId:id,values:{th:n}}),absent={studentId:'pupil_B',isAbsent:true};
+const markDraft=async(s=sel,rows=[mark(25),absent],u=admin)=>({schema:1,id:randomUUID(),scope:{schoolId,uid:u.auth.uid},module:'admin-marks',createdAt:now,basis:await a.adminMarksBasis(u,{scope:{schoolId,uid:u.auth.uid},selection:s}),payload:{selection:s,drafts:rows,confirmedDraft:true,confirmedReview:true,confirmedSave:true}});
+const code=c=>e=>e?.code===c;
+const receipt=async(d,r)=>assert(receiptMatches(r,d,await draftDigest(d)));
+const attendanceSel={classId:'8',date:'2027-01-02'},attendancePath=(id,date=attendanceSel.date)=>root+'/attendance/'+date+'_'+id;
+const entry=(studentId,present,s=attendanceSel)=>({studentId,class:s.classId,date:s.date,present});
+const attDraft=async(s=attendanceSel,u=admin,entries=[entry('pupil_A',true,s),entry('pupil_B',false,s)])=>({schema:1,id:randomUUID(),scope:{schoolId,uid:u.auth.uid},module:'class-attendance',createdAt:now,basis:await b.classAttendanceBasis(u,{scope:{schoolId,uid:u.auth.uid},selection:s}),payload:{selection:s,entries,confirmed:true}});
+try{
+ await school();await seed(root+'/members/'+uid,{schoolId,uid,role:'school_admin',active:true});await seed(root+'/members/'+teacherUid,{schoolId,uid:teacherUid,role:'teacher',active:true});
+ await roster('8');await roster('9');await setting(sel);await setting(opt);await seed(root+'/subjects/math',{schoolId,class:'8',name:'Mathematics',active:true});
+ await seed(root+'/subjects/opt',{schoolId,class:'9',name:'Optional I Mathematics',active:true});
+ await seed(root+'/elective_roster_manifests/9_opt',{schoolId,classId:'9',subjectId:'opt',classVersion:1,version:1,ids:['pupil_A']});
+ for(const id of ids)await seed(root+'/students/'+id,{schoolId,class:'9',name:id,active:true,optionalSubject1:id==='pupil_A'?'Optional I Mathematics':'Not Taken'});
+ const d=await markDraft(),r=await a.replayAdminMarks(admin,d);await receipt(d,r);
+ assert.equal(r.result.saveRevision,1);assert.equal(r.result.official,false);assert.equal((await data(source)).entries[0].values.th,25);
+ assert.equal((await data(review(1))).draft.revision,1);assert.equal((await data(ledger)).draft.revision,1);assert.equal((await data(ledger)).draft.entries[1].isAbsent,true);
+ const firstVersions=await Promise.all([source,review(1),ledger].map(async p=>(await read(p)).version));
+ assert.deepEqual(await a.replayAdminMarks(admin,d),r);assert.deepEqual(await Promise.all([source,review(1),ledger].map(async p=>(await read(p)).version)),firstVersions);
+ // An exact unchanged draft may reuse its immutable review; existing Ledger remains unchanged.
+ const same=await markDraft();assert.equal((await a.replayAdminMarks(admin,same)).result.draftRevision,1);
+ assert.equal((await read(source)).version,firstVersions[0]);assert.equal((await read(review(1))).version,firstVersions[1]);
+ const competing=await Promise.all([markDraft(sel,[mark(26),absent]),markDraft(sel,[mark(27),absent])]);
+ const outcomes=await Promise.allSettled(competing.map(x=>a.replayAdminMarks(admin,x)));
+ assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1);assert.equal(outcomes.find(x=>x.status==='rejected').reason.code,'aborted');
+ assert.equal((await data(ledger)).saveRevision,2);assert.equal((await data(source)).revision,2);
+ // Existing immutable review at next revision prevents the second stage and rolls back the staged draft.
+ await seed(review(3),{format:'invented_conflicting_review'});
+ const blocked=await markDraft(sel,[mark(28),absent]),before=await Promise.all([source,ledger].map(async p=>(await read(p)).version));
+ await assert.rejects(a.replayAdminMarks(admin,blocked),code('aborted'));
+ assert.deepEqual(await Promise.all([source,ledger].map(async p=>(await read(p)).version)),before);
+ assert.equal((await storage.transaction(true,tx=>tx.read([privateReceipt(blocked.scope,blocked.id)]))).get(privateReceipt(blocked.scope,blocked.id)),null);
+ for(const rows of [[mark(51),absent],[mark(20)],[mark(20),mark(21,'outsider')]]){const bad=await markDraft(sel,rows);await assert.rejects(a.replayAdminMarks(admin,bad),code('invalid-argument'));}
+ await assert.rejects(a.replayAdminMarks(admin,{...d,payload:{...d.payload,confirmedReview:false}}),code('invalid-argument'));
+ await assert.rejects(a.adminMarksBasis(teacher,{scope:{schoolId,uid:teacherUid},selection:sel}),code('permission-denied'));
+ const optional=await markDraft(opt,[mark(35)]);assert.deepEqual(optional.basis.evidence.studentIds,['pupil_A']);
+ const rr=await a.replayAdminMarks(admin,optional);assert.equal(rr.result.rosterCount,1);
+ const changed=await markDraft(opt,[mark(36)]);await seed(root+'/students/pupil_B',{schoolId,class:'9',name:'B',active:true,optionalSubject1:'Optional I Mathematics'});
+ await assert.rejects(a.replayAdminMarks(admin,changed),code('aborted'));
+ console.log('PASS Admin Draft + immutable Review + Main Ledger: original services, complete roster/optional, explicit confirms, no-op Draft, retry, conflict, rollback, no publication');
+ for(const id of ids)await seed(root+'/students/'+id,{schoolId,class:'8',name:id,active:true});
+ await seed(root+'/teacher_assignments/'+schoolId+':'+teacherUid+':8:attendance',{schoolId,uid:teacherUid,classId:'8',subjectId:'attendance',active:true});
+ const attendance=await attDraft(),ar=await b.replayClassAttendance(admin,attendance);await receipt(attendance,ar);assert.equal(ar.result.changed,2);assert.equal(ar.result.atomic,true);
+ const v=await Promise.all(ids.map(async id=>(await read(attendancePath(id))).version));assert.equal(v[0],v[1]);
+ assert.equal((await data(attendancePath('pupil_A'))).present,true);assert.equal((await data(attendancePath('pupil_B'))).present,false);
+ assert.deepEqual(await b.replayClassAttendance(admin,attendance),ar);assert.deepEqual(await Promise.all(ids.map(async id=>(await read(attendancePath(id))).version)),v);
+ const unchanged=await attDraft();assert.equal((await b.replayClassAttendance(admin,unchanged)).result.changed,0);assert.deepEqual(await Promise.all(ids.map(async id=>(await read(attendancePath(id))).version)),v);
+ const correction=await attDraft(attendanceSel,teacher,[entry('pupil_A',false),entry('pupil_B',true)]);
+ await seed(attendancePath('pupil_B'),{...entry('pupil_B',true),schoolId});
+ await assert.rejects(b.replayClassAttendance(teacher,correction),code('aborted'));assert.equal((await read(attendancePath('pupil_A'))).version,v[0]);
+ const tc=await attDraft(attendanceSel,teacher,[entry('pupil_A',false),entry('pupil_B',true)]);assert.equal((await b.replayClassAttendance(teacher,tc)).result.changed,1);
+ const incomplete=await attDraft(attendanceSel,admin,[entry('pupil_A',true)]);await assert.rejects(b.replayClassAttendance(admin,incomplete),code('invalid-argument'));
+ const revoked=await attDraft(attendanceSel,teacher);await seed(root+'/teacher_assignments/'+schoolId+':'+teacherUid+':8:attendance',{schoolId,uid:teacherUid,classId:'8',subjectId:'attendance',active:false});await assert.rejects(b.replayClassAttendance(teacher,revoked),code('permission-denied'));
+ const expired=await attDraft();now+=61000;await assert.rejects(b.replayClassAttendance(admin,expired),code('failed-precondition'));
+ console.log('PASS full-class attendance: Admin and assigned Teacher, all-or-none, exact roster, no-op, retry, conflict, revocation, expiry');
+ console.log('PASS offline multi replay ('+(pool?'PostgreSQL':'memory')+')');
+}finally{await pool?.end();}

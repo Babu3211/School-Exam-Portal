@@ -11,6 +11,8 @@ import {createService} from '../service.mjs';
 import {encode,decode} from '../values.mjs';
 import {createExperimentalAcademicReplay,experimentalOfflineHandlers} from '../offline-academic-replay.mjs';
 import {createExperimentalTeacherMarksReplay} from '../offline-teacher-marks-replay.mjs';
+import {createExperimentalAdminMarksReplay} from '../offline-admin-marks-replay.mjs';
+import {createExperimentalClassAttendanceReplay} from '../offline-class-attendance-replay.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const schoolId='999990001',uid='invented_admin',root='schools/'+schoolId,scope={schoolId,uid},password='invented-only-password-47',phrase='separate-invented-offline-unlock-47';
 const rules=readFileSync(new URL('../../v47/firestore.rules',import.meta.url),'utf8'),storage=memoryStorage(),backend=createBackend({rules,storage}),accounts=createAccounts({store:memoryAccounts()});
@@ -34,7 +36,9 @@ await seed(root+'/teacher_assignments/'+schoolId+':'+marksUid+':8:math',{schoolI
 await accounts.create({uid:marksUid,email:marksUid+'@example.invalid',password});
 const replay=createExperimentalAcademicReplay({storage,rules,signingKey:new Uint8Array(32).fill(47),allowSchool:s=>s===schoolId});
 const marksReplay=createExperimentalTeacherMarksReplay({storage,rules,signingKey:new Uint8Array(32).fill(47),allowSchool:s=>s===schoolId});
-const service=createService({backend,accounts,more:experimentalOfflineHandlers(replay,marksReplay)});
+const config={storage,rules,signingKey:new Uint8Array(32).fill(48),allowSchool:s=>s===schoolId};
+const adminMarks=createExperimentalAdminMarksReplay(config),classAttendance=createExperimentalClassAttendanceReplay(config);
+const service=createService({backend,accounts,more:experimentalOfflineHandlers(replay,marksReplay,{adminMarks,classAttendance})});
 let lost=false,replayCalls=0,lostVersion;
 const files=new Map(['offline-draft-vault.mjs','offline-replay-contract.mjs','offline-attendance-sync.mjs'].map(name=>['/'+name,readFileSync(new URL('../'+name,import.meta.url))]));
 const server=createServer((req,res)=>{
@@ -64,16 +68,16 @@ try{
   browser=await chromium.launch({headless:true,executablePath:process.env.SMSS_CHROMIUM_PATH||undefined,args:['--no-sandbox']});
   const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   let page=await context.newPage();await page.goto(base);
-  const init=async (p,create,owner=scope,allowTeacherMarks=false)=>p.evaluate(async({scope,password,phrase,create,allowTeacherMarks})=>{
+  const init=async (p,create,owner=scope,allowTeacherMarks=false,allowAdminMarks=false,allowClassAttendance=false)=>p.evaluate(async({scope,password,phrase,create,allowTeacherMarks,allowAdminMarks,allowClassAttendance})=>{
     const r=await fetch('/__smss/accounts:signInWithPassword',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:scope.uid+'@example.invalid',password})});
     if(!r.ok)throw Error('Invented login failed');
     window.session={...scope,token:(await r.json()).token};
     const vault=await import('/offline-draft-vault.mjs'),sync=await import('/offline-attendance-sync.mjs');
     window.vault=await vault.openExperimentalDraftVault({scope,phrase,create});
-    window.transport=sync.createOfflineAttendanceTransport({allowTeacherMarks});
+    window.transport=sync.createOfflineAttendanceTransport({allowTeacherMarks,allowAdminMarks,allowClassAttendance});
     window.statuses=[];
-    window.syncer=sync.createExperimentalAttendanceSync({scope,vault:window.vault,transport:window.transport,getSession:async()=>window.session,retryMs:100,allowTeacherMarks,onStatus:s=>statuses.push(s)});
-  },{scope:owner,password,phrase,create,allowTeacherMarks});
+    window.syncer=sync.createExperimentalAttendanceSync({scope,vault:window.vault,transport:window.transport,getSession:async()=>window.session,retryMs:100,allowTeacherMarks,allowAdminMarks,allowClassAttendance,onStatus:s=>statuses.push(s)});
+  },{scope:owner,password,phrase,create,allowTeacherMarks,allowAdminMarks,allowClassAttendance});
   await init(page,true);
   const capture=async date=>page.evaluate(async ({scope,entry})=>{
     window.entry=entry;window.basis=await transport.basis({scope,entry},session.token);
@@ -130,8 +134,34 @@ try{
   assert.equal(marks.saveRevision,1);assert.equal(marks.draft.entries.pupil_1.values.th,42);assert.equal(marks.draft.entries.pupil_2.isAbsent,true);
   assert.equal(await page.evaluate(async id=>(await vault.listSyncEntries()).find(e=>e.draft.id===id).settlement.receipt.result.official,markId),false);
   await page.evaluate(()=>{syncer.stop();vault.lock();});
-  await context.close();
+  await page.close();
   console.log('PASS assigned Teacher full-class marks: browser offline draft, reconnect, original Main Ledger, encrypted receipt, no publication');
+  // Previously saved Teacher Main Ledger is reviewed and updated by the Admin
+  // through the existing three-stage workflow, plus a whole-class attendance draft.
+  page=await context.newPage();await page.goto(base);await init(page,false,scope,false,true,true);
+  const classSelection={classId:'8',date:'2027-01-04'};
+  await page.evaluate(async ({scope,marksSelection,classSelection})=>{
+    window.adminBasis=await transport.adminMarksBasis({scope,selection:marksSelection},session.token);
+    window.bulkBasis=await transport.classAttendanceBasis({scope,selection:classSelection},session.token);
+  },{scope,marksSelection,classSelection});
+  await context.setOffline(true);
+  const [adminId,bulkId]=await page.evaluate(async ({marksSelection,classSelection})=>[
+    await vault.add({module:'admin-marks',basis:adminBasis,payload:{selection:marksSelection,drafts:[{studentId:'pupil_1',values:{th:44}},{studentId:'pupil_2',isAbsent:true}],confirmedDraft:true,confirmedReview:true,confirmedSave:true}}),
+    await vault.add({module:'class-attendance',basis:bulkBasis,payload:{selection:classSelection,confirmed:true,entries:[{studentId:'pupil_1',class:'8',date:classSelection.date,present:true},{studentId:'pupil_2',class:'8',date:classSelection.date,present:false}]}})
+  ],{marksSelection,classSelection});
+  assert.equal(decode((await backend.get(boss,[marksPath]))[0].data).saveRevision,1);
+  assert.equal((await current(classSelection.date)).version,'0');
+  await page.evaluate(()=>syncer.start());await reconnect();await waitSettlement(adminId,'receipt');await waitSettlement(bulkId,'receipt');
+  const adminSaved=decode((await backend.get(boss,[marksPath]))[0].data);
+  assert.equal(adminSaved.saveRevision,2);assert.equal(adminSaved.draft.entries[0].values.th,44);
+  assert.equal(adminSaved.draft.format,'smss-v47-complete-class-draft-v1');
+  const reviewed=decode((await backend.get(boss,[root+'/class_mark_draft_reviews/8_math_1st/revisions/r1']))[0].data);
+  assert.equal(reviewed.reviewedBy,uid);
+  const allRows=await backend.get(boss,[target(classSelection.date),root+'/attendance/'+classSelection.date+'_pupil_2']);
+  assert.equal(allRows[0].version,allRows[1].version);assert.equal(decode(allRows[1].data).present,false);
+  await page.evaluate(()=>{syncer.stop();vault.lock();});await context.close();
+  console.log('PASS Admin Marks Draft/Review/Ledger and complete class attendance: encrypted offline drafts, foreground reconnect, verified atomic receipts');
+
 }finally{
   await browser?.close();await new Promise(resolve=>server.close(resolve));
 }

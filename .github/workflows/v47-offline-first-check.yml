@@ -33,9 +33,13 @@ jobs:
           node --check hosting/offline-replay-contract.mjs
           node --check hosting/offline-academic-replay.mjs
           node --check hosting/offline-teacher-marks-replay.mjs
+          node --check hosting/offline-multi-replay.mjs
+          node --check hosting/offline-admin-marks-replay.mjs
+          node --check hosting/offline-class-attendance-replay.mjs
           node --check hosting/offline-attendance-sync.mjs
           node hosting/test/test-offline-academic-replay.mjs
           node hosting/test/test-offline-teacher-marks-replay.mjs
+          node hosting/test/test-offline-multi-replay.mjs
           node hosting/test/test-offline-shell.mjs
       - name: Install isolated browser test dependencies
         run: |
@@ -46,6 +50,7 @@ jobs:
         run: |
           SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-academic-replay.mjs
           SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-teacher-marks-replay.mjs
+          SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-multi-replay.mjs
       - name: Local synthetic browser fixtures (invented accounts only)
         run: |
           node hosting/test/test-offline-shell-browser.mjs
