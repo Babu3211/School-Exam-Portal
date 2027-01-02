@@ -2,6 +2,7 @@
 import {mkdir,readdir,copyFile,rm,readFile,writeFile} from 'node:fs/promises';
 import {extname} from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {BELL_SOUNDS} from './school-bell-contract.mjs';
 import {copyWebFiles} from './build-iemis-connector.mjs';
 const source=new URL('./',import.meta.url);
 const dist=new URL('./dist/',import.meta.url);
@@ -56,6 +57,12 @@ while(queue.length){
  }else if(ext==='.mjs'||ext==='.js'){
   if(/(?:from\s*['"]node:|import\s*['"]node:)/.test(code))throw new Error('Node-only import reachable in V47 hosting: '+name);
   for(const m of code.matchAll(/(?:\bfrom\s*|\bimport\s*\(|\bimport\s*)["']([^"']+)["']/g))localRef(m[1],name);
+  // Fixed, public, non-personal bell audio pack; never include arbitrary audio files.
+  if(name==='school-bell-view.mjs'){
+   for(const tone of BELL_SOUNDS)localRef('./school-bell-'+tone+'.wav',name);
+   localRef('./school-bell-windows.txt',name);
+   localRef('./school-bell-voice-pack.txt',name);
+  }
   // Only the explicitly reviewed public CDC reference is a runtime JSON asset.
   // Never copy arbitrary school data or diagnostic JSON into static Hosting.
   if(name==='primary-assessment-reference-console.mjs')localRef('./primary-assessment-reference-2083.json',name);

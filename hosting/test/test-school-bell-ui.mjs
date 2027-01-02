@@ -3,11 +3,22 @@ import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {createSchoolBell} from '../school-bell.mjs';
+import {BELL_SOUNDS,VOICE_SOUNDS,voiceForLabel} from '../../v47/school-bell-contract.mjs';
+import {createHash} from 'node:crypto';
 import {bellPreviewSamples} from '../../v47/school-bell-view.mjs';
 const classic=bellPreviewSamples('classic'),double=bellPreviewSamples('double'),soft=bellPreviewSamples('soft');
 for(const samples of [classic,double,soft]){assert.equal(samples.length,44100);assert(samples.some(x=>Math.abs(x)>.1));assert(samples.every(x=>Number.isFinite(x)&&Math.abs(x)<.5))}
 assert.notDeepEqual(classic,soft);assert.deepEqual(double.slice(0,17640),classic.slice(0,17640));
 assert.notDeepEqual(double.slice(17640),classic.slice(17640));assert.throws(()=>bellPreviewSamples('unknown'));
+const manifest=JSON.parse(await readFile(new URL('../../v47/school-bell-voice-pack.txt',import.meta.url),'utf8'));
+for(const tone of BELL_SOUNDS){
+ const bytes=await readFile(new URL('../../v47/school-bell-'+tone+'.wav',import.meta.url));
+ assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,16),'WAVEfmt ');assert.equal(bytes.toString('ascii',36,40),'data');
+ assert.equal(bytes.readUInt32LE(40),bytes.length-44);assert.equal(bytes.readInt16LE(20),1);assert.equal(bytes.readInt16LE(22),1);assert.equal(bytes.readInt16LE(34),16);
+ if(VOICE_SOUNDS.includes(tone)){assert.equal(manifest.files[tone].bytes,bytes.length);assert.equal(manifest.files[tone].sha256,createHash('sha256').update(bytes).digest('hex'));assert.equal(bytes.readUInt32LE(24),16000);assert(bytes.length>32000);assert(bytes.length<320000)}
+}
+assert.equal(Object.keys(manifest.files).length,VOICE_SOUNDS.length);
+assert.equal(voiceForLabel('First period'),'voice-period1');assert.equal(voiceForLabel('खाजा छुट्टी'),'voice-lunch-start');assert.equal(voiceForLabel('unknown'),null);
 const schoolId='100000001',uid='fixture-admin';
 const db=new Map([['schools/'+schoolId,{id:schoolId,active:true}],['schools/'+schoolId+'/members/'+uid,{uid,schoolId,active:true,role:'school_admin'}]]);
 const storage={transaction:async (_,f)=>f({read:async paths=>new Map(paths.map(p=>[p,db.has(p)?{data:structuredClone(db.get(p))}:null])),write:async m=>{for(const [p,d] of m)db.set(p,structuredClone(d))}})};
@@ -21,6 +32,7 @@ const server=http.createServer(async(req,res)=>{
  try{
   if(req.url==='/'){res.setHeader('Content-Type','text/html');return res.end(fixture)}
   if(['/school-bell-view.mjs','/school-bell-contract.mjs'].includes(req.url)){res.setHeader('Content-Type','text/javascript');return res.end(await readFile(new URL('../../v47'+req.url,import.meta.url)))}
+  if(/^\/school-bell-[a-z0-9-]+\.wav$/.test(req.url)){const file=await readFile(new URL('../../v47'+req.url,import.meta.url));res.setHeader('Content-Type','audio/wav');res.setHeader('Content-Length',file.length);return res.end(file)}
   if(req.url.startsWith('/__smss/bell:')){
    if(req.url==='/__smss/bell:command')commandRequests++;
    const parts=[];for await(const p of req)parts.push(p);
@@ -43,7 +55,7 @@ try{
  // never send a real bell command, create a device, or modify the schedule.
  const beforePreview=structuredClone(db);
  const choice=page.getByLabel('आवाज',{exact:true}).first();
- for(const tone of ['classic','double','soft']){
+ for(const tone of ['classic','double','soft','voice-period1','voice-lunch-end']){
   await choice.selectOption(tone);
   await page.getByRole('button',{name:'आवाज सुन्नुहोस्',exact:true}).click();
   await page.getByText('नमुना यही उपकरणमा बज्दैछ।',{exact:true}).waitFor();
@@ -66,8 +78,10 @@ try{
  assert.equal(await page.getByLabel('पिरियड 1 को समय').inputValue(),'10:00');
  await page.getByRole('button',{name:'पिरियड 2 का थप विकल्प'}).click();
  const extra=page.locator('.bell-row').nth(1).locator('.bell-extra');
- await extra.getByLabel('सेकेन्ड').fill('7');
+ assert.equal(await extra.getByLabel('आवाज').inputValue(),'voice-period1');
+ assert.equal(await extra.getByLabel('सेकेन्ड').isEnabled(),false);
  await extra.getByLabel('आवाज').selectOption('double');
+ await extra.getByLabel('सेकेन्ड').fill('7');
  await extra.getByRole('checkbox',{name:'शुक्र',exact:true}).uncheck();
  await page.getByRole('button',{name:'पिरियड 2 का थप विकल्प'}).click();
  await page.getByRole('checkbox',{name:'स्वचालित घण्टी'}).check();
@@ -80,6 +94,7 @@ try{
  await page.getByRole('button',{name:'जडान कोड बनाउनुहोस्'}).click();
  const pairing=page.getByLabel('जडान कोड');await pairing.waitFor({state:'visible'});const token=await pairing.inputValue();assert.match(token,/^[a-f0-9]{64}$/);
  const device=await handlers['bell:poll']({body:{schoolId,deviceToken:token}});assert.equal(device.schedule.enabled,true);assert.equal(device.schedule.entries.length,10);
+ assert.equal(device.schedule.entries[0].sound,'classic');const upgraded=await handlers['bell:poll']({body:{schoolId,deviceToken:token,voicePack:1}});assert.equal(upgraded.schedule.entries[0].sound,'voice-assembly');assert.equal(upgraded.schedule.entries[2].sound,'voice-period2');
  assert.deepEqual(device.schedule.holidays,['2027-01-15']);
  assert.equal(device.schedule.entries[1].seconds,7);assert.equal(device.schedule.entries[1].sound,'double');
  assert.deepEqual(device.schedule.entries[1].days,[0,1,2,3,4]);

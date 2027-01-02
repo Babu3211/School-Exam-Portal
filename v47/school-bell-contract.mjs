@@ -1,5 +1,30 @@
 // Shared validation for the independent school bell schedule. No academic data.
-export const BELL_SOUNDS = ['classic', 'double', 'soft'];
+export const BELL_TONES = ['classic', 'double', 'soft'];
+export const VOICE_LABELS = {
+ 'voice-assembly':'प्रार्थना', 'voice-period1':'पहिलो पिरियड', 'voice-period2':'दोस्रो पिरियड', 'voice-period3':'तेस्रो पिरियड', 'voice-period4':'चौथो पिरियड',
+ 'voice-period5':'पाँचौँ पिरियड', 'voice-period6':'छैटौँ पिरियड', 'voice-period7':'सातौँ पिरियड', 'voice-period8':'आठौँ पिरियड',
+ 'voice-lunch-start':'खाजा सुरु', 'voice-lunch-end':'खाजा समाप्त', 'voice-break-start':'विश्राम सुरु', 'voice-break-end':'विश्राम समाप्त',
+ 'voice-school-start':'विद्यालय सुरु', 'voice-school-end':'विद्यालय छुट्टी', 'voice-exam-start':'परीक्षा सुरु', 'voice-exam-end':'परीक्षा समाप्त', 'voice-gather':'सभामा उपस्थित'
+};
+export const VOICE_SOUNDS = Object.keys(VOICE_LABELS);
+export const BELL_SOUNDS = [...BELL_TONES,...VOICE_SOUNDS];
+export const isVoice = sound => Object.hasOwn(VOICE_LABELS,sound);
+const aliases = [
+ ['voice-assembly','assembly','morning assembly','प्रार्थना','प्रार्थना सभा'],
+ ['voice-period1','first period','period 1'],['voice-period2','second period','period 2'],['voice-period3','third period','period 3'],['voice-period4','fourth period','period 4'],
+ ['voice-period5','fifth period','period 5'],['voice-period6','sixth period','period 6'],['voice-period7','seventh period','period 7'],['voice-period8','eighth period','period 8'],
+ ['voice-lunch-start','lunch','lunch break','खाजा छुट्टी','खाजा खाने समय'],
+ ['voice-lunch-end','lunch end','end of lunch','खाजा सकियो'],
+ ['voice-break-start','break','short break','recess','विश्राम','ब्रेक'],
+ ['voice-break-end','break end','recess end','विश्राम सकियो'],
+ ['voice-school-start','school starts','school start'],['voice-school-end','school ends','school end','dismissal','school dismissal','छुट्टी','विद्यालय समाप्त'],
+ ['voice-exam-start','exam start'],['voice-exam-end','exam end'],['voice-gather','gather','सभा']
+];
+export function voiceForLabel(label){
+ const key=String(label).trim().toLowerCase().normalize('NFC').replace(/\s+/g,' ');
+ for(const [id,...names] of aliases)if([VOICE_LABELS[id],...names].some(x=>x.normalize('NFC')===key))return id;
+ return null;
+}
 export const newBellSchedule = () => ({enabled:false, entries:[], holidays:[]});
 const validDate = d => typeof d==='string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d+'T00:00:00Z')) && new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
 const secondsOK = x => Number.isInteger(x) && x>=1 && x<=30;
