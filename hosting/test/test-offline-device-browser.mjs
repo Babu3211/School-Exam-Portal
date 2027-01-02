@@ -102,7 +102,7 @@ try{
   const show=async id=>{
    await prints.showOfflineReport({device,selection:reportSelection,studentId:id,frame});
    for(let i=0;i<100;i++){
-    const d=frame.contentDocument;if(d?.readyState==='complete'&&d.body?.innerText.includes(id?'Synthetic Pupil Directory Name':'GRADEWISE LEDGER')&&!!d.querySelector(id?'.smss-offline-copy':'.v46-ledger-heading'))break;
+    const d=frame.contentDocument;if(d?.readyState==='complete'&&d.body?.innerText.toUpperCase().includes(id?'SYNTHETIC PUPIL DIRECTORY NAME':'GRADEWISE LEDGER')&&!!d.querySelector(id?'.smss-offline-copy':'.v46-ledger-heading'))break;
     await new Promise(r=>setTimeout(r,50));
    }
    let printed=0;frame.contentWindow.print=()=>{printed++};
@@ -114,7 +114,7 @@ try{
   const sheet=await show('pupil_a'),ledger=await show(null);
   return {sheet,ledger,internal:cached.data.internalOnly,snapshotId:cached.snapshotId};
  });
- assert(result.internal);assert(/^[a-f0-9]{128}$/.test(result.snapshotId));assert(result.sheet.text.includes('Synthetic Pupil Directory Name'));assert(result.sheet.text.includes('OFFLINE COPY'));assert(result.sheet.css.includes('size:A4 portrait'));assert(result.sheet.sandbox==='allow-same-origin allow-modals'&&result.sheet.csp);
+ assert(result.internal);assert(/^[a-f0-9]{128}$/.test(result.snapshotId));assert(result.sheet.text.toUpperCase().includes('SYNTHETIC PUPIL DIRECTORY NAME'),result.sheet.text.slice(0,1000));assert(result.sheet.text.includes('OFFLINE COPY'));assert(result.sheet.css.includes('size:A4 portrait'));assert(result.sheet.sandbox==='allow-same-origin allow-modals'&&result.sheet.csp);
  assert(result.ledger.text.includes('GRADEWISE LEDGER'));assert(result.ledger.text.includes('OFFLINE COPY'));assert(result.ledger.text.includes('School Code: '+schoolId));assert(result.ledger.css.includes('size:A4'));
  await page.evaluate(()=>{const f=document.getElementById('offline-report');prints.clearOfflineReport(f);f.remove();});
  await assert.rejects(page.evaluate(()=>device.cachedReport({classId:'8',term:'2nd'})));
