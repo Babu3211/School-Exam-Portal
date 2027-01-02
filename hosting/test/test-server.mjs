@@ -12,6 +12,23 @@ const refused = p => assert.rejects(p, e => e.code === 'permission-denied');
 try {
   await new Promise(r => setTimeout(r, 2500)); for (let i = 0; i < 2; i++) assert.equal((await (await fetch(base() + '/health')).json()).ok, true);
   for (const [p, s] of [['/', 200], ['/result', 200], ['/result/999990001', 200], ['/admin.html', 200], ['/__sdk/firebase-auth.js', 200], ['/config.json', 404], ['/site.json.gz', 404], ['/firestore.rules', 404], ['/../config.json', 404], ['/__proto__', 404]]) assert.equal((await fetch(base() + p)).status, s, p);
+  { // iOS Safari requests short byte ranges to start native audio playback.
+    const {readFileSync}=await import('node:fs');
+    const name='/school-bell-voice-period1.wav',expected=readFileSync('v47/school-bell-voice-period1.wav');
+    const health=await (await fetch(base()+'/health')).json();
+    for(const path of [name,'/v/'+health.build+name]){
+      const whole=await fetch(base()+path);
+      assert.equal(whole.status,200);assert.equal(whole.headers.get('content-type'),'audio/wav');assert.equal(whole.headers.get('accept-ranges'),'bytes');assert.equal(whole.headers.get('content-encoding'),null);assert.deepEqual(Buffer.from(await whole.arrayBuffer()),expected);
+      const part=await fetch(base()+path,{headers:{Range:'bytes=0-1'}});
+      assert.equal(part.status,206);assert.equal(part.headers.get('content-range'),'bytes 0-1/'+expected.length);assert.deepEqual(Buffer.from(await part.arrayBuffer()),expected.subarray(0,2));
+      const suffix=await fetch(base()+path,{headers:{Range:'bytes=-16'}});
+      assert.equal(suffix.status,206);assert.deepEqual(Buffer.from(await suffix.arrayBuffer()),expected.subarray(-16));
+      const invalid=await fetch(base()+path,{headers:{Range:'bytes='+expected.length+'-'}});
+      assert.equal(invalid.status,416);assert.equal(invalid.headers.get('content-range'),'bytes */'+expected.length);
+      const head=await fetch(base()+path,{method:'HEAD'});assert.equal(Number(head.headers.get('content-length')),expected.length);
+    }
+    const pack=await (await fetch(base()+'/school-bell-voice-pack.txt')).json();assert.equal(pack.version,1);assert.equal(Object.keys(pack.files).length,18);
+  }
   const A = 'schools/999990001', B = 'schools/999990002', admin = await enter('admin.a', pw.admin), teacher = await enter('teacher.a', pw.teacher), viewer = await enter('viewer.a', pw.viewer), boss = await enter('super', pw.super), other = await enter('admin.b', pw.admin), nobody = f.getFirestore(a.initializeApp({}, 'nobody'));
   const names = db => f.getDocs(f.query(f.collection(db, A + '/students'), f.where('class', '==', '8'), f.limit(100)));
   for (const db of [admin, teacher, viewer, boss]) assert.equal((await names(db)).size, 40);
@@ -39,3 +56,4 @@ try {
   await wait(async () => { for (const p of [3201, 3202]) if ((await (await fetch(`http://127.0.0.1:${p}/health`)).json()).restored?.file === first) return true; }); await assert.rejects(enter('drill', 'drill-pass'), e => e.code === 'auth/invalid-credential'); assert.equal((await names(await enter('teacher.a', pw.teacher))).size, 40);
   console.log('PASS packed server: forgotten password, automatic backup, restore drill; pages, pages, private files hidden, Super Admin / School Admin / Teacher / Viewer / no login, second school isolated');
 } finally { apps.forEach(x => x.kill()); }
+

@@ -40,6 +40,24 @@ function page(req, res) {
   const f = Object.hasOwn(site.files, name) ? site.files[name] : null; if (!f) { res.writeHead(404, {...SAFE, 'Content-Type': 'text/plain'}); return res.end('Not found'); }
   const h = {...SAFE, 'Content-Type': f.type, 'Cache-Control': keep ? 'public, max-age=31536000, immutable' : versioned ? 'no-store' : 'no-cache', ETag: f.tag, Vary: 'Accept-Encoding'};
   if (req.headers['if-none-match'] === f.tag) { res.writeHead(304, h); return res.end(); }
+  // Safari media playback requests byte ranges even for short WAV clips. Only
+  // the fixed bell audio files use identity encoding and this range response.
+  if (/^school-bell-[a-z0-9-]+\.wav$/.test(name) && f.type === 'audio/wav') {
+    const body = f.audioBody ??= gunzipSync(Buffer.from(f.gzip, 'base64'));
+    h['Accept-Ranges'] = 'bytes';
+    const range = req.headers.range;
+    if (range && (!req.headers['if-range'] || req.headers['if-range'] === f.tag)) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+      const start = match?.[1] ? Number(match[1]) : match?.[2] ? Math.max(0, body.length - Number(match[2])) : NaN;
+      const end = match?.[1] && match?.[2] ? Math.min(body.length - 1, Number(match[2])) : body.length - 1;
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= body.length || start > end) {
+        res.writeHead(416, {...h, 'Content-Range': 'bytes */' + body.length}); return res.end();
+      }
+      res.writeHead(206, {...h, 'Content-Range': 'bytes ' + start + '-' + end + '/' + body.length, 'Content-Length': end-start+1});
+      return res.end(req.method === 'HEAD' ? undefined : body.subarray(start,end+1));
+    }
+    res.writeHead(200, {...h, 'Content-Length': body.length}); return res.end(req.method === 'HEAD' ? undefined : body);
+  }
   f.body ??= Buffer.from(f.gzip, 'base64'); const takes = req.headers['accept-encoding'] ?? '', small = f.br && /\bbr\b/.test(takes), zip = /\bgzip\b/.test(takes), body = small ? f.brBody ??= Buffer.from(f.br, 'base64') : zip ? f.body : gunzipSync(f.body); if (small || zip) h['Content-Encoding'] = small ? 'br' : 'gzip';
   res.writeHead(200, {...h, 'Content-Length': body.length}); res.end(req.method === 'HEAD' ? undefined : body);
 }

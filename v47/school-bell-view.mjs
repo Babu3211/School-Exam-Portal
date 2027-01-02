@@ -1,10 +1,11 @@
-import {BELL_SOUNDS,newBellSchedule,validateBellSchedule} from './school-bell-contract.mjs';
+import {BELL_SOUNDS,BELL_TONES,VOICE_SOUNDS,VOICE_LABELS,isVoice,voiceForLabel,newBellSchedule,validateBellSchedule} from './school-bell-contract.mjs';
 
 const days=['आइत','सोम','मंगल','बुध','बिही','शुक्र','शनि'];
-const sounds={classic:'साधारण',double:'दोहोरो',soft:'मधुर'};
+const sounds={classic:'साधारण घण्टी',double:'दोहोरो घण्टी',soft:'मधुर घण्टी',...VOICE_LABELS};
 const weekdays=[0,1,2,3,4,5];
 const sample=[['10:00','प्रार्थना'],['10:15','पहिलो पिरियड'],['11:00','दोस्रो पिरियड'],['11:45','तेस्रो पिरियड'],['12:30','चौथो पिरियड'],['13:15','खाजा छुट्टी'],['13:45','पाँचौँ पिरियड'],['14:30','छैटौँ पिरियड'],['15:15','सातौँ पिरियड'],['16:00','विद्यालय छुट्टी']];
 const messages={
+ 'Update Windows Bell Service to use spoken announcements.':'नेपाली घोषणा बजाउन कम्प्युटरमा नयाँ Bell Service एकपटक चलाउनुहोस्।',
  'Invalid bell schedule.':'समयतालिका मिलेको छैन।',
  'Check the label, time, days, duration and sound.':'नाम, समय, दिन र घण्टीको अवधि जाँच्नुहोस्।',
  'Two bells cannot share the same day and time.':'एउटै दिन र समयमा दुई घण्टी राख्न मिल्दैन।',
@@ -22,7 +23,7 @@ const errorText=e=>messages[e?.message]||'काम पूरा भएन। �
 // The same original two-second PCM signal as Write-BellWave in the Windows
 // player, rendered locally; it does not contact the school controller.
 export function bellPreviewSamples(tone){
- if(!BELL_SOUNDS.includes(tone))throw Error('Invalid preview sound.');
+ if(!BELL_TONES.includes(tone))throw Error('Invalid preview sound.');
  const rate=22050,samples=new Float32Array(rate*2),freq=tone==='soft'?440:660;
  for(let i=0;i<samples.length;i++){
   let t=i/rate;if(tone==='double'&&t>=.8)t-=.8;
@@ -55,6 +56,7 @@ export function mountNativeSchoolBell({host,connection,member,isCurrent}){
  .smss-bell-module .bell-preview-row label{flex:1;min-width:105px}
  .smss-bell-module .bell-preview-row select{flex:1}
  .smss-bell-module .bell-preview-row button{flex:0 0 auto}
+ .smss-bell-module audio{width:100%;height:42px;margin-top:6px}
  .smss-bell-module .bell-preview-status:empty{display:none}
  .smss-bell-module label{display:inline-flex;align-items:center;gap:5px}
  .smss-bell-module input[type=checkbox]{appearance:auto;width:17px;height:17px;accent-color:var(--bell-blue);margin:0;flex-shrink:0}
@@ -90,22 +92,21 @@ export function mountNativeSchoolBell({host,connection,member,isCurrent}){
  root.append(style);host.replaceChildren(root);
  let disposed=false,busy=false,loaded=false,dirty=false,remote=null,draft=newBellSchedule(),timer,requestVersion=0;
  const active=()=>!disposed&&isCurrent()&&member.role==='school_admin'&&connection.auth.currentUser?.uid===member.uid;
- let previewContext=null,previewSource=null,previewTimer=null,previewButton=null,previewStatus=null;
+ let previewAudio=null,previewButton=null,previewStatus=null,previewTimer=null,previewVersion=0;
  const resetPreview=(message='')=>{
-  clearTimeout(previewTimer);previewTimer=null;
-  const source=previewSource;previewSource=null;
-  if(source){source.onended=null;try{source.stop()}catch{}try{source.disconnect()}catch{}}
+  previewVersion++;clearTimeout(previewTimer);
+  if(previewAudio){previewAudio.pause();try{previewAudio.currentTime=0}catch{}}
   if(previewButton){previewButton.textContent='आवाज सुन्नुहोस्';previewButton.setAttribute('aria-pressed','false')}
   if(previewStatus)previewStatus.textContent=message;
  };
  const hidePreview=()=>{if(doc.hidden)resetPreview()};
- const close=()=>{disposed=true;clearInterval(timer);doc.removeEventListener('visibilitychange',hidePreview);resetPreview();if(previewContext){void previewContext.close().catch(()=>{});previewContext=null}root.remove()};close.mayLeave=()=>!dirty||confirm('सुरक्षित नगरिएका परिवर्तन हराउनेछन्। बाहिर जाने?');
+ const close=()=>{disposed=true;clearInterval(timer);doc.removeEventListener('visibilitychange',hidePreview);resetPreview();if(previewAudio){previewAudio.removeAttribute('src');previewAudio.load()}root.remove()};close.mayLeave=()=>!dirty||confirm('सुरक्षित नगरिएका परिवर्तन हराउनेछन्। बाहिर जाने?');
  if(member.role!=='school_admin'||location.pathname.startsWith('/demo/')){root.append(el('p','विद्यालयको वास्तविक पोर्टलमा व्यवस्थापकले मात्र घण्टी चलाउन सक्नुहुन्छ।'));return close}
  const panel=(title)=>{const x=el('div');x.className='bell-panel';if(title)x.append(el('h3',title));root.append(x);return x};
  const button=(where,label,fn,kind='')=>{const b=el('button',label);b.type='button';if(kind)b.className=kind;b.onclick=fn;where.append(b);return b};
  const field=(where,label,control)=>{const l=el('label');l.append(el('span',label),control);where.append(l);return control};
  const inp=(type,value='')=>{const x=el('input');x.type=type;x.value=value;return x};
- const soundSelect=value=>{const x=el('select');for(const s of BELL_SOUNDS){const o=el('option',sounds[s]);o.value=s;x.append(o)}x.value=value;return x};
+ const soundSelect=value=>{const x=el('select');for(const [name,ids] of [['घण्टी',BELL_TONES],['नेपाली महिला आवाज',VOICE_SOUNDS]]){const group=el('optgroup');group.label=name;for(const s of ids){const o=el('option',sounds[s]);o.value=s;group.append(o)}x.append(group)}x.value=value;return x};
  const details=(where,title)=>{const x=el('details'),s=el('summary',title);x.append(s);where.append(x);return x};
  const muted=(where,text)=>{const x=el('p',text);x.className='bell-muted';where.append(x);return x};
 
@@ -119,32 +120,29 @@ export function mountNativeSchoolBell({host,connection,member,isCurrent}){
  const previewRow=el('div');previewRow.className='bell-preview-row';manual.append(previewRow);
  const sound=field(previewRow,'आवाज',soundSelect('classic'));sound.setAttribute('aria-label','आवाज');
  previewButton=button(previewRow,'आवाज सुन्नुहोस्',playPreview);previewButton.setAttribute('aria-pressed','false');
- muted(manual,'नमुना यही उपकरणको अडियोमा बज्छ। टाढाको घण्टीमा आदेश जाँदैन।');
+ previewAudio=el('audio');previewAudio.controls=true;previewAudio.preload='none';previewAudio.setAttribute('playsinline','');previewAudio.setAttribute('aria-label','नमुना अडियो');previewAudio.hidden=true;manual.append(previewAudio);
+ muted(manual,'नमुना मोबाइल वा कम्प्युटरमै बज्छ। विद्यालयको स्पिकरमा आदेश जाँदैन।');
  previewStatus=muted(manual,'');previewStatus.classList.add('bell-preview-status');previewStatus.setAttribute('role','status');
- sound.onchange=()=>resetPreview();
+ const setPreview=()=>{resetPreview();previewAudio.src=new URL('./school-bell-'+sound.value+'.wav',import.meta.url).href;previewAudio.hidden=true};
+ setPreview();sound.onchange=()=>{setPreview();duration.disabled=isVoice(sound.value)};
  const manualExtra=details(manual,'घण्टीको अवधि'),manualFields=el('div');manualFields.className='bell-inline';manualExtra.append(manualFields);
- const duration=inp('number','5');duration.min='1';duration.max='30';duration.step='1';field(manualFields,'सेकेन्ड',duration);
+ const duration=inp('number','5');duration.min='1';duration.max='30';duration.step='1';field(manualFields,'सेकेन्ड',duration);muted(manualExtra,'नेपाली घोषणा पूरा एकपटक बज्छ। अवधि साधारण घण्टीमा मात्र लागू हुन्छ।');
  doc.addEventListener('visibilitychange',hidePreview);
- // Start/resume Web Audio within a direct tap (including iOS Safari). No
- // backend call, download, pairing, or connected Windows player is needed.
+ previewAudio.onplaying=()=>{if(!active())return;clearTimeout(previewTimer);previewButton.textContent='नमुना रोक्नुहोस्';previewButton.setAttribute('aria-pressed','true');previewStatus.textContent='नमुना यही उपकरणमा बज्दैछ।'};
+ previewAudio.onended=()=>resetPreview('नमुना सकियो।');
+ previewAudio.onpause=()=>{if(!previewAudio.ended){previewButton.textContent='आवाज सुन्नुहोस्';previewButton.setAttribute('aria-pressed','false')}};
+ previewAudio.onerror=()=>{if(active()&&!previewAudio.hidden)resetPreview('आवाज लोड भएन। इन्टरनेट जाँचेर फेरि थिच्नुहोस्।')};
+ // Use real media playback (and native controls as a fallback), not Web Audio.
  function playPreview(){
   if(!active())return;
-  if(previewSource){resetPreview('नमुना रोकियो।');return}
-  let source;
+  if(!previewAudio.paused){resetPreview('नमुना रोकियो।');return}
+  previewAudio.hidden=false;previewStatus.textContent='नमुना सुरु हुँदैछ…';const version=++previewVersion;
+  if(previewAudio.error)previewAudio.load();
   try{
-   const Context=doc.defaultView?.AudioContext||doc.defaultView?.webkitAudioContext;
-   if(!Context)throw Error('Browser does not support Web Audio');
-   const context=previewContext&&previewContext.state!=='closed'?previewContext:(previewContext=new Context());
-   const samples=bellPreviewSamples(sound.value),buffer=context.createBuffer(1,samples.length,22050);
-   buffer.getChannelData(0).set(samples);
-   source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);previewSource=source;
-   previewButton.textContent='नमुना रोक्नुहोस्';previewButton.setAttribute('aria-pressed','true');
-   previewStatus.textContent='नमुना सुरु हुँदैछ…';
-   source.onended=()=>{if(previewSource===source)resetPreview('नमुना सकियो।')};
-   const resumed=context.resume();source.start();
-   previewTimer=setTimeout(()=>{if(previewSource===source&&context.state!=='running')resetPreview('आवाज सुरु भएन। फेरि थिच्नुहोस्।')},3500);
-   Promise.resolve(resumed).then(()=>{if(previewSource===source){clearTimeout(previewTimer);previewTimer=null;previewStatus.textContent='नमुना यही उपकरणमा बज्दैछ।'}}).catch(()=>{if(previewSource===source)resetPreview('आवाज सुरु भएन। फेरि थिच्नुहोस्।')});
-  }catch{resetPreview('आवाज सुन्न सकिएन। अर्को ब्राउजरमा प्रयास गर्नुहोस्।')}
+   const playing=previewAudio.play();
+   previewTimer=setTimeout(()=>{if(version===previewVersion&&previewAudio.paused){resetPreview('तलको अडियोमा ▶ थिच्नुहोस्।')}},5000);
+   Promise.resolve(playing).catch(()=>{if(version===previewVersion)resetPreview('तलको अडियोमा ▶ थिच्नुहोस् र मिडिया भोल्युम जाँच्नुहोस्।')});
+  }catch{resetPreview('तलको अडियोमा ▶ थिच्नुहोस्।')}
  }
  const status=el('p','लोड हुँदैछ…');status.className='bell-status';status.setAttribute('role','status');root.append(status);
  const say=(text,kind='')=>{status.textContent=text;status.dataset.kind=kind};
@@ -156,7 +154,10 @@ export function mountNativeSchoolBell({host,connection,member,isCurrent}){
  const rows=el('div');sched.append(rows);
  const addBar=el('div');addBar.className='bell-actions';sched.append(addBar);
  const add=button(addBar,'+ घण्टी थप्नुहोस्',()=>{if(draft.entries.length>=80){say('बढीमा ८० वटा घण्टी राख्न मिल्छ।','error');return}draft.entries.push({label:'नयाँ पिरियड',time:'10:00',days:[...weekdays],seconds:5,sound:'classic'});draw(draft.entries.length-1);markDirty()});
- const defaults=button(addBar,'नमुना समयतालिका',()=>{if(draft.entries.length&&!confirm('अहिलेको समयतालिकाको सट्टा नमुना राख्ने? सुरक्षित गरेपछि मात्र लागू हुनेछ।'))return;draft.entries=sample.map(([time,label])=>({time,label,days:[...weekdays],seconds:5,sound:'classic'}));draw();markDirty()});
+ const defaults=button(addBar,'नमुना समयतालिका',()=>{if(draft.entries.length&&!confirm('अहिलेको समयतालिकाको सट्टा नमुना राख्ने? सुरक्षित गरेपछि मात्र लागू हुनेछ।'))return;draft.entries=sample.map(([time,label])=>({time,label,days:[...weekdays],seconds:5,sound:voiceForLabel(label)||'classic'}));draw();markDirty()});
+
+ const voiceAll=button(addBar,'नेपाली आवाज राख्नुहोस्',()=>{let count=0;for(const r of draft.entries){const v=voiceForLabel(r.label);if(v&&r.sound!==v){r.sound=v;count++}}if(count){draw();markDirty();say(count+' वटा चिनिएका पिरियडमा नेपाली आवाज राखियो। सुरक्षित गर्नुहोस्।')}else say('फेर्न मिल्ने परिचित नाम भेटिएन वा आवाज पहिल्यै राखिएको छ। ⋯ बाट आफैँ छान्न सक्नुहुन्छ।')});
+ muted(sched,'नामअनुसार आवाज राख्न माथिको नेपाली आवाज बटन थिच्नुहोस्। समय र दिन फेरिँदैनन्।');
 
  const holidayDetails=details(sched,'बिदा');muted(holidayDetails,'बिदाको दिन स्वचालित घण्टी बज्दैन। मिति AD मा छान्नुहोस्।');
  const holidayControls=el('div');holidayControls.className='bell-inline';holidayDetails.append(holidayControls);
@@ -168,9 +169,9 @@ export function mountNativeSchoolBell({host,connection,member,isCurrent}){
  const refresh=button(bottom,'पुनः लोड',()=>act(async()=>{if(dirty&&!confirm('सुरक्षित नगरिएका परिवर्तन रद्द गर्ने?'))return;apply(await call('get'),true);say('समयतालिका पुनः लोड भयो।')}));
 
  const pc=panel(),setup=details(pc,'कम्प्युटर जडान (एकपटक मात्र)');
- const down=el('a','Windows Bell Service डाउनलोड');down.href=new URL('./school-bell-windows.txt',import.meta.url).href;down.download='SMSS-Bell.ps1';down.className='bell-download';
+ const down=el('a','Bell Service डाउनलोड / अपडेट');down.href=new URL('./school-bell-windows.txt',import.meta.url).href;down.download='SMSS-Bell.ps1';down.className='bell-download';
  const steps=el('ol');steps.style.margin='8px 0';steps.style.paddingInlineStart='24px';
- for(const line of ['विद्यालयको Windows कम्प्युटरमा स्पिकर जोड्नुहोस्।','त्यही कम्प्युटरमा तलको Bell Service डाउनलोड गर्नुहोस्।','फाइल जाँचेर दायाँ क्लिक → Run with PowerShell गर्नुहोस्। आवश्यक भए सोही फाइलको Properties मा Unblock गर्नुहोस्।','तल कोड बनाउनुहोस् र कम्प्युटरमा विद्यालयको IEMIS ID तथा कोड राख्नुहोस्।','कम्प्युटर चालु, साइन इन र Sleep बन्द राख्नुहोस्। स्क्रिन बन्द गर्न मिल्छ।'])steps.append(el('li',line));
+ for(const line of ['विद्यालयको Windows कम्प्युटरमा स्पिकर जोड्नुहोस्।','त्यही कम्प्युटरमा तलको Bell Service डाउनलोड गर्नुहोस्।','फाइल जाँचेर दायाँ क्लिक → Run with PowerShell गर्नुहोस्। आवश्यक भए सोही फाइलको Properties मा Unblock गर्नुहोस्।','पहिले नै जडान भए अपडेट आफैँ हुन्छ। नयाँ कम्प्युटर भए मात्र IEMIS ID र जडान कोड राख्नुहोस्।','कम्प्युटर चालु, साइन इन र Sleep बन्द राख्नुहोस्। स्क्रिन बन्द गर्न मिल्छ।'])steps.append(el('li',line));
  setup.append(steps,down);muted(setup,'Net हुँदा समयतालिका पठाइन्छ। Net नहुँदा पछिल्लो सुरक्षित तालिकाले काम गर्छ।');
  const controls=el('div');controls.className='bell-actions';controls.style.marginTop='8px';setup.append(controls);
  const code=inp('text');code.readOnly=true;code.className='bell-code';code.hidden=true;code.setAttribute('aria-label','जडान कोड');code.autocomplete='off';setup.append(code);
@@ -192,7 +193,7 @@ export function mountNativeSchoolBell({host,connection,member,isCurrent}){
    const more=button(line,'⋯',()=>{extra.hidden=!extra.hidden;more.setAttribute('aria-expanded',String(!extra.hidden))},'bell-more');more.setAttribute('aria-label','पिरियड '+(i+1)+' का थप विकल्प');more.setAttribute('aria-expanded','false');row.append(extra);
    const opts=el('div');opts.className='bell-inline';extra.append(opts);
    const sec=inp('number',String(r.seconds));sec.min='1';sec.max='30';field(opts,'सेकेन्ड',sec);sec.oninput=()=>{r.seconds=Number(sec.value);markDirty()};
-   const tone=field(opts,'आवाज',soundSelect(r.sound));tone.onchange=()=>{r.sound=tone.value;markDirty()};
+   const tone=field(opts,'आवाज',soundSelect(r.sound));sec.disabled=isVoice(r.sound);tone.onchange=()=>{r.sound=tone.value;markDirty()};button(opts,'सुन्नुहोस्',()=>{sound.value=r.sound;sound.onchange();playPreview();previewAudio.scrollIntoView({block:'nearest'})});
    const week=el('div');week.className='bell-days';extra.append(week);
    days.forEach((name,day)=>{const c=inp('checkbox');c.checked=r.days.includes(day);field(week,name,c);c.onchange=()=>{r.days=c.checked?[...new Set([...r.days,day])]:r.days.filter(x=>x!==day);markDirty()}});
    button(extra,'यो घण्टी हटाउनुहोस्',()=>{draft.entries.splice(i,1);draw();markDirty()},'bell-danger');
@@ -203,7 +204,7 @@ export function mountNativeSchoolBell({host,connection,member,isCurrent}){
   for(const date of draft.holidays){const row=el('div');row.className='bell-holiday-item';row.append(el('span',date));button(row,'हटाउनुहोस्',()=>{draft.holidays=draft.holidays.filter(x=>x!==date);drawHolidays();markDirty()});holidayList.append(row)}
   holidayDetails.querySelector('summary').textContent='बिदा'+(draft.holidays.length?' ('+draft.holidays.length+')':'');buttons()
  }
- function buttons(){for(const x of [enabled,add,defaults,holidayDate,holidayAdd,...holidayList.querySelectorAll('button'),...rows.querySelectorAll('input,button,select')])x.disabled=!loaded||busy;save.disabled=!loaded||busy||!dirty;pair.disabled=!loaded||busy||dirty;revoke.hidden=!remote?.paired;revoke.disabled=!loaded||busy||dirty||!remote?.paired;copy.hidden=code.hidden;copy.disabled=busy;refresh.disabled=busy;stop.disabled=!loaded||busy||!remote?.online;ring.disabled=stop.disabled||remote?.paused===true}
+ function buttons(){for(const x of [enabled,add,defaults,voiceAll,holidayDate,holidayAdd,...holidayList.querySelectorAll('button'),...rows.querySelectorAll('input,button,select')])x.disabled=!loaded||busy;for(const row of rows.querySelectorAll('.bell-row')){const tone=row.querySelector('select'),sec=row.querySelector('input[type=number]');if(sec&&tone&&isVoice(tone.value))sec.disabled=true}save.disabled=!loaded||busy||!dirty;pair.disabled=!loaded||busy||dirty;revoke.hidden=!remote?.paired;revoke.disabled=!loaded||busy||dirty||!remote?.paired;copy.hidden=code.hidden;copy.disabled=busy;refresh.disabled=busy;stop.disabled=!loaded||busy||!remote?.online;ring.disabled=stop.disabled||remote?.paused===true}
  async function call(name,body={}){
   if(!active())throw Error('School session changed.');
   const token=await connection.auth.currentUser.getIdToken();
@@ -216,6 +217,7 @@ export function mountNativeSchoolBell({host,connection,member,isCurrent}){
   device.textContent=v.online?(v.paused?'कम्प्युटरमा रोकिएको':'कम्प्युटर अनलाइन'):v.paired?'कम्प्युटर अफलाइन':'कम्प्युटर जोडिएको छैन';
   device.dataset.state=v.online?(v.paused?'paused':'online'):'offline';
   sync.textContent=!v.paired?'तल कम्प्युटर जडान खोल्नुहोस्।':v.paused?'कम्प्युटरबाट पुनः चालु गर्नुहोस्।':!v.online?'अहिले बजाउन कम्प्युटर अनलाइन हुनुपर्छ।':v.appliedRevision===v.revision?'समयतालिका कम्प्युटरमा पुगेको छ।':'नयाँ समयतालिका कम्प्युटरमा पठाउँदैछ।';
+  if(v.paired&&v.voicePack!==1)sync.textContent+=' नेपाली घोषणाका लागि नयाँ Bell Service डाउनलोड गरी कम्प्युटरमा चलाउनुहोस्।';
   if(v.command){const a=v.ack?.id===v.command.id?v.ack.status:null;actionStatus.textContent=a?({started:'कम्प्युटरले घण्टी सुरु गरेको छ।',stopped:'कम्प्युटरले घण्टी रोकेको छ।',failed:'कम्प्युटरमा आवाज बजाउन सकिएन।',skipped:'कम्प्युटरले आदेश छोडेको छ।'}[a]||'आदेशको जवाफ प्राप्त भयो।'):v.command.expiresAt>Date.now()?'आदेश पठाइयो, जवाफ पर्खँदैछ।':'आदेशको समय सकियो; पुष्टि भएन।'}else actionStatus.textContent='';
   if(reset){draft=structuredClone(v.schedule);dirty=false;enabled.checked=draft.enabled;draw();drawHolidays()}
   buttons()

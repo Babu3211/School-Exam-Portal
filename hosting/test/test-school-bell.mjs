@@ -58,6 +58,16 @@ await fail(call('poll',{deviceToken:token},null),'permission-denied');
 v=await call('poll',{deviceToken:replacement},null);assert.equal(v.command,null);
 records.set('schools/'+sid,{id:sid,active:false});await fail(call('poll',{deviceToken:replacement},null),'permission-denied');await fail(call('get'),'permission-denied');
 records.set('schools/'+sid,school(sid));
-v=await call('revoke',{revision:3});assert.equal(v.paired,false);assert.equal(v.schedule.enabled,false);await fail(call('poll',{deviceToken:replacement},null),'permission-denied');
+// An opted-in voice schedule is compatible with previously installed players.
+const voiceSchedule={...schedule,entries:[{...row,sound:'voice-period1'}]};
+v=await call('save',{revision:3,schedule:voiceSchedule});assert.equal(v.revision,4);
+v=await call('poll',{deviceToken:replacement},null);assert.equal(v.schedule.entries[0].sound,'classic');assert.equal((await call('get')).schedule.entries[0].sound,'voice-period1');
+await fail(call('command',{command:{kind:'ring',seconds:5,sound:'voice-period1'}}),'unavailable');
+v=await call('poll',{deviceToken:replacement,voicePack:1,probe:true},null);assert.equal(v.schedule.entries[0].sound,'voice-period1');assert.equal((await call('get')).voicePack,0);
+v=await call('poll',{deviceToken:replacement,voicePack:1},null);assert.equal((await call('get')).voicePack,1);
+v=await call('command',{command:{kind:'ring',seconds:1,sound:'voice-period1'}});assert.equal(v.command.sound,'voice-period1');
+assert.equal((await call('poll',{deviceToken:replacement,voicePack:1},null)).command.sound,'voice-period1');
+assert.equal((await call('poll',{deviceToken:replacement},null)).command.sound,'classic');
+v=await call('revoke',{revision:4});assert.equal(v.paired,false);assert.equal(v.schedule.enabled,false);await fail(call('poll',{deviceToken:replacement},null),'permission-denied');
 assert.deepEqual(records.get('schools/'+other),school(other));assert.equal(records.has('schools/'+other+'/school_bell_private/controller'),false);
 console.log('School Bell: schedule validation, school isolation, roles, pairing, revocation, stale commands, revision and heartbeat tests passed.');

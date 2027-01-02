@@ -10,7 +10,11 @@ $deviceFile=Join-Path $base 'device.json'
 $firedFile=Join-Path $base 'played.json'
 $pauseFile=Join-Path $base 'paused.flag'
 $removeFile=Join-Path $base 'uninstall.flag'
-$endpoint='https://smss.babukrishnakhanal.com.np/__smss/bell:poll'
+$origin='https://smss.babukrishnakhanal.com.np'
+$endpoint=$origin+'/__smss/bell:poll'
+$voiceNames=@('voice-assembly','voice-period1','voice-period2','voice-period3','voice-period4','voice-period5','voice-period6','voice-period7','voice-period8','voice-lunch-start','voice-lunch-end','voice-break-start','voice-break-end','voice-school-start','voice-school-end','voice-exam-start','voice-exam-end','voice-gather')
+$allSounds=@('classic','double','soft')+$voiceNames
+$voiceDir=Join-Path $base 'voices-v1'
 function Read-Json($path) {
  if(Test-Path -LiteralPath $path){try{return Get-Content -LiteralPath $path -Raw | ConvertFrom-Json}catch{}}
  return $null
@@ -50,7 +54,7 @@ function Assert-Schedule($v) {
  if($null -eq $v -or $null -eq $v.schedule -or $null -eq $v.revision -or $v.schedule.enabled -isnot [bool]){throw 'Invalid server schedule'}
  if(@($v.schedule.entries).Count -gt 80 -or @($v.schedule.holidays).Count -gt 370){throw 'Invalid server schedule'}
  foreach($row in @($v.schedule.entries)){
-  if($row.time -notmatch '^([01][0-9]|2[0-3]):[0-5][0-9]$' -or $row.seconds -lt 1 -or $row.seconds -gt 30 -or $row.sound -notin @('classic','double','soft') -or @($row.days).Count -eq 0){throw 'Invalid bell entry'}
+  if($row.time -notmatch '^([01][0-9]|2[0-3]):[0-5][0-9]$' -or $row.seconds -lt 1 -or $row.seconds -gt 30 -or $row.sound -notin $allSounds -or @($row.days).Count -eq 0){throw 'Invalid bell entry'}
  }
 }
 function Shortcut([string]$name,[string]$action,[string]$folder) {
@@ -65,6 +69,15 @@ function Launch-Player {
  $exe=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
  Start-Process -FilePath $exe -ArgumentList ('-NoProfile -ExecutionPolicy RemoteSigned -WindowStyle Hidden -File "'+$scriptFile+'" -Mode Run') -WindowStyle Hidden
 }
+# Read a fixed PCM16 mono WAV header. Used for integrity checks and one-shot playback.
+function Voice-Duration([string]$file){
+ $bytes=[IO.File]::ReadAllBytes($file)
+ if($bytes.Length -lt 44 -or [Text.Encoding]::ASCII.GetString($bytes,0,4) -ne 'RIFF' -or [Text.Encoding]::ASCII.GetString($bytes,8,8) -ne 'WAVEfmt ' -or [Text.Encoding]::ASCII.GetString($bytes,36,4) -ne 'data' -or [BitConverter]::ToInt16($bytes,20) -ne 1 -or [BitConverter]::ToInt16($bytes,22) -ne 1 -or [BitConverter]::ToInt16($bytes,34) -ne 16 -or [BitConverter]::ToInt32($bytes,24) -ne 16000 -or [BitConverter]::ToInt32($bytes,40) -ne ($bytes.Length-44)){throw 'Invalid announcement audio'}
+ return [int64][Math]::Ceiling(1000.0*($bytes.Length-44)/32000.0)
+}
+function Voice-PackReady {
+ try{foreach($n in $voiceNames){$null=Voice-Duration (Join-Path $voiceDir ($n+'.wav'))};return $true}catch{return $false}
+}
 if($Mode -eq 'SelfTest'){
  $s=[pscustomobject]@{enabled=$true;holidays=@();entries=@([pscustomobject]@{time='10:15';days=@(0,1,2,3,4,5);seconds=5;sound='classic'})}
  if(!(Due-Bell $s ([datetime]'2027-01-03T10:15:03'))){throw 'Sunday bell failed'}
@@ -73,42 +86,77 @@ if($Mode -eq 'SelfTest'){
  $s.holidays=@('2027-01-03');if(Due-Bell $s ([datetime]'2027-01-03T10:15:03')){throw 'Holiday exclusion failed'}
  $s.holidays=@();$s.enabled=$false;if(Due-Bell $s ([datetime]'2027-01-03T10:15:03')){throw 'Disabled exclusion failed'}
  $tmp=[IO.Path]::GetTempFileName();try{Write-BellWave $tmp 'classic';$b=[IO.File]::ReadAllBytes($tmp);if($b.Length -ne 88244 -or [Text.Encoding]::ASCII.GetString($b,0,4) -ne 'RIFF'){throw 'WAV invalid'}}finally{Remove-Item $tmp -Force}
- 'SMSS Bell scheduler and WAV self-test passed';exit
+ $fixture=Join-Path (Get-Location).Path 'v47'
+ foreach($n in $voiceNames){$ms=Voice-Duration (Join-Path $fixture ('school-bell-'+$n+'.wav'));if($ms -lt 1000 -or $ms -gt 10000){throw 'Announcement duration invalid'}}
+ $s.enabled=$true;$s.entries[0].sound='voice-period1';Assert-Schedule ([pscustomobject]@{schedule=$s;revision=1})
+ 'SMSS Bell scheduler, tones and Nepali WAV self-test passed';exit
 }
 if($Mode -eq 'Install'){
- Write-Host 'SMSS School Bell - Windows setup'
- Write-Host 'Connect your speaker/amplifier to this PC and set a suitable volume.'
- Write-Host 'Pairing replaces the previous player. Keep the pairing code private.'
- $sid=Read-Host 'School IEMIS ID';if($sid -notmatch '^[0-9]{5,20}$'){throw 'Invalid School ID'}
- $secret=Read-Host 'Pairing code from SMSS Settings > School Bell' -AsSecureString
+ Write-Host 'SMSS School Bell - Windows setup / update'
+ Write-Host 'Connect your speaker/amplifier and set a suitable volume.'
+ $existing=Read-Json $deviceFile
+ $updating=$false
+ if($existing -and $existing.schoolId -match '^[0-9]{5,20}$'){
+  $answer=Read-Host 'Press Enter to keep existing pairing and update; type NEW to pair a different device'
+  $updating=($answer -ne 'NEW')
+ }
+ if($updating){$sid=$existing.schoolId;$secret=ConvertTo-SecureString $existing.protectedToken}
+ else {
+  Write-Host 'Keep the pairing code private.'
+  $sid=Read-Host 'School IEMIS ID';if($sid -notmatch '^[0-9]{5,20}$'){throw 'Invalid School ID'}
+  $secret=Read-Host 'Pairing code from SMSS Settings > School Bell' -AsSecureString
+ }
  $ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
  try{$token=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)}finally{[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)}
  if($token -notmatch '^[a-f0-9]{64}$'){throw 'Invalid pairing code'}
  [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
- $v=Invoke-RestMethod -Method Post -Uri $endpoint -ContentType 'application/json' -Body (ConvertTo-Json @{schoolId=$sid;deviceToken=$token;probe=$true} -Compress) -TimeoutSec 15
+ $v=Invoke-RestMethod -Method Post -Uri $endpoint -ContentType 'application/json' -Body (ConvertTo-Json @{schoolId=$sid;deviceToken=$token;probe=$true;voicePack=1} -Compress) -TimeoutSec 15
  Assert-Schedule $v
  New-Item -ItemType Directory -Path $base -Force | Out-Null
- # Tell a pre-existing player to exit before replacing configuration.
- New-Item -ItemType File -Path $removeFile -Force | Out-Null
- Start-Sleep -Seconds 2
- $source=$PSCommandPath
- if($source -ne $scriptFile){Copy-Item -LiteralPath $source -Destination $scriptFile -Force}
- Unblock-File -LiteralPath $scriptFile
- Write-Json $deviceFile @{schoolId=$sid;protectedToken=(ConvertFrom-SecureString $secret)}
- Write-Json $cacheFile @{revision=$v.revision;schedule=$v.schedule}
- # Do not reactivate an old missed command or bell after reinstall.
- Write-Json $firedFile @{minutes=@();command='';status=''}
- foreach($tone in @('classic','double','soft')){Write-BellWave (Join-Path $base ($tone+'.wav')) $tone}
- Remove-Item -LiteralPath $removeFile,$pauseFile -Force -ErrorAction SilentlyContinue
- $startup=[Environment]::GetFolderPath('Startup');$programs=[Environment]::GetFolderPath('Programs')
- Shortcut 'SMSS School Bell' 'Run' $startup
- Shortcut 'SMSS Bell - Pause (local)' 'Pause' $programs
- Shortcut 'SMSS Bell - Resume' 'Resume' $programs
- Shortcut 'SMSS Bell - Uninstall' 'Uninstall' $programs
+ # Download and validate the whole fixed pack before stopping the older player.
+ # No credentials are sent to media endpoints. No internet is needed afterward.
+ $stage=Join-Path $base ('voice-stage-'+[Guid]::NewGuid().ToString('N'))
+ New-Item -ItemType Directory -Path $stage | Out-Null
+ try {
+  Write-Host 'Downloading Nepali announcements...'
+  $manifest=Invoke-RestMethod -Uri ($origin+'/school-bell-voice-pack.txt') -TimeoutSec 20
+  if($manifest -is [string]){$manifest=$manifest|ConvertFrom-Json}
+  if($manifest.version -ne 1){throw 'Unsupported announcement pack'}
+  foreach($n in $voiceNames){
+   $entry=$manifest.files.PSObject.Properties[$n].Value
+   if(!$entry -or $entry.sha256 -notmatch '^[a-f0-9]{64}$' -or $entry.bytes -lt 1000 -or $entry.bytes -gt 500000){throw 'Invalid announcement manifest'}
+   $target=Join-Path $stage ($n+'.wav')
+   Invoke-WebRequest -UseBasicParsing -Uri ($origin+'/school-bell-'+$n+'.wav') -OutFile $target -TimeoutSec 25
+   if((Get-Item -LiteralPath $target).Length -ne $entry.bytes -or (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant() -ne $entry.sha256){throw 'Announcement download failed integrity check'}
+   $null=Voice-Duration $target
+  }
+  New-Item -ItemType File -Path $removeFile -Force | Out-Null
+  $guard=[Threading.Mutex]::new($false,'Local\SMSS-School-Bell-Player')
+  $hold=$false
+  try{
+   try{$hold=$guard.WaitOne(12000)}catch [Threading.AbandonedMutexException]{$hold=$true}
+   if(!$hold){throw 'Existing player did not stop. Please reopen setup.'}
+   $source=$PSCommandPath
+   if($source -ne $scriptFile){Copy-Item -LiteralPath $source -Destination $scriptFile -Force}
+   Unblock-File -LiteralPath $scriptFile
+   if(Test-Path $voiceDir){Remove-Item -LiteralPath $voiceDir -Recurse -Force}
+   Move-Item -LiteralPath $stage -Destination $voiceDir
+   Write-Json $deviceFile @{schoolId=$sid;protectedToken=(ConvertFrom-SecureString $secret)}
+   Write-Json $cacheFile @{revision=$v.revision;schedule=$v.schedule;voicePack=1}
+   # Keep already-played minutes and local pause when updating an existing pairing.
+   if(!$updating){Write-Json $firedFile @{minutes=@();command='';status=''};Remove-Item -LiteralPath $pauseFile -Force -ErrorAction SilentlyContinue}
+   foreach($tone in @('classic','double','soft')){Write-BellWave (Join-Path $base ($tone+'.wav')) $tone}
+   $startup=[Environment]::GetFolderPath('Startup');$programs=[Environment]::GetFolderPath('Programs')
+   Shortcut 'SMSS School Bell' 'Run' $startup
+   Shortcut 'SMSS Bell - Pause (local)' 'Pause' $programs
+   Shortcut 'SMSS Bell - Resume' 'Resume' $programs
+   Shortcut 'SMSS Bell - Uninstall' 'Uninstall' $programs
+  }finally{if($hold){$guard.ReleaseMutex()};$guard.Dispose();Remove-Item -LiteralPath $removeFile -Force -ErrorAction SilentlyContinue}
+ }finally{if(Test-Path $stage){Remove-Item -LiteralPath $stage -Recurse -Force}}
  Launch-Player
- Write-Host 'Installed. Keep Windows signed in and awake; the monitor may turn off.'
- Write-Host 'In Power settings, set Sleep to Never when plugged in. Test Ring now at low volume.'
- Write-Host 'The player starts again at Windows sign-in. It cannot ring while the PC is shut down.'
+ Write-Host 'Installed / updated. Announcements are cached for offline use.'
+ Write-Host 'Keep Windows signed in and awake; the monitor may turn off.'
+ Write-Host 'Set Sleep to Never when plugged in. Test Ring now at low volume.'
  return
 }
 if($Mode -eq 'Pause'){if(Test-Path $base){New-Item -ItemType File -Path $pauseFile -Force|Out-Null};return}
@@ -132,11 +180,19 @@ try{try{$owns=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$owns=
  try{$token=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)}finally{[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)}
  $cache=Read-Json $cacheFile;if($cache){try{Assert-Schedule $cache}catch{$cache=$null}}
  $fired=Read-Json $firedFile;if(!$fired){$fired=[pscustomobject]@{minutes=@();command='';status=''}}
- $player=$null;$until=0L;$playKind=''
+ $player=$null;$until=0L;$playKind='';$voicePack=[int](Voice-PackReady)
  function Stop-Audio {if($script:player){$script:player.Stop();$script:player.Dispose();$script:player=$null};$script:until=0L;$script:playKind=''}
  function Play-Audio($tone,$sec,$kind) {
-  if($tone -notin @('classic','double','soft') -or $sec -lt 1 -or $sec -gt 30){throw 'Invalid bell'}
+  if($tone -notin $allSounds -or $sec -lt 1 -or $sec -gt 30){throw 'Invalid bell'}
   Stop-Audio
+  if($tone -in $voiceNames){
+   if($voicePack -ne 1){if($kind -eq 'manual'){throw 'Announcement pack unavailable'}else{$tone='classic'}}
+   else{
+    $file=Join-Path $voiceDir ($tone+'.wav');$millis=Voice-Duration $file
+    $script:player=[System.Media.SoundPlayer]::new($file);$script:player.Load();$script:player.Play()
+    $script:until=(EpochMs)+$millis+250;$script:playKind=$kind;return
+   }
+  }
   $script:player=[System.Media.SoundPlayer]::new((Join-Path $base ($tone+'.wav')))
   $script:player.Load();$script:player.PlayLooping();$script:until=(EpochMs)+1000*[int]$sec;$script:playKind=$kind
  }
@@ -169,9 +225,9 @@ try{try{$owns=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$owns=
      }elseif($response.IsSuccessStatusCode){
       $v=$response.Content.ReadAsStringAsync().GetAwaiter().GetResult()|ConvertFrom-Json
       Assert-Schedule $v
-      if(!$cache -or $cache.revision -ne $v.revision){
+      if(!$cache -or $cache.revision -ne $v.revision -or $cache.voicePack -ne $voicePack){
        if(!$v.schedule.enabled -and $playKind -eq 'auto'){Stop-Audio}
-       $newCache=@{revision=$v.revision;schedule=$v.schedule};Write-Json $cacheFile $newCache;$cache=[pscustomobject]$newCache
+       $newCache=@{revision=$v.revision;schedule=$v.schedule;voicePack=$voicePack};Write-Json $cacheFile $newCache;$cache=[pscustomobject]$newCache
       }
       $revoked=$false
       $cmd=$v.command
@@ -189,7 +245,7 @@ try{try{$owns=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$owns=
    }finally{$pending=$null;$nextPoll=(EpochMs)+5000}
   }
   if(!$pending -and $now -ge $nextPoll -and !$revoked){
-   $body=@{schoolId=$device.schoolId;deviceToken=$token;paused=[bool]$paused}
+   $body=@{schoolId=$device.schoolId;deviceToken=$token;paused=[bool]$paused;voicePack=$voicePack}
    if($cache){$body.appliedRevision=$cache.revision}
    if($fired.command){$body.ack=@{id=$fired.command;status=$fired.status}}
    $json=ConvertTo-Json $body -Compress -Depth 6
