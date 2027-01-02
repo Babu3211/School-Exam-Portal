@@ -1,4 +1,4 @@
-name: V47 offline-first isolated shell and attendance replay checks (no deploy)
+name: V47 offline-first isolated shell and academic replay checks (no deploy)
 on:
   push:
     branches: [work/v47-offline-first-20270102]
@@ -32,8 +32,10 @@ jobs:
           node --check hosting/offline-draft-vault.mjs
           node --check hosting/offline-replay-contract.mjs
           node --check hosting/offline-academic-replay.mjs
+          node --check hosting/offline-teacher-marks-replay.mjs
           node --check hosting/offline-attendance-sync.mjs
           node hosting/test/test-offline-academic-replay.mjs
+          node hosting/test/test-offline-teacher-marks-replay.mjs
           node hosting/test/test-offline-shell.mjs
       - name: Install isolated browser test dependencies
         run: |
@@ -41,7 +43,9 @@ jobs:
           node node_modules/esbuild/install.js
           npx playwright install --with-deps chromium
       - name: PostgreSQL atomic replay (disposable invented database)
-        run: SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-academic-replay.mjs
+        run: |
+          SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-academic-replay.mjs
+          SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-teacher-marks-replay.mjs
       - name: Local synthetic browser fixtures (invented accounts only)
         run: |
           node hosting/test/test-offline-shell-browser.mjs

@@ -2,7 +2,7 @@
 import {checkedScope} from './offline-replay-contract.mjs';
 const REVIEW_CODES = new Map([['aborted','conflict'],['failed-precondition','expired'],['permission-denied','denied'],['invalid-argument','invalid']]);
 const error=(code,message)=>Object.assign(Error(message),{code});
-export function createOfflineAttendanceTransport({fetchImpl=globalThis.fetch,origin=globalThis.location?.origin}={}){
+export function createOfflineAttendanceTransport({fetchImpl=globalThis.fetch,origin=globalThis.location?.origin,allowTeacherMarks=false}={}){
   const url=new URL(origin);
   if(url.origin!==origin||!(url.protocol==='https:'||url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)))throw Error('Secure own-hosting origin required');
   async function send(endpoint,body,token){
@@ -12,10 +12,12 @@ export function createOfflineAttendanceTransport({fetchImpl=globalThis.fetch,ori
     if(!r.ok)throw error(typeof response?.error?.code==='string'?response.error.code:'unavailable','Offline replay not confirmed');
     return response;
   }
-  return Object.freeze({basis:(body,token)=>send('offline:attendanceBasis',body,token),replay:(draft,token)=>send('offline:attendanceReplay',draft,token)});
+  return Object.freeze({basis:(body,token)=>send('offline:attendanceBasis',body,token),
+    ...(allowTeacherMarks?{teacherMarksBasis:(body,token)=>send('offline:teacherMarksBasis',body,token)}:{}),
+    replay:(draft,token)=>draft.module==='attendance'?send('offline:attendanceReplay',draft,token):allowTeacherMarks&&draft.module==='marks'?send('offline:teacherMarksReplay',draft,token):Promise.reject(error('not-found','Replay adapter unavailable'))});
 }
 export function createExperimentalAttendanceSync({vault,scope,getSession,transport,locks=globalThis.navigator?.locks,events=globalThis,doc=globalThis.document,
-  online=()=>globalThis.navigator?.onLine!==false,onStatus=()=>{},retryMs=2000,maxRetries=5}={}){
+  online=()=>globalThis.navigator?.onLine!==false,onStatus=()=>{},retryMs=2000,maxRetries=5,allowTeacherMarks=false}={}){
   scope=checkedScope(scope);
   if(!vault?.listSyncEntries||!vault?.confirm||!vault?.flagForReview||typeof getSession!=='function'||!transport?.replay||!Number.isFinite(retryMs)||retryMs<50||!Number.isSafeInteger(maxRetries)||maxRetries<0||maxRetries>10)throw Error('Explicit offline sync dependencies required');
   let started=false,stopped=false,running=null,timer=null,retries=0;
@@ -35,7 +37,7 @@ export function createExperimentalAttendanceSync({vault,scope,getSession,transpo
       const entries=await vault.listSyncEntries(),pending=entries.filter(e=>!e.settlement);
       const counts={synced:0,review:0,pending:pending.length};
       for(const {draft} of pending){
-        if(draft.module!=='attendance')continue; // no marks replay adapter yet
+        if(draft.module!=='attendance'&&!(allowTeacherMarks&&draft.module==='marks'))continue; // only explicitly supported academic adapters
         if(!active())return report('paused',counts);
         const current=await session();if(!current)return report('login-required',counts);
         report('syncing',counts);

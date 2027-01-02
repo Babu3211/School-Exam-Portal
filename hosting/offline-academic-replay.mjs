@@ -12,7 +12,7 @@ import {canonicalJson,checkedScope,checkedDraft,REPLAY_SCHEMA} from './offline-r
 const BASIS_SCHEMA='smss-v47-offline-attendance-basis-v1', MAX_TTL=24*60*60*1000;
 const HASH=x=>createHash('sha256').update(x).digest('hex');
 const exact=(a,b)=>canonicalJson(a)===canonicalJson(b);
-const privateReceipt=(scope,id)=>'__smss_offline_receipts__/'+HASH(canonicalJson([scope,id]));
+export const privateReceipt=(scope,id)=>'__smss_offline_receipts__/'+HASH(canonicalJson([scope,id]));
 const denied=()=>fail('permission-denied','Active authorized school session required');
 const conflict=()=>fail('aborted','Offline review is stale; reload and review before saving.');
 const invalid=()=>fail('invalid-argument','Invalid offline academic request.');
@@ -28,7 +28,7 @@ function entryIdentity(input){return {studentId:input.studentId,class:input.clas
 // Staging avoids a partial commit even in memoryStorage (whose writes otherwise apply immediately).
 // No unrestricted backend user is created here. Only the server-owned receipt bypasses public
 // record paths, and the one academic target has to pass the original Rules.
-function stagedBackend(rules,tx,target,now){
+export function stagedBackend(rules,tx,target,now){
   const staged=new Map();let writeCount=0;
   const proxy={
     async read(paths){
@@ -45,7 +45,7 @@ function stagedBackend(rules,tx,target,now){
   };
   return {staged,backend:createBackend({rules,storage:{transaction:(_readOnly,work)=>work(proxy)},now})};
 }
-function connection(backend,user,target){
+export function connection(backend,user,target){
   return new api.Firestore(async (op,b)=>{
     if(op==='get')return backend.get(user,b.paths);
     if(op==='commit'){
@@ -140,10 +140,12 @@ export function createExperimentalAcademicReplay({storage,rules,signingKey,allow
   return Object.freeze({attendanceBasis,replayAttendance});
 }
 // Opt-in handlers intended for a synthetic server only. Nothing wires these into the live server.
-export function experimentalOfflineHandlers(replay){
+export function experimentalOfflineHandlers(replay,marks=null){
   const account=async fn=>{const a=await fn();if(!a)throw fail('unauthenticated','Login required');return {auth:{uid:a.uid,token:{sub:a.uid,email:a.email,email_verified:a.emailVerified===true}}};};
   return {
     'offline:attendanceBasis':async ({body,user})=>replay.attendanceBasis(await account(user),body),
-    'offline:attendanceReplay':async ({body,user})=>replay.replayAttendance(await account(user),body)
+    'offline:attendanceReplay':async ({body,user})=>replay.replayAttendance(await account(user),body),
+    ...(marks?{'offline:teacherMarksBasis':async ({body,user})=>marks.teacherMarksBasis(await account(user),body),
+      'offline:teacherMarksReplay':async ({body,user})=>marks.replayTeacherMarks(await account(user),body)}:{})
   };
 }
