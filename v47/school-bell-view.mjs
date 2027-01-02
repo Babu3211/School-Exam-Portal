@@ -19,6 +19,18 @@ const messages={
  'Save or discard schedule edits first.':'पहिले समयतालिका सुरक्षित गर्नुहोस् वा परिवर्तन रद्द गर्नुहोस्।'
 };
 const errorText=e=>messages[e?.message]||'काम पूरा भएन। इन्टरनेट जाँचेर फेरि प्रयास गर्नुहोस्।';
+// The same original two-second PCM signal as Write-BellWave in the Windows
+// player, rendered locally; it does not contact the school controller.
+export function bellPreviewSamples(tone){
+ if(!BELL_SOUNDS.includes(tone))throw Error('Invalid preview sound.');
+ const rate=22050,samples=new Float32Array(rate*2),freq=tone==='soft'?440:660;
+ for(let i=0;i<samples.length;i++){
+  let t=i/rate;if(tone==='double'&&t>=.8)t-=.8;
+  const decay=Math.exp(-4.3*t),fade=Math.min(1,t/.005),phase=2*Math.PI*freq*t;
+  samples[i]=Math.round(15000*decay*fade*(.55*Math.sin(phase)+.25*Math.sin(2.76*phase)+.12*Math.sin(4.1*phase)))/32768;
+ }
+ return samples;
+}
 export function mountNativeSchoolBell({host,connection,member,isCurrent}){
  const doc=host.ownerDocument,el=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e};
  const root=el('section');root.className='smss-bell-module';root.lang='ne';
@@ -39,6 +51,11 @@ export function mountNativeSchoolBell({host,connection,member,isCurrent}){
  .smss-bell-module .bell-danger{background:#fff4f3;color:#a32f35;border-color:#edc4c6}
  .smss-bell-module .bell-main-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
  .smss-bell-module .bell-main-buttons button{min-height:44px;font-size:15px}
+ .smss-bell-module .bell-preview-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0}
+ .smss-bell-module .bell-preview-row label{flex:1;min-width:105px}
+ .smss-bell-module .bell-preview-row select{flex:1}
+ .smss-bell-module .bell-preview-row button{flex:0 0 auto}
+ .smss-bell-module .bell-preview-status:empty{display:none}
  .smss-bell-module label{display:inline-flex;align-items:center;gap:5px}
  .smss-bell-module input[type=checkbox]{appearance:auto;width:17px;height:17px;accent-color:var(--bell-blue);margin:0;flex-shrink:0}
  .smss-bell-module .bell-badge{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:4px 9px;background:#fff1db;color:#805000;font-size:12px;font-weight:700}
@@ -73,7 +90,16 @@ export function mountNativeSchoolBell({host,connection,member,isCurrent}){
  root.append(style);host.replaceChildren(root);
  let disposed=false,busy=false,loaded=false,dirty=false,remote=null,draft=newBellSchedule(),timer,requestVersion=0;
  const active=()=>!disposed&&isCurrent()&&member.role==='school_admin'&&connection.auth.currentUser?.uid===member.uid;
- const close=()=>{disposed=true;clearInterval(timer);root.remove()};close.mayLeave=()=>!dirty||confirm('सुरक्षित नगरिएका परिवर्तन हराउनेछन्। बाहिर जाने?');
+ let previewContext=null,previewSource=null,previewTimer=null,previewButton=null,previewStatus=null;
+ const resetPreview=(message='')=>{
+  clearTimeout(previewTimer);previewTimer=null;
+  const source=previewSource;previewSource=null;
+  if(source){source.onended=null;try{source.stop()}catch{}try{source.disconnect()}catch{}}
+  if(previewButton){previewButton.textContent='आवाज सुन्नुहोस्';previewButton.setAttribute('aria-pressed','false')}
+  if(previewStatus)previewStatus.textContent=message;
+ };
+ const hidePreview=()=>{if(doc.hidden)resetPreview()};
+ const close=()=>{disposed=true;clearInterval(timer);doc.removeEventListener('visibilitychange',hidePreview);resetPreview();if(previewContext){void previewContext.close().catch(()=>{});previewContext=null}root.remove()};close.mayLeave=()=>!dirty||confirm('सुरक्षित नगरिएका परिवर्तन हराउनेछन्। बाहिर जाने?');
  if(member.role!=='school_admin'||location.pathname.startsWith('/demo/')){root.append(el('p','विद्यालयको वास्तविक पोर्टलमा व्यवस्थापकले मात्र घण्टी चलाउन सक्नुहुन्छ।'));return close}
  const panel=(title)=>{const x=el('div');x.className='bell-panel';if(title)x.append(el('h3',title));root.append(x);return x};
  const button=(where,label,fn,kind='')=>{const b=el('button',label);b.type='button';if(kind)b.className=kind;b.onclick=fn;where.append(b);return b};
@@ -90,9 +116,36 @@ export function mountNativeSchoolBell({host,connection,member,isCurrent}){
  const ma=el('div');ma.className='bell-main-buttons';manual.append(ma);
  const ring=button(ma,'अहिले बजाउनुहोस्',()=>command('ring'),'bell-primary'),stop=button(ma,'रोक्नुहोस्',()=>command('stop'),'bell-danger');
  const actionStatus=muted(manual,'');actionStatus.setAttribute('aria-live','polite');
- const manualExtra=details(manual,'घण्टीको आवाज र अवधि'),manualFields=el('div');manualFields.className='bell-inline';manualExtra.append(manualFields);
+ const previewRow=el('div');previewRow.className='bell-preview-row';manual.append(previewRow);
+ const sound=field(previewRow,'आवाज',soundSelect('classic'));
+ previewButton=button(previewRow,'आवाज सुन्नुहोस्',playPreview);previewButton.setAttribute('aria-pressed','false');
+ muted(manual,'नमुना यही उपकरणमा मात्र बज्छ; विद्यालयको स्पिकर बज्दैन।');
+ previewStatus=muted(manual,'');previewStatus.classList.add('bell-preview-status');previewStatus.setAttribute('role','status');
+ sound.onchange=()=>resetPreview();
+ const manualExtra=details(manual,'घण्टीको अवधि'),manualFields=el('div');manualFields.className='bell-inline';manualExtra.append(manualFields);
  const duration=inp('number','5');duration.min='1';duration.max='30';duration.step='1';field(manualFields,'सेकेन्ड',duration);
- const sound=field(manualFields,'आवाज',soundSelect('classic'));
+ doc.addEventListener('visibilitychange',hidePreview);
+ // Start/resume Web Audio within a direct tap (including iOS Safari). No
+ // backend call, download, pairing, or connected Windows player is needed.
+ function playPreview(){
+  if(!active())return;
+  if(previewSource){resetPreview('नमुना रोकियो।');return}
+  let source;
+  try{
+   const Context=doc.defaultView?.AudioContext||doc.defaultView?.webkitAudioContext;
+   if(!Context)throw Error('Browser does not support Web Audio');
+   const context=previewContext&&previewContext.state!=='closed'?previewContext:(previewContext=new Context());
+   const samples=bellPreviewSamples(sound.value),buffer=context.createBuffer(1,samples.length,22050);
+   buffer.getChannelData(0).set(samples);
+   source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);previewSource=source;
+   previewButton.textContent='नमुना रोक्नुहोस्';previewButton.setAttribute('aria-pressed','true');
+   previewStatus.textContent='नमुना सुरु हुँदैछ…';
+   source.onended=()=>{if(previewSource===source)resetPreview('नमुना सकियो।')};
+   const resumed=context.resume();source.start();
+   previewTimer=setTimeout(()=>{if(previewSource===source&&context.state!=='running')resetPreview('आवाज सुरु भएन। फेरि थिच्नुहोस्।')},3500);
+   Promise.resolve(resumed).then(()=>{if(previewSource===source){clearTimeout(previewTimer);previewTimer=null;previewStatus.textContent='नमुना यही उपकरणमा बज्दैछ।'}}).catch(()=>{if(previewSource===source)resetPreview('आवाज सुरु भएन। फेरि थिच्नुहोस्।')});
+  }catch{resetPreview('आवाज सुन्न सकिएन। अर्को ब्राउजरमा प्रयास गर्नुहोस्।')}
+ }
  const status=el('p','लोड हुँदैछ…');status.className='bell-status';status.setAttribute('role','status');root.append(status);
  const say=(text,kind='')=>{status.textContent=text;status.dataset.kind=kind};
 

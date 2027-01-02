@@ -3,10 +3,16 @@ import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {createSchoolBell} from '../school-bell.mjs';
+import {bellPreviewSamples} from '../../v47/school-bell-view.mjs';
+const classic=bellPreviewSamples('classic'),double=bellPreviewSamples('double'),soft=bellPreviewSamples('soft');
+for(const samples of [classic,double,soft]){assert.equal(samples.length,44100);assert(samples.some(x=>Math.abs(x)>.1));assert(samples.every(x=>Number.isFinite(x)&&Math.abs(x)<.5))}
+assert.notDeepEqual(classic,soft);assert.deepEqual(double.slice(0,17640),classic.slice(0,17640));
+assert.notDeepEqual(double.slice(17640),classic.slice(17640));assert.throws(()=>bellPreviewSamples('unknown'));
 const schoolId='100000001',uid='fixture-admin';
 const db=new Map([['schools/'+schoolId,{id:schoolId,active:true}],['schools/'+schoolId+'/members/'+uid,{uid,schoolId,active:true,role:'school_admin'}]]);
 const storage={transaction:async (_,f)=>f({read:async paths=>new Map(paths.map(p=>[p,db.has(p)?{data:structuredClone(db.get(p))}:null])),write:async m=>{for(const [p,d] of m)db.set(p,structuredClone(d))}})};
 const handlers=createSchoolBell({storage});
+let commandRequests=0;
 const fixture=`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><div id=host></div><script type=module>
 import {mountNativeSchoolBell} from '/school-bell-view.mjs';
 mountNativeSchoolBell({host:document.querySelector('#host'),connection:{auth:{currentUser:{uid:'${uid}',getIdToken:async()=>'fixture'}}},member:{uid:'${uid}',schoolId:'${schoolId}',role:'school_admin'},isCurrent:()=>true});
@@ -16,6 +22,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.url==='/'){res.setHeader('Content-Type','text/html');return res.end(fixture)}
   if(['/school-bell-view.mjs','/school-bell-contract.mjs'].includes(req.url)){res.setHeader('Content-Type','text/javascript');return res.end(await readFile(new URL('../../v47'+req.url,import.meta.url)))}
   if(req.url.startsWith('/__smss/bell:')){
+   if(req.url==='/__smss/bell:command')commandRequests++;
    const parts=[];for await(const p of req)parts.push(p);
    const out=await handlers[req.url.slice('/__smss/'.length)]({body:JSON.parse(Buffer.concat(parts).toString()),user:async()=>req.headers.authorization==='Bearer fixture'?{uid}:null});
    res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(out));
@@ -31,6 +38,25 @@ try{
  await page.getByRole('button',{name:'+ घण्टी थप्नुहोस्'}).waitFor();
  await page.getByText('कम्प्युटर जोडिएको छैन').waitFor();
  assert.equal(await page.getByRole('checkbox',{name:'स्वचालित घण्टी'}).isChecked(),false);
+ assert.equal(await page.getByRole('button',{name:'अहिले बजाउनुहोस्'}).isEnabled(),false);
+ // Local audio preview is usable without a paired/online player, and must
+ // never send a real bell command, create a device, or modify the schedule.
+ const beforePreview=structuredClone(db);
+ const choice=page.getByLabel('आवाज',{exact:true}).first();
+ for(const tone of ['classic','double','soft']){
+  await choice.selectOption(tone);
+  await page.getByRole('button',{name:'आवाज सुन्नुहोस्',exact:true}).click();
+  await page.getByText('नमुना यही उपकरणमा बज्दैछ।',{exact:true}).waitFor();
+  if(tone==='double'){
+   await page.getByText('नमुना सकियो।',{exact:true}).waitFor();
+  }else{
+   await page.getByRole('button',{name:'नमुना रोक्नुहोस्',exact:true}).click();
+   await page.getByText('नमुना रोकियो।',{exact:true}).waitFor();
+  }
+  assert.equal(await page.getByRole('button',{name:'आवाज सुन्नुहोस्',exact:true}).getAttribute('aria-pressed'),'false');
+ }
+ await choice.selectOption('classic');
+ assert.equal(commandRequests,0);assert.deepEqual(db,beforePreview);
  assert.equal(await page.getByRole('button',{name:'अहिले बजाउनुहोस्'}).isEnabled(),false);
  assert.equal(await page.getByRole('button',{name:'जडान कोड बनाउनुहोस्'}).isVisible(),false);
  await page.getByRole('button',{name:'नमुना समयतालिका'}).click();
@@ -69,6 +95,7 @@ try{
  await page.getByRole('button',{name:'रोक्नुहोस्'}).click();
  await stopped;
  assert.equal((await handlers['bell:poll']({body:{schoolId,deviceToken:token}})).command.kind,'stop');
+ assert.equal(commandRequests,2,'only explicit school Ring and Stop may send commands');
  for(const width of [320,375,390,768]){
   await page.setViewportSize({width,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'horizontal overflow at '+width);
@@ -76,5 +103,5 @@ try{
  await page.setViewportSize({width:390,height:844});
  if(process.env.BELL_SCREENSHOT)await page.screenshot({path:process.env.BELL_SCREENSHOT,fullPage:true});
  assert.deepEqual(errors,[]);
- console.log('School Bell mobile browser: schedule editing, pairing, ring/stop, and role-scoped API passed.');
+ console.log('School Bell mobile browser: local sound preview with zero controller writes, schedule editing, pairing, ring/stop, and role-scoped API passed.');
 }finally{if(browser)await browser.close();server.close()}
