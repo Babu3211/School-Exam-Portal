@@ -83,7 +83,17 @@ try{
     window.entry=entry;window.basis=await transport.basis({scope,entry},session.token);
   },{scope,entry:row(date,true)});
   const add=()=>page.evaluate(()=>vault.add({module:'attendance',basis,payload:entry}));
-  const waitSettlement=async (id,kind)=>page.waitForFunction(async ({id,kind})=>(await vault.listSyncEntries()).some(e=>e.draft.id===id&&e.settlement?.kind===kind),{id,kind},{timeout:20000});
+  // Playwright's predicate polling must not treat an unresolved Promise as a
+  // truthy settlement; explicitly await each actual IndexedDB read.
+  const waitSettlement=async(id,kind)=>{
+    const deadline=Date.now()+20000;
+    while(Date.now()<deadline){
+      const found=await page.evaluate(async({id,kind})=>(await vault.listSyncEntries()).some(e=>e.draft.id===id&&e.settlement?.kind===kind),{id,kind});
+      if(found)return;
+      await new Promise(r=>setTimeout(r,50));
+    }
+    throw Error('Timed out waiting for '+kind+': '+JSON.stringify(await page.evaluate(async id=>({statuses:statuses.slice(-6),settlement:(await vault.listSyncEntries()).find(e=>e.draft.id===id)?.settlement?.kind??null}),id)));
+  };
   const reconnect=async()=>{await context.setOffline(false);await page.evaluate(()=>window.dispatchEvent(new Event('online')));};
 
   await capture('2027-01-01');await context.setOffline(true);const id=await add();
