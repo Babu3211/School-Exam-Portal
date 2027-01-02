@@ -14,7 +14,8 @@ $origin='https://smss.babukrishnakhanal.com.np'
 $endpoint=$origin+'/__smss/bell:poll'
 $voiceNames=@('voice-assembly','voice-period1','voice-period2','voice-period3','voice-period4','voice-period5','voice-period6','voice-period7','voice-period8','voice-lunch-start','voice-lunch-end','voice-break-start','voice-break-end','voice-school-start','voice-school-end','voice-exam-start','voice-exam-end','voice-gather')
 $allSounds=@('classic','double','soft')+$voiceNames
-$voiceDir=Join-Path $base 'voices-v1'
+$packVersion=2
+$voiceDir=Join-Path $base 'voices-v2'
 function Read-Json($path) {
  if(Test-Path -LiteralPath $path){try{return Get-Content -LiteralPath $path -Raw | ConvertFrom-Json}catch{}}
  return $null
@@ -87,7 +88,7 @@ if($Mode -eq 'SelfTest'){
  $s.holidays=@();$s.enabled=$false;if(Due-Bell $s ([datetime]'2027-01-03T10:15:03')){throw 'Disabled exclusion failed'}
  $tmp=[IO.Path]::GetTempFileName();try{Write-BellWave $tmp 'classic';$b=[IO.File]::ReadAllBytes($tmp);if($b.Length -ne 88244 -or [Text.Encoding]::ASCII.GetString($b,0,4) -ne 'RIFF'){throw 'WAV invalid'}}finally{Remove-Item $tmp -Force}
  $fixture=Join-Path (Get-Location).Path 'v47'
- foreach($n in $voiceNames){$ms=Voice-Duration (Join-Path $fixture ('school-bell-'+$n+'.wav'));if($ms -lt 1000 -or $ms -gt 10000){throw 'Announcement duration invalid'}}
+ foreach($n in $voiceNames){$ms=Voice-Duration (Join-Path $fixture ('school-bell-'+$n+'.wav'));if($ms -lt 5000 -or $ms -gt 15000){throw 'Announcement duration invalid'}}
  $s.enabled=$true;$s.entries[0].sound='voice-period1';Assert-Schedule ([pscustomobject]@{schedule=$s;revision=1})
  'SMSS Bell scheduler, tones and Nepali WAV self-test passed';exit
 }
@@ -110,7 +111,7 @@ if($Mode -eq 'Install'){
  try{$token=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)}finally{[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)}
  if($token -notmatch '^[a-f0-9]{64}$'){throw 'Invalid pairing code'}
  [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
- $v=Invoke-RestMethod -Method Post -Uri $endpoint -ContentType 'application/json' -Body (ConvertTo-Json @{schoolId=$sid;deviceToken=$token;probe=$true;voicePack=1} -Compress) -TimeoutSec 15
+ $v=Invoke-RestMethod -Method Post -Uri $endpoint -ContentType 'application/json' -Body (ConvertTo-Json @{schoolId=$sid;deviceToken=$token;probe=$true;voicePack=$packVersion} -Compress) -TimeoutSec 15
  Assert-Schedule $v
  New-Item -ItemType Directory -Path $base -Force | Out-Null
  # Download and validate the whole fixed pack before stopping the older player.
@@ -121,7 +122,7 @@ if($Mode -eq 'Install'){
   Write-Host 'Downloading Nepali announcements...'
   $manifest=Invoke-RestMethod -Uri ($origin+'/school-bell-voice-pack.txt') -TimeoutSec 20
   if($manifest -is [string]){$manifest=$manifest|ConvertFrom-Json}
-  if($manifest.version -ne 1){throw 'Unsupported announcement pack'}
+  if($manifest.version -ne $packVersion){throw 'Unsupported announcement pack'}
   foreach($n in $voiceNames){
    $entry=$manifest.files.PSObject.Properties[$n].Value
    if(!$entry -or $entry.sha256 -notmatch '^[a-f0-9]{64}$' -or $entry.bytes -lt 1000 -or $entry.bytes -gt 500000){throw 'Invalid announcement manifest'}
@@ -142,7 +143,7 @@ if($Mode -eq 'Install'){
    if(Test-Path $voiceDir){Remove-Item -LiteralPath $voiceDir -Recurse -Force}
    Move-Item -LiteralPath $stage -Destination $voiceDir
    Write-Json $deviceFile @{schoolId=$sid;protectedToken=(ConvertFrom-SecureString $secret)}
-   Write-Json $cacheFile @{revision=$v.revision;schedule=$v.schedule;voicePack=1}
+   Write-Json $cacheFile @{revision=$v.revision;schedule=$v.schedule;voicePack=$packVersion}
    # Keep already-played minutes and local pause when updating an existing pairing.
    if(!$updating){Write-Json $firedFile @{minutes=@();command='';status=''};Remove-Item -LiteralPath $pauseFile -Force -ErrorAction SilentlyContinue}
    foreach($tone in @('classic','double','soft')){Write-BellWave (Join-Path $base ($tone+'.wav')) $tone}
@@ -180,13 +181,13 @@ try{try{$owns=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$owns=
  try{$token=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)}finally{[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)}
  $cache=Read-Json $cacheFile;if($cache){try{Assert-Schedule $cache}catch{$cache=$null}}
  $fired=Read-Json $firedFile;if(!$fired){$fired=[pscustomobject]@{minutes=@();command='';status=''}}
- $player=$null;$until=0L;$playKind='';$voicePack=[int](Voice-PackReady)
+ $player=$null;$until=0L;$playKind='';$voicePack=0;if(Voice-PackReady){$voicePack=$packVersion}
  function Stop-Audio {if($script:player){$script:player.Stop();$script:player.Dispose();$script:player=$null};$script:until=0L;$script:playKind=''}
  function Play-Audio($tone,$sec,$kind) {
   if($tone -notin $allSounds -or $sec -lt 1 -or $sec -gt 30){throw 'Invalid bell'}
   Stop-Audio
   if($tone -in $voiceNames){
-   if($voicePack -ne 1){if($kind -eq 'manual'){throw 'Announcement pack unavailable'}else{$tone='classic'}}
+   if($voicePack -ne $packVersion){if($kind -eq 'manual'){throw 'Announcement pack unavailable'}else{$tone='classic'}}
    else{
     $file=Join-Path $voiceDir ($tone+'.wav');$millis=Voice-Duration $file
     $script:player=[System.Media.SoundPlayer]::new($file);$script:player.Load();$script:player.Play()

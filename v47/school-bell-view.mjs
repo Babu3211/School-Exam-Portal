@@ -1,4 +1,4 @@
-import {BELL_SOUNDS,BELL_TONES,VOICE_SOUNDS,VOICE_LABELS,isVoice,voiceForLabel,newBellSchedule,validateBellSchedule} from './school-bell-contract.mjs';
+import {BELL_SOUNDS,BELL_TONES,VOICE_SOUNDS,VOICE_LABELS,isVoice,voiceForLabel,VOICE_PACK_VERSION,newBellSchedule,validateBellSchedule} from './school-bell-contract.mjs';
 
 const days=['आइत','सोम','मंगल','बुध','बिही','शुक्र','शनि'];
 const sounds={classic:'साधारण घण्टी',double:'दोहोरो घण्टी',soft:'मधुर घण्टी',...VOICE_LABELS};
@@ -121,7 +121,7 @@ export function mountNativeSchoolBell({host,connection,member,isCurrent}){
  const sound=field(previewRow,'आवाज',soundSelect('classic'));sound.setAttribute('aria-label','आवाज');
  previewButton=button(previewRow,'आवाज सुन्नुहोस्',playPreview);previewButton.setAttribute('aria-pressed','false');
  previewAudio=el('audio');previewAudio.controls=true;previewAudio.preload='none';previewAudio.setAttribute('playsinline','');previewAudio.setAttribute('aria-label','नमुना अडियो');previewAudio.hidden=true;manual.append(previewAudio);
- muted(manual,'नमुना मोबाइल वा कम्प्युटरमै बज्छ। विद्यालयको स्पिकरमा आदेश जाँदैन।');
+ muted(manual,'नेपाली घोषणा: पाँच पटक घण्टी, त्यसपछि महिला आवाज। नमुना यही उपकरणमा मात्र बज्छ।');
  previewStatus=muted(manual,'');previewStatus.classList.add('bell-preview-status');previewStatus.setAttribute('role','status');
  const setPreview=()=>{resetPreview();previewAudio.src=new URL('./school-bell-'+sound.value+'.wav',import.meta.url).href;previewAudio.hidden=true};
  setPreview();sound.onchange=()=>{setPreview();duration.disabled=isVoice(sound.value)};
@@ -217,13 +217,13 @@ export function mountNativeSchoolBell({host,connection,member,isCurrent}){
   device.textContent=v.online?(v.paused?'कम्प्युटरमा रोकिएको':'कम्प्युटर अनलाइन'):v.paired?'कम्प्युटर अफलाइन':'कम्प्युटर जोडिएको छैन';
   device.dataset.state=v.online?(v.paused?'paused':'online'):'offline';
   sync.textContent=!v.paired?'तल कम्प्युटर जडान खोल्नुहोस्।':v.paused?'कम्प्युटरबाट पुनः चालु गर्नुहोस्।':!v.online?'अहिले बजाउन कम्प्युटर अनलाइन हुनुपर्छ।':v.appliedRevision===v.revision?'समयतालिका कम्प्युटरमा पुगेको छ।':'नयाँ समयतालिका कम्प्युटरमा पठाउँदैछ।';
-  if(v.paired&&v.voicePack!==1)sync.textContent+=' नेपाली घोषणाका लागि नयाँ Bell Service डाउनलोड गरी कम्प्युटरमा चलाउनुहोस्।';
+  if(v.paired&&v.voicePack!==VOICE_PACK_VERSION)sync.textContent+=' नयाँ पाँच घण्टी र स्पष्ट नेपाली आवाजका लागि Bell Service एकपटक अपडेट गर्नुहोस्।';
   if(v.command){const a=v.ack?.id===v.command.id?v.ack.status:null;actionStatus.textContent=a?({started:'कम्प्युटरले घण्टी सुरु गरेको छ।',stopped:'कम्प्युटरले घण्टी रोकेको छ।',failed:'कम्प्युटरमा आवाज बजाउन सकिएन।',skipped:'कम्प्युटरले आदेश छोडेको छ।'}[a]||'आदेशको जवाफ प्राप्त भयो।'):v.command.expiresAt>Date.now()?'आदेश पठाइयो, जवाफ पर्खँदैछ।':'आदेशको समय सकियो; पुष्टि भएन।'}else actionStatus.textContent='';
   if(reset){draft=structuredClone(v.schedule);dirty=false;enabled.checked=draft.enabled;draw();drawHolidays()}
   buttons()
  }
  async function act(fn){if(!active()||busy)return;busy=true;requestVersion++;buttons();try{await fn()}catch(e){if(active())say(errorText(e),'error')}finally{busy=false;if(active())buttons()}}
- async function command(kind){await act(async()=>{if(kind==='ring'&&!confirm('विद्यालयको स्पिकरमा अहिले घण्टी बजाउने?'))return;apply(await call('command',{command:{kind,seconds:Number(duration.value),sound:sound.value}}));say('आदेश पठाइयो। कम्प्युटरको जवाफ पर्खनुहोस्।')})}
+ async function command(kind){await act(async()=>{if(kind==='ring'&&!confirm('विद्यालयको स्पिकरमा अहिले घण्टी बजाउने?'))return;apply(await call('command',{command:{kind,seconds:isVoice(sound.value)?5:Number(duration.value),sound:sound.value}}));say('आदेश पठाइयो। कम्प्युटरको जवाफ पर्खनुहोस्।')})}
  async function poll(){if(!active()||busy||!loaded)return;const version=requestVersion;try{const v=await call('get');if(version===requestVersion&&!busy&&active()){if(!dirty&&v.revision!==remote.revision){clearCode();apply(v,true)}else if(dirty&&v.revision!==remote.revision){say('समयतालिका अर्को ठाउँबाट फेरिएको छ। सुरक्षित गर्नुअघि पुनः लोड गर्नुहोस्।','error');remote={...remote,online:v.online};buttons()}else apply(v)}}catch{if(version===requestVersion&&active()){device.textContent='सम्पर्क भएन';device.dataset.state='offline';remote={...remote,online:false};buttons()}}}
  buttons();void act(async()=>{apply(await call('get'),true);say('')});
  timer=setInterval(()=>void poll(),10000);

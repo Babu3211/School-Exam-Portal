@@ -27,7 +27,7 @@ try {
       assert.equal(invalid.status,416);assert.equal(invalid.headers.get('content-range'),'bytes */'+expected.length);
       const head=await fetch(base()+path,{method:'HEAD'});assert.equal(Number(head.headers.get('content-length')),expected.length);
     }
-    const pack=await (await fetch(base()+'/school-bell-voice-pack.txt')).json();assert.equal(pack.version,1);assert.equal(Object.keys(pack.files).length,18);
+    const pack=await (await fetch(base()+'/school-bell-voice-pack.txt')).json();assert.equal(pack.version,2);assert.equal(pack.ringCount,5);assert.equal(Object.keys(pack.files).length,18);
   }
   const A = 'schools/999990001', B = 'schools/999990002', admin = await enter('admin.a', pw.admin), teacher = await enter('teacher.a', pw.teacher), viewer = await enter('viewer.a', pw.viewer), boss = await enter('super', pw.super), other = await enter('admin.b', pw.admin), nobody = f.getFirestore(a.initializeApp({}, 'nobody'));
   const names = db => f.getDocs(f.query(f.collection(db, A + '/students'), f.where('class', '==', '8'), f.limit(100)));

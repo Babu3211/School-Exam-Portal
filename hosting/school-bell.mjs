@@ -2,16 +2,17 @@
 // school-scoped document is accessed only through this narrowly authorized API.
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto';
 import {fail} from './values.mjs';
-import {newBellSchedule,validateBellSchedule,validateBellCommand,isVoice} from '../v47/school-bell-contract.mjs';
+import {newBellSchedule,validateBellSchedule,validateBellCommand,isVoice,VOICE_PACK_VERSION} from '../v47/school-bell-contract.mjs';
 const digest = token => createHash('sha256').update(token).digest('hex');
 const schoolId = x => {if(typeof x!=='string'||!/^\d{5,20}$/.test(x))throw fail('invalid-argument','Invalid school ID');return x};
 const authorized = (school,member,sid,uid) => school?.id===sid&&school.active===true&&member?.active===true&&member.uid===uid&&member.schoolId===sid&&member.role==='school_admin';
 const forbidden=()=>fail('permission-denied','School Admin or paired Bell Service only.');
+const packVersion=x=>x===1||x===VOICE_PACK_VERSION?x:0;
 const blank=()=>({revision:0,schedule:newBellSchedule(),deviceHash:null,lastSeen:0,appliedRevision:null,paused:false,voicePack:0,command:null,ack:null});
 const validated=(check,value)=>{try{return check(value)}catch(e){throw fail('invalid-argument',e.message)}};
 export function createSchoolBell({storage,now=Date.now,random=()=>randomBytes(32).toString('hex')}){
  const path=sid=>'schools/'+sid+'/school_bell_private/controller';
- const view=(d,t)=>({revision:d.revision,schedule:d.schedule,paired:!!d.deviceHash,lastSeen:d.lastSeen||null,online:!!d.lastSeen&&t-d.lastSeen<45000,appliedRevision:d.appliedRevision,paused:d.paused===true,voicePack:d.voicePack===1?1:0,command:d.command,ack:d.ack});
+ const view=(d,t)=>({revision:d.revision,schedule:d.schedule,paired:!!d.deviceHash,lastSeen:d.lastSeen||null,online:!!d.lastSeen&&t-d.lastSeen<45000,appliedRevision:d.appliedRevision,paused:d.paused===true,voicePack:packVersion(d.voicePack),command:d.command,ack:d.ack});
  const admin=fn=>async ({body,user})=>{
   const sid=schoolId(body.schoolId),account=await user(),uid=account?.uid;
   if(typeof uid!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(uid))throw forbidden();
@@ -32,7 +33,7 @@ export function createSchoolBell({storage,now=Date.now,random=()=>randomBytes(32
   'bell:command':admin((d,b,t)=>{
    if(!d.deviceHash||!d.lastSeen||t-d.lastSeen>=45000)throw fail('unavailable','Bell Service is not connected. Manual commands require an online player.');
    const command=validated(validateBellCommand,b.command);
-   if(command.kind==='ring'&&isVoice(command.sound)&&d.voicePack!==1)throw fail('unavailable','Update Windows Bell Service to use spoken announcements.');
+   if(command.kind==='ring'&&isVoice(command.sound)&&!packVersion(d.voicePack))throw fail('unavailable','Update Windows Bell Service to use spoken announcements.');
    if(command.kind==='ring'&&d.paused===true)throw fail('unavailable','Windows player is paused locally. Resume it on the school PC.');
    // One pending command; Stop may supersede a Ring. Never queue expired rings.
    if(command.kind==='ring'&&d.command?.expiresAt>t&&d.ack?.id!==d.command.id)throw fail('aborted','A command is pending. Wait or press Stop.');
@@ -44,7 +45,7 @@ export function createSchoolBell({storage,now=Date.now,random=()=>randomBytes(32
    return storage.transaction(false,async tx=>{
     const sch='schools/'+sid,p=path(sid),docs=await tx.read([sch,p]),school=docs.get(sch)?.data,d=docs.get(p)?.data;
     if(school?.id!==sid||school.active!==true||!d?.deviceHash||!timingSafeEqual(Buffer.from(d.deviceHash,'hex'),Buffer.from(digest(token),'hex')))throw forbidden();
-    const t=now(),voicePack=body.voicePack===1?1:0;
+    const t=now(),voicePack=packVersion(body.voicePack);
     // Older installed players receive compatible tones instead of unknown voice IDs.
     const playable=x=>voicePack||!x||!isVoice(x.sound)?x:{...x,sound:'classic'};
     const schedule=voicePack?d.schedule:{...d.schedule,entries:d.schedule.entries.map(playable)};

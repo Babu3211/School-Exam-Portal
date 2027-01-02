@@ -3,7 +3,7 @@ import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {createSchoolBell} from '../school-bell.mjs';
-import {BELL_SOUNDS,VOICE_SOUNDS,voiceForLabel} from '../../v47/school-bell-contract.mjs';
+import {BELL_SOUNDS,VOICE_SOUNDS,voiceForLabel,VOICE_PACK_VERSION} from '../../v47/school-bell-contract.mjs';
 import {createHash} from 'node:crypto';
 import {bellPreviewSamples} from '../../v47/school-bell-view.mjs';
 const classic=bellPreviewSamples('classic'),double=bellPreviewSamples('double'),soft=bellPreviewSamples('soft');
@@ -11,11 +11,32 @@ for(const samples of [classic,double,soft]){assert.equal(samples.length,44100);a
 assert.notDeepEqual(classic,soft);assert.deepEqual(double.slice(0,17640),classic.slice(0,17640));
 assert.notDeepEqual(double.slice(17640),classic.slice(17640));assert.throws(()=>bellPreviewSamples('unknown'));
 const manifest=JSON.parse(await readFile(new URL('../../v47/school-bell-voice-pack.txt',import.meta.url),'utf8'));
+assert.equal(manifest.version,VOICE_PACK_VERSION);assert.equal(manifest.ringCount,5);
+assert.equal(manifest.ringStartMs,40);assert.equal(manifest.ringIntervalMs,900);assert.equal(manifest.ringDurationMs,720);assert.equal(manifest.speechStartMs,4850);
+const sampleAt=ms=>44+32*ms;
+const rms=(bytes,start,end)=>{
+ let sum=0,n=0;for(let i=sampleAt(start);i<Math.min(sampleAt(end),bytes.length);i+=2){const x=bytes.readInt16LE(i)/32768;sum+=x*x;n++}return Math.sqrt(sum/n);
+};
+let commonPrefix;
 for(const tone of BELL_SOUNDS){
  const bytes=await readFile(new URL('../../v47/school-bell-'+tone+'.wav',import.meta.url));
  assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,16),'WAVEfmt ');assert.equal(bytes.toString('ascii',36,40),'data');
  assert.equal(bytes.readUInt32LE(40),bytes.length-44);assert.equal(bytes.readInt16LE(20),1);assert.equal(bytes.readInt16LE(22),1);assert.equal(bytes.readInt16LE(34),16);
- if(VOICE_SOUNDS.includes(tone)){assert.equal(manifest.files[tone].bytes,bytes.length);assert.equal(manifest.files[tone].sha256,createHash('sha256').update(bytes).digest('hex'));assert.equal(bytes.readUInt32LE(24),16000);assert(bytes.length>32000);assert(bytes.length<320000)}
+ if(VOICE_SOUNDS.includes(tone)){
+  assert.equal(manifest.files[tone].bytes,bytes.length);assert.equal(manifest.files[tone].sha256,createHash('sha256').update(bytes).digest('hex'));assert.equal(bytes.readUInt32LE(24),16000);assert(bytes.length>160000);assert(bytes.length<480000);
+  const prefix=bytes.subarray(44,sampleAt(manifest.speechStartMs));
+  if(commonPrefix)assert.deepEqual(prefix,commonPrefix);else commonPrefix=prefix;
+  let firstRing;
+  for(let i=0;i<manifest.ringCount;i++){
+   const start=manifest.ringStartMs+i*manifest.ringIntervalMs,end=start+manifest.ringDurationMs;
+   const ring=bytes.subarray(sampleAt(start),sampleAt(end));
+   if(firstRing)assert.deepEqual(ring,firstRing);else firstRing=ring;
+   assert(rms(bytes,start,start+200)>.04,'audible bell strike');
+   const next=i===4?manifest.speechStartMs:start+manifest.ringIntervalMs;
+   assert.equal(rms(bytes,end,next),0,'separate silent interval after strike');
+  }
+  assert(rms(bytes,manifest.speechStartMs,(bytes.length-44)/32)>.025,'speech audio after five rings');
+ }
 }
 assert.equal(Object.keys(manifest.files).length,VOICE_SOUNDS.length);
 assert.equal(voiceForLabel('First period'),'voice-period1');assert.equal(voiceForLabel('खाजा छुट्टी'),'voice-lunch-start');assert.equal(voiceForLabel('unknown'),null);
@@ -94,7 +115,8 @@ try{
  await page.getByRole('button',{name:'जडान कोड बनाउनुहोस्'}).click();
  const pairing=page.getByLabel('जडान कोड');await pairing.waitFor({state:'visible'});const token=await pairing.inputValue();assert.match(token,/^[a-f0-9]{64}$/);
  const device=await handlers['bell:poll']({body:{schoolId,deviceToken:token}});assert.equal(device.schedule.enabled,true);assert.equal(device.schedule.entries.length,10);
- assert.equal(device.schedule.entries[0].sound,'classic');const upgraded=await handlers['bell:poll']({body:{schoolId,deviceToken:token,voicePack:1}});assert.equal(upgraded.schedule.entries[0].sound,'voice-assembly');assert.equal(upgraded.schedule.entries[2].sound,'voice-period2');
+ assert.equal(device.schedule.entries[0].sound,'classic');const upgraded=await handlers['bell:poll']({body:{schoolId,deviceToken:token,voicePack:1}});assert.equal(upgraded.schedule.entries[0].sound,'voice-assembly');assert.equal(upgraded.schedule.entries[2].sound,'voice-period2');assert.equal((await handlers['bell:get']({body:{schoolId},user:async()=>({uid})})).voicePack,1);
+ const v2=await handlers['bell:poll']({body:{schoolId,deviceToken:token,voicePack:2}});assert.equal(v2.schedule.entries[0].sound,'voice-assembly');assert.equal((await handlers['bell:get']({body:{schoolId},user:async()=>({uid})})).voicePack,2);
  assert.deepEqual(device.schedule.holidays,['2027-01-15']);
  assert.equal(device.schedule.entries[1].seconds,7);assert.equal(device.schedule.entries[1].sound,'double');
  assert.deepEqual(device.schedule.entries[1].days,[0,1,2,3,4]);
