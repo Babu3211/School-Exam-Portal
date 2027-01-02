@@ -1,0 +1,32 @@
+name: Read-only V47 live School Bell verification
+on:
+  push:
+    branches: [ci/v47-school-bell-live-check-20270102]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Confirm published build and public Bell files
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          const base = "https://smss.babukrishnakhanal.com.np";
+          const expected = "d84fb22";
+          const get = async path => {
+            const r = await fetch(base + path, {cache:"no-store", headers:{"cache-control":"no-cache"}, signal:AbortSignal.timeout(20000)});
+            console.log(path + " HTTP " + r.status);
+            if (!r.ok) throw new Error("Unexpected HTTP status: " + r.status);
+            return r;
+          };
+          const health = await (await get("/health")).json();
+          console.log("Server build:", health.build);
+          if (!health.ok || !String(health.build).startsWith(expected)) throw new Error("Server is not on the approved School Bell release");
+          const home = await (await get("/")).text();
+          if (!home.includes("school-bell.html")) throw new Error("School Bell menu missing");
+          const bell = await (await get("/school-bell.html")).text();
+          if (!/school.bell/i.test(bell)) throw new Error("School Bell page missing");
+          console.log("Verified actual live build, School Bell menu and module. No writes performed.");
+          JS
