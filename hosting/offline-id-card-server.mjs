@@ -1,4 +1,5 @@
 // Isolated V47 ID card reader: actual Rules, read-only consistent snapshot, no live routes.
+import {makeOfflineAdmitData} from './offline-admit-data.mjs';
 import {createPublicKey,sign,verify} from 'node:crypto';
 import {createBackend} from './backend.mjs';
 import {decode,encode,fail} from './values.mjs';
@@ -41,11 +42,11 @@ export function createExperimentalOfflineCards({storage,rules,signingKey,allowSc
    if(found.length>limit)throw fail('resource-exhausted','Offline roster exceeds safe limit');
    const records=found.map(r=>{const id=r.path.slice(collection.length+1),d=decode(r.data);if(!idOK(id)||d?.schoolId!==scope.schoolId||!teacher&&d.class!==selection.classId)throw stale();return {...d,id};});
    const eligible=teacher?records.filter(r=>staffPerson(r,true).working):withClassRolls(records).filter(isActiveEnrolledStudent).sort((a,b)=>(parseInt(a.rollNo,10)||1e9)-(parseInt(b.rollNo,10)||1e9)||String(a.name).localeCompare(String(b.name)));
-   const rosterIds=(teacher?records:eligible).map(r=>r.id).sort();
+   const rosterIds=(teacher?records:eligible).map(r=>r.id).sort();let manifestVersion=null;
    if(!teacher){
     const [manifest]=await get(root+'/class_roster_manifests/'+selection.classId);let roster;
     try{roster=compactDraftRoster({exists:()=>manifest!==null,data:()=>manifest},scope.schoolId,selection.classId);}catch{throw stale();}
-    if(!same(rosterIds,[...roster.studentIds].sort()))throw stale();
+    if(!same(rosterIds,[...roster.studentIds].sort()))throw stale();manifestVersion=manifest.version;
    }
    if(!eligible.length)throw stale();
    const [[profile],[brand],[saved]]=await Promise.all([get(root+'/school_settings/profile'),get(root+'/login_branding/main'),get(root+'/school_settings/id_cards')]);
@@ -54,7 +55,8 @@ export function createExperimentalOfflineCards({storage,rules,signingKey,allowSc
    const s=saved?.schoolId===scope.schoolId?saved:{},year=bsToday().slice(0,4)||'2083',language=['ne','en'].includes(s.language)?s.language:'ne',design=designsFor(teacher).some(d=>d.id===s[selection.kind])?s[selection.kind]:teacher?'staff-1':'id-1';
    const schoolText=ne=>({name:text(ne?p.nameNepali||p.nameEnglish:p.nameEnglish||p.nameNepali),address:text(ne?p.addressNepali||p.addressEnglish:p.addressEnglish||p.addressNepali),established:text(ne?p.establishedNepali&&'स्था. '+toNepaliDigits(p.establishedNepali):p.establishedEnglish&&'Estd. '+p.establishedEnglish),phone:text(s.phone),email:text(s.email)});
    const projector=teacher?staffPerson:studentPerson;
-   const data={school:{ne:schoolText(true),en:schoolText(false)},logo:brandingMain(scope.schoolId,brand)?.logo??'',year,valid:typeof s.valid==='string'?s.valid:year+'-12-30',design,language,rosterIds,people:eligible.map(r=>({id:r.id,ne:projectCardPerson(projector(r,true),selection.kind),en:projectCardPerson(projector(r,false),selection.kind)}))};
+   const logo=brandingMain(scope.schoolId,brand)?.logo??'', schoolNames={ne:schoolText(true),en:schoolText(false)};
+   const data=selection.kind==='admit'?await makeOfflineAdmitData({selection,root,schoolId:scope.schoolId,year,eligible,rosterIds,manifestVersion,school:schoolNames,logo,get,backend,user}):{school:schoolNames,logo,year,valid:typeof s.valid==='string'?s.valid:year+'-12-30',design,language,rosterIds,people:eligible.map(r=>({id:r.id,ne:projectCardPerson(projector(r,true),selection.kind),en:projectCardPerson(projector(r,false),selection.kind)}))};
    const issuedAt=now();if(issuedAt>=device.expiresAt)throw stale();
    const envelope={schema:CARD_SNAPSHOT,scope,deviceId,publicKey,serial,selection,issuedAt,expiresAt:device.expiresAt,data};
    if(textBytes(envelope).byteLength>MAX_SNAPSHOT_BYTES-1024)throw fail('resource-exhausted','Offline card packet exceeds safe size');

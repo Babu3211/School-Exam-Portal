@@ -230,19 +230,21 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   const check=await session(getSession);if(check.token!==s.token)throw localDenied();
   const packet=await verifyCards(snapshot,row,grant);
   if(!same(packet.selection,selection))throw localDenied();
-  const sealed=await seal(k,row,'cards',snapshot);
+  const slot=selection.kind==='admit'?'admit':'cards';
+  const sealed=await seal(k,row,slot,snapshot);
   if(k!==requireKey())throw localDenied();
   await mutate(db,owner,current=>{
    if(!current||current.blocked||current.revision!==row.revision||current.serverSerial!==grant.serial||now()<current.maxObserved||Math.max(now(),current.serverBase+now()-current.clockBase)>=packet.expiresAt)throw localDenied();
-   return {...current,cards:sealed,cardsSerial:grant.serial,maxObserved:now(),revision:current.revision+1};
+   return {...current,[slot]:sealed,[slot+'Serial']:grant.serial,maxObserved:now(),revision:current.revision+1};
   });
   return {selection,issuedAt:packet.issuedAt,expiresAt:packet.expiresAt};
  }
  async function cachedCards(selection){
   selection=checkedCardSelection(selection);
   const {k,row,grant}=await reportState();
-  if(!row.cards||row.cardsSerial!==grant.serial)throw localDenied();
-  const packet=await verifyCards(await unseal(k,row,'cards',row.cards),row,grant);
+  const slot=selection.kind==='admit'?'admit':'cards';
+  if(!row[slot]||row[slot+'Serial']!==grant.serial)throw localDenied();
+  const packet=await verifyCards(await unseal(k,row,slot,row[slot]),row,grant);
   if(!same(packet.selection,selection))throw localDenied();
   await mutate(db,owner,current=>{
    if(k!==requireKey()||!current||current.blocked||current.revision!==row.revision||current.serverSerial!==grant.serial||now()<current.maxObserved||Math.max(now(),current.serverBase+now()-current.clockBase)>=packet.expiresAt)throw localDenied();
@@ -275,7 +277,7 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
    const sealed=await seal(k,pending,'grant',grant);if(k!==requireKey())throw localDenied();
    await mutate(db,owner,current=>{
     if(!current||current.revision!==pending.revision||current.lastProofAt!==issuedAt)throw Error('Device changed while verifying');
-    return {...current,grant:sealed,cards:null,cardsSerial:null,blocked:false,revision:current.revision+1,serverSerial:verified.serial,maxObserved:localTime,clockBase:localTime,serverBase:verified.issuedAt};
+    return {...current,grant:sealed,cards:null,cardsSerial:null,admit:null,admitSerial:null,blocked:false,revision:current.revision+1,serverSerial:verified.serial,maxObserved:localTime,clockBase:localTime,serverBase:verified.issuedAt};
    });
    return directory();
   }catch(e){await suspend().catch(()=>{});throw e;}
@@ -288,7 +290,7 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   const pending=await mutate(db,owner,row=>{if(!row)throw localDenied();return {...row,blocked:true,revoking:true,revision:row.revision+1};});
   const s=await session(getSession),result=await transport.revoke({scope,confirmed:true},s.token);
   if(result?.revoked!==true)throw Error('Device revocation unconfirmed');
-  await mutate(db,owner,row=>{if(!row||row.deviceId!==pending.deviceId||!row.revoking||!row.blocked)throw localDenied();return {...row,revoking:false,revokedLocally:true,grant:null,report:null,reportSerial:null,cards:null,cardsSerial:null,revision:row.revision+1};});
+  await mutate(db,owner,row=>{if(!row||row.deviceId!==pending.deviceId||!row.revoking||!row.blocked)throw localDenied();return {...row,revoking:false,revokedLocally:true,grant:null,report:null,reportSerial:null,cards:null,cardsSerial:null,admit:null,admitSerial:null,revision:row.revision+1};});
   locked=true;key=null;db.close();
   return {revoked:true};
  }

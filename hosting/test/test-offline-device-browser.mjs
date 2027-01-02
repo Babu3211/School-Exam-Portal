@@ -4,6 +4,8 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {bsToday} from '../../v47/bs-today.mjs';
+import {admitDocId} from '../../v47/admit-card.mjs';
 import {createExperimentalOfflineCards,experimentalCardHandlers} from '../offline-id-card-server.mjs';
 import {createExperimentalOfflineReports,experimentalReportHandlers} from '../offline-report-server.mjs';
 import {createExperimentalAdminMarksReplay} from '../offline-admin-marks-replay.mjs';
@@ -33,6 +35,8 @@ const cards=createExperimentalOfflineCards({...opts,signingKey});
 const reports=createExperimentalOfflineReports({...opts,signingKey}),adminMarks=createExperimentalAdminMarksReplay(opts);
 const admin={auth:{uid,token:{sub:uid,email:uid+'@example.invalid',email_verified:true}}},exam={classId:'8',subjectId:'math',examId:'1st'};
 await seed(base+'/subjects/math',{schoolId,class:'8',name:'Mathematics',active:true,creditHour:4});
+const admitYear=bsToday().slice(0,4)||'2083',admitDate=admitYear+'-09-15';
+await seed(base+'/school_settings/'+admitDocId(admitYear,'1st'),{schoolId,year:admitYear,term:'1st',classes:{'8':{time:'11 AM',note:'Bring admit card',timeEn:'11 AM',noteEn:'Bring admit card',subjects:{math:{date:admitDate,off:false}}}}});
 await seed(base+'/mark_settings/8_math_1st',{schoolId,...exam,id:'8_math_1st',active:true,components:[{key:'th',name:'Theory',fullMarks:50}]});
 const markBasis=await adminMarks.adminMarksBasis(admin,{scope,selection:exam});
 await adminMarks.replayAdminMarks(admin,{schema:1,id:crypto.randomUUID(),scope,module:'admin-marks',createdAt:Date.now(),basis:markBasis,payload:{selection:exam,drafts:[{studentId:'pupil_a',values:{th:42}}],confirmedDraft:true,confirmedReview:true,confirmedSave:true}});
@@ -101,13 +105,19 @@ try{
  await context.setOffline(false);
  await page.evaluate(async()=>{window.cardSelection={kind:'student',classId:'8'};await device.downloadCards({selection:cardSelection,getSession,transport,confirmed:true});});
  await assert.rejects(page.evaluate(()=>device.cachedCards({kind:'teacher'})));
+ await page.evaluate(async()=>{
+  window.admitSelection={kind:'admit',classId:'8',term:'1st'};
+  await device.downloadCards({selection:admitSelection,getSession,transport,confirmed:true});
+ });
+ // Separate packet: preparing admit cards must not evict the student/teacher ID packet.
+ assert.equal(await page.evaluate(async()=>(await device.cachedCards(cardSelection)).data.people.length),1);
  const raw=await page.evaluate(async()=>{
   const db=await new Promise((ok,no)=>{const r=indexedDB.open('smss-v47-offline-device-experimental-v1');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
   const rows=await new Promise((ok,no)=>{const r=db.transaction('device','readonly').objectStore('device').getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});db.close();
   const row=rows[0],plain=new TextDecoder().decode(row.grant.ciphertext);
-  return {count:rows.length,cipherBytes:row.grant.ciphertext.byteLength,extractable:row.privateKey.extractable,hasPlain:plain.includes('Synthetic Pupil Directory Name')||JSON.stringify(row).includes('Synthetic Pupil Directory Name'),hasToken:JSON.stringify(row).includes(session.token),cardsEncrypted:row.cards?.ciphertext?.byteLength>100&&!JSON.stringify(row).includes('Excluded private phone'),reportEncrypted:row.report?.ciphertext?.byteLength>100&&!JSON.stringify(row).includes('OFFLINE COPY')};
+  return {count:rows.length,cipherBytes:row.grant.ciphertext.byteLength,extractable:row.privateKey.extractable,hasPlain:plain.includes('Synthetic Pupil Directory Name')||JSON.stringify(row).includes('Synthetic Pupil Directory Name'),hasToken:JSON.stringify(row).includes(session.token),admitEncrypted:row.admit?.ciphertext?.byteLength>100&&!JSON.stringify(row).includes('Bring admit card'),cardsEncrypted:row.cards?.ciphertext?.byteLength>100&&!JSON.stringify(row).includes('Excluded private phone'),reportEncrypted:row.report?.ciphertext?.byteLength>100&&!JSON.stringify(row).includes('OFFLINE COPY')};
  });
- assert.equal(raw.count,1);assert(raw.cipherBytes>100);assert.equal(raw.extractable,false);assert.equal(raw.hasPlain,false);assert.equal(raw.hasToken,false);assert(raw.reportEncrypted);assert(raw.cardsEncrypted);
+ assert.equal(raw.count,1);assert(raw.cipherBytes>100);assert.equal(raw.extractable,false);assert.equal(raw.hasPlain,false);assert.equal(raw.hasToken,false);assert(raw.reportEncrypted);assert(raw.cardsEncrypted);assert(raw.admitEncrypted);
  await page.evaluate(async()=>{
   const {openExperimentalDraftVault}=await import('/offline-draft-vault.mjs');
   const {createOfflineAttendanceTransport,createExperimentalAttendanceSync}=await import('/offline-attendance-sync.mjs');
@@ -125,6 +135,22 @@ try{
  assert(studentCard.qr&&studentCard.photo&&studentCard.printed===1&&studentCard.text.includes('Synthetic Pupil Directory Name')&&studentCard.css.includes('size:A4 portrait')&&studentCard.height>studentCard.width&&studentCard.sandbox==='allow-same-origin allow-modals');
  await assert.rejects(page.evaluate(()=>device.cachedCards({kind:'student',classId:'9'})));
  console.log('PASS Chromium offline student and teacher ID cards, original QR, local photo, A4/PVC explicit print, encrypted cache');
+ const admitResult=await page.evaluate(async()=>{
+  const frame=document.createElement('iframe');document.body.append(frame);
+  const output=[];
+  for(const form of ['simple','routine']){
+   await cardPrint.showOfflineCards({device,selection:admitSelection,frame,form,language:'en'});
+   let printed=0;frame.contentWindow.print=()=>{printed++};await cardPrint.printOfflineCards({device,frame});
+   const doc=frame.contentDocument;
+   output.push({text:doc.body.innerText,css:doc.querySelector('style').textContent,printed,layout:!!doc.querySelector(form==='simple'?'.page.quarters .xadmit':'.page.admits .admit'),sandbox:frame.getAttribute('sandbox')});
+  }
+  cardPrint.clearOfflineCards(frame);frame.remove();return output;
+ });
+ assert(admitResult[0].text.includes('ADMIT-CARD')&&admitResult[0].css.includes('size:A4 landscape')&&admitResult[0].layout&&admitResult[0].printed===1);
+ assert(admitResult[1].text.includes('ADMIT CARD')&&admitResult[1].text.includes('Mathematics')&&admitResult[1].text.includes(admitDate)&&admitResult[1].css.includes('size:A4 portrait')&&admitResult[1].layout&&admitResult[1].printed===1);
+ assert(admitResult.every(r=>r.text.toUpperCase().includes('SYNTHETIC PUPIL DIRECTORY NAME')&&r.sandbox==='allow-same-origin allow-modals'));
+ await assert.rejects(page.evaluate(()=>device.cachedCards({...admitSelection,term:'2nd'})));
+ console.log('PASS Chromium encrypted Offline Admit Cards both original A4 layouts, complete saved routine, isolated cache and explicit print');
  const result=await page.evaluate(async()=>{
   const cached=await device.cachedReport(reportSelection),frame=document.createElement('iframe');frame.id='offline-report';document.body.append(frame);
   const show=async id=>{
@@ -194,6 +220,7 @@ try{
  await page.evaluate(()=>device.refresh({selection,getSession,transport}));
  await assert.rejects(page.evaluate(()=>device.cachedReport({classId:'8',term:'1st'}))); // old grant serial invalid
  await assert.rejects(page.evaluate(()=>device.cachedCards({kind:'student',classId:'8'})));
+ await assert.rejects(page.evaluate(()=>device.cachedCards({kind:'admit',classId:'8',term:'1st'})));
  await context.setOffline(true);await page.evaluate(()=>{clockShift=120000;});await assert.rejects(page.evaluate(()=>device.directory()));await page.evaluate(()=>{clockShift=0;});
  await assert.rejects(page.evaluate(()=>device.directory()));
  await page.evaluate(()=>device.suspend());await assert.rejects(page.evaluate(()=>device.directory()));

@@ -8,6 +8,9 @@ import {pgStorage,prepareDatabase} from '../pg-storage.mjs';
 import {encode} from '../values.mjs';
 import {createExperimentalOfflineDevices,privateDevicePath} from '../offline-device-server.mjs';
 import {createExperimentalOfflineCards} from '../offline-id-card-server.mjs';
+import {bsToday} from '../../v47/bs-today.mjs';
+import {admitDocId} from '../../v47/admit-card.mjs';
+import {renderOfflineCards} from '../offline-id-card-print.mjs';
 import {CARD_REQUEST,checkedCardSnapshot} from '../offline-id-card-contract.mjs';
 import {DEVICE_REQUEST,checkedGrant,textBytes,asHex,fromHex} from '../offline-device-contract.mjs';
 const rules=readFileSync(new URL('../../v47/firestore.rules',import.meta.url),'utf8'),schoolId='999990097',base='schools/'+schoolId,uid='invented_device_admin',teacherUid='invented_device_teacher';
@@ -50,6 +53,28 @@ try{
  await assert.rejects(cards.snapshot(teacher,studentCardRequest),code('permission-denied'));
  await assert.rejects(cards.snapshot(admin,{...studentCardRequest,selection:{kind:'student',classId:'9'}}),code('permission-denied'));
  await assert.rejects(cards.snapshot(admin,cardRequest(admin,d,g,{kind:'student',classId:'9'})),code('permission-denied'));
+ // Admit packets contain only fields printed on the card; the original
+ // routine selection and dates must be complete before routine mode is allowed.
+ const year=bsToday().slice(0,4)||'2083',admitSel={kind:'admit',classId:'8',term:'1st'},admitReq=()=>cardRequest(admin,d,g,admitSel);
+ const date=year+'-09-15',planPath=base+'/school_settings/'+admitDocId(year,'1st');
+ const plan=(subjects,extra={})=>seed(planPath,{schoolId,year,term:'1st',classes:{'8':{time:'बिहान ११ बजे',note:'Bring card',subjects},...extra}});
+ const missing=await cards.snapshot(admin,admitReq());assert.equal(missing.data.routine,null);
+ const preview=s=>({...s,snapshotId:s.signature});
+ assert.match(renderOfflineCards(preview(missing),{form:'simple'}),/ADMIT-CARD/);
+ assert.throws(()=>renderOfflineCards(preview(missing),{form:'routine'}),/Complete saved exam routine/);
+ await plan({math:{date,off:false}});
+ const admit=await cards.snapshot(admin,admitReq());
+ assert(verify('sha256',textBytes(checkedCardSnapshot(admit)),{key:serverKey.publicKey,dsaEncoding:'ieee-p1363'},fromHex(admit.signature,64)));
+ assert.equal(admit.data.people.length,2);assert.deepEqual(admit.data.routine.rows[0].subjects,[{name:'Math',date}]);
+ assert.equal(admit.data.routine.words.en.time,'11');
+ assert(!JSON.stringify(admit).includes('sensitive_phone'));assert(!JSON.stringify(admit).includes('sensitive_address'));
+ const portrait=renderOfflineCards(preview(admit),{form:'routine',language:'en'});
+ assert.match(portrait,/ADMIT CARD/);assert(portrait.includes(date)&&portrait.includes('Math')&&portrait.includes('size:A4 portrait'));
+ await plan({math:{date:'',off:false}});assert.equal((await cards.snapshot(admin,admitReq())).data.routine,null);
+ await plan({math:{date:year+'-13-01',off:false}});assert.equal((await cards.snapshot(admin,admitReq())).data.routine,null);
+ await plan({math:{date,off:false},deleted_subject:{date,off:false}});assert.equal((await cards.snapshot(admin,admitReq())).data.routine,null);
+ await assert.rejects(cards.snapshot(teacher,admitReq()),code('permission-denied'));
+ await assert.rejects(cards.snapshot(admin,{...admitReq(),selection:{...admitSel,term:'2nd'}}),code('permission-denied'));
  // A changed manifest must not silently return an incomplete class.
  await seed(base+'/class_roster_manifests/8',{schoolId,classId:'8',version:2,ids:['pupil_a']});
  await assert.rejects(cards.snapshot(admin,cardRequest(admin,d,g,{kind:'student',classId:'8'})),code('failed-precondition'));
@@ -64,6 +89,18 @@ try{
  const next=await devices.issue(admin,signed(admin,d,'renew',{classId:'9',includeStaff:false}));assert.equal(next.serial,2);assert.deepEqual(next.students.map(x=>x.id),['pupil_c']);assert.equal(next.staff.length,0);
  await assert.rejects(cards.snapshot(admin,studentCardRequest),code('permission-denied'));
  await assert.rejects(cards.snapshot(admin,cardRequest(admin,d,next,{kind:'teacher'})),code('permission-denied'));
+ // Class 9 optional I: only the student's actual choice may appear.
+ await seed(base+'/students/pupil_c',{schoolId,class:'9',name:'Invented elective pupil',active:true,optionalSubject1:'Optional I Mathematics'});
+ for(const [id,name] of [['core9','English'],['opt9m','Optional I Mathematics'],['opt9e','Optional I Economics']])await seed(base+'/subjects/'+id,{schoolId,class:'9',name,active:true});
+ const exam9={core9:{date,off:false},opt9m:{date:year+'-09-16',off:false},opt9e:{date:year+'-09-16',off:false}};
+ await plan({math:{date,off:false}},{'9':{time:'10 AM',note:'Check date',subjects:exam9}});
+ const req9=()=>cardRequest(admin,d,next,{kind:'admit',classId:'9',term:'1st'});
+ const a9=await cards.snapshot(admin,req9());
+ assert.deepEqual(a9.data.routine.rows[0].subjects.map(s=>s.name),['English','Optional I Mathematics']);
+ await seed(base+'/students/pupil_c',{schoolId,class:'9',name:'Invented elective pupil',active:true});
+ assert.equal((await cards.snapshot(admin,req9())).data.routine,null);
+ await assert.rejects(cards.snapshot(admin,admitReq()),code('permission-denied'));
+ console.log('PASS saved Admit Card both forms, dates, original optional selection, minimal data, signature and grant bounds');
  const expiry=signed(admin,d,'renew');now+=300001;await assert.rejects(devices.issue(admin,expiry),code('failed-precondition'));
  const t=await devices.issue(teacher,signed(teacher,teacherDevice,'enroll',{classId:'8',includeStaff:false}));assert.equal(t.role,'teacher');assert.equal(t.staff.length,0);
  await assert.rejects(cards.snapshot(teacher,cardRequest(teacher,teacherDevice,t,{kind:'student',classId:'8'})),code('permission-denied'));
