@@ -1,0 +1,29 @@
+name: V47 School Bell checks (isolated)
+on:
+  push:
+    branches: ['ci/v47-school-bell-20270102']
+permissions:
+  contents: read
+jobs:
+  browser-and-api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node hosting/test/test-school-bell.mjs
+      - run: npm install --no-package-lock --no-audit --no-fund --no-save --ignore-scripts playwright@1.52.0
+      - run: npx playwright install --with-deps chromium
+      - run: node hosting/test/test-school-bell-ui.mjs
+  windows-player:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - shell: powershell
+        run: |
+          Copy-Item v47/school-bell-windows.txt "$env:RUNNER_TEMP/SMSS-Bell.ps1"
+          & "$env:RUNNER_TEMP/SMSS-Bell.ps1" -Mode SelfTest
