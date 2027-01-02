@@ -7,6 +7,12 @@ import {createBackend,memoryStorage} from '../backend.mjs';
 import {pgStorage,prepareDatabase} from '../pg-storage.mjs';
 import {encode} from '../values.mjs';
 import {createExperimentalOfflineDevices,privateDevicePath} from '../offline-device-server.mjs';
+import {createExperimentalOfflineFinance} from '../offline-finance-server.mjs';
+import {FINANCE_REQUEST,checkedFinanceSnapshot} from '../offline-finance-contract.mjs';
+import {previewFinanceDraft} from '../offline-finance-preview.mjs';
+import {emptyBook,cleanBook,bookForStorage} from '../../v47/salary-book-store.mjs';
+import {calculateBook} from '../../v47/salary-calc.mjs';
+import {emptyAccountBook} from '../../v47/accounts-store.mjs';
 import {createExperimentalOfflineCards} from '../offline-id-card-server.mjs';
 import {bsToday} from '../../v47/bs-today.mjs';
 import {admitDocId} from '../../v47/admit-card.mjs';
@@ -21,7 +27,7 @@ if(process.env.SMSS_OFFLINE_TEST_PG==='1'){
  const pg=createRequire(import.meta.url)('pg');pool=new pg.Pool({host:'127.0.0.1',port:5432,user:'postgres',password:'postgres',database:'smss_offline_ci',max:6});await prepareDatabase(pool);storage=pgStorage(pool);
 }else storage=memoryStorage();
 const backend=createBackend({rules,storage,now:()=>now}),seed=(path,data)=>backend.commit(boss,[{op:'set',path,data:encode(data)}]);
-const keyPair=()=>generateKeyPairSync('ec',{namedCurve:'prime256v1'}),serverKey=keyPair(),opts={storage,rules,signingKey:serverKey.privateKey,allowSchool:s=>s===schoolId,now:()=>now,grantTtlMs:60000},devices=createExperimentalOfflineDevices(opts),cards=createExperimentalOfflineCards(opts);
+const keyPair=()=>generateKeyPairSync('ec',{namedCurve:'prime256v1'}),serverKey=keyPair(),opts={storage,rules,signingKey:serverKey.privateKey,allowSchool:s=>s===schoolId,now:()=>now,grantTtlMs:60000},devices=createExperimentalOfflineDevices(opts),cards=createExperimentalOfflineCards(opts),finance=createExperimentalOfflineFinance(opts);
 const device=()=>{const pair=keyPair();return {...pair,deviceId:randomUUID(),point:asHex(pair.publicKey.export({type:'spki',format:'der'}).subarray(-65))};};
 const d=device(),teacherDevice=device(),other=device(),code=x=>e=>e?.code===x;
 const signed=(u,d,action='enroll',selection={classId:'8',includeStaff:true})=>{
@@ -29,6 +35,7 @@ const signed=(u,d,action='enroll',selection={classId:'8',includeStaff:true})=>{
  return {...body,proof:asHex(sign('sha256',textBytes(body),{key:d.privateKey,dsaEncoding:'ieee-p1363'}))};
 };
 const cardRequest=(u,d,g,selection)=>{const body={schema:CARD_REQUEST,scope:scope(u),deviceId:d.deviceId,publicKey:d.point,serial:g.serial,selection,issuedAt:++now,nonce:randomUUID()};return {...body,proof:asHex(sign('sha256',textBytes(body),{key:d.privateKey,dsaEncoding:'ieee-p1363'}))};};
+const financeRequest=(u,d,g,selection)=>{const body={schema:FINANCE_REQUEST,scope:scope(u),deviceId:d.deviceId,publicKey:d.point,serial:g.serial,selection,issuedAt:++now,nonce:randomUUID()};return {...body,proof:asHex(sign('sha256',textBytes(body),{key:d.privateKey,dsaEncoding:'ieee-p1363'}))};};
 const school=()=>seed(base,{id:schoolId,active:true,rosterManifestMode:'ready',name:'Invented School',iemisCode:schoolId});
 const member=(u,role,active=true)=>seed(base+'/members/'+u,{schoolId,uid:u,role,active});
 const duty=active=>seed(base+'/teacher_assignments/'+schoolId+':'+teacherUid+':8:math',{schoolId,uid:teacherUid,classId:'8',subjectId:'math',active});
@@ -53,6 +60,38 @@ try{
  await assert.rejects(cards.snapshot(teacher,studentCardRequest),code('permission-denied'));
  await assert.rejects(cards.snapshot(admin,{...studentCardRequest,selection:{kind:'student',classId:'9'}}),code('permission-denied'));
  await assert.rejects(cards.snapshot(admin,cardRequest(admin,d,g,{kind:'student',classId:'9'})),code('permission-denied'));
+ // Ordinary finance books are never written by the preparation endpoint.
+ const fy='2083-84',salarySel={kind:'salary',fy},accSel={kind:'accounts',fy,month:9};
+ const salaryPath=base+'/salary_books/'+fy,accountPath=base+'/account_books/'+fy,monthPath=accountPath+'/months/09';
+ const original=emptyBook('2083/84');
+ original.staff=[{id:'salary_a',name:'Invented salary member',nameEn:'Invented salary member',gender:'महिला',rank:'प्रा.',appType:'स्थायी',scale:40000,gradeCount:2,gradeRate:1000,bima:'Yes',epfPercent:20,citType:'percent',citVal:5,mahangi:5000,advanceDed:2000,partialDays:27,account:'private_account_number',pan:'private_pan',epfNo:'private_epf',rateHistory:[{month:9,day:15,rank:'Old',scale:35000,gradeCount:1,gradeRate:1000,incentive:3500}]}];
+ original.settings.paid=[{id:'p1234',status:'paid',date:'2083-08-20',fromMonth:8,toMonth:8,festivalOption:'festival',totals:{},rows:[{name:'private_paid_history',account:'private_paid_bank',net:12}]}];
+ const salary=cleanBook(original);
+ await seed(salaryPath,{schoolId,fiscalYear:fy,version:1,book:bookForStorage(salary),updatedBy:uid,updatedAt:now});
+ const accounts=emptyAccountBook();accounts.banks[0].name='Invented Bank';accounts.banks[0].accountNo='private_school_bank';
+ await seed(accountPath,{schoolId,fiscalYear:fy,version:1,book:accounts,updatedBy:uid,updatedAt:now});
+ await seed(monthPath,{schoolId,fiscalYear:fy,month:9,version:1,vouchers:[{narration:'private_existing_voucher'}],updatedBy:uid,updatedAt:now});
+ const before=await backend.get(boss,[salaryPath,accountPath,monthPath]);
+ const salaryReq=financeRequest(admin,d,g,salarySel),salaryPacket=await finance.snapshot(admin,salaryReq);
+ assert(verify('sha256',textBytes(checkedFinanceSnapshot(salaryPacket)),{key:serverKey.publicKey,dsaEncoding:'ieee-p1363'},fromHex(salaryPacket.signature,64)));
+ assert(!JSON.stringify(salaryPacket).includes('private_'));
+ const salaryInput={fromMonth:9,toMonth:10,festivalOption:'no',staffIds:['salary_a']};
+ const result=previewFinanceDraft(salaryPacket,salaryInput),expected=calculateBook({...salary,settings:{...salary.settings,fromMonth:9,toMonth:10,festivalOption:'no'}});
+ assert.deepEqual(result.totals,expected.totals);assert.equal(result.postingAuthorized,false);assert.equal(result.paymentAuthorized,false);
+ assert(previewFinanceDraft(salaryPacket,{...salaryInput,fromMonth:8,toMonth:9,festivalOption:'festival'}).conflicts.length>=2);
+ assert.throws(()=>previewFinanceDraft(salaryPacket,{...salaryInput,staffIds:['unknown']}));
+ const accReq=financeRequest(admin,d,g,accSel),accPacket=await finance.snapshot(admin,accReq);
+ assert.equal(accPacket.data.count,1);assert(!JSON.stringify(accPacket).includes('private_'));
+ const voucher={type:'expense',date:'2083-09-15',headId:accounts.heads.expense[0].id,mode:'bank',bankId:'main',source:'internal',amount:150000,tds:15000,party:'Invented party',narration:'Invented expense'};
+ const expense=previewFinanceDraft(accPacket,voucher);assert.equal(expense.debit,150000);assert.equal(expense.credit,150000);assert(!('no' in expense.voucher));assert(!('id' in expense.voucher));
+ const income=previewFinanceDraft(accPacket,{...voucher,type:'income',headId:accounts.heads.income[0].id,tds:0});assert.equal(income.debit,income.credit);
+ for(const invalid of [{...voucher,amount:0},{...voucher,date:'2083-09-32'},{...voucher,type:'deposit_out'},{...voucher,no:123},{...voucher,bankId:'unknown'}])assert.throws(()=>previewFinanceDraft(accPacket,invalid));
+ assert.deepEqual(await backend.get(boss,[salaryPath,accountPath,monthPath]),before);
+ await assert.rejects(finance.snapshot(teacher,salaryReq),code('permission-denied'));
+ await assert.rejects(finance.snapshot(admin,{...salaryReq,selection:accSel}),code('permission-denied'));
+ await seed(accountPath,{schoolId,fiscalYear:fy,version:2,book:{...accounts,closedMonths:[9]},updatedBy:uid,updatedAt:now});
+ const closed=await finance.snapshot(admin,financeRequest(admin,d,g,accSel));assert.equal(closed.data.closed,true);assert.throws(()=>previewFinanceDraft(closed,voucher));
+ console.log('PASS private salary exact existing calculation and paid-period warnings, ordinary balanced income/expense draft, no sensitive identifiers or finance writes');
  // Admit packets contain only fields printed on the card; the original
  // routine selection and dates must be complete before routine mode is allowed.
  const year=bsToday().slice(0,4)||'2083',admitSel={kind:'admit',classId:'8',term:'1st'},admitReq=()=>cardRequest(admin,d,g,admitSel);
@@ -103,6 +142,8 @@ try{
  console.log('PASS saved Admit Card both forms, dates, original optional selection, minimal data, signature and grant bounds');
  const expiry=signed(admin,d,'renew');now+=300001;await assert.rejects(devices.issue(admin,expiry),code('failed-precondition'));
  const t=await devices.issue(teacher,signed(teacher,teacherDevice,'enroll',{classId:'8',includeStaff:false}));assert.equal(t.role,'teacher');assert.equal(t.staff.length,0);
+ await assert.rejects(finance.snapshot(teacher,financeRequest(teacher,teacherDevice,t,salarySel)),code('permission-denied'));
+ await assert.rejects(finance.snapshot(admin,financeRequest(admin,d,g,salarySel)),code('permission-denied'));
  await assert.rejects(cards.snapshot(teacher,cardRequest(teacher,teacherDevice,t,{kind:'student',classId:'8'})),code('permission-denied'));
  await assert.rejects(devices.issue(teacher,signed(teacher,teacherDevice,'renew',{classId:'9',includeStaff:false})),code('permission-denied'));
  await assert.rejects(devices.issue(teacher,signed(teacher,teacherDevice,'renew',{classId:'8',includeStaff:true})),code('permission-denied'));

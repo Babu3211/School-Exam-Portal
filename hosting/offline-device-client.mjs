@@ -5,6 +5,7 @@ import {DEVICE_REQUEST,CLOCK_SKEW_MS,MAX_SNAPSHOT_BYTES,asHex,fromHex,publicKeyO
 import {PROFILE_PROOF,profileRequestScope} from './offline-profile-edit-contract.mjs';
 import {REPORT_REQUEST,checkedReportSelection,checkedReportSnapshot,checkedReportData,MAX_REPORT_BYTES} from './offline-report-contract.mjs';
 import {CARD_REQUEST,checkedCardSelection,checkedCardSnapshot} from './offline-id-card-contract.mjs';
+import {FINANCE_REQUEST,checkedFinanceSelection,checkedFinanceSnapshot,checkedFinanceInput} from './offline-finance-contract.mjs';
 const DB='smss-v47-offline-device-experimental-v1',STORE='device',encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
 const problem=(code,message)=>Object.assign(Error(message),{code});
 const requireOnline=()=>problem('failed-precondition','Connect and verify this device online');
@@ -70,7 +71,7 @@ export function createOfflineDeviceTransport({origin=globalThis.location?.origin
   if(!response.ok)throw problem(typeof json?.error?.code==='string'?json.error.code:'unavailable','Device verification not confirmed');
   return json;
  }
- return Object.freeze({grant:(b,t)=>send('offline:deviceGrant',b,t),revoke:(b,t)=>send('offline:deviceRevoke',b,t),report:(b,t)=>send('offline:reportSnapshot',b,t),cards:(b,t)=>send('offline:cardSnapshot',b,t)});
+ return Object.freeze({grant:(b,t)=>send('offline:deviceGrant',b,t),revoke:(b,t)=>send('offline:deviceRevoke',b,t),report:(b,t)=>send('offline:reportSnapshot',b,t),cards:(b,t)=>send('offline:cardSnapshot',b,t),finance:(b,t)=>send('offline:financeSnapshot',b,t)});
 }
 export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKey,create=false,explicitConsent=false,online=()=>navigator.onLine!==false,now=Date.now,dbName=DB}={}){
  scope=checkedScope(scope);
@@ -252,6 +253,86 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   });
   return {scope,selection,issuedAt:packet.issuedAt,expiresAt:packet.expiresAt,snapshotId:packet.signature,data:packet.data};
  }
+ // Finance snapshots and drafts have independent slots. They never enter the
+ // academic write queue or invoke a payment, voucher allocation or ledger write.
+ const financeSlot=selection=>selection.kind==='salary'?'salary':'accounting';
+ const stillCurrent=(current,row,grant,k)=>k===requireKey()&&current&&!current.blocked&&current.revision===row.revision&&current.serverSerial===grant.serial&&now()>=current.maxObserved&&Math.max(now(),current.serverBase+now()-current.clockBase)<grant.expiresAt;
+ async function verifiedFinance(snapshot,row,grant){
+  let p;try{p=checkedFinanceSnapshot(snapshot);}catch{throw localDenied();}
+  if(!own(p.scope,scope)||p.deviceId!==row.deviceId||p.publicKey!==row.publicKey||p.serial!==grant.serial||p.issuedAt<grant.issuedAt||p.expiresAt!==grant.expiresAt||!await signatureVerified(serverPublicKey,p,snapshot.signature)||!stillCurrent(row,row,grant,requireKey())||p.issuedAt>now()+CLOCK_SKEW_MS)throw localDenied();
+  return p;
+ }
+ async function downloadFinance({selection,getSession,transport,confirmed=false}={}){
+  if(confirmed!==true||typeof transport?.finance!=='function')throw Error('Explicit private finance preparation required');
+  selection=checkedFinanceSelection(selection);
+  const sessionBefore=await session(getSession),{k,row,grant}=await reportState(),slot=financeSlot(selection);
+  const body={schema:FINANCE_REQUEST,scope,deviceId:row.deviceId,publicKey:row.publicKey,serial:grant.serial,selection,issuedAt:now(),nonce:crypto.randomUUID()};
+  const proof=asHex(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},row.privateKey,textBytes(body)));
+  let snapshot;try{snapshot=await transport.finance({...body,proof},sessionBefore.token);}catch(e){if(['permission-denied','unauthenticated'].includes(e?.code))await suspend();throw e;}
+  if((await session(getSession)).token!==sessionBefore.token)throw localDenied();
+  const p=await verifiedFinance(snapshot,row,grant);
+  if(!same(p.selection,selection))throw localDenied();
+  const sealed=await seal(k,row,slot,snapshot);
+  await mutate(db,owner,current=>{
+   if(!stillCurrent(current,row,grant,k))throw localDenied();
+   return {...current,[slot]:sealed,[slot+'Serial']:grant.serial,revision:current.revision+1,maxObserved:now()};
+  });
+  return {selection,issuedAt:p.issuedAt,expiresAt:p.expiresAt};
+ }
+ async function financeContext(selection){
+  selection=checkedFinanceSelection(selection);
+  const {k,row,grant}=await reportState(),slot=financeSlot(selection);
+  if(!row[slot]||row[slot+'Serial']!==grant.serial)throw localDenied();
+  const packet=await unseal(k,row,slot,row[slot]),p=await verifiedFinance(packet,row,grant);
+  if(!same(p.selection,selection))throw localDenied();
+  return {k,row,grant,slot,p,packet};
+ }
+ async function cachedFinance(selection){
+  const {k,row,grant,p,packet}=await financeContext(selection);
+  await mutate(db,owner,current=>{
+   if(!stillCurrent(current,row,grant,k))throw localDenied();return {...current,maxObserved:now()};
+  });
+  return {scope,selection:p.selection,issuedAt:p.issuedAt,expiresAt:p.expiresAt,snapshotId:packet.signature,data:p.data};
+ }
+ async function saveFinanceDraft({selection,input,confirmed=false,replace=false}={}){
+  if(confirmed!==true)throw Error('Explicit local draft confirmation required');
+  const {k,row,grant,slot,p}=await financeContext(selection),draftSlot=slot+'Draft';
+  input=checkedFinanceInput(input,p.selection,p.data);
+  if(row[draftSlot]&&replace!==true)throw Error('Existing finance draft; confirm replacement explicitly');
+  const draft={id:crypto.randomUUID(),selection:p.selection,input,basisHash:await digest(p.data),createdAt:now()};
+  const sealed=await seal(k,row,draftSlot,draft);
+  await mutate(db,owner,current=>{
+   if(!stillCurrent(current,row,grant,k))throw localDenied();
+   return {...current,[draftSlot]:sealed,revision:current.revision+1,maxObserved:now()};
+  });
+  return {id:draft.id,localOnly:true,postingAuthorized:false};
+ }
+ async function readFinanceDraft(selection){
+  const {k,row,grant,slot,p}=await financeContext(selection),draftSlot=slot+'Draft';
+  if(!row[draftSlot])return null;
+  const d=await unseal(k,row,draftSlot,row[draftSlot]);
+  if(!same(d.selection,selection))throw Error('A draft for a different fiscal year/month exists; reopen that selection');
+  const status=d.basisHash===await digest(p.data)?'current':'conflict';
+  await mutate(db,owner,current=>{if(!stillCurrent(current,row,grant,k))throw localDenied();return {...current,maxObserved:now()};});
+  return {...d,status,localOnly:true,postingAuthorized:false};
+ }
+ // A reconnect rechecks actual saved data using an authenticated, signed
+ // server snapshot. A changed book/month is retained for review, not overwritten.
+ async function reviewFinanceDraft({selection,getSession,transport,confirmed=false}={}){
+  if(confirmed!==true)throw Error('Explicit reconnect review required');
+  await downloadFinance({selection,getSession,transport,confirmed:true});
+  const draft=await readFinanceDraft(selection);
+  return draft?{...draft,status:draft.status==='current'?'ready-for-online-review':'conflict',postingAuthorized:false,paymentAuthorized:false}:null;
+ }
+ async function discardFinanceDraft({selection,confirmed=false}={}){
+  if(confirmed!==true)throw Error('Explicit discard confirmation required');
+  const {k,row,grant,slot}=await financeContext(selection),draftSlot=slot+'Draft';
+  if(!row[draftSlot])return false;
+  const draft=await unseal(k,row,draftSlot,row[draftSlot]);
+  if(!same(draft.selection,selection))throw Error('Open the exact saved draft selection first');
+  await mutate(db,owner,current=>{if(!stillCurrent(current,row,grant,k))throw localDenied();return {...current,[draftSlot]:null,revision:current.revision+1,maxObserved:now()};});
+  return true;
+ }
  async function refresh({selection,getSession,transport,enroll=false,confirmEnrollment=false}={}){
   selection=checkedSelection(selection);const k=requireKey();
   if(enroll&&confirmEnrollment!==true)throw Error('Explicit private-device enrollment required');
@@ -277,7 +358,7 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
    const sealed=await seal(k,pending,'grant',grant);if(k!==requireKey())throw localDenied();
    await mutate(db,owner,current=>{
     if(!current||current.revision!==pending.revision||current.lastProofAt!==issuedAt)throw Error('Device changed while verifying');
-    return {...current,grant:sealed,cards:null,cardsSerial:null,admit:null,admitSerial:null,blocked:false,revision:current.revision+1,serverSerial:verified.serial,maxObserved:localTime,clockBase:localTime,serverBase:verified.issuedAt};
+    return {...current,grant:sealed,cards:null,cardsSerial:null,admit:null,admitSerial:null,salary:null,salarySerial:null,accounting:null,accountingSerial:null,blocked:false,revision:current.revision+1,serverSerial:verified.serial,maxObserved:localTime,clockBase:localTime,serverBase:verified.issuedAt};
    });
    return directory();
   }catch(e){await suspend().catch(()=>{});throw e;}
@@ -290,9 +371,9 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   const pending=await mutate(db,owner,row=>{if(!row)throw localDenied();return {...row,blocked:true,revoking:true,revision:row.revision+1};});
   const s=await session(getSession),result=await transport.revoke({scope,confirmed:true},s.token);
   if(result?.revoked!==true)throw Error('Device revocation unconfirmed');
-  await mutate(db,owner,row=>{if(!row||row.deviceId!==pending.deviceId||!row.revoking||!row.blocked)throw localDenied();return {...row,revoking:false,revokedLocally:true,grant:null,report:null,reportSerial:null,cards:null,cardsSerial:null,admit:null,admitSerial:null,revision:row.revision+1};});
+  await mutate(db,owner,row=>{if(!row||row.deviceId!==pending.deviceId||!row.revoking||!row.blocked)throw localDenied();return {...row,revoking:false,revokedLocally:true,grant:null,report:null,reportSerial:null,cards:null,cardsSerial:null,admit:null,admitSerial:null,salary:null,salarySerial:null,accounting:null,accountingSerial:null,salaryDraft:null,accountingDraft:null,revision:row.revision+1};});
   locked=true;key=null;db.close();
   return {revoked:true};
  }
- return Object.freeze({directory,profileProof,downloadReport,cachedReport,downloadCards,cachedCards,refresh,suspend,revoke,lock(){locked=true;key=null;db.close();}});
+ return Object.freeze({directory,profileProof,downloadReport,cachedReport,downloadCards,cachedCards,downloadFinance,cachedFinance,saveFinanceDraft,readFinanceDraft,reviewFinanceDraft,discardFinanceDraft,refresh,suspend,revoke,lock(){locked=true;key=null;db.close();}});
 }

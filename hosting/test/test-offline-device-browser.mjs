@@ -6,6 +6,9 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {bsToday} from '../../v47/bs-today.mjs';
 import {admitDocId} from '../../v47/admit-card.mjs';
+import {createExperimentalOfflineFinance,experimentalFinanceHandlers} from '../offline-finance-server.mjs';
+import {emptyBook,cleanBook,bookForStorage} from '../../v47/salary-book-store.mjs';
+import {emptyAccountBook} from '../../v47/accounts-store.mjs';
 import {createExperimentalOfflineCards,experimentalCardHandlers} from '../offline-id-card-server.mjs';
 import {createExperimentalOfflineReports,experimentalReportHandlers} from '../offline-report-server.mjs';
 import {createExperimentalAdminMarksReplay} from '../offline-admin-marks-replay.mjs';
@@ -30,6 +33,7 @@ await seed(base+'/staff/staff_a',{schoolId,name:'Synthetic Staff Directory Name'
 await accounts.create({uid,email:uid+'@example.invalid',password});
 const signingKey=generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey,devices=createExperimentalOfflineDevices({storage,rules,signingKey,allowSchool:s=>s===schoolId,grantTtlMs:60000});
 const opts={storage,rules,signingKey:new Uint8Array(32).fill(49),allowSchool:s=>s===schoolId};
+const finance=createExperimentalOfflineFinance({...opts,signingKey});
 const profiles=createExperimentalProfileEdits(opts),attendance=createExperimentalAcademicReplay(opts);
 const cards=createExperimentalOfflineCards({...opts,signingKey});
 const reports=createExperimentalOfflineReports({...opts,signingKey}),adminMarks=createExperimentalAdminMarksReplay(opts);
@@ -40,13 +44,24 @@ await seed(base+'/school_settings/'+admitDocId(admitYear,'1st'),{schoolId,year:a
 await seed(base+'/mark_settings/8_math_1st',{schoolId,...exam,id:'8_math_1st',active:true,components:[{key:'th',name:'Theory',fullMarks:50}]});
 const markBasis=await adminMarks.adminMarksBasis(admin,{scope,selection:exam});
 await adminMarks.replayAdminMarks(admin,{schema:1,id:crypto.randomUUID(),scope,module:'admin-marks',createdAt:Date.now(),basis:markBasis,payload:{selection:exam,drafts:[{studentId:'pupil_a',values:{th:42}}],confirmedDraft:true,confirmedReview:true,confirmedSave:true}});
-const service=createService({backend,accounts,more:{...experimentalDeviceHandlers(devices),...experimentalOfflineHandlers(attendance,null,{profiles}),...experimentalReportHandlers(reports),...experimentalCardHandlers(cards)}});
-const files=new Map(['offline-device-client.mjs','offline-device-contract.mjs','offline-replay-contract.mjs','offline-profile-edit-contract.mjs','offline-report-contract.mjs','offline-id-card-contract.mjs','offline-draft-vault.mjs','offline-attendance-sync.mjs'].map(name=>['/'+name,readFileSync(new URL('../'+name,import.meta.url))]));
+ const fy='2083-84',salaryPath=base+'/salary_books/'+fy,accountPath=base+'/account_books/'+fy,monthPath=accountPath+'/months/09';
+ const sampleSalary=emptyBook('2083/84');sampleSalary.staff=[{id:'salary_a',name:'Invented salary user',scale:38000,rank:'Primary',appType:'स्थायी',epfPercent:20,account:'private_salary_account',pan:'private_pan'}];
+ const salary=cleanBook(sampleSalary),account=emptyAccountBook();account.banks[0].accountNo='private_school_account';
+ await seed(salaryPath,{schoolId,fiscalYear:fy,version:1,book:bookForStorage(salary),updatedBy:uid,updatedAt:Date.now()});
+ await seed(accountPath,{schoolId,fiscalYear:fy,version:1,book:account,updatedBy:uid,updatedAt:Date.now()});
+ const salaryInput={fromMonth:9,toMonth:9,festivalOption:'no',staffIds:['salary_a']};
+ const voucherInput={type:'expense',date:'2083-09-15',headId:account.heads.expense[0].id,mode:'bank',bankId:'main',source:'internal',amount:245000,tds:10000,party:'Invented voucher party',narration:'Invented expense draft'};
+ const financeBefore=await backend.get(boss,[salaryPath,accountPath,monthPath]);
+const service=createService({backend,accounts,more:{...experimentalDeviceHandlers(devices),...experimentalOfflineHandlers(attendance,null,{profiles}),...experimentalReportHandlers(reports),...experimentalCardHandlers(cards),...experimentalFinanceHandlers(finance)}});
+const files=new Map(['offline-device-client.mjs','offline-device-contract.mjs','offline-replay-contract.mjs','offline-profile-edit-contract.mjs','offline-report-contract.mjs','offline-id-card-contract.mjs','offline-finance-contract.mjs','offline-draft-vault.mjs','offline-attendance-sync.mjs'].map(name=>['/'+name,readFileSync(new URL('../'+name,import.meta.url))]));
+for(const n of ['bs-today.mjs','nepal-date.mjs'])files.set('/v47/'+n,readFileSync(new URL('../../v47/'+n,import.meta.url)));
 const {build}=createRequire(import.meta.url)('esbuild');
 const bundle=await build({entryPoints:[fileURLToPath(new URL('../offline-report-print.mjs',import.meta.url))],bundle:true,write:false,format:'esm',platform:'browser'});
 files.set('/report-print-fixture.mjs',bundle.outputFiles[0].contents);
 const cardsBundle=await build({entryPoints:[fileURLToPath(new URL('../offline-id-card-print.mjs',import.meta.url))],bundle:true,write:false,format:'esm',platform:'browser'});
 files.set('/card-print-fixture.mjs',cardsBundle.outputFiles[0].contents);
+const financeBundle=await build({entryPoints:[fileURLToPath(new URL('../offline-finance-preview.mjs',import.meta.url))],bundle:true,write:false,format:'esm',platform:'browser'});
+files.set('/finance-preview-fixture.mjs',financeBundle.outputFiles[0].contents);
 const server=createServer((req,res)=>{
  if(req.url.startsWith('/__smss/'))return void service(req,res);
  if(files.has(req.url)){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(files.get(req.url));}
@@ -111,13 +126,19 @@ try{
  });
  // Separate packet: preparing admit cards must not evict the student/teacher ID packet.
  assert.equal(await page.evaluate(async()=>(await device.cachedCards(cardSelection)).data.people.length),1);
+ await page.evaluate(async({fy,salaryInput,voucherInput})=>{
+  window.finPreview=await import('/finance-preview-fixture.mjs');
+  window.salarySelect={kind:'salary',fy};window.accountsSelect={kind:'accounts',fy,month:9};
+  window.salaryInput=salaryInput;window.voucherInput=voucherInput;
+  for(const selection of [salarySelect,accountsSelect])await device.downloadFinance({selection,getSession,transport,confirmed:true});
+ },{fy,salaryInput,voucherInput});
  const raw=await page.evaluate(async()=>{
   const db=await new Promise((ok,no)=>{const r=indexedDB.open('smss-v47-offline-device-experimental-v1');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
   const rows=await new Promise((ok,no)=>{const r=db.transaction('device','readonly').objectStore('device').getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});db.close();
   const row=rows[0],plain=new TextDecoder().decode(row.grant.ciphertext);
-  return {count:rows.length,cipherBytes:row.grant.ciphertext.byteLength,extractable:row.privateKey.extractable,hasPlain:plain.includes('Synthetic Pupil Directory Name')||JSON.stringify(row).includes('Synthetic Pupil Directory Name'),hasToken:JSON.stringify(row).includes(session.token),admitEncrypted:row.admit?.ciphertext?.byteLength>100&&!JSON.stringify(row).includes('Bring admit card'),cardsEncrypted:row.cards?.ciphertext?.byteLength>100&&!JSON.stringify(row).includes('Excluded private phone'),reportEncrypted:row.report?.ciphertext?.byteLength>100&&!JSON.stringify(row).includes('OFFLINE COPY')};
+  return {count:rows.length,cipherBytes:row.grant.ciphertext.byteLength,extractable:row.privateKey.extractable,hasPlain:plain.includes('Synthetic Pupil Directory Name')||JSON.stringify(row).includes('Synthetic Pupil Directory Name'),hasToken:JSON.stringify(row).includes(session.token),financeEncrypted:row.salary?.ciphertext?.byteLength>100&&row.accounting?.ciphertext?.byteLength>100&&!JSON.stringify(row).includes('private_salary_account'),admitEncrypted:row.admit?.ciphertext?.byteLength>100&&!JSON.stringify(row).includes('Bring admit card'),cardsEncrypted:row.cards?.ciphertext?.byteLength>100&&!JSON.stringify(row).includes('Excluded private phone'),reportEncrypted:row.report?.ciphertext?.byteLength>100&&!JSON.stringify(row).includes('OFFLINE COPY')};
  });
- assert.equal(raw.count,1);assert(raw.cipherBytes>100);assert.equal(raw.extractable,false);assert.equal(raw.hasPlain,false);assert.equal(raw.hasToken,false);assert(raw.reportEncrypted);assert(raw.cardsEncrypted);assert(raw.admitEncrypted);
+ assert.equal(raw.count,1);assert(raw.cipherBytes>100);assert.equal(raw.extractable,false);assert.equal(raw.hasPlain,false);assert.equal(raw.hasToken,false);assert(raw.reportEncrypted);assert(raw.cardsEncrypted);assert(raw.admitEncrypted);assert(raw.financeEncrypted);
  await page.evaluate(async()=>{
   const {openExperimentalDraftVault}=await import('/offline-draft-vault.mjs');
   const {createOfflineAttendanceTransport,createExperimentalAttendanceSync}=await import('/offline-attendance-sync.mjs');
@@ -131,6 +152,44 @@ try{
  await context.setOffline(true);
  assert.deepEqual(await page.evaluate(()=>device.directory()),initial);
  await assert.rejects(page.evaluate(()=>device.refresh({selection,getSession,transport})));
+ const financeDrafts=await page.evaluate(async()=>{
+  const s=await device.cachedFinance(salarySelect),a=await device.cachedFinance(accountsSelect);
+  const payroll=finPreview.previewFinanceDraft(s,salaryInput),voucher=finPreview.previewFinanceDraft(a,voucherInput);
+  const one=await device.saveFinanceDraft({selection:salarySelect,input:salaryInput,confirmed:true});
+  const two=await device.saveFinanceDraft({selection:accountsSelect,input:voucherInput,confirmed:true});
+  const d1=await device.readFinanceDraft(salarySelect),d2=await device.readFinanceDraft(accountsSelect);
+  return {one,two,d1,d2,total:payroll.totals.netPayable,debit:voucher.debit,credit:voucher.credit,privateFields:JSON.stringify([s,a]).includes('private_')};
+ });
+ assert(financeDrafts.total>0&&financeDrafts.debit===245000&&financeDrafts.credit===245000&&!financeDrafts.privateFields);
+ assert(financeDrafts.d1.status==='current'&&financeDrafts.d2.status==='current'&&!financeDrafts.one.postingAuthorized&&!financeDrafts.two.postingAuthorized);
+ await assert.rejects(page.evaluate(()=>device.saveFinanceDraft({selection:salarySelect,input:salaryInput,confirmed:true}))); // no silent replacement
+ assert.deepEqual(await backend.get(boss,[salaryPath,accountPath,monthPath]),financeBefore);
+ const encryptedDraft=await page.evaluate(async()=>{
+  const db=await new Promise((ok,no)=>{const r=indexedDB.open('smss-v47-offline-device-experimental-v1');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
+  const rows=await new Promise((ok,no)=>{const r=db.transaction('device','readonly').objectStore('device').getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});db.close();
+  const row=rows[0];return row.salaryDraft?.ciphertext?.byteLength>100&&row.accountingDraft?.ciphertext?.byteLength>100&&!JSON.stringify(row).includes('Invented expense draft');
+ });
+ assert(encryptedDraft);
+ await page.evaluate(()=>{
+  window.financeStatuses=[];
+  window.financeCoordinator=finPreview.createFinanceReviewCoordinator({device,selections:[salarySelect],getSession,transport,confirmed:true,onStatus:s=>financeStatuses.push(s)});
+  financeCoordinator.start();
+ });
+ await context.setOffline(false);
+ await page.waitForFunction(()=>financeStatuses.some(s=>s.status==='ready-for-online-review'),null,{timeout:10000});
+ await page.evaluate(()=>financeCoordinator.stop());
+ const ready=await page.evaluate(()=>device.reviewFinanceDraft({selection:salarySelect,getSession,transport,confirmed:true}));
+ assert.equal(ready.status,'ready-for-online-review');assert.equal(ready.paymentAuthorized,false);
+ // Simulate another user posting a new voucher online. The offline draft must
+ // survive a changed version without any automatic posting/overwrite.
+ await seed(monthPath,{schoolId,fiscalYear:fy,month:9,version:1,vouchers:[{narration:'Other online record'}],updatedBy:uid,updatedAt:Date.now()});
+ const afterOtherOnline=await backend.get(boss,[salaryPath,accountPath,monthPath]);
+ const conflictFinance=await page.evaluate(()=>device.reviewFinanceDraft({selection:accountsSelect,getSession,transport,confirmed:true}));
+ assert(conflictFinance.status==='conflict'&&conflictFinance.id===financeDrafts.two.id&&!conflictFinance.postingAuthorized);
+ assert.deepEqual(await backend.get(boss,[salaryPath,accountPath,monthPath]),afterOtherOnline);
+ await context.setOffline(true);
+ assert.equal(await page.evaluate(async()=>(await device.readFinanceDraft(accountsSelect)).status),'conflict');
+ console.log('PASS Chromium encrypted offline salary and ordinary voucher drafts, fresh reconnect review, version conflict retained, no postings');
  const studentCard=await printCards('student','a4','id-1');
  assert(studentCard.qr&&studentCard.photo&&studentCard.printed===1&&studentCard.text.includes('Synthetic Pupil Directory Name')&&studentCard.css.includes('size:A4 portrait')&&studentCard.height>studentCard.width&&studentCard.sandbox==='allow-same-origin allow-modals');
  await assert.rejects(page.evaluate(()=>device.cachedCards({kind:'student',classId:'9'})));
@@ -221,6 +280,9 @@ try{
  await assert.rejects(page.evaluate(()=>device.cachedReport({classId:'8',term:'1st'}))); // old grant serial invalid
  await assert.rejects(page.evaluate(()=>device.cachedCards({kind:'student',classId:'8'})));
  await assert.rejects(page.evaluate(()=>device.cachedCards({kind:'admit',classId:'8',term:'1st'})));
+ await assert.rejects(page.evaluate(()=>device.cachedFinance({kind:'salary',fy:'2083-84'})));
+ const retainedFinance=await page.evaluate(()=>device.reviewFinanceDraft({selection:{kind:'accounts',fy:'2083-84',month:9},getSession,transport,confirmed:true}));
+ assert.equal(retainedFinance.status,'conflict');assert.equal(retainedFinance.id,financeDrafts.two.id);
  await context.setOffline(true);await page.evaluate(()=>{clockShift=120000;});await assert.rejects(page.evaluate(()=>device.directory()));await page.evaluate(()=>{clockShift=0;});
  await assert.rejects(page.evaluate(()=>device.directory()));
  await page.evaluate(()=>device.suspend());await assert.rejects(page.evaluate(()=>device.directory()));
