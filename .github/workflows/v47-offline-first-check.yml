@@ -1,0 +1,39 @@
+name: V47 offline-first isolated static-shell checks (no deploy)
+on:
+  push:
+    branches: [work/v47-offline-first-20270102]
+permissions:
+  contents: read
+jobs:
+  static-shell:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Static shell safety and syntax
+        run: |
+          node --check hosting/build-release.mjs
+          node --check hosting/offline-shell.mjs
+          node --check hosting/offline-shell-worker.js
+          node hosting/test/test-offline-shell.mjs
+      - name: Install isolated browser test dependencies
+        run: |
+          npm install --ignore-scripts --no-save --no-package-lock --no-audit --no-fund playwright@1.52.0 esbuild@0.25.5 pg@8
+          node node_modules/esbuild/install.js
+          npx playwright install --with-deps chromium
+      - name: Local synthetic browser fixture (no credentials)
+        run: node hosting/test/test-offline-shell-browser.mjs
+      - name: Build V47 public static bundle and opt-in own-hosting shell (no release)
+        run: |
+          node v47/build-hosting.mjs
+          SMSS_OFFLINE_SHELL=1 node hosting/build-release.mjs rel
+      - name: Verify worker and original default build
+        run: |
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; import {gunzipSync} from "node:zlib"; import assert from "node:assert/strict"; const site=JSON.parse(gunzipSync(readFileSync("rel/site.json.gz"))); const worker=gunzipSync(Buffer.from(site.files["v47-service-worker.js"].gzip,"base64")).toString(); assert(worker.startsWith("const SMSS_OFFLINE_SHELL = ")); const manifest=JSON.parse(worker.slice(worker.indexOf("=")+1,worker.indexOf(";"))); assert.equal(manifest.build,site.build); assert(manifest.entries.length>100); assert(manifest.entries.every(([name,tag])=>site.files[name]?.tag===tag));'
+          node hosting/build-release.mjs rel-default
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; import {gunzipSync} from "node:zlib"; import assert from "node:assert/strict"; const site=JSON.parse(gunzipSync(readFileSync("rel-default/site.json.gz"))); const worker=gunzipSync(Buffer.from(site.files["v47-service-worker.js"].gzip,"base64")).toString(); assert(worker.includes("network-only navigation")); assert(!worker.includes("const SMSS_OFFLINE_SHELL"));'

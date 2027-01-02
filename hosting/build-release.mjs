@@ -26,6 +26,12 @@ for (const e of readdirSync(dist, {recursive: true, withFileTypes: true})) {
 const js = n => readFileSync(`hosting/${n}.mjs`, 'utf8').replace(/(['"]\.\/[\w-]+)\.mjs/g, '$1.js');
 for (const n of ['values', 'transport', 'firestore', 'app-client', 'auth-client', 'firestore-client']) add(`__sdk/${n}.js`, js(n));
 for (const [n, m] of [['app', 'app-client'], ['auth', 'auth-client'], ['firestore', 'firestore-client'], ['firestore-lite', 'firestore-client']]) add(`__sdk/firebase-${n}.js`, `export * from './${m}.js';`);
+// Experimental V47 app shell only: explicitly enabled for isolated, invented-data tests.
+// Default release output remains the existing network-only worker.
+if (process.env.SMSS_OFFLINE_SHELL === '1') {
+  const {renderOfflineShell} = await import('./offline-shell.mjs');
+  add('v47-service-worker.js', Buffer.from(renderOfflineShell({build, files})));
+}
 if (stray.length) throw Error('These files still reach Firebase: ' + stray.join(', '));
 const hosting = JSON.parse(readFileSync('v47/firebase.json', 'utf8')).hosting, redirects = Object.fromEntries(hosting.redirects.map(r => [r.source, r.destination]));
 if (JSON.stringify(hosting.rewrites) !== JSON.stringify([{source: '/result', destination: '/result.html'}, {source: '/result/*', destination: '/result.html'}])) throw Error('Hosting rewrites changed: update server.mjs');
