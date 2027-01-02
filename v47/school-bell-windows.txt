@@ -1,0 +1,203 @@
+# SMSS School Bell Service for Windows PowerShell 5.1+
+# Runs in the signed-in user's audio session, not as a Session 0 Windows service.
+# No administrator rights, paid service, portal page or internet for cached schedules.
+param([ValidateSet('Install','Run','Pause','Resume','Uninstall','SelfTest')][string]$Mode='Install')
+$ErrorActionPreference='Stop'
+$base=Join-Path $env:LOCALAPPDATA 'SMSS-School-Bell'
+$scriptFile=Join-Path $base 'SMSS-Bell.ps1'
+$cacheFile=Join-Path $base 'schedule.json'
+$deviceFile=Join-Path $base 'device.json'
+$firedFile=Join-Path $base 'played.json'
+$pauseFile=Join-Path $base 'paused.flag'
+$removeFile=Join-Path $base 'uninstall.flag'
+$endpoint='https://smss.babukrishnakhanal.com.np/__smss/bell:poll'
+function Read-Json($path) {
+ if(Test-Path -LiteralPath $path){try{return Get-Content -LiteralPath $path -Raw | ConvertFrom-Json}catch{}}
+ return $null
+}
+function Write-Json($path,$data) {
+ $temp=$path+'.tmp'
+ $json=ConvertTo-Json -InputObject $data -Depth 12 -Compress
+ [IO.File]::WriteAllText($temp,$json,[Text.UTF8Encoding]::new($false))
+ if([IO.File]::Exists($path)){[IO.File]::Replace($temp,$path,$null)}else{[IO.File]::Move($temp,$path)}
+}
+function EpochMs { return [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() }
+function NepalNow { return [DateTime]::UtcNow.AddMinutes(345) }
+function Due-Bell($schedule,[datetime]$clock) {
+ if(!$schedule -or !$schedule.enabled -or $clock.Second -gt 12){return}
+ $date=$clock.ToString('yyyy-MM-dd',[Globalization.CultureInfo]::InvariantCulture)
+ if(@($schedule.holidays) -contains $date){return}
+ $time=$clock.ToString('HH:mm',[Globalization.CultureInfo]::InvariantCulture)
+ $day=[int]$clock.DayOfWeek
+ foreach($row in @($schedule.entries)){if($row.time -eq $time -and @($row.days) -contains $day){return $row}}
+}
+function Write-BellWave([string]$file,[string]$tone) {
+ # Original non-musical, short metallic bell signal; WAV is local and needs no codec.
+ $rate=22050; $n=$rate*2; $stream=[IO.File]::Create($file); $w=[IO.BinaryWriter]::new($stream)
+ try {
+  $w.Write([Text.Encoding]::ASCII.GetBytes('RIFF'));$w.Write([int](36+$n*2));$w.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt '));$w.Write([int]16);$w.Write([int16]1);$w.Write([int16]1);$w.Write([int]$rate);$w.Write([int]($rate*2));$w.Write([int16]2);$w.Write([int16]16);$w.Write([Text.Encoding]::ASCII.GetBytes('data'));$w.Write([int]($n*2))
+  $freq=660.0;if($tone -eq 'soft'){$freq=440.0}
+  for($i=0;$i -lt $n;$i++){
+   $t=$i/[double]$rate
+   if($tone -eq 'double' -and $t -ge .8){$t-=.8}
+   $decay=[Math]::Exp(-4.3*$t);$fade=[Math]::Min(1.0,$t/.005)
+   $sample=($decay*$fade)*(.55*[Math]::Sin(2*[Math]::PI*$freq*$t)+.25*[Math]::Sin(2*[Math]::PI*$freq*2.76*$t)+.12*[Math]::Sin(2*[Math]::PI*$freq*4.1*$t))
+   $w.Write([int16]([Math]::Round(15000*$sample)))
+  }
+ } finally {$w.Dispose();$stream.Dispose()}
+}
+function Assert-Schedule($v) {
+ if($null -eq $v -or $null -eq $v.schedule -or $null -eq $v.revision -or $v.schedule.enabled -isnot [bool]){throw 'Invalid server schedule'}
+ if(@($v.schedule.entries).Count -gt 80 -or @($v.schedule.holidays).Count -gt 370){throw 'Invalid server schedule'}
+ foreach($row in @($v.schedule.entries)){
+  if($row.time -notmatch '^([01][0-9]|2[0-3]):[0-5][0-9]$' -or $row.seconds -lt 1 -or $row.seconds -gt 30 -or $row.sound -notin @('classic','double','soft') -or @($row.days).Count -eq 0){throw 'Invalid bell entry'}
+ }
+}
+function Shortcut([string]$name,[string]$action,[string]$folder) {
+ $shell=New-Object -ComObject WScript.Shell
+ $link=$shell.CreateShortcut((Join-Path $folder ($name+'.lnk')))
+ $link.TargetPath=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+ $link.Arguments='-NoProfile -ExecutionPolicy RemoteSigned -WindowStyle Hidden -File "'+$scriptFile+'" -Mode '+$action
+ $link.WorkingDirectory=$base
+ $link.Save()
+}
+function Launch-Player {
+ $exe=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+ Start-Process -FilePath $exe -ArgumentList ('-NoProfile -ExecutionPolicy RemoteSigned -WindowStyle Hidden -File "'+$scriptFile+'" -Mode Run') -WindowStyle Hidden
+}
+if($Mode -eq 'SelfTest'){
+ $s=[pscustomobject]@{enabled=$true;holidays=@();entries=@([pscustomobject]@{time='10:15';days=@(0,1,2,3,4,5);seconds=5;sound='classic'})}
+ if(!(Due-Bell $s ([datetime]'2027-01-03T10:15:03'))){throw 'Sunday bell failed'}
+ if(Due-Bell $s ([datetime]'2027-01-02T10:15:03')){throw 'Saturday exclusion failed'}
+ if(Due-Bell $s ([datetime]'2027-01-03T10:15:30')){throw 'Late replay failed'}
+ $s.holidays=@('2027-01-03');if(Due-Bell $s ([datetime]'2027-01-03T10:15:03')){throw 'Holiday exclusion failed'}
+ $s.holidays=@();$s.enabled=$false;if(Due-Bell $s ([datetime]'2027-01-03T10:15:03')){throw 'Disabled exclusion failed'}
+ $tmp=[IO.Path]::GetTempFileName();try{Write-BellWave $tmp 'classic';$b=[IO.File]::ReadAllBytes($tmp);if($b.Length -ne 88244 -or [Text.Encoding]::ASCII.GetString($b,0,4) -ne 'RIFF'){throw 'WAV invalid'}}finally{Remove-Item $tmp -Force}
+ 'SMSS Bell scheduler and WAV self-test passed';exit
+}
+if($Mode -eq 'Install'){
+ Write-Host 'SMSS School Bell - Windows setup'
+ Write-Host 'Connect your speaker/amplifier to this PC and set a suitable volume.'
+ Write-Host 'Pairing replaces the previous player. Keep the pairing code private.'
+ $sid=Read-Host 'School IEMIS ID';if($sid -notmatch '^[0-9]{5,20}$'){throw 'Invalid School ID'}
+ $secret=Read-Host 'Pairing code from SMSS Settings > School Bell' -AsSecureString
+ $ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
+ try{$token=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)}finally{[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)}
+ if($token -notmatch '^[a-f0-9]{64}$'){throw 'Invalid pairing code'}
+ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+ $v=Invoke-RestMethod -Method Post -Uri $endpoint -ContentType 'application/json' -Body (ConvertTo-Json @{schoolId=$sid;deviceToken=$token;probe=$true} -Compress) -TimeoutSec 15
+ Assert-Schedule $v
+ New-Item -ItemType Directory -Path $base -Force | Out-Null
+ # Tell a pre-existing player to exit before replacing configuration.
+ New-Item -ItemType File -Path $removeFile -Force | Out-Null
+ Start-Sleep -Seconds 2
+ $source=$PSCommandPath
+ if($source -ne $scriptFile){Copy-Item -LiteralPath $source -Destination $scriptFile -Force}
+ Unblock-File -LiteralPath $scriptFile
+ Write-Json $deviceFile @{schoolId=$sid;protectedToken=(ConvertFrom-SecureString $secret)}
+ Write-Json $cacheFile @{revision=$v.revision;schedule=$v.schedule}
+ # Do not reactivate an old missed command or bell after reinstall.
+ Write-Json $firedFile @{minutes=@();command='';status=''}
+ foreach($tone in @('classic','double','soft')){Write-BellWave (Join-Path $base ($tone+'.wav')) $tone}
+ Remove-Item -LiteralPath $removeFile,$pauseFile -Force -ErrorAction SilentlyContinue
+ $startup=[Environment]::GetFolderPath('Startup');$programs=[Environment]::GetFolderPath('Programs')
+ Shortcut 'SMSS School Bell' 'Run' $startup
+ Shortcut 'SMSS Bell - Pause (local)' 'Pause' $programs
+ Shortcut 'SMSS Bell - Resume' 'Resume' $programs
+ Shortcut 'SMSS Bell - Uninstall' 'Uninstall' $programs
+ Launch-Player
+ Write-Host 'Installed. Keep Windows signed in and awake; the monitor may turn off.'
+ Write-Host 'In Power settings, set Sleep to Never when plugged in. Test Ring now at low volume.'
+ Write-Host 'The player starts again at Windows sign-in. It cannot ring while the PC is shut down.'
+ return
+}
+if($Mode -eq 'Pause'){if(Test-Path $base){New-Item -ItemType File -Path $pauseFile -Force|Out-Null};return}
+if($Mode -eq 'Resume'){Remove-Item -LiteralPath $pauseFile -ErrorAction SilentlyContinue;Launch-Player;return}
+if($Mode -eq 'Uninstall'){
+ if(Test-Path $base){New-Item -ItemType File -Path $removeFile -Force|Out-Null}
+ foreach($pair in @(@('Startup','SMSS School Bell'),@('Programs','SMSS Bell - Pause (local)'),@('Programs','SMSS Bell - Resume'),@('Programs','SMSS Bell - Uninstall'))){
+  Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath($pair[0])) ($pair[1]+'.lnk')) -Force -ErrorAction SilentlyContinue
+ }
+ # Keep the stopped marker and script, but remove credentials and cached schedule.
+ Remove-Item -LiteralPath $deviceFile,$cacheFile,$firedFile -Force -ErrorAction SilentlyContinue
+ return
+}
+# Run in an interactive session. Only one player may run, even if opened twice.
+$mutex=[Threading.Mutex]::new($false,'Local\SMSS-School-Bell-Player')
+$owns=$false
+try{try{$owns=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$owns=$true};if(!$owns){return}
+ $device=Read-Json $deviceFile;if(!$device -or (Test-Path $removeFile)){return}
+ $secret=ConvertTo-SecureString $device.protectedToken
+ $ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
+ try{$token=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)}finally{[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)}
+ $cache=Read-Json $cacheFile;if($cache){try{Assert-Schedule $cache}catch{$cache=$null}}
+ $fired=Read-Json $firedFile;if(!$fired){$fired=[pscustomobject]@{minutes=@();command='';status=''}}
+ $player=$null;$until=0L;$playKind=''
+ function Stop-Audio {if($script:player){$script:player.Stop();$script:player.Dispose();$script:player=$null};$script:until=0L;$script:playKind=''}
+ function Play-Audio($tone,$sec,$kind) {
+  if($tone -notin @('classic','double','soft') -or $sec -lt 1 -or $sec -gt 30){throw 'Invalid bell'}
+  Stop-Audio
+  $script:player=[System.Media.SoundPlayer]::new((Join-Path $base ($tone+'.wav')))
+  $script:player.Load();$script:player.PlayLooping();$script:until=(EpochMs)+1000*[int]$sec;$script:playKind=$kind
+ }
+ [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+ Add-Type -AssemblyName System.Net.Http
+ $client=[Net.Http.HttpClient]::new();$client.Timeout=[TimeSpan]::FromSeconds(7)
+ $nextPoll=0L;$pending=$null;$lastMinute=(NepalNow).ToString('yyyy-MM-dd HH:mm');$revoked=$false
+ while(!(Test-Path $removeFile)){
+  $now=EpochMs;$clock=NepalNow;$minute=$clock.ToString('yyyy-MM-dd HH:mm');$paused=Test-Path $pauseFile
+  if($player -and ($now -ge $until -or $paused)){Stop-Audio}
+  if($minute -ne $lastMinute){
+   $lastMinute=$minute
+   if(!$paused -and !$revoked -and $cache -and !(@($fired.minutes) -contains $minute)){
+    $row=Due-Bell $cache.schedule $clock
+    if($row){
+     # Save before playback: a restart never repeats a bell from this minute.
+     $fired.minutes=@(@($fired.minutes | Select-Object -Last 200)+$minute)
+     Write-Json $firedFile $fired
+     if(!$player){try{Play-Audio $row.sound $row.seconds 'auto'}catch{Stop-Audio}}
+    }
+   }
+  }
+  if($pending -and $pending.IsCompleted){
+   try{
+    $response=$pending.GetAwaiter().GetResult()
+    try{
+     if([int]$response.StatusCode -in @(401,403)){
+      # A revoked/inactive device never continues using an old schedule once notified.
+      Stop-Audio;$revoked=$true;$cache=$null;Remove-Item -LiteralPath $cacheFile -Force -ErrorAction SilentlyContinue
+     }elseif($response.IsSuccessStatusCode){
+      $v=$response.Content.ReadAsStringAsync().GetAwaiter().GetResult()|ConvertFrom-Json
+      Assert-Schedule $v
+      if(!$cache -or $cache.revision -ne $v.revision){
+       if(!$v.schedule.enabled -and $playKind -eq 'auto'){Stop-Audio}
+       $newCache=@{revision=$v.revision;schedule=$v.schedule};Write-Json $cacheFile $newCache;$cache=[pscustomobject]$newCache
+      }
+      $revoked=$false
+      $cmd=$v.command
+      if($cmd -and $cmd.id -ne $fired.command){
+       $fired.command=$cmd.id;$fired.status='skipped';Write-Json $firedFile $fired
+       try {
+        if($cmd.kind -eq 'stop'){Stop-Audio;$fired.status='stopped'}
+        elseif(!$paused -and $cmd.kind -eq 'ring' -and $cmd.expiresAt -gt (EpochMs)){Play-Audio $cmd.sound $cmd.seconds 'manual';$fired.status='started'}
+       }catch{Stop-Audio;$fired.status='failed'}
+       Write-Json $firedFile $fired
+      }
+     }
+    }finally{$response.Dispose()}
+   }catch{ # Network/server errors: keep last valid automatic schedule, never replay old manual requests.
+   }finally{$pending=$null;$nextPoll=(EpochMs)+5000}
+  }
+  if(!$pending -and $now -ge $nextPoll -and !$revoked){
+   $body=@{schoolId=$device.schoolId;deviceToken=$token;paused=[bool]$paused}
+   if($cache){$body.appliedRevision=$cache.revision}
+   if($fired.command){$body.ack=@{id=$fired.command;status=$fired.status}}
+   $json=ConvertTo-Json $body -Compress -Depth 6
+   $payload=[Net.Http.StringContent]::new($json,[Text.Encoding]::UTF8,'application/json')
+   try{$pending=$client.PostAsync($endpoint,$payload)}catch{$nextPoll=$now+5000}
+  }
+  Start-Sleep -Milliseconds 250
+ }
+}finally{
+ if($player){$player.Stop();$player.Dispose()};if($client){$client.Dispose()};if($owns){$mutex.ReleaseMutex()};$mutex.Dispose()
+}
