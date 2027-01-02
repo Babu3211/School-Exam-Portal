@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {createExperimentalOfflineReports,experimentalReportHandlers} from '../offline-report-server.mjs';
+import {createExperimentalAdminMarksReplay} from '../offline-admin-marks-replay.mjs';
 import {generateKeyPairSync} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {createBackend,memoryStorage} from '../backend.mjs';
@@ -16,7 +19,7 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 const rules=readFileSync(new URL('../../v47/firestore.rules',import.meta.url),'utf8'),schoolId='999990096',uid='invented_offline_admin',scope={schoolId,uid},base='schools/'+schoolId,password='invented-only-password-47',phrase='different-local-vault-phrase-47';
 const storage=memoryStorage(),backend=createBackend({rules,storage}),accounts=createAccounts({store:memoryAccounts()}),boss={unrestricted:true,auth:null};
 const seed=(path,data)=>backend.commit(boss,[{op:'set',path,data:encode(data)}]);
-await seed(base,{id:schoolId,active:true,rosterManifestMode:'ready',name:'Invented School',iemisCode:schoolId});
+await seed(base,{id:schoolId,active:true,rosterManifestMode:'ready',sparkReviewedClassSavesEnabled:true,name:'Invented School',iemisCode:schoolId});
 await seed(base+'/members/'+uid,{schoolId,uid,role:'school_admin',active:true});
 await seed(base+'/class_roster_manifests/8',{schoolId,classId:'8',version:1,ids:['pupil_a']});
 await seed(base+'/students/pupil_a',{schoolId,class:'8',name:'Synthetic Pupil Directory Name',rollNo:'1',active:true,phone:'Excluded private phone'});
@@ -25,8 +28,17 @@ await accounts.create({uid,email:uid+'@example.invalid',password});
 const signingKey=generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey,devices=createExperimentalOfflineDevices({storage,rules,signingKey,allowSchool:s=>s===schoolId,grantTtlMs:60000});
 const opts={storage,rules,signingKey:new Uint8Array(32).fill(49),allowSchool:s=>s===schoolId};
 const profiles=createExperimentalProfileEdits(opts),attendance=createExperimentalAcademicReplay(opts);
-const service=createService({backend,accounts,more:{...experimentalDeviceHandlers(devices),...experimentalOfflineHandlers(attendance,null,{profiles})}});
-const files=new Map(['offline-device-client.mjs','offline-device-contract.mjs','offline-replay-contract.mjs','offline-profile-edit-contract.mjs','offline-draft-vault.mjs','offline-attendance-sync.mjs'].map(name=>['/'+name,readFileSync(new URL('../'+name,import.meta.url))]));
+const reports=createExperimentalOfflineReports({...opts,signingKey}),adminMarks=createExperimentalAdminMarksReplay(opts);
+const admin={auth:{uid,token:{sub:uid,email:uid+'@example.invalid',email_verified:true}}},exam={classId:'8',subjectId:'math',examId:'1st'};
+await seed(base+'/subjects/math',{schoolId,class:'8',name:'Mathematics',active:true,creditHour:4});
+await seed(base+'/mark_settings/8_math_1st',{schoolId,...exam,id:'8_math_1st',active:true,components:[{key:'th',name:'Theory',fullMarks:50}]});
+const markBasis=await adminMarks.adminMarksBasis(admin,{scope,selection:exam});
+await adminMarks.replayAdminMarks(admin,{schema:1,id:crypto.randomUUID(),scope,module:'admin-marks',createdAt:Date.now(),basis:markBasis,payload:{selection:exam,drafts:[{studentId:'pupil_a',values:{th:42}}],confirmedDraft:true,confirmedReview:true,confirmedSave:true}});
+const service=createService({backend,accounts,more:{...experimentalDeviceHandlers(devices),...experimentalOfflineHandlers(attendance,null,{profiles}),...experimentalReportHandlers(reports)}});
+const files=new Map(['offline-device-client.mjs','offline-device-contract.mjs','offline-replay-contract.mjs','offline-profile-edit-contract.mjs','offline-report-contract.mjs','offline-draft-vault.mjs','offline-attendance-sync.mjs'].map(name=>['/'+name,readFileSync(new URL('../'+name,import.meta.url))]));
+const {build}=createRequire(import.meta.url)('esbuild');
+const bundle=await build({entryPoints:[fileURLToPath(new URL('../offline-report-print.mjs',import.meta.url))],bundle:true,write:false,format:'esm',platform:'browser'});
+files.set('/report-print-fixture.mjs',bundle.outputFiles[0].contents);
 const server=createServer((req,res)=>{
  if(req.url.startsWith('/__smss/'))return void service(req,res);
  if(files.has(req.url)){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(files.get(req.url));}
@@ -59,13 +71,19 @@ try{
  const initial=await page.evaluate(()=>device.refresh({selection,getSession,transport,enroll:true,confirmEnrollment:true}));
  assert(initial.readOnly);assert.equal(initial.students[0].name,'Synthetic Pupil Directory Name');assert.equal(initial.staff[0].name,'Synthetic Staff Directory Name');
  assert(!JSON.stringify(initial).includes('Excluded private phone'));assert(!JSON.stringify(initial).includes('excluded email'));
+ const prepared=await page.evaluate(async()=>{
+  window.reportSelection={classId:'8',term:'1st'};
+  window.prints=await import('/report-print-fixture.mjs');
+  return device.downloadReport({selection:reportSelection,getSession,transport,confirmed:true});
+ });
+ assert.equal(prepared.selection.term,'1st');
  const raw=await page.evaluate(async()=>{
   const db=await new Promise((ok,no)=>{const r=indexedDB.open('smss-v47-offline-device-experimental-v1');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
   const rows=await new Promise((ok,no)=>{const r=db.transaction('device','readonly').objectStore('device').getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});db.close();
   const row=rows[0],plain=new TextDecoder().decode(row.grant.ciphertext);
-  return {count:rows.length,cipherBytes:row.grant.ciphertext.byteLength,extractable:row.privateKey.extractable,hasPlain:plain.includes('Synthetic Pupil Directory Name')||JSON.stringify(row).includes('Synthetic Pupil Directory Name'),hasToken:JSON.stringify(row).includes(session.token)};
+  return {count:rows.length,cipherBytes:row.grant.ciphertext.byteLength,extractable:row.privateKey.extractable,hasPlain:plain.includes('Synthetic Pupil Directory Name')||JSON.stringify(row).includes('Synthetic Pupil Directory Name'),hasToken:JSON.stringify(row).includes(session.token),reportEncrypted:row.report?.ciphertext?.byteLength>100&&!JSON.stringify(row).includes('OFFLINE COPY')};
  });
- assert.equal(raw.count,1);assert(raw.cipherBytes>100);assert.equal(raw.extractable,false);assert.equal(raw.hasPlain,false);assert.equal(raw.hasToken,false);
+ assert.equal(raw.count,1);assert(raw.cipherBytes>100);assert.equal(raw.extractable,false);assert.equal(raw.hasPlain,false);assert.equal(raw.hasToken,false);assert(raw.reportEncrypted);
  await page.evaluate(async()=>{
   const {openExperimentalDraftVault}=await import('/offline-draft-vault.mjs');
   const {createOfflineAttendanceTransport,createExperimentalAttendanceSync}=await import('/offline-attendance-sync.mjs');
@@ -79,6 +97,22 @@ try{
  await context.setOffline(true);
  assert.deepEqual(await page.evaluate(()=>device.directory()),initial);
  await assert.rejects(page.evaluate(()=>device.refresh({selection,getSession,transport})));
+ const result=await page.evaluate(async()=>{
+  const cached=await device.cachedReport(reportSelection),frame=document.createElement('iframe');frame.id='offline-report';document.body.append(frame);
+  const show=async id=>{
+   const loaded=new Promise(ok=>frame.addEventListener('load',ok,{once:true}));
+   await prints.showOfflineReport({device,selection:reportSelection,studentId:id,frame});await loaded;
+   const d=frame.contentDocument;
+   return {text:d.body.innerText,css:d.querySelector('style').textContent,sandbox:frame.getAttribute('sandbox'),csp:!!d.querySelector('meta[http-equiv="Content-Security-Policy"]')};
+  };
+  const sheet=await show('pupil_a'),ledger=await show(null);
+  return {sheet,ledger,internal:cached.data.internalOnly};
+ });
+ assert(result.internal);assert(result.sheet.text.includes('Synthetic Pupil Directory Name'));assert(result.sheet.text.includes('OFFLINE COPY'));assert(result.sheet.css.includes('size:A4 portrait'));assert(result.sheet.sandbox==='allow-same-origin allow-modals'&&result.sheet.csp);
+ assert(result.ledger.text.includes('GRADEWISE LEDGER'));assert(result.ledger.text.includes('OFFLINE COPY'));assert(result.ledger.text.includes('School Code: '+schoolId));assert(result.ledger.css.includes('size:A4'));
+ await page.evaluate(()=>document.getElementById('offline-report').remove());
+ await assert.rejects(page.evaluate(()=>device.cachedReport({classId:'8',term:'2nd'})));
+ console.log('PASS Chromium encrypted Offline Grade Sheet and Grade Ledger with original A4 print layout');
  // Prepare an encrypted profile change while truly offline, then sync using the
  // existing authorized account and proof of possession of the same device.
  const pending=await page.evaluate(async()=>{
@@ -115,13 +149,16 @@ try{
  await page.evaluate(()=>device.lock());await context.setOffline(true);
  await page.evaluate(async()=>{window.device=await client.openExperimentalOfflineDevice(config);});
  assert.equal((await page.evaluate(()=>device.directory())).students[0].name,initial.students[0].name);
+ assert.equal(await page.evaluate(async()=>(await device.cachedReport({classId:'8',term:'1st'})).data.sheets[0].name),initial.students[0].name);
  await assert.rejects(page.evaluate(async()=>{await client.openExperimentalOfflineDevice({...config,phrase:'wrong-local-passphrase'});}));
  await assert.rejects(page.evaluate(async()=>{await client.openExperimentalOfflineDevice({...config,scope:{...config.scope,uid:'different_account'}});}));
  await page.evaluate(()=>{clockShift=-10000;});await assert.rejects(page.evaluate(()=>device.directory()));await page.evaluate(()=>{clockShift=0;});
  await assert.rejects(page.evaluate(()=>device.directory())); // rollback suspicion remains locked
+ await assert.rejects(page.evaluate(()=>device.cachedReport({classId:'8',term:'1st'})));
  // Renew after fresh login, then independently test expiration and persistent lock.
  await context.setOffline(false);await page.close();page=await context.newPage();await page.goto(origin);await bootstrap(page);
  await page.evaluate(()=>device.refresh({selection,getSession,transport}));
+ await assert.rejects(page.evaluate(()=>device.cachedReport({classId:'8',term:'1st'}))); // old grant serial invalid
  await context.setOffline(true);await page.evaluate(()=>{clockShift=120000;});await assert.rejects(page.evaluate(()=>device.directory()));await page.evaluate(()=>{clockShift=0;});
  await assert.rejects(page.evaluate(()=>device.directory()));
  await page.evaluate(()=>device.suspend());await assert.rejects(page.evaluate(()=>device.directory()));

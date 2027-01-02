@@ -3,6 +3,7 @@
 import {checkedScope,canonicalJson} from './offline-replay-contract.mjs';
 import {DEVICE_REQUEST,CLOCK_SKEW_MS,MAX_SNAPSHOT_BYTES,asHex,fromHex,publicKeyOK,checkedSelection,checkedGrant,textBytes,same} from './offline-device-contract.mjs';
 import {PROFILE_PROOF,profileRequestScope} from './offline-profile-edit-contract.mjs';
+import {REPORT_REQUEST,checkedReportSelection,checkedReportSnapshot,checkedReportData,MAX_REPORT_BYTES} from './offline-report-contract.mjs';
 const DB='smss-v47-offline-device-experimental-v1',STORE='device',encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
 const problem=(code,message)=>Object.assign(Error(message),{code});
 const requireOnline=()=>problem('failed-precondition','Connect and verify this device online');
@@ -68,7 +69,7 @@ export function createOfflineDeviceTransport({origin=globalThis.location?.origin
   if(!response.ok)throw problem(typeof json?.error?.code==='string'?json.error.code:'unavailable','Device verification not confirmed');
   return json;
  }
- return Object.freeze({grant:(b,t)=>send('offline:deviceGrant',b,t),revoke:(b,t)=>send('offline:deviceRevoke',b,t)});
+ return Object.freeze({grant:(b,t)=>send('offline:deviceGrant',b,t),revoke:(b,t)=>send('offline:deviceRevoke',b,t),report:(b,t)=>send('offline:reportSnapshot',b,t)});
 }
 export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKey,create=false,explicitConsent=false,online=()=>navigator.onLine!==false,now=Date.now,dbName=DB}={}){
  scope=checkedScope(scope);
@@ -147,6 +148,67 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   if(k!==requireKey()||!final||final.blocked||final.revision!==row.revision||final.serverSerial!==grant.serial||now()<final.maxObserved||Math.max(now(),final.serverBase+now()-final.clockBase)>=grant.expiresAt)throw localDenied();
   return {...proof,signature};
  }
+ async function verifyReport(snapshot,row,grant){
+  let report;try{report=checkedReportSnapshot(snapshot);}catch{throw localDenied();}
+  if(!own(report.scope,scope)||report.deviceId!==row.deviceId||report.publicKey!==row.publicKey||report.serial!==grant.serial||report.selection.classId!==grant.selection.classId||report.issuedAt<grant.issuedAt||report.expiresAt!==grant.expiresAt||!await signatureVerified(serverPublicKey,report,snapshot.signature))throw localDenied();
+  const t=now();
+  if(t<row.maxObserved||Math.max(t,row.serverBase+t-row.clockBase)>=report.expiresAt||report.issuedAt>t+CLOCK_SKEW_MS)throw localDenied();
+  return report;
+ }
+ async function reportPayload(report,grant){
+  if(typeof DecompressionStream!=='function')throw Error('This browser cannot safely open offline reports');
+  const bytes=Uint8Array.from(atob(report.data),c=>c.charCodeAt(0));
+  const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  let size=0;const chunks=[];
+  try{while(true){const r=await reader.read();if(r.done)break;size+=r.value.length;if(size>MAX_REPORT_BYTES){await reader.cancel();throw localDenied();}chunks.push(r.value);}}
+  finally{reader.releaseLock();}
+  const plain=new Uint8Array(size);let pos=0;for(const chunk of chunks){plain.set(chunk,pos);pos+=chunk.length;}
+  let data;try{data=checkedReportData(JSON.parse(decoder.decode(plain)));}catch{throw localDenied();}
+  // An independently verified class directory must contain exactly these IDs.
+  if(!same(data.sheets.map(s=>s.id).sort(),grant.students.map(s=>s.id).sort()))throw localDenied();
+  return data;
+ }
+ async function reportState(){
+  const k=requireKey(),view=await directory(),row=await read(db,owner);
+  if(view.role!=='school_admin'||!row||row.blocked||!row.grant)throw localDenied();
+  const grant=await verifiedGrant(await unseal(k,row,'grant',row.grant),scope,row,serverPublicKey);
+  if(grant.role!=='school_admin'||grant.serial!==row.serverSerial||!same(grant.selection,view.selection))throw localDenied();
+  return {k,row,grant};
+ }
+ async function downloadReport({selection,getSession,transport,confirmed=false}={}){
+  if(confirmed!==true||typeof transport?.report!=='function')throw Error('Explicit offline report preparation required');
+  selection=checkedReportSelection(selection);
+  const s=await session(getSession),{k,row,grant}=await reportState();
+  if(grant.selection.classId!==selection.classId)throw localDenied();
+  const body={schema:REPORT_REQUEST,scope,deviceId:row.deviceId,publicKey:row.publicKey,serial:grant.serial,selection,issuedAt:now(),nonce:crypto.randomUUID()};
+  const proof=asHex(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},row.privateKey,textBytes(body)));
+  let snapshot;
+  try{snapshot=await transport.report({...body,proof},s.token);}catch(e){if(['permission-denied','unauthenticated'].includes(e?.code))await suspend();throw e;}
+  const check=await session(getSession);if(check.token!==s.token)throw localDenied();
+  const report=await verifyReport(snapshot,row,grant);
+  if(!same(report.selection,selection))throw localDenied();
+  await reportPayload(report,grant); // ensure bounded and readable before replacing anything
+  const sealed=await seal(k,row,'report',snapshot);
+  if(k!==requireKey())throw localDenied();
+  await mutate(db,owner,current=>{
+   if(!current||current.blocked||current.revision!==row.revision||current.serverSerial!==grant.serial||now()<current.maxObserved||Math.max(now(),current.serverBase+now()-current.clockBase)>=report.expiresAt)throw localDenied();
+   return {...current,report:sealed,reportSerial:grant.serial,maxObserved:now(),revision:current.revision+1};
+  });
+  return {selection,issuedAt:report.issuedAt,expiresAt:report.expiresAt};
+ }
+ async function cachedReport(selection){
+  selection=checkedReportSelection(selection);
+  const {k,row,grant}=await reportState();
+  if(!row.report||row.reportSerial!==grant.serial)throw localDenied();
+  const report=await verifyReport(await unseal(k,row,'report',row.report),row,grant);
+  if(!same(report.selection,selection))throw localDenied();
+  const data=await reportPayload(report,grant);
+  await mutate(db,owner,current=>{
+   if(k!==requireKey()||!current||current.blocked||current.revision!==row.revision||current.serverSerial!==grant.serial||now()<current.maxObserved||Math.max(now(),current.serverBase+now()-current.clockBase)>=report.expiresAt)throw localDenied();
+   return {...current,maxObserved:now()};
+  });
+  return {scope,selection,issuedAt:report.issuedAt,expiresAt:report.expiresAt,data};
+ }
  async function refresh({selection,getSession,transport,enroll=false,confirmEnrollment=false}={}){
   selection=checkedSelection(selection);const k=requireKey();
   if(enroll&&confirmEnrollment!==true)throw Error('Explicit private-device enrollment required');
@@ -185,9 +247,9 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   const pending=await mutate(db,owner,row=>{if(!row)throw localDenied();return {...row,blocked:true,revoking:true,revision:row.revision+1};});
   const s=await session(getSession),result=await transport.revoke({scope,confirmed:true},s.token);
   if(result?.revoked!==true)throw Error('Device revocation unconfirmed');
-  await mutate(db,owner,row=>{if(!row||row.deviceId!==pending.deviceId||!row.revoking||!row.blocked)throw localDenied();return {...row,revoking:false,revokedLocally:true,grant:null,revision:row.revision+1};});
+  await mutate(db,owner,row=>{if(!row||row.deviceId!==pending.deviceId||!row.revoking||!row.blocked)throw localDenied();return {...row,revoking:false,revokedLocally:true,grant:null,report:null,reportSerial:null,revision:row.revision+1};});
   locked=true;key=null;db.close();
   return {revoked:true};
  }
- return Object.freeze({directory,profileProof,refresh,suspend,revoke,lock(){locked=true;key=null;db.close();}});
+ return Object.freeze({directory,profileProof,downloadReport,cachedReport,refresh,suspend,revoke,lock(){locked=true;key=null;db.close();}});
 }

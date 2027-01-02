@@ -42,11 +42,15 @@ jobs:
           node --check hosting/offline-device-client.mjs
           node --check hosting/offline-profile-edit-contract.mjs
           node --check hosting/offline-profile-edit-replay.mjs
+          node --check hosting/offline-report-contract.mjs
+          node --check hosting/offline-report-server.mjs
+          node --check hosting/offline-report-print.mjs
           node hosting/test/test-offline-academic-replay.mjs
           node hosting/test/test-offline-teacher-marks-replay.mjs
           node hosting/test/test-offline-multi-replay.mjs
           node hosting/test/test-offline-device-server.mjs
           node hosting/test/test-offline-profile-edit-replay.mjs
+          node hosting/test/test-offline-report-server.mjs
           node hosting/test/test-offline-shell.mjs
       - name: Install isolated browser test dependencies
         run: |
@@ -60,6 +64,7 @@ jobs:
           SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-multi-replay.mjs
           SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-device-server.mjs
           SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-profile-edit-replay.mjs
+          SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-report-server.mjs
       - name: Local synthetic browser fixtures (invented accounts only)
         run: |
           node hosting/test/test-offline-shell-browser.mjs
