@@ -1,0 +1,110 @@
+// End-to-end invented-data test: real V47 Rules/Save services, same-origin HTTP token,
+// signed basis, browser IndexedDB encrypted draft, reconnect event and atomic receipt.
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {createBackend,memoryStorage} from '../backend.mjs';
+import {createAccounts,memoryAccounts} from '../accounts.mjs';
+import {createService} from '../service.mjs';
+import {encode,decode} from '../values.mjs';
+import {createExperimentalAcademicReplay,experimentalOfflineHandlers} from '../offline-academic-replay.mjs';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const schoolId='999990001',uid='invented_admin',root='schools/'+schoolId,scope={schoolId,uid},password='invented-only-password-47',phrase='separate-invented-offline-unlock-47';
+const rules=readFileSync(new URL('../../v47/firestore.rules',import.meta.url),'utf8'),storage=memoryStorage(),backend=createBackend({rules,storage}),accounts=createAccounts({store:memoryAccounts()});
+const boss={unrestricted:true,auth:null},admin={auth:{uid,token:{sub:uid,email:uid+'@example.invalid'}}};
+const seed=(path,data)=>backend.commit(boss,[{op:'set',path,data:encode(data)}]);
+const target=date=>root+'/attendance/'+date+'_pupil_1';
+const row=(date,present)=>({studentId:'pupil_1',class:'8',date,present});
+const current=async date=>(await backend.get(boss,[target(date)]))[0];
+await seed(root,{id:schoolId,name:'Invented School',iemisCode:schoolId,active:true});
+await seed(root+'/members/'+uid,{schoolId,uid,role:'school_admin',active:true});
+await seed(root+'/students/pupil_1',{schoolId,id:'pupil_1',class:'8',active:true,nameEnglish:'Invented Student'});
+await accounts.create({uid,email:uid+'@example.invalid',password});
+const replay=createExperimentalAcademicReplay({storage,rules,signingKey:new Uint8Array(32).fill(47),allowSchool:s=>s===schoolId});
+const service=createService({backend,accounts,more:experimentalOfflineHandlers(replay)});
+let lost=false,replayCalls=0,lostVersion;
+const files=new Map(['offline-draft-vault.mjs','offline-replay-contract.mjs','offline-attendance-sync.mjs'].map(name=>['/'+name,readFileSync(new URL('../'+name,import.meta.url))]));
+const server=createServer((req,res)=>{
+  if(req.url.startsWith('/__smss/')){
+    if(req.url==='/__smss/offline:attendanceReplay'){
+      replayCalls++;
+      if(!lost){
+        // The first save commits, but the response is dropped. The original receipt must be
+        // returned on retry without another academic write.
+        let status,headers;
+        const shim={headersSent:false,writeHead(n,h){status=n;headers=h;},end(body){
+          if(status===200&&!lost){lost=true;void current('2027-01-01').then(r=>{lostVersion=r.version;res.destroy();});}
+          else {res.writeHead(status,headers);res.end(body);}
+        }};
+        return void service(req,shim);
+      }
+    }
+    return void service(req,res);
+  }
+  if(files.has(req.url)){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(files.get(req.url));}
+  res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><title>Invented offline sync fixture</title>');
+});
+server.listen(0,'127.0.0.1');await once(server,'listening');
+const base='http://127.0.0.1:'+server.address().port;
+let browser;
+try{
+  browser=await chromium.launch({headless:true,executablePath:process.env.SMSS_CHROMIUM_PATH||undefined,args:['--no-sandbox']});
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  let page=await context.newPage();await page.goto(base);
+  const init=async (p,create)=>p.evaluate(async({scope,password,phrase,create})=>{
+    const r=await fetch('/__smss/accounts:signInWithPassword',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:scope.uid+'@example.invalid',password})});
+    if(!r.ok)throw Error('Invented login failed');
+    window.session={...scope,token:(await r.json()).token};
+    const vault=await import('/offline-draft-vault.mjs'),sync=await import('/offline-attendance-sync.mjs');
+    window.vault=await vault.openExperimentalDraftVault({scope,phrase,create});
+    window.transport=sync.createOfflineAttendanceTransport();
+    window.statuses=[];
+    window.syncer=sync.createExperimentalAttendanceSync({scope,vault,transport,getSession:async()=>window.session,retryMs:100,onStatus:s=>statuses.push(s)});
+  },{scope,password,phrase,create});
+  await init(page,true);
+  const capture=async date=>page.evaluate(async ({scope,entry})=>{
+    window.entry=entry;window.basis=await transport.basis({scope,entry},session.token);
+  },{scope,entry:row(date,true)});
+  const add=()=>page.evaluate(()=>vault.add({module:'attendance',basis,payload:entry}));
+  const waitSettlement=async (id,kind)=>page.waitForFunction(async ({id,kind})=>(await vault.listSyncEntries()).some(e=>e.draft.id===id&&e.settlement?.kind===kind),{id,kind},{timeout:20000});
+  const reconnect=async()=>{await context.setOffline(false);await page.evaluate(()=>window.dispatchEvent(new Event('online')));};
+
+  await capture('2027-01-01');await context.setOffline(true);const id=await add();
+  await page.evaluate(()=>syncer.start());
+  assert.equal((await current('2027-01-01')).version,'0');
+  await reconnect();await waitSettlement(id,'receipt');
+  assert(lost&&replayCalls>=2);assert.equal((await current('2027-01-01')).version,lostVersion);
+  assert.equal(decode((await current('2027-01-01')).data).present,true);
+  assert.equal(await page.evaluate(async id=>(await vault.list()).some(d=>d.id===id),id),true);
+  console.log('PASS real Chromium reconnect: offline encrypted attendance draft, dropped response, exact receipt retry');
+
+  await capture('2027-01-02');await context.setOffline(true);const stale=await add();
+  await backend.commit(admin,[{op:'set',path:target('2027-01-02'),data:encode({...row('2027-01-02',false),schoolId})}]);
+  await reconnect();await waitSettlement(stale,'review');
+  assert.equal(decode((await current('2027-01-02')).data).present,false);
+  assert.equal(await page.evaluate(async id=>(await vault.listSyncEntries()).find(e=>e.draft.id===id).settlement.reason,stale),'conflict');
+  const callsAfterConflict=replayCalls;
+  await page.evaluate(()=>syncer.sync());
+  assert.equal(replayCalls,callsAfterConflict); // no endless automatic conflict replays
+
+  // A different active account must not send this account's pending operation.
+  await capture('2027-01-03');await context.setOffline(true);const pending=await add();
+  await page.evaluate(()=>{window.originalSession=session;window.session={...session,uid:'different_user'};});
+  await reconnect();await page.waitForFunction(()=>statuses.some(s=>s.state==='login-required'));
+  assert.equal((await current('2027-01-03')).version,'0');assert.equal(replayCalls,callsAfterConflict);
+  // Close without uploading. Unlock on next foreground open and start: original operation syncs.
+  await page.evaluate(()=>{syncer.stop();vault.lock();});await page.close();
+  page=await context.newPage();await page.goto(base);await init(page,false);
+  assert.equal(await page.evaluate(async id=>(await vault.listSyncEntries()).find(e=>e.draft.id===id).settlement.kind,id),'receipt');
+  assert.equal(await page.evaluate(async id=>(await vault.listSyncEntries()).find(e=>e.draft.id===id).settlement.reason,stale),'conflict');
+  await page.evaluate(()=>syncer.start());await waitSettlement(pending,'receipt');
+  assert.equal(decode((await current('2027-01-03')).data).present,true);
+  assert.equal(await page.evaluate(async()=>{const e=await vault.listSyncEntries();return e.length===3&&e.filter(x=>x.settlement.kind==='receipt').length===2;}),true);
+  await page.evaluate(()=>{syncer.stop();vault.lock();});
+  await context.close();
+  console.log('PASS stale conflict retained, account switch blocked, close/reopen sync and durable encrypted settlements');
+}finally{
+  await browser?.close();await new Promise(resolve=>server.close(resolve));
+}

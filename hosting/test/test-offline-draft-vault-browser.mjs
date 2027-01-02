@@ -8,6 +8,7 @@ import {createRequire} from 'node:module';
 const {chromium} = createRequire(import.meta.url)('playwright');
 const code=readFileSync(new URL('../offline-draft-vault.mjs',import.meta.url));
 const server=createServer((req,res)=>{
+  if(req.url==='/offline-replay-contract.mjs'){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(readFileSync(new URL('../offline-replay-contract.mjs',import.meta.url)));}
   if(req.url==='/vault.mjs'){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(code);}
   res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><h1>Invented offline vault fixture</h1>');
 });

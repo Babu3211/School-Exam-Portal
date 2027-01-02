@@ -1,16 +1,12 @@
 // Experimental, not imported by any portal or production build. Only synthetic data is permitted
 // until trusted-device authorization, expiry, recovery and the actual module adapters are reviewed.
+import {checkedScope,checkedDraft,draftDigest,receiptMatches,canonicalJson} from './offline-replay-contract.mjs';
 const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8', {fatal: true});
 const VAULT_DB = 'smss-v47-offline-draft-vault-experimental-v1', MAX_BYTES = 512 * 1024, MAX_DRAFTS = 100;
 const own = (x, key) => Object.hasOwn(x, key);
 const random = n => crypto.getRandomValues(new Uint8Array(n));
 const hex = data => [...new Uint8Array(data)].map(n => n.toString(16).padStart(2, '0')).join('');
-function scopeOf(scope) {
-  const {schoolId, uid} = scope || {};
-  if (typeof schoolId !== 'string' || !/^[0-9]{5,20}$/.test(schoolId) ||
-      typeof uid !== 'string' || !uid || uid.length > 128 || /[\u0000-\u001f]/.test(uid)) throw Error('Invalid draft owner');
-  return {schoolId, uid};
-}
+const scopeOf = checkedScope;
 async function ownerOf(scope) { return hex(await crypto.subtle.digest('SHA-256', encoder.encode(JSON.stringify(scopeOf(scope))))); }
 function passphrase(value) {
   if (typeof value !== 'string' || value.length < 12 || value.length > 1024) throw Error('Use a separate offline-vault passphrase of at least 12 characters');
@@ -83,7 +79,31 @@ function draftOf(draft, scope) {
   // Snapshot is immutable, and caller cannot choose the id or owner. Future module-specific
   // validation must require precise roster, settings and record revisions; this does not authorize Save.
   const id = crypto.randomUUID(), copy = JSON.parse(decoder.decode(encodeJSON({basis:draft.basis,payload:draft.payload})));
-  return {schema:1,id,scope,module:draft.module,createdAt:Date.now(),...copy};
+  const value={schema:1,id,scope,module:draft.module,createdAt:Date.now(),...copy};
+  checkedDraft(value);return value;
+}
+// Atomic settlement never replaces the encrypted draft. No receipt means the operation remains
+// pending. An already recorded receipt is immutable and a conflicting outcome is refused.
+const bytesEqual=(a,b)=>{
+  const x=new Uint8Array(a),y=new Uint8Array(b);return x.length===y.length&&x.every((v,i)=>v===y[i]);
+};
+function settleRow(db,original,settlement){
+  return new Promise((resolve,reject)=>{
+    const t=db.transaction('drafts','readwrite',{durability:'strict'}),store=t.objectStore('drafts');
+    let result,problem;
+    t.oncomplete=()=>resolve(result);
+    t.onabort=()=>reject(problem||t.error||Error('Draft settlement failed'));
+    t.onerror=()=>reject(t.error||Error('Draft settlement failed'));
+    const r=store.get([original.owner,original.id]);
+    r.onsuccess=()=>{
+      const row=r.result;
+      if(!row||!bytesEqual(row.ciphertext,original.ciphertext)||!bytesEqual(row.iv,original.iv)){
+        problem=Error('Draft changed before settlement');t.abort();return;
+      }
+      if(row.settlement){result=row.settlement;return;}
+      store.put({...row,settlement});result=settlement;
+    };
+  });
 }
 export async function openExperimentalDraftVault({scope,phrase,create=false,dbName=VAULT_DB}={}) {
   if (!globalThis.indexedDB || !globalThis.crypto?.subtle) throw Error('Secure offline storage is unavailable');
@@ -108,6 +128,45 @@ export async function openExperimentalDraftVault({scope,phrase,create=false,dbNa
   let locked=false;
   function requireKey(){if(locked||!key)throw Error('Draft vault is locked');return key;}
   db.onversionchange=()=>{locked=true;key=null;db.close();};
+  async function decodeRow(row,activeKey){
+    const value=await unseal(activeKey,owner,row.id,row);
+    checkedDraft(value);
+    if(value.id!==row.id||value.scope.schoolId!==scope.schoolId||value.scope.uid!==scope.uid)throw Error('Draft vault owner mismatch');
+    let settlement=null;
+    if(row.settlement){
+      settlement=await unseal(activeKey,owner,row.id+':settlement',row.settlement);
+      const digest=await draftDigest(value);
+      if(settlement.kind==='receipt'){
+        if(!receiptMatches(settlement.receipt,value,digest))throw Error('Invalid stored sync receipt');
+      }else if(settlement.kind!=='review'||settlement.id!==value.id||settlement.digest!==digest||
+        !['conflict','expired','denied','invalid'].includes(settlement.reason))throw Error('Invalid stored review state');
+    }
+    return {draft:value,settlement};
+  }
+  async function entries(){
+    const activeKey=requireKey();
+    const rows=await transaction(db,'drafts','readonly',s=>s.getAll(ownerRange(owner),MAX_DRAFTS+1));
+    if(rows.length>MAX_DRAFTS)throw Error('Unexpected vault size');
+    const all=[];for(const row of rows)all.push(await decodeRow(row,activeKey));
+    if(activeKey!==requireKey())throw Error('Draft vault is locked');
+    return all.sort((a,b)=>a.draft.createdAt-b.draft.createdAt||a.draft.id.localeCompare(b.draft.id));
+  }
+  async function record(id,valueFor){
+    const activeKey=requireKey();
+    const row=await transaction(db,'drafts','readonly',s=>s.get([owner,id]));
+    if(!row)throw Error('Unknown local draft');
+    const {draft,settlement}=await decodeRow(row,activeKey);
+    const digest=await draftDigest(draft),value=valueFor(draft,digest);
+    if(settlement){
+      if(canonicalJson(settlement)!==canonicalJson(value))throw Error('Draft has a different settlement; retain for review');
+      return settlement;
+    }
+    const sealed=await seal(activeKey,owner,id+':settlement',value);
+    if(activeKey!==requireKey())throw Error('Draft vault is locked');
+    const stored=await settleRow(db,row,sealed),verified=await unseal(activeKey,owner,id+':settlement',stored);
+    if(canonicalJson(verified)!==canonicalJson(value))throw Error('Draft has a different settlement; retain for review');
+    return verified;
+  }
   return Object.freeze({
     async add(draft) {
       const checked=draftOf(draft,scope), activeKey=requireKey();
@@ -117,20 +176,20 @@ export async function openExperimentalDraftVault({scope,phrase,create=false,dbNa
       await addBounded(db,{owner,id:checked.id,...sealed});
       return checked.id;
     },
-    async list() {
-      const activeKey=requireKey();
-      const rows=await transaction(db,'drafts','readonly',s=>s.getAll(ownerRange(owner),MAX_DRAFTS+1));
-      if(rows.length>MAX_DRAFTS)throw Error('Unexpected vault size');
-      const drafts=[];
-      for (const row of rows) {
-        const value=await unseal(activeKey,owner,row.id,row);
-        if (value.schema!==1||value.id!==row.id||value.scope?.schoolId!==scope.schoolId||value.scope?.uid!==scope.uid)throw Error('Draft vault owner mismatch');
-        drafts.push(value);
-      }
-      if (activeKey!==requireKey())throw Error('Draft vault is locked');
-      return drafts.sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id));
+    async list(){return (await entries()).map(x=>x.draft);},
+    listSyncEntries:entries,
+    async confirm(receipt){
+      if(!receipt||typeof receipt.id!=='string')throw Error('Missing verified server receipt');
+      return record(receipt.id,(draft,digest)=>{
+        if(!receiptMatches(receipt,draft,digest))throw Error('Invalid server receipt');
+        return {kind:'receipt',receipt};
+      });
+    },
+    async flagForReview(id,reason){
+      if(!['conflict','expired','denied','invalid'].includes(reason))throw Error('Invalid review state');
+      return record(id,(_draft,digest)=>({kind:'review',id,digest,reason}));
     },
     lock(){locked=true;key=null;db.close();}
-    // No delete, replay, or server upload in this experimental vault.
+    // No delete, server calls, or auto-clear. Preserve every draft and settlement.
   });
 }

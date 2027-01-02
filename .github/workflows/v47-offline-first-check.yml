@@ -1,4 +1,4 @@
-name: V47 offline-first isolated static-shell checks (no deploy)
+name: V47 offline-first isolated shell and attendance replay checks (no deploy)
 on:
   push:
     branches: [work/v47-offline-first-20270102]
@@ -7,7 +7,16 @@ permissions:
 jobs:
   static-shell:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: smss_offline_ci
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,16 +30,23 @@ jobs:
           node --check hosting/offline-shell.mjs
           node --check hosting/offline-shell-worker.js
           node --check hosting/offline-draft-vault.mjs
+          node --check hosting/offline-replay-contract.mjs
+          node --check hosting/offline-academic-replay.mjs
+          node --check hosting/offline-attendance-sync.mjs
+          node hosting/test/test-offline-academic-replay.mjs
           node hosting/test/test-offline-shell.mjs
       - name: Install isolated browser test dependencies
         run: |
           npm install --ignore-scripts --no-save --no-package-lock --no-audit --no-fund playwright@1.52.0 esbuild@0.25.5 pg@8
           node node_modules/esbuild/install.js
           npx playwright install --with-deps chromium
-      - name: Local synthetic browser fixture (no credentials)
+      - name: PostgreSQL atomic replay (disposable invented database)
+        run: SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-academic-replay.mjs
+      - name: Local synthetic browser fixtures (invented accounts only)
         run: |
           node hosting/test/test-offline-shell-browser.mjs
           node hosting/test/test-offline-draft-vault-browser.mjs
+          node hosting/test/test-offline-attendance-sync-browser.mjs
       - name: Build V47 public static bundle and opt-in own-hosting shell (no release)
         run: |
           node v47/build-hosting.mjs
