@@ -4,6 +4,7 @@ import {checkedScope,canonicalJson} from './offline-replay-contract.mjs';
 import {DEVICE_REQUEST,CLOCK_SKEW_MS,MAX_SNAPSHOT_BYTES,asHex,fromHex,publicKeyOK,checkedSelection,checkedGrant,textBytes,same} from './offline-device-contract.mjs';
 import {PROFILE_PROOF,profileRequestScope} from './offline-profile-edit-contract.mjs';
 import {REPORT_REQUEST,checkedReportSelection,checkedReportSnapshot,checkedReportData,MAX_REPORT_BYTES} from './offline-report-contract.mjs';
+import {CARD_REQUEST,checkedCardSelection,checkedCardSnapshot} from './offline-id-card-contract.mjs';
 const DB='smss-v47-offline-device-experimental-v1',STORE='device',encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
 const problem=(code,message)=>Object.assign(Error(message),{code});
 const requireOnline=()=>problem('failed-precondition','Connect and verify this device online');
@@ -69,7 +70,7 @@ export function createOfflineDeviceTransport({origin=globalThis.location?.origin
   if(!response.ok)throw problem(typeof json?.error?.code==='string'?json.error.code:'unavailable','Device verification not confirmed');
   return json;
  }
- return Object.freeze({grant:(b,t)=>send('offline:deviceGrant',b,t),revoke:(b,t)=>send('offline:deviceRevoke',b,t),report:(b,t)=>send('offline:reportSnapshot',b,t)});
+ return Object.freeze({grant:(b,t)=>send('offline:deviceGrant',b,t),revoke:(b,t)=>send('offline:deviceRevoke',b,t),report:(b,t)=>send('offline:reportSnapshot',b,t),cards:(b,t)=>send('offline:cardSnapshot',b,t)});
 }
 export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKey,create=false,explicitConsent=false,online=()=>navigator.onLine!==false,now=Date.now,dbName=DB}={}){
  scope=checkedScope(scope);
@@ -209,6 +210,46 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   });
   return {scope,selection,issuedAt:report.issuedAt,expiresAt:report.expiresAt,snapshotId:report.signature,data};
  }
+ async function verifyCards(snapshot,row,grant){
+  let packet;try{packet=checkedCardSnapshot(snapshot);}catch{throw localDenied();}
+  const teacher=packet.selection.kind==='teacher';
+  if(!own(packet.scope,scope)||packet.deviceId!==row.deviceId||packet.publicKey!==row.publicKey||packet.serial!==grant.serial||(teacher?!grant.selection.includeStaff:packet.selection.classId!==grant.selection.classId)||packet.issuedAt<grant.issuedAt||packet.expiresAt!==grant.expiresAt||!await signatureVerified(serverPublicKey,packet,snapshot.signature))throw localDenied();
+  if(!same([...packet.data.rosterIds].sort(),(teacher?grant.staff:grant.students).map(r=>r.id).sort()))throw problem('failed-precondition','Roster changed; refresh online');
+  const t=now();if(t<row.maxObserved||Math.max(t,row.serverBase+t-row.clockBase)>=packet.expiresAt||packet.issuedAt>t+CLOCK_SKEW_MS)throw localDenied();
+  return {...packet,signature:snapshot.signature};
+ }
+ async function downloadCards({selection,getSession,transport,confirmed=false}={}){
+  if(confirmed!==true||typeof transport?.cards!=='function')throw Error('Explicit private-device ID preparation required');
+  selection=checkedCardSelection(selection);
+  const s=await session(getSession),{k,row,grant}=await reportState();
+  if(selection.kind==='teacher'?!grant.selection.includeStaff:grant.selection.classId!==selection.classId)throw localDenied();
+  const body={schema:CARD_REQUEST,scope,deviceId:row.deviceId,publicKey:row.publicKey,serial:grant.serial,selection,issuedAt:now(),nonce:crypto.randomUUID()};
+  const proof=asHex(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},row.privateKey,textBytes(body)));
+  let snapshot;
+  try{snapshot=await transport.cards({...body,proof},s.token);}catch(e){if(['permission-denied','unauthenticated'].includes(e?.code))await suspend();throw e;}
+  const check=await session(getSession);if(check.token!==s.token)throw localDenied();
+  const packet=await verifyCards(snapshot,row,grant);
+  if(!same(packet.selection,selection))throw localDenied();
+  const sealed=await seal(k,row,'cards',snapshot);
+  if(k!==requireKey())throw localDenied();
+  await mutate(db,owner,current=>{
+   if(!current||current.blocked||current.revision!==row.revision||current.serverSerial!==grant.serial||now()<current.maxObserved||Math.max(now(),current.serverBase+now()-current.clockBase)>=packet.expiresAt)throw localDenied();
+   return {...current,cards:sealed,cardsSerial:grant.serial,maxObserved:now(),revision:current.revision+1};
+  });
+  return {selection,issuedAt:packet.issuedAt,expiresAt:packet.expiresAt};
+ }
+ async function cachedCards(selection){
+  selection=checkedCardSelection(selection);
+  const {k,row,grant}=await reportState();
+  if(!row.cards||row.cardsSerial!==grant.serial)throw localDenied();
+  const packet=await verifyCards(await unseal(k,row,'cards',row.cards),row,grant);
+  if(!same(packet.selection,selection))throw localDenied();
+  await mutate(db,owner,current=>{
+   if(k!==requireKey()||!current||current.blocked||current.revision!==row.revision||current.serverSerial!==grant.serial||now()<current.maxObserved||Math.max(now(),current.serverBase+now()-current.clockBase)>=packet.expiresAt)throw localDenied();
+   return {...current,maxObserved:now(),revision:current.revision+1};
+  });
+  return {scope,selection,issuedAt:packet.issuedAt,expiresAt:packet.expiresAt,snapshotId:packet.signature,data:packet.data};
+ }
  async function refresh({selection,getSession,transport,enroll=false,confirmEnrollment=false}={}){
   selection=checkedSelection(selection);const k=requireKey();
   if(enroll&&confirmEnrollment!==true)throw Error('Explicit private-device enrollment required');
@@ -234,7 +275,7 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
    const sealed=await seal(k,pending,'grant',grant);if(k!==requireKey())throw localDenied();
    await mutate(db,owner,current=>{
     if(!current||current.revision!==pending.revision||current.lastProofAt!==issuedAt)throw Error('Device changed while verifying');
-    return {...current,grant:sealed,blocked:false,revision:current.revision+1,serverSerial:verified.serial,maxObserved:localTime,clockBase:localTime,serverBase:verified.issuedAt};
+    return {...current,grant:sealed,cards:null,cardsSerial:null,blocked:false,revision:current.revision+1,serverSerial:verified.serial,maxObserved:localTime,clockBase:localTime,serverBase:verified.issuedAt};
    });
    return directory();
   }catch(e){await suspend().catch(()=>{});throw e;}
@@ -247,9 +288,9 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   const pending=await mutate(db,owner,row=>{if(!row)throw localDenied();return {...row,blocked:true,revoking:true,revision:row.revision+1};});
   const s=await session(getSession),result=await transport.revoke({scope,confirmed:true},s.token);
   if(result?.revoked!==true)throw Error('Device revocation unconfirmed');
-  await mutate(db,owner,row=>{if(!row||row.deviceId!==pending.deviceId||!row.revoking||!row.blocked)throw localDenied();return {...row,revoking:false,revokedLocally:true,grant:null,report:null,reportSerial:null,revision:row.revision+1};});
+  await mutate(db,owner,row=>{if(!row||row.deviceId!==pending.deviceId||!row.revoking||!row.blocked)throw localDenied();return {...row,revoking:false,revokedLocally:true,grant:null,report:null,reportSerial:null,cards:null,cardsSerial:null,revision:row.revision+1};});
   locked=true;key=null;db.close();
   return {revoked:true};
  }
- return Object.freeze({directory,profileProof,downloadReport,cachedReport,refresh,suspend,revoke,lock(){locked=true;key=null;db.close();}});
+ return Object.freeze({directory,profileProof,downloadReport,cachedReport,downloadCards,cachedCards,refresh,suspend,revoke,lock(){locked=true;key=null;db.close();}});
 }

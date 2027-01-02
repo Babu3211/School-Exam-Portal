@@ -7,6 +7,8 @@ import {createBackend,memoryStorage} from '../backend.mjs';
 import {pgStorage,prepareDatabase} from '../pg-storage.mjs';
 import {encode} from '../values.mjs';
 import {createExperimentalOfflineDevices,privateDevicePath} from '../offline-device-server.mjs';
+import {createExperimentalOfflineCards} from '../offline-id-card-server.mjs';
+import {CARD_REQUEST,checkedCardSnapshot} from '../offline-id-card-contract.mjs';
 import {DEVICE_REQUEST,checkedGrant,textBytes,asHex,fromHex} from '../offline-device-contract.mjs';
 const rules=readFileSync(new URL('../../v47/firestore.rules',import.meta.url),'utf8'),schoolId='999990097',base='schools/'+schoolId,uid='invented_device_admin',teacherUid='invented_device_teacher';
 const user=uid=>({auth:{uid,token:{sub:uid,email:uid+'@example.invalid',email_verified:true}}}),admin=user(uid),teacher=user(teacherUid),boss={unrestricted:true,auth:null};
@@ -16,13 +18,14 @@ if(process.env.SMSS_OFFLINE_TEST_PG==='1'){
  const pg=createRequire(import.meta.url)('pg');pool=new pg.Pool({host:'127.0.0.1',port:5432,user:'postgres',password:'postgres',database:'smss_offline_ci',max:6});await prepareDatabase(pool);storage=pgStorage(pool);
 }else storage=memoryStorage();
 const backend=createBackend({rules,storage,now:()=>now}),seed=(path,data)=>backend.commit(boss,[{op:'set',path,data:encode(data)}]);
-const keyPair=()=>generateKeyPairSync('ec',{namedCurve:'prime256v1'}),serverKey=keyPair(),opts={storage,rules,signingKey:serverKey.privateKey,allowSchool:s=>s===schoolId,now:()=>now,grantTtlMs:60000},devices=createExperimentalOfflineDevices(opts);
+const keyPair=()=>generateKeyPairSync('ec',{namedCurve:'prime256v1'}),serverKey=keyPair(),opts={storage,rules,signingKey:serverKey.privateKey,allowSchool:s=>s===schoolId,now:()=>now,grantTtlMs:60000},devices=createExperimentalOfflineDevices(opts),cards=createExperimentalOfflineCards(opts);
 const device=()=>{const pair=keyPair();return {...pair,deviceId:randomUUID(),point:asHex(pair.publicKey.export({type:'spki',format:'der'}).subarray(-65))};};
 const d=device(),teacherDevice=device(),other=device(),code=x=>e=>e?.code===x;
 const signed=(u,d,action='enroll',selection={classId:'8',includeStaff:true})=>{
  const body={schema:DEVICE_REQUEST,action,scope:scope(u),deviceId:d.deviceId,publicKey:d.point,selection,issuedAt:++now,nonce:randomUUID()};
  return {...body,proof:asHex(sign('sha256',textBytes(body),{key:d.privateKey,dsaEncoding:'ieee-p1363'}))};
 };
+const cardRequest=(u,d,g,selection)=>{const body={schema:CARD_REQUEST,scope:scope(u),deviceId:d.deviceId,publicKey:d.point,serial:g.serial,selection,issuedAt:++now,nonce:randomUUID()};return {...body,proof:asHex(sign('sha256',textBytes(body),{key:d.privateKey,dsaEncoding:'ieee-p1363'}))};};
 const school=()=>seed(base,{id:schoolId,active:true,rosterManifestMode:'ready',name:'Invented School',iemisCode:schoolId});
 const member=(u,role,active=true)=>seed(base+'/members/'+u,{schoolId,uid:u,role,active});
 const duty=active=>seed(base+'/teacher_assignments/'+schoolId+':'+teacherUid+':8:math',{schoolId,uid:teacherUid,classId:'8',subjectId:'math',active});
@@ -39,6 +42,19 @@ try{
  assert(await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},webKey,fromHex(g.signature,64),textBytes(body)));
  assert.equal(await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},webKey,fromHex(g.signature,64),textBytes({...body,role:'teacher'})),false);
  assert.equal(g.students.length,2);assert.equal(g.staff.length,1);assert(!JSON.stringify(g).includes('sensitive_'));assert.equal(g.role,'school_admin');
+ const studentCardRequest=cardRequest(admin,d,g,{kind:'student',classId:'8'}),studentCards=await cards.snapshot(admin,studentCardRequest);
+ const signedCards=checkedCardSnapshot(studentCards);
+ assert(verify('sha256',textBytes(signedCards),{key:serverKey.publicKey,dsaEncoding:'ieee-p1363'},fromHex(studentCards.signature,64)));
+ assert.equal(studentCards.data.people.length,2);assert.equal(studentCards.data.people[0].en.contact,'sensitive_phone');assert(!JSON.stringify(studentCards).includes('pupil_c'));
+ const staffCards=await cards.snapshot(admin,cardRequest(admin,d,g,{kind:'teacher'}));assert.equal(staffCards.data.people.length,1);assert.equal(staffCards.data.people[0].en.working,true);assert(!JSON.stringify(staffCards).includes('sensitive_email'));assert(!JSON.stringify(staffCards).includes('sensitive_uid'));
+ await assert.rejects(cards.snapshot(teacher,studentCardRequest),code('permission-denied'));
+ await assert.rejects(cards.snapshot(admin,{...studentCardRequest,selection:{kind:'student',classId:'9'}}),code('permission-denied'));
+ await assert.rejects(cards.snapshot(admin,cardRequest(admin,d,g,{kind:'student',classId:'9'})),code('permission-denied'));
+ // A changed manifest must not silently return an incomplete class.
+ await seed(base+'/class_roster_manifests/8',{schoolId,classId:'8',version:2,ids:['pupil_a']});
+ await assert.rejects(cards.snapshot(admin,cardRequest(admin,d,g,{kind:'student',classId:'8'})),code('failed-precondition'));
+ await seed(base+'/class_roster_manifests/8',{schoolId,classId:'8',version:1,ids:['pupil_a','pupil_b']});
+ console.log('PASS read-only original student/teacher ID card projection, proof, scope and roster checks');
  await assert.rejects(devices.issue(admin,req),code('aborted')); // one signed request only
  await assert.rejects(devices.issue(teacher,signed(admin,d)),code('permission-denied'));
  await assert.rejects(devices.issue(admin,{...signed(admin,d,'renew'),selection:{classId:'9',includeStaff:true}}),code('permission-denied'));
@@ -46,8 +62,11 @@ try{
  await assert.rejects(backend.get(admin,[privateDevicePath(scope(admin))]),code('invalid-argument'));
  await assert.rejects(backend.commit(admin,[{op:'set',path:privateDevicePath(scope(admin)),data:encode({active:false})}]),code('invalid-argument'));
  const next=await devices.issue(admin,signed(admin,d,'renew',{classId:'9',includeStaff:false}));assert.equal(next.serial,2);assert.deepEqual(next.students.map(x=>x.id),['pupil_c']);assert.equal(next.staff.length,0);
+ await assert.rejects(cards.snapshot(admin,studentCardRequest),code('permission-denied'));
+ await assert.rejects(cards.snapshot(admin,cardRequest(admin,d,next,{kind:'teacher'})),code('permission-denied'));
  const expiry=signed(admin,d,'renew');now+=300001;await assert.rejects(devices.issue(admin,expiry),code('failed-precondition'));
  const t=await devices.issue(teacher,signed(teacher,teacherDevice,'enroll',{classId:'8',includeStaff:false}));assert.equal(t.role,'teacher');assert.equal(t.staff.length,0);
+ await assert.rejects(cards.snapshot(teacher,cardRequest(teacher,teacherDevice,t,{kind:'student',classId:'8'})),code('permission-denied'));
  await assert.rejects(devices.issue(teacher,signed(teacher,teacherDevice,'renew',{classId:'9',includeStaff:false})),code('permission-denied'));
  await assert.rejects(devices.issue(teacher,signed(teacher,teacherDevice,'renew',{classId:'8',includeStaff:true})),code('permission-denied'));
  await duty(false);await assert.rejects(devices.issue(teacher,signed(teacher,teacherDevice,'renew',{classId:'8',includeStaff:false})),code('permission-denied'));await duty(true);

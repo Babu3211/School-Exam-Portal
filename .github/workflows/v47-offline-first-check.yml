@@ -45,6 +45,11 @@ jobs:
           node --check hosting/offline-report-contract.mjs
           node --check hosting/offline-report-server.mjs
           node --check hosting/offline-report-print.mjs
+          node --check hosting/offline-id-card-contract.mjs
+          node --check hosting/offline-id-card-server.mjs
+          node --check hosting/offline-id-card-print.mjs
+          node v47/test-id-card-qr.mjs
+          node v47/test-id-cards.mjs
           node hosting/test/test-offline-academic-replay.mjs
           node hosting/test/test-offline-teacher-marks-replay.mjs
           node hosting/test/test-offline-multi-replay.mjs
