@@ -153,7 +153,7 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   if(!own(report.scope,scope)||report.deviceId!==row.deviceId||report.publicKey!==row.publicKey||report.serial!==grant.serial||report.selection.classId!==grant.selection.classId||report.issuedAt<grant.issuedAt||report.expiresAt!==grant.expiresAt||!await signatureVerified(serverPublicKey,report,snapshot.signature))throw localDenied();
   const t=now();
   if(t<row.maxObserved||Math.max(t,row.serverBase+t-row.clockBase)>=report.expiresAt||report.issuedAt>t+CLOCK_SKEW_MS)throw localDenied();
-  return report;
+  return {...report,signature:snapshot.signature};
  }
  async function reportPayload(report,grant){
   if(typeof DecompressionStream!=='function')throw Error('This browser cannot safely open offline reports');

@@ -112,9 +112,9 @@ try{
    return {text:d.body.innerText,css:d.querySelector('style').textContent,sandbox:frame.getAttribute('sandbox'),csp:!!d.querySelector('meta[http-equiv="Content-Security-Policy"]')};
   };
   const sheet=await show('pupil_a'),ledger=await show(null);
-  return {sheet,ledger,internal:cached.data.internalOnly};
+  return {sheet,ledger,internal:cached.data.internalOnly,snapshotId:cached.snapshotId};
  });
- assert(result.internal);assert(result.sheet.text.includes('Synthetic Pupil Directory Name'));assert(result.sheet.text.includes('OFFLINE COPY'));assert(result.sheet.css.includes('size:A4 portrait'));assert(result.sheet.sandbox==='allow-same-origin allow-modals'&&result.sheet.csp);
+ assert(result.internal);assert(/^[a-f0-9]{128}$/.test(result.snapshotId));assert(result.sheet.text.includes('Synthetic Pupil Directory Name'));assert(result.sheet.text.includes('OFFLINE COPY'));assert(result.sheet.css.includes('size:A4 portrait'));assert(result.sheet.sandbox==='allow-same-origin allow-modals'&&result.sheet.csp);
  assert(result.ledger.text.includes('GRADEWISE LEDGER'));assert(result.ledger.text.includes('OFFLINE COPY'));assert(result.ledger.text.includes('School Code: '+schoolId));assert(result.ledger.css.includes('size:A4'));
  await page.evaluate(()=>{const f=document.getElementById('offline-report');prints.clearOfflineReport(f);f.remove();});
  await assert.rejects(page.evaluate(()=>device.cachedReport({classId:'8',term:'2nd'})));
