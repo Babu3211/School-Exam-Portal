@@ -8,7 +8,7 @@ const files = {}, used = new Set(), stray = [];
 const raw = {}, build = execFileSync('git', ['rev-parse', '--short', 'HEAD']).toString().trim(), V = `/v/${build}/`;
 // Smaller files for slow phones: spaces and comments leave the code (names and order stay), and text is also packed with Brotli.
 // V46's IEMIS importer files stay exactly as they are.
-const {transformSync} = (() => { for (const p of [process.cwd() + '/x.js', '/opt/npm-tools/x.js']) try { return createRequire(p)('esbuild'); } catch {} throw Error('missing esbuild'); })();
+const {transformSync, buildSync} = (() => { for (const p of [process.cwd() + '/x.js', '/opt/npm-tools/x.js']) try { return createRequire(p)('esbuild'); } catch {} throw Error('missing esbuild'); })();
 const slim = (name, body) => /iemis|service-worker/.test(name) || !/\.(mjs|js|css)$/.test(name) ? body : Buffer.from(transformSync(body.toString('utf8'), {loader: name.endsWith('.css') ? 'css' : 'js', minifyWhitespace: true, legalComments: 'none', charset: 'utf8', target: 'esnext'}).code);
 const add = (name, body) => { const type = TYPES[extname(name)]; if (!type) throw Error('Unknown file type ' + name); body = slim(name, body); raw[name] = body; const gzip = gzipSync(body, {level: 9}), br = body.length > 1000 && !/^(image|font|audio)\/(?!svg)/.test(type) ? brotliCompressSync(body, {params: {[Z.BROTLI_PARAM_QUALITY]: 11, [Z.BROTLI_PARAM_SIZE_HINT]: body.length}}) : null; files[name] = {type, tag: '"' + createHash('sha256').update(body).digest('hex').slice(0, 24) + '"', gzip: gzip.toString('base64'), ...(br && br.length < gzip.length ? {br: br.toString('base64')} : {})}; };
 for (const e of readdirSync(dist, {recursive: true, withFileTypes: true})) {
@@ -26,6 +26,22 @@ for (const e of readdirSync(dist, {recursive: true, withFileTypes: true})) {
 const js = n => readFileSync(`hosting/${n}.mjs`, 'utf8').replace(/(['"]\.\/[\w-]+)\.mjs/g, '$1.js');
 for (const n of ['values', 'transport', 'firestore', 'app-client', 'auth-client', 'firestore-client']) add(`__sdk/${n}.js`, js(n));
 for (const [n, m] of [['app', 'app-client'], ['auth', 'auth-client'], ['firestore', 'firestore-client'], ['firestore-lite', 'firestore-client']]) add(`__sdk/firebase-${n}.js`, `export * from './${m}.js';`);
+// The private pilot is deliberately absent from all regular releases.
+const pilotPublicKey=process.env.SMSS_OFFLINE_PILOT_PUBLIC_KEY;
+if(pilotPublicKey!==undefined){
+  if(process.env.SMSS_OFFLINE_SHELL!=='1'||!/^04[a-f0-9]{128}$/.test(pilotPublicKey))throw Error('Offline pilot requires an explicit P-256 public key and shell');
+  const link='<a class="login-extra-link" href="/offline-workspace.html">Offline Workspace</a>';
+  let index=raw['index.html'].toString('utf8');
+  for(const mark of ['<div class="login-new-school">','<aside class="portal-sidebar" id="verifiedSidebar" hidden aria-label="V47 main menu">']){
+    if(index.split(mark).length!==2)throw Error('Portal link target changed');
+    index=index.replace(mark,mark+link);
+  }
+  add('index.html',Buffer.from(index));
+  const html=readFileSync('hosting/offline-workspace.html','utf8').replace('__PUBLIC_KEY__',pilotPublicKey).replace('__WORKSPACE_SCRIPT__',V+'offline-pilot/workspace.mjs');
+  add('offline-workspace.html',Buffer.from(html));
+  const bundle=buildSync({entryPoints:['hosting/offline-workspace-client.mjs'],bundle:true,write:false,platform:'browser',format:'esm',target:'es2022'});
+  add('offline-pilot/workspace.mjs',Buffer.from(bundle.outputFiles[0].contents));
+}
 // Experimental V47 app shell only: explicitly enabled for isolated, invented-data tests.
 // Default release output remains the existing network-only worker.
 if (process.env.SMSS_OFFLINE_SHELL === '1') {
@@ -37,6 +53,7 @@ const hosting = JSON.parse(readFileSync('v47/firebase.json', 'utf8')).hosting, r
 if (JSON.stringify(hosting.rewrites) !== JSON.stringify([{source: '/result', destination: '/result.html'}, {source: '/result/*', destination: '/result.html'}])) throw Error('Hosting rewrites changed: update server.mjs');
 const {marks, ...demo} = await (await import('./build-demo.mjs')).buildDemoSchool(); if (marks < 10) throw Error('The demo school has no marks');
 writeFileSync(out + '/build.txt', build);
-const site = gzipSync(JSON.stringify({build, rules: readFileSync('v47/firestore.rules', 'utf8'), redirects, files, demo})); writeFileSync(out + '/site.json.gz', site);
+const site = gzipSync(JSON.stringify({build, rules: readFileSync('v47/firestore.rules', 'utf8'), redirects, files, demo, ...(pilotPublicKey?{offlinePilot:{publicKey:pilotPublicKey}}:{})})); writeFileSync(out + '/site.json.gz', site);
 console.log(`Packed ${Object.keys(files).length} files, ${(site.length / 1e6).toFixed(1)} MB; Firebase address replaced in ${used.size}: ${[...used].join(' ')}`);
 process.exit(0);
+

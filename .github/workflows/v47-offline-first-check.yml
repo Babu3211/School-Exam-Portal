@@ -27,6 +27,8 @@ jobs:
       - name: Static shell safety and syntax
         run: |
           node --check hosting/build-release.mjs
+          node --check hosting/offline-pilot-server.mjs
+          node --check hosting/offline-workspace-client.mjs
           node --check hosting/offline-shell.mjs
           node --check hosting/offline-shell-worker.js
           node --check hosting/offline-draft-vault.mjs
@@ -81,12 +83,14 @@ jobs:
           node hosting/test/test-offline-draft-vault-browser.mjs
           node hosting/test/test-offline-attendance-sync-browser.mjs
           node hosting/test/test-offline-device-browser.mjs
+          node hosting/test/test-offline-workspace-browser.mjs
       - name: Build V47 public static bundle and opt-in own-hosting shell (no release)
         run: |
           node v47/build-hosting.mjs
+          export SMSS_OFFLINE_PILOT_PUBLIC_KEY=$(node --input-type=module -e 'import {generateKeyPairSync} from "node:crypto"; console.log(generateKeyPairSync("ec",{namedCurve:"prime256v1"}).publicKey.export({type:"spki",format:"der"}).subarray(-65).toString("hex"));')
           SMSS_OFFLINE_SHELL=1 node hosting/build-release.mjs rel
       - name: Verify worker and original default build
         run: |
-          node --input-type=module -e 'import {readFileSync} from "node:fs"; import {gunzipSync} from "node:zlib"; import assert from "node:assert/strict"; const site=JSON.parse(gunzipSync(readFileSync("rel/site.json.gz"))); const worker=gunzipSync(Buffer.from(site.files["v47-service-worker.js"].gzip,"base64")).toString(); assert(worker.startsWith("const SMSS_OFFLINE_SHELL = ")); const manifest=JSON.parse(worker.slice(worker.indexOf("=")+1,worker.indexOf(";"))); assert.equal(manifest.build,site.build); assert(manifest.entries.length>100); assert(manifest.entries.every(([name,tag])=>site.files[name]?.tag===tag));'
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; import {gunzipSync} from "node:zlib"; import assert from "node:assert/strict"; const site=JSON.parse(gunzipSync(readFileSync("rel/site.json.gz"))); const worker=gunzipSync(Buffer.from(site.files["v47-service-worker.js"].gzip,"base64")).toString(); assert(worker.startsWith("const SMSS_OFFLINE_SHELL = ")); const manifest=JSON.parse(worker.slice(worker.indexOf("=")+1,worker.indexOf(";"))); assert.equal(manifest.build,site.build); assert(manifest.entries.length>100); assert(site.offlinePilot.publicKey); assert(site.files["offline-workspace.html"]); assert(site.files["offline-pilot/workspace.mjs"]); assert(gunzipSync(Buffer.from(site.files["index.html"].gzip,"base64")).toString().includes("/offline-workspace.html")); assert(manifest.entries.every(([name,tag])=>site.files[name]?.tag===tag));'
           node hosting/build-release.mjs rel-default
-          node --input-type=module -e 'import {readFileSync} from "node:fs"; import {gunzipSync} from "node:zlib"; import assert from "node:assert/strict"; const site=JSON.parse(gunzipSync(readFileSync("rel-default/site.json.gz"))); const worker=gunzipSync(Buffer.from(site.files["v47-service-worker.js"].gzip,"base64")).toString(); assert(worker.includes("network-only navigation")); assert(!worker.includes("const SMSS_OFFLINE_SHELL"));'
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; import {gunzipSync} from "node:zlib"; import assert from "node:assert/strict"; const site=JSON.parse(gunzipSync(readFileSync("rel-default/site.json.gz"))); const worker=gunzipSync(Buffer.from(site.files["v47-service-worker.js"].gzip,"base64")).toString(); assert(worker.includes("network-only navigation")); assert(!worker.includes("const SMSS_OFFLINE_SHELL")); assert(!site.offlinePilot); assert(!site.files["offline-workspace.html"]); assert(!site.files["offline-pilot/workspace.mjs"]); assert(!gunzipSync(Buffer.from(site.files["index.html"].gzip,"base64")).toString().includes("/offline-workspace.html"));'

@@ -170,11 +170,11 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   if(!same(data.sheets.map(s=>s.id).sort(),grant.students.map(s=>s.id).sort()))throw localDenied();
   return data;
  }
- async function reportState(){
+ async function reportState(allowTeacher=false){
   const k=requireKey(),view=await directory(),row=await read(db,owner);
-  if(view.role!=='school_admin'||!row||row.blocked||!row.grant)throw localDenied();
+  if((view.role!=='school_admin'&&!(allowTeacher&&view.role==='teacher'))||!row||row.blocked||!row.grant)throw localDenied();
   const grant=await verifiedGrant(await unseal(k,row,'grant',row.grant),scope,row,serverPublicKey);
-  if(grant.role!=='school_admin'||grant.serial!==row.serverSerial||!same(grant.selection,view.selection))throw localDenied();
+  if(grant.role!==view.role||grant.serial!==row.serverSerial||!same(grant.selection,view.selection))throw localDenied();
   return {k,row,grant};
  }
  async function downloadReport({selection,getSession,transport,confirmed=false}={}){
@@ -333,6 +333,39 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   await mutate(db,owner,current=>{if(!stillCurrent(current,row,grant,k))throw localDenied();return {...current,[draftSlot]:null,revision:current.revision+1,maxObserved:now()};});
   return true;
  }
+ // Attendance basis is obtained through the authenticated same-origin server, then
+ // protected by the device's encrypted grant. The replay server verifies its HMAC.
+ function checkAttendanceBasis(basis,grant,selection){
+  if(!basis||basis.schema!=='smss-v47-offline-class-attendance-basis-v1'||!own(basis.scope,scope)||
+     !same(basis.selection,selection)||selection.classId!==grant.selection.classId||
+     !/^\d{4}-\d{2}-\d{2}$/.test(selection.date)||basis.evidence?.role!==grant.role||
+     !Array.isArray(basis.evidence?.studentIds)||!same([...basis.evidence.studentIds].sort(),grant.students.map(s=>s.id).sort())||
+     !Array.isArray(basis.evidence.previous)||!same(basis.evidence.previous.map(x=>x.studentId),basis.evidence.studentIds)||
+     basis.evidence.previous.some(x=>x.present!==null&&typeof x.present!=='boolean')||
+     !Number.isSafeInteger(basis.issuedAt)||!Number.isSafeInteger(basis.expiresAt)||basis.issuedAt>now()+CLOCK_SKEW_MS||
+     basis.expiresAt<=now()||basis.expiresAt<=basis.issuedAt||!(/^[a-f0-9]{64}$/.test(basis.signature)))throw localDenied();
+  return basis;
+ }
+ async function prepareClassAttendance({selection,getSession,transport,confirmed=false}={}){
+  if(confirmed!==true||typeof transport?.classAttendanceBasis!=='function')throw Error('Explicit attendance preparation required');
+  const before=await session(getSession),{k,row,grant}=await reportState(true);
+  const basis=checkAttendanceBasis(await transport.classAttendanceBasis({scope,selection},before.token),grant,selection);
+  if((await session(getSession)).token!==before.token)throw localDenied();
+  const sealed=await seal(k,row,'classAttendanceBasis',basis);
+  await mutate(db,owner,current=>{
+   if(!stillCurrent(current,row,grant,k))throw localDenied();
+   return {...current,classAttendanceBasis:sealed,classAttendanceSerial:grant.serial,revision:current.revision+1,maxObserved:now()};
+  });
+  return basis;
+ }
+ async function cachedClassAttendance(){
+  const {k,row,grant}=await reportState(true);
+  if(!row.classAttendanceBasis||row.classAttendanceSerial!==grant.serial)return null;
+  const basis=await unseal(k,row,'classAttendanceBasis',row.classAttendanceBasis);
+  checkAttendanceBasis(basis,grant,basis.selection);
+  await mutate(db,owner,current=>{if(!stillCurrent(current,row,grant,k))throw localDenied();return {...current,maxObserved:now()};});
+  return basis;
+ }
  async function refresh({selection,getSession,transport,enroll=false,confirmEnrollment=false}={}){
   selection=checkedSelection(selection);const k=requireKey();
   if(enroll&&confirmEnrollment!==true)throw Error('Explicit private-device enrollment required');
@@ -358,7 +391,7 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
    const sealed=await seal(k,pending,'grant',grant);if(k!==requireKey())throw localDenied();
    await mutate(db,owner,current=>{
     if(!current||current.revision!==pending.revision||current.lastProofAt!==issuedAt)throw Error('Device changed while verifying');
-    return {...current,grant:sealed,cards:null,cardsSerial:null,admit:null,admitSerial:null,salary:null,salarySerial:null,accounting:null,accountingSerial:null,blocked:false,revision:current.revision+1,serverSerial:verified.serial,maxObserved:localTime,clockBase:localTime,serverBase:verified.issuedAt};
+    return {...current,grant:sealed,classAttendanceBasis:null,classAttendanceSerial:null,cards:null,cardsSerial:null,admit:null,admitSerial:null,salary:null,salarySerial:null,accounting:null,accountingSerial:null,blocked:false,revision:current.revision+1,serverSerial:verified.serial,maxObserved:localTime,clockBase:localTime,serverBase:verified.issuedAt};
    });
    return directory();
   }catch(e){await suspend().catch(()=>{});throw e;}
@@ -371,9 +404,9 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   const pending=await mutate(db,owner,row=>{if(!row)throw localDenied();return {...row,blocked:true,revoking:true,revision:row.revision+1};});
   const s=await session(getSession),result=await transport.revoke({scope,confirmed:true},s.token);
   if(result?.revoked!==true)throw Error('Device revocation unconfirmed');
-  await mutate(db,owner,row=>{if(!row||row.deviceId!==pending.deviceId||!row.revoking||!row.blocked)throw localDenied();return {...row,revoking:false,revokedLocally:true,grant:null,report:null,reportSerial:null,cards:null,cardsSerial:null,admit:null,admitSerial:null,salary:null,salarySerial:null,accounting:null,accountingSerial:null,salaryDraft:null,accountingDraft:null,revision:row.revision+1};});
+  await mutate(db,owner,row=>{if(!row||row.deviceId!==pending.deviceId||!row.revoking||!row.blocked)throw localDenied();return {...row,revoking:false,revokedLocally:true,grant:null,classAttendanceBasis:null,classAttendanceSerial:null,report:null,reportSerial:null,cards:null,cardsSerial:null,admit:null,admitSerial:null,salary:null,salarySerial:null,accounting:null,accountingSerial:null,salaryDraft:null,accountingDraft:null,revision:row.revision+1};});
   locked=true;key=null;db.close();
   return {revoked:true};
  }
- return Object.freeze({directory,profileProof,downloadReport,cachedReport,downloadCards,cachedCards,downloadFinance,cachedFinance,saveFinanceDraft,readFinanceDraft,reviewFinanceDraft,discardFinanceDraft,refresh,suspend,revoke,lock(){locked=true;key=null;db.close();}});
+ return Object.freeze({directory,prepareClassAttendance,cachedClassAttendance,profileProof,downloadReport,cachedReport,downloadCards,cachedCards,downloadFinance,cachedFinance,saveFinanceDraft,readFinanceDraft,reviewFinanceDraft,discardFinanceDraft,refresh,suspend,revoke,lock(){locked=true;key=null;db.close();}});
 }

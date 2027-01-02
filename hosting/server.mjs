@@ -2,6 +2,7 @@
 import http from 'node:http'; import {readFileSync} from 'node:fs'; import {join, dirname, basename} from 'node:path'; import {gunzipSync} from 'node:zlib'; import pg from 'pg';
 import {createBackend} from './backend.mjs'; import {createAccounts} from './accounts.mjs'; import {createService} from './service.mjs'; import {pgStorage, pgAccounts, prepareDatabase} from './pg-storage.mjs'; import {PREFIX} from './transport.mjs'; import {startBackups, listBackups} from './backup.mjs'; import {BACKUP_PAGE} from './backup-page.mjs'; import {mailer, welcomeMailer, RESET_PAGE} from './mail.mjs'; import {seedInventedSchools} from './seed-test.mjs';
 import {createSchoolBell} from './school-bell.mjs';
+import {createOfflinePilotHandlers} from './offline-pilot-server.mjs';
 import {existsSync} from 'node:fs'; import {gmailState} from './gmail.mjs'; import {createSchools} from './schools.mjs'; import {REGISTER_PAGE} from './register-page.mjs'; import {APP_PAGE, APP_LINKS} from './app-page.mjs'; import {createDemo, demoStorage, demoAccounts, pgDemoStore, demoSchema, demoScript, demoStyle, START_PAGE, DEMO} from './demo.mjs';
 // Each release sits in releases/<build>/ next to the shared settings and backups (the packed file is CommonJS).
 const here = process.env.SMSS_HOME || __dirname, home = basename(dirname(here)) === 'releases' ? dirname(dirname(here)) : here, config = JSON.parse(readFileSync(join(home, 'config.json')));
@@ -11,7 +12,7 @@ const log = e => console.error(new Date().toISOString(), 'error', e?.code ?? '',
 // The owner's Gmail for letters, when it has been set up (user and app password; never in the repository).
 const gmailFile = join(home, 'gmail.json'); if (config.mail && existsSync(gmailFile)) config.mail.gmail = JSON.parse(readFileSync(gmailFile));
 let letters = 'checking'; if (config.mail) void gmailState(config.mail.gmail).then(v => { letters = v; });
-const backend = createBackend({rules: site.rules, storage: pgStorage(pool)}), accounts = createAccounts({store: pgAccounts(pool), firebaseHashParameters: config.firebaseHash ?? null, sendReset: config.mail ? mailer({...config.mail, log}) : null}), schools = createSchools({backend, accounts, publicUrl: config.mail?.publicUrl ?? '', sendWelcome: config.mail ? welcomeMailer({...config.mail, log}) : null}), service = createService({backend, accounts, log, more: {...schools.handlers, ...createSchoolBell({storage:pgStorage(pool)})}, latestBackup: async uid => { // Super Admin only
+const backend = createBackend({rules: site.rules, storage: pgStorage(pool)}), accounts = createAccounts({store: pgAccounts(pool), firebaseHashParameters: config.firebaseHash ?? null, sendReset: config.mail ? mailer({...config.mail, log}) : null}), schools = createSchools({backend, accounts, publicUrl: config.mail?.publicUrl ?? '', sendWelcome: config.mail ? welcomeMailer({...config.mail, log}) : null}), service = createService({backend, accounts, log, more: {...schools.handlers, ...createSchoolBell({storage:pgStorage(pool)}), ...createOfflinePilotHandlers({storage:pgStorage(pool),rules:site.rules,site:site.offlinePilot,config:config.offlinePilot,inventedData:!!config.inventedData})}, latestBackup: async uid => { // Super Admin only
   const [d] = await backend.get({unrestricted: true, auth: null}, ['v47_super_admins/' + uid]); if (d.data?.active !== true) return null; const dir = join(home, 'backups'), name = (await listBackups(dir)).at(-1); return name ? {name, body: readFileSync(join(dir, name))} : null; }});
 let ready; const start = () => ready ??= prepareDatabase(pool).then(() => config.inventedData ? seedInventedSchools({backend, accounts, passwords: config.inventedData}) : null).catch(e => { ready = null; throw e; });
 let backups = {last: null, restored: null}; start().then(() => { backups = startBackups({pool, dir: join(home, 'backups'), home, log}); }).catch(log);
@@ -75,3 +76,4 @@ http.createServer(async (req, res) => {
     page(req, res);
   } catch (e) { log(e); if (!res.headersSent) { res.writeHead(503, {'Content-Type': 'application/json'}); res.end('{"error":{"code":"unavailable","message":"Server unavailable"}}'); } }
 }).listen(process.env.PORT || 3000);
+

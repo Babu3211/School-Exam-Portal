@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="smss-offline-key" content="__PUBLIC_KEY__"><title>SMSS Exam Portal | Offline Workspace</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#172b46;background:#f2f6fc}*{box-sizing:border-box}body{margin:0}main{max-width:760px;margin:auto;padding:20px}header{background:#173e72;color:white;padding:20px;border-radius:14px}header a{color:white}h1{margin:12px 0 4px;font-size:24px}section{background:white;border:1px solid #dce5f1;border-radius:12px;padding:16px;margin:14px 0}h2{font-size:18px;margin:0 0 12px}label{display:block;margin:12px 0 4px}input,select,button{font:inherit;min-height:44px;border:1px solid #bac8db;border-radius:8px;padding:9px 12px;background:white;color:inherit}input:not([type=checkbox]),select{width:100%}button{cursor:pointer;background:#20559a;color:white;border:0;margin:8px 6px 4px 0}button:disabled{opacity:.5;cursor:default}button.secondary{background:#e5edf7;color:#173e72}.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #e5ebf4}.row label{flex:1;margin:0}.row select{width:132px}.note{color:#485b75;font-size:14px}.status{padding:12px;background:#e5edf7;border-radius:8px;margin:12px 0;overflow-wrap:anywhere}ul{padding-left:20px}li{padding:6px 0}[hidden]{display:none!important}a{color:#20559a} 
+</style></head><body><main id="workspace">
+<header><a href="/">← SMSS Exam Portal</a><h1>Offline Workspace</h1><div id="network" role="status">Checking connection…</div></header>
+<p class="note">Isolated pilot — invented school data only. Prepare a class online before losing internet access. No change to the main portal login.</p>
+<div id="message" class="status" role="status" aria-live="polite">Loading private workspace…</div>
+<section id="access"><h2 id="accessTitle">Private device</h2><label for="phrase">Separate offline passphrase (12+ characters)</label><input id="phrase" type="password" minlength="12" maxlength="1024" autocomplete="off">
+<div id="consentBox"><label><input id="consent" type="checkbox"> This is a private device, and I understand school data is stored encrypted on this device.</label></div>
+<label for="classId">Class to prepare online</label><select id="classId"></select><button id="unlock" type="button">Unlock / set up</button></section>
+<section id="workspaceControls" hidden><h2>Private workspace</h2><p id="directoryStatus" class="note"></p><button id="renew" type="button">Refresh selected class online</button><button id="lock" type="button" class="secondary">Lock workspace</button>
+<label for="date">Attendance date (AD)</label><input id="date" type="date"><button id="prepare" type="button">Download class attendance</button>
+</section>
+<section id="attendance" hidden><h2 id="attendanceTitle">Class attendance</h2><p class="note">Select Present or Absent for every student. Previous saved values are shown for review.</p><div id="roster"></div><label><input id="review" type="checkbox"> I have reviewed the complete attendance list.</label><button id="save" type="button">Save private draft</button></section>
+<section id="draftSection" hidden><h2>Saved drafts</h2><p class="note">Pending means stored on this device only. Synced requires a server-confirmed receipt. Conflicts stay in review.</p><div id="drafts"></div><button id="sync" type="button">Sync now</button></section>
+</main><script type="module" src="__WORKSPACE_SCRIPT__"></script></body></html>
