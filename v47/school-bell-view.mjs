@@ -119,7 +119,7 @@ export function mountNativeSchoolBell({host,connection,member,isCurrent}){
  const previewRow=el('div');previewRow.className='bell-preview-row';manual.append(previewRow);
  const sound=field(previewRow,'आवाज',soundSelect('classic'));
  previewButton=button(previewRow,'आवाज सुन्नुहोस्',playPreview);previewButton.setAttribute('aria-pressed','false');
- muted(manual,'नमुना यही उपकरणमा मात्र बज्छ; विद्यालयको स्पिकर बज्दैन।');
+ muted(manual,'नमुना यही उपकरणको अडियोमा बज्छ। टाढाको घण्टीमा आदेश जाँदैन।');
  previewStatus=muted(manual,'');previewStatus.classList.add('bell-preview-status');previewStatus.setAttribute('role','status');
  sound.onchange=()=>resetPreview();
  const manualExtra=details(manual,'घण्टीको अवधि'),manualFields=el('div');manualFields.className='bell-inline';manualExtra.append(manualFields);
