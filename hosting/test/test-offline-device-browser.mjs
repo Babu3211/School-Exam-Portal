@@ -1,0 +1,104 @@
+// Real browser, actual local account login, invented data and no production server.
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {readFileSync} from 'node:fs';
+import {generateKeyPairSync} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {createBackend,memoryStorage} from '../backend.mjs';
+import {createAccounts,memoryAccounts} from '../accounts.mjs';
+import {createService} from '../service.mjs';
+import {encode} from '../values.mjs';
+import {createExperimentalOfflineDevices,experimentalDeviceHandlers} from '../offline-device-server.mjs';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const rules=readFileSync(new URL('../../v47/firestore.rules',import.meta.url),'utf8'),schoolId='999990096',uid='invented_offline_admin',scope={schoolId,uid},base='schools/'+schoolId,password='invented-only-password-47',phrase='different-local-vault-phrase-47';
+const storage=memoryStorage(),backend=createBackend({rules,storage}),accounts=createAccounts({store:memoryAccounts()}),boss={unrestricted:true,auth:null};
+const seed=(path,data)=>backend.commit(boss,[{op:'set',path,data:encode(data)}]);
+await seed(base,{id:schoolId,active:true,rosterManifestMode:'ready',name:'Invented School',iemisCode:schoolId});
+await seed(base+'/members/'+uid,{schoolId,uid,role:'school_admin',active:true});
+await seed(base+'/class_roster_manifests/8',{schoolId,classId:'8',version:1,ids:['pupil_a']});
+await seed(base+'/students/pupil_a',{schoolId,class:'8',name:'Synthetic Pupil Directory Name',rollNo:'1',active:true,phone:'Excluded private phone'});
+await seed(base+'/staff/staff_a',{schoolId,name:'Synthetic Staff Directory Name',position:'Teacher',subject:'Math',email:'excluded email'});
+await accounts.create({uid,email:uid+'@example.invalid',password});
+const signingKey=generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey,devices=createExperimentalOfflineDevices({storage,rules,signingKey,allowSchool:s=>s===schoolId,grantTtlMs:60000});
+const service=createService({backend,accounts,more:experimentalDeviceHandlers(devices)});
+const files=new Map(['offline-device-client.mjs','offline-device-contract.mjs','offline-replay-contract.mjs'].map(name=>['/'+name,readFileSync(new URL('../'+name,import.meta.url))]));
+const server=createServer((req,res)=>{
+ if(req.url.startsWith('/__smss/'))return void service(req,res);
+ if(files.has(req.url)){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(files.get(req.url));}
+ res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><title>Invented device fixture</title>');
+});
+server.listen(0,'127.0.0.1');await once(server,'listening');
+const origin='http://127.0.0.1:'+server.address().port;let browser;
+try{
+ browser=await chromium.launch({headless:true,executablePath:process.env.SMSS_CHROMIUM_PATH||undefined,args:['--no-sandbox']});
+ const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ let page=await context.newPage();await page.goto(origin);
+ const params={scope,password,phrase,serverPublicKey:devices.publicKey,selection:{classId:'8',includeStaff:true}};
+ const bootstrap=async(p,{login=true,create=false,consent=false}={})=>p.evaluate(async({scope,password,phrase,serverPublicKey,selection,login,create,consent})=>{
+  window.config={scope,phrase,serverPublicKey,create,explicitConsent:consent};
+  window.selection=selection;
+  window.client=await import('/offline-device-client.mjs');
+  window.transport=client.createOfflineDeviceTransport();
+  window.clockShift=0;
+  window.config.now=()=>Date.now()+clockShift;
+  if(login){
+   const r=await fetch('/__smss/accounts:signInWithPassword',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:scope.uid+'@example.invalid',password})});
+   if(!r.ok)throw Error('Fixture login failed');
+   window.session={...scope,token:(await r.json()).token};
+  }
+  window.getSession=async()=>window.session;
+  window.device=await client.openExperimentalOfflineDevice(config);
+ },{...params,login,create,consent});
+ await bootstrap(page,{create:true,consent:true});
+ await assert.rejects(page.evaluate(()=>device.directory()));
+ const initial=await page.evaluate(()=>device.refresh({selection,getSession,transport,enroll:true,confirmEnrollment:true}));
+ assert(initial.readOnly);assert.equal(initial.students[0].name,'Synthetic Pupil Directory Name');assert.equal(initial.staff[0].name,'Synthetic Staff Directory Name');
+ assert(!JSON.stringify(initial).includes('Excluded private phone'));assert(!JSON.stringify(initial).includes('excluded email'));
+ const raw=await page.evaluate(async()=>{
+  const db=await new Promise((ok,no)=>{const r=indexedDB.open('smss-v47-offline-device-experimental-v1');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
+  const rows=await new Promise((ok,no)=>{const r=db.transaction('device','readonly').objectStore('device').getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});db.close();
+  const row=rows[0],plain=new TextDecoder().decode(row.grant.ciphertext);
+  return {count:rows.length,cipherBytes:row.grant.ciphertext.byteLength,extractable:row.privateKey.extractable,hasPlain:plain.includes('Synthetic Pupil Directory Name')||JSON.stringify(row).includes('Synthetic Pupil Directory Name'),hasToken:JSON.stringify(row).includes(session.token)};
+ });
+ assert.equal(raw.count,1);assert(raw.cipherBytes>100);assert.equal(raw.extractable,false);assert.equal(raw.hasPlain,false);assert.equal(raw.hasToken,false);
+ await context.setOffline(true);
+ assert.deepEqual(await page.evaluate(()=>device.directory()),initial);
+ await assert.rejects(page.evaluate(()=>device.refresh({selection,getSession,transport})));
+ // Reload document from local fixture (not claiming an App Shell test here).
+ await page.evaluate(()=>device.lock());await context.setOffline(false);await page.close();
+ page=await context.newPage();await page.goto(origin);await context.setOffline(true);await bootstrap(page,{login:false});
+ assert.equal((await page.evaluate(()=>device.directory())).students[0].name,initial.students[0].name);
+ await assert.rejects(page.evaluate(async()=>{await client.openExperimentalOfflineDevice({...config,phrase:'wrong-local-passphrase'});}));
+ await assert.rejects(page.evaluate(async()=>{await client.openExperimentalOfflineDevice({...config,scope:{...config.scope,uid:'different_account'}});}));
+ await page.evaluate(()=>{clockShift=-10000;});await assert.rejects(page.evaluate(()=>device.directory()));await page.evaluate(()=>{clockShift=0;});
+ await assert.rejects(page.evaluate(()=>device.directory())); // rollback suspicion remains locked
+ // Renew after fresh login, then independently test expiration and persistent lock.
+ await context.setOffline(false);await page.close();page=await context.newPage();await page.goto(origin);await bootstrap(page);
+ await page.evaluate(()=>device.refresh({selection,getSession,transport}));
+ await context.setOffline(true);await page.evaluate(()=>{clockShift=120000;});await assert.rejects(page.evaluate(()=>device.directory()));await page.evaluate(()=>{clockShift=0;});
+ await assert.rejects(page.evaluate(()=>device.directory()));
+ await page.evaluate(()=>device.suspend());await assert.rejects(page.evaluate(()=>device.directory()));
+ // A local logout/suspension must remain locked after reopening until fresh online authentication.
+ await page.evaluate(()=>device.lock());await context.setOffline(false);await page.close();page=await context.newPage();await page.goto(origin);await bootstrap(page);
+ await assert.rejects(page.evaluate(()=>device.directory()));
+ assert.equal((await page.evaluate(()=>device.refresh({selection,getSession,transport}))).students.length,1);
+ // Server-side role revocation denies refresh and persists local suspension.
+ await seed(base+'/members/'+uid,{schoolId,uid,role:'viewer',active:true});
+ await assert.rejects(page.evaluate(()=>device.refresh({selection,getSession,transport})));
+ await assert.rejects(page.evaluate(()=>device.directory()));
+ // Owner can revoke even after role changes; no draft deletion. A new key requires explicit consent.
+ await page.evaluate(()=>device.revoke({getSession,transport,confirmed:true}));
+ await seed(base+'/members/'+uid,{schoolId,uid,role:'school_admin',active:true});
+ await page.close();page=await context.newPage();await page.goto(origin);await bootstrap(page,{create:true,consent:true});
+ const renewed=await page.evaluate(()=>device.refresh({selection,getSession,transport,enroll:true,confirmEnrollment:true}));
+ assert.equal(renewed.students.length,1);
+ // Tampering with encrypted snapshot is detected.
+ await page.evaluate(async()=>{
+  const db=await new Promise((ok,no)=>{const r=indexedDB.open('smss-v47-offline-device-experimental-v1');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
+  await new Promise((ok,no)=>{const t=db.transaction('device','readwrite'),s=t.objectStore('device'),r=s.getAll();t.oncomplete=ok;t.onerror=no;r.onsuccess=()=>{const row=r.result[0],b=new Uint8Array(row.grant.ciphertext);b[0]^=1;s.put({...row,grant:{...row.grant,ciphertext:b.buffer}});};});db.close();
+ });
+ await assert.rejects(page.evaluate(()=>device.directory()));
+ await context.close();
+ console.log('PASS Chromium encrypted directory: online login/enroll, offline read/reopen, wrong passphrase/account, clock rollback/expiry, persisted suspension, role revocation, re-enrollment, tamper rejection');
+}finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

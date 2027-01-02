@@ -1,0 +1,174 @@
+// Experimental browser-only local enrollment + encrypted, signed directory snapshot.
+// Never imported by normal V47. No stored login password/token; no general offline login.
+import {checkedScope,canonicalJson} from './offline-replay-contract.mjs';
+import {DEVICE_REQUEST,CLOCK_SKEW_MS,MAX_SNAPSHOT_BYTES,asHex,fromHex,publicKeyOK,checkedSelection,checkedGrant,textBytes,same} from './offline-device-contract.mjs';
+const DB='smss-v47-offline-device-experimental-v1',STORE='device',encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
+const problem=(code,message)=>Object.assign(Error(message),{code});
+const requireOnline=()=>problem('failed-precondition','Connect and verify this device online');
+const localDenied=()=>problem('permission-denied','Offline device locked, expired, or not verified');
+const own=(a,b)=>a?.schoolId===b.schoolId&&a.uid===b.uid;
+const random=n=>crypto.getRandomValues(new Uint8Array(n));
+const digest=async x=>asHex(await crypto.subtle.digest('SHA-256',encoder.encode(canonicalJson(x))));
+const request=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+function openDb(name){return new Promise((resolve,reject)=>{
+ const r=indexedDB.open(name,1);let blocked=false;
+ r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:'owner'});
+ r.onsuccess=()=>{if(blocked)r.result.close();else resolve(r.result);};
+ r.onerror=()=>reject(r.error);r.onblocked=()=>{blocked=true;reject(Error('Device storage busy'));};
+});}
+async function read(db,owner){
+ const t=db.transaction(STORE,'readonly'),r=t.objectStore(STORE).get(owner);
+ return request(r);
+}
+// All changes conditional on the same persisted record. A concurrent refresh,
+// revoke, suspension or another tab may not silently replace a newer grant.
+function mutate(db,owner,fn){
+ return new Promise((resolve,reject)=>{
+  const t=db.transaction(STORE,'readwrite',{durability:'strict'}),s=t.objectStore(STORE),r=s.get(owner);
+  let result,error;
+  t.oncomplete=()=>resolve(result);t.onabort=()=>reject(error||t.error||Error('Device storage failed'));t.onerror=()=>reject(t.error||Error('Device storage failed'));
+  r.onsuccess=()=>{
+   try{const next=fn(r.result);if(!next||next.owner!==owner)throw Error('Invalid device update');result=next;s.put(next);}
+   catch(e){error=e;t.abort();}
+  };
+ });
+}
+const aad=(owner,deviceId,purpose)=>encoder.encode(canonicalJson(['smss-offline-device-v1',owner,deviceId,purpose]));
+async function keyFor(phrase,salt){
+ if(typeof phrase!=='string'||phrase.length<12||phrase.length>1024)throw Error('Separate offline passphrase (12+ characters) required');
+ const material=await crypto.subtle.importKey('raw',encoder.encode(phrase),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function seal(key,row,purpose,value){
+ const bytes=textBytes(value);if(bytes.byteLength>MAX_SNAPSHOT_BYTES+1024)throw Error('Offline device snapshot too large');
+ const iv=random(12),ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(row.owner,row.deviceId,purpose),tagLength:128},key,bytes);
+ return {iv,ciphertext};
+}
+async function unseal(key,row,purpose,value){
+ try{return JSON.parse(decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:value.iv,additionalData:aad(row.owner,row.deviceId,purpose),tagLength:128},key,value.ciphertext)));}
+ catch{throw localDenied();}
+}
+const ecPublic=point=>crypto.subtle.importKey('raw',fromHex(point,65),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+async function signatureVerified(publicKey,value,signature){
+ try{return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},await ecPublic(publicKey),fromHex(signature,64),textBytes(value));}catch{return false;}
+}
+async function verifiedGrant(grant,scope,row,serverPublicKey){
+ let body;try{body=checkedGrant(grant);}catch{throw localDenied();}
+ if(!own(body.scope,scope)||body.deviceId!==row.deviceId||body.publicKey!==row.publicKey||!await signatureVerified(serverPublicKey,body,grant.signature))throw localDenied();
+ return body;
+}
+export function createOfflineDeviceTransport({origin=globalThis.location?.origin,fetchImpl=globalThis.fetch}={}){
+ const url=new URL(origin);
+ if(url.origin!==origin||!(url.protocol==='https:'||url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)))throw Error('Secure own-hosting origin required');
+ async function send(name,body,token){
+  if(typeof token!=='string'||!token||token.length>512)throw problem('unauthenticated','Login required');
+  let response;try{response=await fetchImpl(new URL('/__smss/'+name,origin),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},credentials:'omit',cache:'no-store',redirect:'error',body:JSON.stringify(body)});}catch{throw problem('unavailable','Network unavailable');}
+  let json;try{json=await response.json();}catch{throw problem('unavailable','Device response unavailable');}
+  if(!response.ok)throw problem(typeof json?.error?.code==='string'?json.error.code:'unavailable','Device verification not confirmed');
+  return json;
+ }
+ return Object.freeze({grant:(b,t)=>send('offline:deviceGrant',b,t),revoke:(b,t)=>send('offline:deviceRevoke',b,t)});
+}
+export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKey,create=false,explicitConsent=false,online=()=>navigator.onLine!==false,now=Date.now,dbName=DB}={}){
+ scope=checkedScope(scope);
+ if(!globalThis.indexedDB||!globalThis.crypto?.subtle||!publicKeyOK(serverPublicKey))throw Error('Pinned server verification key and secure browser storage required');
+ const owner=await digest(scope),db=await openDb(dbName);
+ let key,locked=false;
+ try{
+  let row=await read(db,owner);
+  if(!row||row.revokedLocally===true&&create){
+   const previous=row;
+   if(!create||explicitConsent!==true||!online())throw requireOnline();
+   const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']),salt=random(16);
+   key=await keyFor(phrase,salt);
+   row={owner,deviceId:crypto.randomUUID(),publicKey:asHex(await crypto.subtle.exportKey('raw',pair.publicKey)),privateKey:pair.privateKey,salt,revision:(previous?.revision??0)+1,blocked:true,serverSerial:0,maxObserved:now(),lastProofAt:0,grant:null};
+   row.proof=await seal(key,row,'proof',{owner,deviceId:row.deviceId,serverPublicKey});
+   await mutate(db,owner,current=>{if(previous?(!current||current.revision!==previous.revision||current.revokedLocally!==true):!!current)throw Error('Another tab prepared this device; reopen');return row;});
+  }else{
+   if(row.revokedLocally===true)throw localDenied();
+   key=await keyFor(phrase,row.salt);
+   const proof=await unseal(key,row,'proof',row.proof);
+   if(!same(proof,{owner,deviceId:row.deviceId,serverPublicKey}))throw localDenied();
+  }
+  // Non-extractable browser key proof, not claimed to be hardware attestation.
+  const challenge={owner,challenge:crypto.randomUUID()},proof=asHex(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},row.privateKey,textBytes(challenge)));
+  if(row.privateKey.extractable!==false||!await signatureVerified(row.publicKey,challenge,proof))throw localDenied();
+ }catch(e){db.close();throw e;}finally{phrase='';}
+ const requireKey=()=>{if(locked||!key)throw localDenied();return key;};
+ db.onversionchange=()=>{locked=true;key=null;db.close();};
+ async function session(getSession){
+  if(!online())throw requireOnline();
+  const s=await getSession?.();
+  if(!own(s,scope)||typeof s.token!=='string'||!s.token)throw problem('unauthenticated','Verify the same online account');
+  return s;
+ }
+ async function suspend(){
+  requireKey();
+  await mutate(db,owner,row=>{if(!row)throw localDenied();return {...row,blocked:true,revision:row.revision+1};});
+ }
+ async function blockIfCurrent(row){
+  await mutate(db,owner,current=>{
+   if(!current||current.revision!==row.revision)throw localDenied();
+   return {...current,blocked:true,revision:current.revision+1};
+  }).catch(()=>{});
+ }
+ async function directory(){
+  const k=requireKey(),row=await read(db,owner);
+  if(!row||row.blocked||!row.grant)throw localDenied();
+  const localTime=now();
+  if(!Number.isSafeInteger(localTime)||localTime<row.maxObserved||!Number.isSafeInteger(row.clockBase)||!Number.isSafeInteger(row.serverBase)){await blockIfCurrent(row);throw localDenied();}
+  const grant=await unseal(k,row,'grant',row.grant),body=await verifiedGrant(grant,scope,row,serverPublicKey);
+  const serverEstimate=Math.max(localTime,row.serverBase+localTime-row.clockBase);
+  if(body.serial!==row.serverSerial||body.issuedAt!==row.serverBase||serverEstimate>=body.expiresAt){await blockIfCurrent(row);throw localDenied();}
+  if(k!==requireKey())throw localDenied();
+  // Revalidate after async crypto and update a persistent clock high water.
+  await mutate(db,owner,current=>{
+   if(!current||current.revision!==row.revision||current.blocked||current.serverSerial!==body.serial||now()<current.maxObserved||Math.max(now(),current.serverBase+now()-current.clockBase)>=body.expiresAt)throw localDenied();
+   return {...current,maxObserved:now()};
+  });
+  requireKey();return {scope:body.scope,role:body.role,selection:body.selection,issuedAt:body.issuedAt,expiresAt:body.expiresAt,students:body.students,staff:body.staff,readOnly:true};
+ }
+ async function refresh({selection,getSession,transport,enroll=false,confirmEnrollment=false}={}){
+  selection=checkedSelection(selection);const k=requireKey();
+  if(enroll&&confirmEnrollment!==true)throw Error('Explicit private-device enrollment required');
+  if(!transport?.grant)throw Error('Device transport required');
+  let s;try{s=await session(getSession);}catch(e){if(e.code==='unauthenticated')await suspend();throw e;}
+  const row=await read(db,owner);if(!row||row.revoking||row.revokedLocally)throw localDenied();
+  const issuedAt=Math.max(now(),row.lastProofAt+1);
+  if(issuedAt-now()>CLOCK_SKEW_MS)throw requireOnline();
+  // Persist unique increasing proof time before issuing; no password or token persisted.
+  const pending=await mutate(db,owner,current=>{
+   if(!current||current.revoking||current.revokedLocally||current.revision!==row.revision||current.lastProofAt!==row.lastProofAt)throw Error('Device changed in another tab');
+   return {...current,lastProofAt:issuedAt,revision:current.revision+1};
+  });
+  const body={schema:DEVICE_REQUEST,action:enroll?'enroll':'renew',scope,deviceId:pending.deviceId,publicKey:pending.publicKey,selection,issuedAt,nonce:crypto.randomUUID()};
+  const proof=asHex(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},pending.privateKey,textBytes(body)));
+  let grant;
+  try{grant=await transport.grant({...body,proof},s.token);}
+  catch(e){if(['permission-denied','unauthenticated','failed-precondition'].includes(e?.code))await suspend();throw e;}
+  try{
+   const check=await session(getSession);if(check.token!==s.token)throw localDenied();
+   const verified=await verifiedGrant(grant,scope,pending,serverPublicKey),localTime=now();
+   if(!same(verified.selection,selection)||verified.serial<=pending.serverSerial||Math.abs(verified.issuedAt-localTime)>CLOCK_SKEW_MS||verified.expiresAt<=localTime)throw localDenied();
+   const sealed=await seal(k,pending,'grant',grant);if(k!==requireKey())throw localDenied();
+   await mutate(db,owner,current=>{
+    if(!current||current.revision!==pending.revision||current.lastProofAt!==issuedAt)throw Error('Device changed while verifying');
+    return {...current,grant:sealed,blocked:false,revision:current.revision+1,serverSerial:verified.serial,maxObserved:localTime,clockBase:localTime,serverBase:verified.issuedAt};
+   });
+   return directory();
+  }catch(e){await suspend().catch(()=>{});throw e;}
+ }
+ async function revoke({getSession,transport,confirmed=false}={}){
+  if(confirmed!==true||!transport?.revoke)throw Error('Explicit device revocation required');
+  // Lock this local copy before attempting server revocation; if offline it
+  // stays suspended and can later be revoked online. Never remove drafts.
+  requireKey();
+  const pending=await mutate(db,owner,row=>{if(!row)throw localDenied();return {...row,blocked:true,revoking:true,revision:row.revision+1};});
+  const s=await session(getSession),result=await transport.revoke({scope,confirmed:true},s.token);
+  if(result?.revoked!==true)throw Error('Device revocation unconfirmed');
+  await mutate(db,owner,row=>{if(!row||row.deviceId!==pending.deviceId||!row.revoking||!row.blocked)throw localDenied();return {...row,revoking:false,revokedLocally:true,grant:null,revision:row.revision+1};});
+  locked=true;key=null;db.close();
+  return {revoked:true};
+ }
+ return Object.freeze({directory,refresh,suspend,revoke,lock(){locked=true;key=null;db.close();}});
+}

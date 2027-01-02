@@ -37,9 +37,13 @@ jobs:
           node --check hosting/offline-admin-marks-replay.mjs
           node --check hosting/offline-class-attendance-replay.mjs
           node --check hosting/offline-attendance-sync.mjs
+          node --check hosting/offline-device-contract.mjs
+          node --check hosting/offline-device-server.mjs
+          node --check hosting/offline-device-client.mjs
           node hosting/test/test-offline-academic-replay.mjs
           node hosting/test/test-offline-teacher-marks-replay.mjs
           node hosting/test/test-offline-multi-replay.mjs
+          node hosting/test/test-offline-device-server.mjs
           node hosting/test/test-offline-shell.mjs
       - name: Install isolated browser test dependencies
         run: |
@@ -51,11 +55,13 @@ jobs:
           SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-academic-replay.mjs
           SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-teacher-marks-replay.mjs
           SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-multi-replay.mjs
+          SMSS_OFFLINE_TEST_PG=1 node hosting/test/test-offline-device-server.mjs
       - name: Local synthetic browser fixtures (invented accounts only)
         run: |
           node hosting/test/test-offline-shell-browser.mjs
           node hosting/test/test-offline-draft-vault-browser.mjs
           node hosting/test/test-offline-attendance-sync-browser.mjs
+          node hosting/test/test-offline-device-browser.mjs
       - name: Build V47 public static bundle and opt-in own-hosting shell (no release)
         run: |
           node v47/build-hosting.mjs
