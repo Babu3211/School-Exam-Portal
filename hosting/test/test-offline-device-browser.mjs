@@ -67,7 +67,11 @@ try{
  await assert.rejects(page.evaluate(()=>device.refresh({selection,getSession,transport})));
  // Reload document from local fixture (not claiming an App Shell test here).
  await page.evaluate(()=>device.lock());await context.setOffline(false);await page.close();
- page=await context.newPage();await page.goto(origin);await context.setOffline(true);await bootstrap(page,{login:false});
+ page=await context.newPage();await page.goto(origin);await bootstrap(page,{login:false});
+ // Load the test module before disconnecting (the separate shell test covers
+ // offline navigation); then reopen the device vault with no network/session.
+ await page.evaluate(()=>device.lock());await context.setOffline(true);
+ await page.evaluate(async()=>{window.device=await client.openExperimentalOfflineDevice(config);});
  assert.equal((await page.evaluate(()=>device.directory())).students[0].name,initial.students[0].name);
  await assert.rejects(page.evaluate(async()=>{await client.openExperimentalOfflineDevice({...config,phrase:'wrong-local-passphrase'});}));
  await assert.rejects(page.evaluate(async()=>{await client.openExperimentalOfflineDevice({...config,scope:{...config.scope,uid:'different_account'}});}));
