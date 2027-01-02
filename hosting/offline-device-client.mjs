@@ -207,7 +207,7 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
    if(k!==requireKey()||!current||current.blocked||current.revision!==row.revision||current.serverSerial!==grant.serial||now()<current.maxObserved||Math.max(now(),current.serverBase+now()-current.clockBase)>=report.expiresAt)throw localDenied();
    return {...current,maxObserved:now()};
   });
-  return {scope,selection,issuedAt:report.issuedAt,expiresAt:report.expiresAt,data};
+  return {scope,selection,issuedAt:report.issuedAt,expiresAt:report.expiresAt,snapshotId:report.signature,data};
  }
  async function refresh({selection,getSession,transport,enroll=false,confirmEnrollment=false}={}){
   selection=checkedSelection(selection);const k=requireKey();

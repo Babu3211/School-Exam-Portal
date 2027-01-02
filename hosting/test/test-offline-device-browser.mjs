@@ -100,8 +100,14 @@ try{
  const result=await page.evaluate(async()=>{
   const cached=await device.cachedReport(reportSelection),frame=document.createElement('iframe');frame.id='offline-report';document.body.append(frame);
   const show=async id=>{
-   const loaded=new Promise(ok=>frame.addEventListener('load',ok,{once:true}));
-   await prints.showOfflineReport({device,selection:reportSelection,studentId:id,frame});await loaded;
+   await prints.showOfflineReport({device,selection:reportSelection,studentId:id,frame});
+   for(let i=0;i<100;i++){
+    const d=frame.contentDocument;if(d?.readyState==='complete'&&d.body?.innerText.includes(id?'Synthetic Pupil Directory Name':'GRADEWISE LEDGER')&&!!d.querySelector(id?'.smss-offline-copy':'.v46-ledger-heading'))break;
+    await new Promise(r=>setTimeout(r,50));
+   }
+   let printed=0;frame.contentWindow.print=()=>{printed++};
+   await prints.printOfflineReport({device,frame});
+   if(printed!==1)throw Error('Explicit print helper not called');
    const d=frame.contentDocument;
    return {text:d.body.innerText,css:d.querySelector('style').textContent,sandbox:frame.getAttribute('sandbox'),csp:!!d.querySelector('meta[http-equiv="Content-Security-Policy"]')};
   };
@@ -110,7 +116,7 @@ try{
  });
  assert(result.internal);assert(result.sheet.text.includes('Synthetic Pupil Directory Name'));assert(result.sheet.text.includes('OFFLINE COPY'));assert(result.sheet.css.includes('size:A4 portrait'));assert(result.sheet.sandbox==='allow-same-origin allow-modals'&&result.sheet.csp);
  assert(result.ledger.text.includes('GRADEWISE LEDGER'));assert(result.ledger.text.includes('OFFLINE COPY'));assert(result.ledger.text.includes('School Code: '+schoolId));assert(result.ledger.css.includes('size:A4'));
- await page.evaluate(()=>document.getElementById('offline-report').remove());
+ await page.evaluate(()=>{const f=document.getElementById('offline-report');prints.clearOfflineReport(f);f.remove();});
  await assert.rejects(page.evaluate(()=>device.cachedReport({classId:'8',term:'2nd'})));
  console.log('PASS Chromium encrypted Offline Grade Sheet and Grade Ledger with original A4 print layout');
  // Prepare an encrypted profile change while truly offline, then sync using the
