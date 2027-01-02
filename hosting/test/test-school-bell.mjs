@@ -67,6 +67,11 @@ v=await call('poll',{deviceToken:replacement,voicePack:1,probe:true},null);asser
 v=await call('poll',{deviceToken:replacement,voicePack:1},null);assert.equal((await call('get')).voicePack,1);
 v=await call('command',{command:{kind:'ring',seconds:1,sound:'voice-period1'}});assert.equal(v.command.sound,'voice-period1');
 assert.equal((await call('poll',{deviceToken:replacement,voicePack:1},null)).command.sound,'voice-period1');
+// Both V1 and V2 remain functional. The admin can distinguish an old voice pack.
+v=await call('poll',{deviceToken:replacement,voicePack:2,probe:true},null);assert.equal(v.schedule.entries[0].sound,'voice-period1');assert.equal((await call('get')).voicePack,1);
+v=await call('poll',{deviceToken:replacement,voicePack:2},null);assert.equal(v.schedule.entries[0].sound,'voice-period1');assert.equal(v.command.sound,'voice-period1');assert.equal((await call('get')).voicePack,2);
+assert.equal((await call('get')).revision,4);
+
 assert.equal((await call('poll',{deviceToken:replacement},null)).command.sound,'classic');
 v=await call('revoke',{revision:4});assert.equal(v.paired,false);assert.equal(v.schedule.enabled,false);await fail(call('poll',{deviceToken:replacement},null),'permission-denied');
 assert.deepEqual(records.get('schools/'+other),school(other));assert.equal(records.has('schools/'+other+'/school_bell_private/controller'),false);

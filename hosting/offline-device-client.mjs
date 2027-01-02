@@ -6,6 +6,7 @@ import {PROFILE_PROOF,profileRequestScope} from './offline-profile-edit-contract
 import {REPORT_REQUEST,checkedReportSelection,checkedReportSnapshot,checkedReportData,MAX_REPORT_BYTES} from './offline-report-contract.mjs';
 import {CARD_REQUEST,checkedCardSelection,checkedCardSnapshot} from './offline-id-card-contract.mjs';
 import {FINANCE_REQUEST,checkedFinanceSelection,checkedFinanceSnapshot,checkedFinanceInput} from './offline-finance-contract.mjs';
+import {marksSelection,checkedMarksCatalog,checkedMarksPacket} from './offline-marks-contract.mjs';
 const DB='smss-v47-offline-device-experimental-v1',STORE='device',encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
 const problem=(code,message)=>Object.assign(Error(message),{code});
 const requireOnline=()=>problem('failed-precondition','Connect and verify this device online');
@@ -366,6 +367,35 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   await mutate(db,owner,current=>{if(!stillCurrent(current,row,grant,k))throw localDenied();return {...current,maxObserved:now()};});
   return basis;
  }
+ async function marksCatalog({getSession,transport}={}){
+  if(typeof transport?.marksCatalog!=='function')throw Error('Online marks catalogue required');
+  const before=await session(getSession),{k,row,grant}=await reportState(true);
+  const subjects=checkedMarksCatalog(await transport.marksCatalog({scope,classId:grant.selection.classId},before.token),grant);
+  if((await session(getSession)).token!==before.token)throw localDenied();
+  await mutate(db,owner,current=>{if(!stillCurrent(current,row,grant,k))throw localDenied();return {...current,maxObserved:now()};});
+  return subjects;
+ }
+ async function prepareMarks({selection,getSession,transport,confirmed=false}={}){
+  if(confirmed!==true||typeof transport?.marksCatalog!=='function')throw Error('Explicit marks download required');
+  const before=await session(getSession),{k,row,grant}=await reportState(true),sel=marksSelection(selection,grant.selection.classId);
+  const subjects=checkedMarksCatalog(await transport.marksCatalog({scope,classId:sel.classId},before.token),grant),subject=subjects.find(s=>s.id===sel.subjectId);
+  const admin=grant.role==='school_admin',request=admin?transport.adminMarksBasis:transport.teacherMarksBasis;
+  if(!subject||typeof request!=='function')throw localDenied();
+  const basis=await request({scope,selection:sel},before.token),packet={basis,module:admin?'admin-marks':'marks',subjectName:subject.name};
+  checkedMarksPacket(packet,grant,{now:now(),skew:CLOCK_SKEW_MS});
+  if((await session(getSession)).token!==before.token)throw localDenied();
+  const sealed=await seal(k,row,'marksBasis',packet);
+  await mutate(db,owner,current=>{if(!stillCurrent(current,row,grant,k))throw localDenied();return {...current,marksBasis:sealed,marksSerial:grant.serial,revision:current.revision+1,maxObserved:now()};});
+  return packet;
+ }
+ async function cachedMarks(){
+  const {k,row,grant}=await reportState(true);
+  if(!row.marksBasis||row.marksSerial!==grant.serial)return null;
+  const packet=await unseal(k,row,'marksBasis',row.marksBasis);
+  checkedMarksPacket(packet,grant,{now:now(),skew:CLOCK_SKEW_MS});
+  await mutate(db,owner,current=>{if(!stillCurrent(current,row,grant,k))throw localDenied();return {...current,maxObserved:now()};});
+  return packet;
+ }
  async function refresh({selection,getSession,transport,enroll=false,confirmEnrollment=false}={}){
   selection=checkedSelection(selection);const k=requireKey();
   if(enroll&&confirmEnrollment!==true)throw Error('Explicit private-device enrollment required');
@@ -391,7 +421,7 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
    const sealed=await seal(k,pending,'grant',grant);if(k!==requireKey())throw localDenied();
    await mutate(db,owner,current=>{
     if(!current||current.revision!==pending.revision||current.lastProofAt!==issuedAt)throw Error('Device changed while verifying');
-    return {...current,grant:sealed,classAttendanceBasis:null,classAttendanceSerial:null,cards:null,cardsSerial:null,admit:null,admitSerial:null,salary:null,salarySerial:null,accounting:null,accountingSerial:null,blocked:false,revision:current.revision+1,serverSerial:verified.serial,maxObserved:localTime,clockBase:localTime,serverBase:verified.issuedAt};
+    return {...current,grant:sealed,classAttendanceBasis:null,classAttendanceSerial:null,marksBasis:null,marksSerial:null,cards:null,cardsSerial:null,admit:null,admitSerial:null,salary:null,salarySerial:null,accounting:null,accountingSerial:null,blocked:false,revision:current.revision+1,serverSerial:verified.serial,maxObserved:localTime,clockBase:localTime,serverBase:verified.issuedAt};
    });
    return directory();
   }catch(e){await suspend().catch(()=>{});throw e;}
@@ -404,9 +434,9 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   const pending=await mutate(db,owner,row=>{if(!row)throw localDenied();return {...row,blocked:true,revoking:true,revision:row.revision+1};});
   const s=await session(getSession),result=await transport.revoke({scope,confirmed:true},s.token);
   if(result?.revoked!==true)throw Error('Device revocation unconfirmed');
-  await mutate(db,owner,row=>{if(!row||row.deviceId!==pending.deviceId||!row.revoking||!row.blocked)throw localDenied();return {...row,revoking:false,revokedLocally:true,grant:null,classAttendanceBasis:null,classAttendanceSerial:null,report:null,reportSerial:null,cards:null,cardsSerial:null,admit:null,admitSerial:null,salary:null,salarySerial:null,accounting:null,accountingSerial:null,salaryDraft:null,accountingDraft:null,revision:row.revision+1};});
+  await mutate(db,owner,row=>{if(!row||row.deviceId!==pending.deviceId||!row.revoking||!row.blocked)throw localDenied();return {...row,revoking:false,revokedLocally:true,grant:null,classAttendanceBasis:null,classAttendanceSerial:null,marksBasis:null,marksSerial:null,report:null,reportSerial:null,cards:null,cardsSerial:null,admit:null,admitSerial:null,salary:null,salarySerial:null,accounting:null,accountingSerial:null,salaryDraft:null,accountingDraft:null,revision:row.revision+1};});
   locked=true;key=null;db.close();
   return {revoked:true};
  }
- return Object.freeze({directory,prepareClassAttendance,cachedClassAttendance,profileProof,downloadReport,cachedReport,downloadCards,cachedCards,downloadFinance,cachedFinance,saveFinanceDraft,readFinanceDraft,reviewFinanceDraft,discardFinanceDraft,refresh,suspend,revoke,lock(){locked=true;key=null;db.close();}});
+ return Object.freeze({directory,prepareClassAttendance,cachedClassAttendance,marksCatalog,prepareMarks,cachedMarks,profileProof,downloadReport,cachedReport,downloadCards,cachedCards,downloadFinance,cachedFinance,saveFinanceDraft,readFinanceDraft,reviewFinanceDraft,discardFinanceDraft,refresh,suspend,revoke,lock(){locked=true;key=null;db.close();}});
 }

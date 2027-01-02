@@ -3,6 +3,9 @@ import {createPrivateKey} from 'node:crypto';
 import {createExperimentalOfflineDevices,experimentalDeviceHandlers} from './offline-device-server.mjs';
 import {createExperimentalClassAttendanceReplay} from './offline-class-attendance-replay.mjs';
 import {experimentalOfflineHandlers} from './offline-academic-replay.mjs';
+import {createExperimentalAdminMarksReplay} from './offline-admin-marks-replay.mjs';
+import {createExperimentalTeacherMarksReplay} from './offline-teacher-marks-replay.mjs';
+import {createOfflineMarksCatalog} from './offline-marks-catalog.mjs';
 
 export function createOfflinePilotHandlers({storage,rules,site,config,inventedData}={}){
  if(site===undefined)return {};
@@ -12,7 +15,9 @@ export function createOfflinePilotHandlers({storage,rules,site,config,inventedDa
  const allowSchool=id=>config.allowSchools.includes(id);
  const devices=createExperimentalOfflineDevices({storage,rules,allowSchool,signingKey:createPrivateKey(config.devicePrivateKey)});
  if(devices.publicKey!==site.publicKey)throw Error('Offline pilot server key mismatch');
- const replay=createExperimentalClassAttendanceReplay({storage,rules,allowSchool,signingKey:Buffer.from(config.replayKey,'hex')});
- const handlers=experimentalOfflineHandlers(null,null,{classAttendance:replay});
- return {...experimentalDeviceHandlers(devices),'offline:classAttendanceBasis':handlers['offline:classAttendanceBasis'],'offline:classAttendanceReplay':handlers['offline:classAttendanceReplay']};
+ const opts={storage,rules,allowSchool,signingKey:Buffer.from(config.replayKey,'hex')};
+ const handlers=experimentalOfflineHandlers(null,createExperimentalTeacherMarksReplay(opts),{classAttendance:createExperimentalClassAttendanceReplay(opts),adminMarks:createExperimentalAdminMarksReplay(opts)});
+ // Do not expose the unfinished individual-attendance or other experimental routes.
+ const names=['classAttendanceBasis','classAttendanceReplay','teacherMarksBasis','teacherMarksReplay','adminMarksBasis','adminMarksReplay'];
+ return {...experimentalDeviceHandlers(devices),'offline:marksCatalog':createOfflineMarksCatalog(opts),...Object.fromEntries(names.map(n=>['offline:'+n,handlers['offline:'+n]]))};
 }

@@ -15,6 +15,7 @@ export function createOfflineAttendanceTransport({fetchImpl=globalThis.fetch,ori
   if(allowProfileEdits&&typeof device?.profileProof!=='function')throw Error('Verified private-device client required');
   const profileSend=async(operation,body,token)=>send('offline:'+operation,{body,proof:await device.profileProof(operation,body)},token);
   return Object.freeze({basis:(body,token)=>send('offline:attendanceBasis',body,token),
+    ...(allowTeacherMarks||allowAdminMarks?{marksCatalog:(body,token)=>send('offline:marksCatalog',body,token)}:{}),
     ...(allowTeacherMarks?{teacherMarksBasis:(body,token)=>send('offline:teacherMarksBasis',body,token)}:{}),
     ...(allowAdminMarks?{adminMarksBasis:(body,token)=>send('offline:adminMarksBasis',body,token)}:{}),
     ...(allowClassAttendance?{classAttendanceBasis:(body,token)=>send('offline:classAttendanceBasis',body,token)}:{}),

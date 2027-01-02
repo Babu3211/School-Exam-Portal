@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {checkedMarksCatalog,checkedMarksPacket} from '../offline-marks-contract.mjs';
+import {inspectConfiguredClassMarks} from '../../v47/configured-mark-preflight.mjs';
+const scope={schoolId:'999990097',uid:'invented_workspace_admin'},now=Date.now(),students=[{id:'a'},{id:'b'}];
+const grant={scope,role:'school_admin',selection:{classId:'9'},students};
+const selection={classId:'9',subjectId:'optional',examId:'1st'},components=[{key:'th',name:'Theory',fullMarks:50}];
+const b={schema:'smss-v47-offline-admin-marks-basis-v1',scope,selection,evidence:{studentIds:['a'],loadedContext:{components,rosterVersion:1,electiveStudentIds:['a']},sourceRows:[],savedRows:[]},issuedAt:now,expiresAt:now+60000,signature:'a'.repeat(64)};
+const packet={basis:b,module:'admin-marks',subjectName:'Optional Mathematics'};
+assert.deepEqual(checkedMarksPacket(packet,grant,{now}).ids,['a']);
+assert.throws(()=>checkedMarksPacket({...packet,basis:{...b,evidence:{...b.evidence,studentIds:['b']}}},grant,{now}));
+assert.throws(()=>checkedMarksPacket({...packet,basis:{...b,evidence:{...b.evidence,loadedContext:{components,rosterVersion:1}}}},grant,{now}));
+assert.throws(()=>checkedMarksPacket(packet,{...grant,role:'teacher'},{now}));
+assert.throws(()=>checkedMarksPacket(packet,grant,{now:now+60000}));
+assert.throws(()=>checkedMarksCatalog({classId:'9',role:'teacher',subjects:[{id:'optional',name:'Optional'}]},grant));
+const primary={schoolId:scope.schoolId,classId:'3',examId:'1st',subjectId:'math',active:true,components:[{key:'count',name:'No. of Learning Achievement',fullMarks:5},{key:'score',name:'Obtained Learning Achievement',fullMarks:20}]};
+const inspect=values=>inspectConfiguredClassMarks({...primary,settings:primary,expectedStudentIds:['a'],drafts:[{studentId:'a',values}]});
+assert(inspect({count:'4',score:'16'}).complete);assert(!inspect({count:'4',score:'17'}).complete);assert(!inspect({count:'4.5',score:'16'}).complete);
+console.log('PASS offline marks packet: optional roster, role, expiry, catalogue and original primary learning count × 4');

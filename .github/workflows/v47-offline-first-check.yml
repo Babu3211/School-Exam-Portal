@@ -28,6 +28,9 @@ jobs:
         run: |
           node --check hosting/build-release.mjs
           node --check hosting/offline-pilot-server.mjs
+          node --check hosting/offline-marks-catalog.mjs
+          node --check hosting/offline-marks-contract.mjs
+          node hosting/test/test-offline-marks-contract.mjs
           node --check hosting/offline-workspace-client.mjs
           node --check hosting/offline-shell.mjs
           node --check hosting/offline-shell-worker.js

@@ -53,8 +53,8 @@ await adminMarks.replayAdminMarks(admin,{schema:1,id:crypto.randomUUID(),scope,m
  const voucherInput={type:'expense',date:'2083-09-15',headId:account.heads.expense[0].id,mode:'bank',bankId:'main',source:'internal',amount:245000,tds:10000,party:'Invented voucher party',narration:'Invented expense draft'};
  const financeBefore=await backend.get(boss,[salaryPath,accountPath,monthPath]);
 const service=createService({backend,accounts,more:{...experimentalDeviceHandlers(devices),...experimentalOfflineHandlers(attendance,null,{profiles}),...experimentalReportHandlers(reports),...experimentalCardHandlers(cards),...experimentalFinanceHandlers(finance)}});
-const files=new Map(['offline-device-client.mjs','offline-device-contract.mjs','offline-replay-contract.mjs','offline-profile-edit-contract.mjs','offline-report-contract.mjs','offline-id-card-contract.mjs','offline-finance-contract.mjs','offline-draft-vault.mjs','offline-attendance-sync.mjs'].map(name=>['/'+name,readFileSync(new URL('../'+name,import.meta.url))]));
-for(const n of ['bs-today.mjs','nepal-date.mjs'])files.set('/v47/'+n,readFileSync(new URL('../../v47/'+n,import.meta.url)));
+const files=new Map(['offline-device-client.mjs','offline-marks-contract.mjs','offline-device-contract.mjs','offline-replay-contract.mjs','offline-profile-edit-contract.mjs','offline-report-contract.mjs','offline-id-card-contract.mjs','offline-finance-contract.mjs','offline-draft-vault.mjs','offline-attendance-sync.mjs'].map(name=>['/'+name,readFileSync(new URL('../'+name,import.meta.url))]));
+for(const n of ['bs-today.mjs','nepal-date.mjs','class-scope.mjs','configured-mark-preflight.mjs'])files.set('/v47/'+n,readFileSync(new URL('../../v47/'+n,import.meta.url)));
 const {build}=createRequire(import.meta.url)('esbuild');
 const bundle=await build({entryPoints:[fileURLToPath(new URL('../offline-report-print.mjs',import.meta.url))],bundle:true,write:false,format:'esm',platform:'browser'});
 files.set('/report-print-fixture.mjs',bundle.outputFiles[0].contents);

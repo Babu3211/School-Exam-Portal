@@ -1,4 +1,5 @@
 // Shared validation for the independent school bell schedule. No academic data.
+export const VOICE_PACK_VERSION = 2;
 export const BELL_TONES = ['classic', 'double', 'soft'];
 export const VOICE_LABELS = {
  'voice-assembly':'प्रार्थना', 'voice-period1':'पहिलो पिरियड', 'voice-period2':'दोस्रो पिरियड', 'voice-period3':'तेस्रो पिरियड', 'voice-period4':'चौथो पिरियड',
