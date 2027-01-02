@@ -2,7 +2,7 @@
 import {checkedScope} from './offline-replay-contract.mjs';
 const REVIEW_CODES = new Map([['aborted','conflict'],['failed-precondition','expired'],['permission-denied','denied'],['invalid-argument','invalid']]);
 const error=(code,message)=>Object.assign(Error(message),{code});
-export function createOfflineAttendanceTransport({fetchImpl=globalThis.fetch,origin=globalThis.location?.origin,allowTeacherMarks=false,allowAdminMarks=false,allowClassAttendance=false}={}){
+export function createOfflineAttendanceTransport({fetchImpl=globalThis.fetch,origin=globalThis.location?.origin,allowTeacherMarks=false,allowAdminMarks=false,allowClassAttendance=false,allowProfileEdits=false,device=null}={}){
   const url=new URL(origin);
   if(url.origin!==origin||!(url.protocol==='https:'||url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)))throw Error('Secure own-hosting origin required');
   async function send(endpoint,body,token){
@@ -12,18 +12,22 @@ export function createOfflineAttendanceTransport({fetchImpl=globalThis.fetch,ori
     if(!r.ok)throw error(typeof response?.error?.code==='string'?response.error.code:'unavailable','Offline replay not confirmed');
     return response;
   }
+  if(allowProfileEdits&&typeof device?.profileProof!=='function')throw Error('Verified private-device client required');
+  const profileSend=async(operation,body,token)=>send('offline:'+operation,{body,proof:await device.profileProof(operation,body)},token);
   return Object.freeze({basis:(body,token)=>send('offline:attendanceBasis',body,token),
     ...(allowTeacherMarks?{teacherMarksBasis:(body,token)=>send('offline:teacherMarksBasis',body,token)}:{}),
     ...(allowAdminMarks?{adminMarksBasis:(body,token)=>send('offline:adminMarksBasis',body,token)}:{}),
     ...(allowClassAttendance?{classAttendanceBasis:(body,token)=>send('offline:classAttendanceBasis',body,token)}:{}),
+    ...(allowProfileEdits?{profileBasis:(body,token)=>profileSend('profileBasis',body,token)}:{}),
     replay:(draft,token)=>draft.module==='attendance'?send('offline:attendanceReplay',draft,token)
       :allowTeacherMarks&&draft.module==='marks'?send('offline:teacherMarksReplay',draft,token)
       :allowAdminMarks&&draft.module==='admin-marks'?send('offline:adminMarksReplay',draft,token)
       :allowClassAttendance&&draft.module==='class-attendance'?send('offline:classAttendanceReplay',draft,token)
+      :allowProfileEdits&&draft.module==='profile-edit'?profileSend('profileReplay',draft,token)
       :Promise.reject(error('not-found','Replay adapter unavailable'))});
 }
 export function createExperimentalAttendanceSync({vault,scope,getSession,transport,locks=globalThis.navigator?.locks,events=globalThis,doc=globalThis.document,
-  online=()=>globalThis.navigator?.onLine!==false,onStatus=()=>{},retryMs=2000,maxRetries=5,allowTeacherMarks=false,allowAdminMarks=false,allowClassAttendance=false}={}){
+  online=()=>globalThis.navigator?.onLine!==false,onStatus=()=>{},retryMs=2000,maxRetries=5,allowTeacherMarks=false,allowAdminMarks=false,allowClassAttendance=false,allowProfileEdits=false}={}){
   scope=checkedScope(scope);
   if(!vault?.listSyncEntries||!vault?.confirm||!vault?.flagForReview||typeof getSession!=='function'||!transport?.replay||!Number.isFinite(retryMs)||retryMs<50||!Number.isSafeInteger(maxRetries)||maxRetries<0||maxRetries>10)throw Error('Explicit offline sync dependencies required');
   let started=false,stopped=false,running=null,timer=null,retries=0;
@@ -43,7 +47,7 @@ export function createExperimentalAttendanceSync({vault,scope,getSession,transpo
       const entries=await vault.listSyncEntries(),pending=entries.filter(e=>!e.settlement);
       const counts={synced:0,review:0,pending:pending.length};
       for(const {draft} of pending){
-        if(draft.module!=='attendance'&&!(allowTeacherMarks&&draft.module==='marks')&&!(allowAdminMarks&&draft.module==='admin-marks')&&!(allowClassAttendance&&draft.module==='class-attendance'))continue; // only explicitly supported academic adapters
+        if(draft.module!=='attendance'&&!(allowTeacherMarks&&draft.module==='marks')&&!(allowAdminMarks&&draft.module==='admin-marks')&&!(allowClassAttendance&&draft.module==='class-attendance')&&!(allowProfileEdits&&draft.module==='profile-edit'))continue; // only explicitly supported academic adapters
         if(!active())return report('paused',counts);
         const current=await session();if(!current)return report('login-required',counts);
         report('syncing',counts);

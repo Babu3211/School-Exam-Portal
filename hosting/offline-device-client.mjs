@@ -2,6 +2,7 @@
 // Never imported by normal V47. No stored login password/token; no general offline login.
 import {checkedScope,canonicalJson} from './offline-replay-contract.mjs';
 import {DEVICE_REQUEST,CLOCK_SKEW_MS,MAX_SNAPSHOT_BYTES,asHex,fromHex,publicKeyOK,checkedSelection,checkedGrant,textBytes,same} from './offline-device-contract.mjs';
+import {PROFILE_PROOF,profileRequestScope} from './offline-profile-edit-contract.mjs';
 const DB='smss-v47-offline-device-experimental-v1',STORE='device',encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
 const problem=(code,message)=>Object.assign(Error(message),{code});
 const requireOnline=()=>problem('failed-precondition','Connect and verify this device online');
@@ -128,6 +129,24 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   });
   requireKey();return {scope:body.scope,role:body.role,selection:body.selection,issuedAt:body.issuedAt,expiresAt:body.expiresAt,students:body.students,staff:body.staff,readOnly:true};
  }
+ async function profileProof(operation,body){
+  const requested=profileRequestScope(operation,body);
+  if(!own(requested.scope,scope))throw localDenied();
+  const k=requireKey(),view=await directory(),row=await read(db,owner),sel=requested.selection;
+  if(view.role!=='school_admin'||!row||row.blocked||!row.grant||
+    (sel.kind==='student'?(!view.students.some(r=>r.id===sel.id&&r.classId===sel.classId)):(!view.selection.includeStaff||!view.staff.some(r=>r.id===sel.id))))throw localDenied();
+  // Verify the precise persisted grant used for signing, not only an earlier snapshot.
+  const grant=await verifiedGrant(await unseal(k,row,'grant',row.grant),scope,row,serverPublicKey);
+  if(grant.role!=='school_admin'||grant.serial!==row.serverSerial||!same(grant.selection,view.selection)||
+    (sel.kind==='student'?!grant.students.some(r=>r.id===sel.id&&r.classId===sel.classId):!grant.staff.some(r=>r.id===sel.id)))throw localDenied();
+  const issuedAt=now();
+  if(issuedAt<row.maxObserved||Math.max(issuedAt,row.serverBase+issuedAt-row.clockBase)>=grant.expiresAt)throw localDenied();
+  const proof={schema:PROFILE_PROOF,operation,scope,deviceId:row.deviceId,publicKey:row.publicKey,serial:grant.serial,issuedAt,nonce:crypto.randomUUID(),digest:await digest(body)};
+  const signature=asHex(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},row.privateKey,textBytes(proof)));
+  const final=await read(db,owner);
+  if(k!==requireKey()||!final||final.blocked||final.revision!==row.revision||final.serverSerial!==grant.serial||now()<final.maxObserved||Math.max(now(),final.serverBase+now()-final.clockBase)>=grant.expiresAt)throw localDenied();
+  return {...proof,signature};
+ }
  async function refresh({selection,getSession,transport,enroll=false,confirmEnrollment=false}={}){
   selection=checkedSelection(selection);const k=requireKey();
   if(enroll&&confirmEnrollment!==true)throw Error('Explicit private-device enrollment required');
@@ -170,5 +189,5 @@ export async function openExperimentalOfflineDevice({scope,phrase,serverPublicKe
   locked=true;key=null;db.close();
   return {revoked:true};
  }
- return Object.freeze({directory,refresh,suspend,revoke,lock(){locked=true;key=null;db.close();}});
+ return Object.freeze({directory,profileProof,refresh,suspend,revoke,lock(){locked=true;key=null;db.close();}});
 }

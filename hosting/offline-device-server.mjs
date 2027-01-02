@@ -87,7 +87,7 @@ export function createExperimentalOfflineDevices({storage,rules,signingKey,allow
    const grantBody={schema:DEVICE_GRANT,scope,deviceId,publicKey,selection,...data,serial,issuedAt,expiresAt:issuedAt+grantTtlMs};
    const grant={...grantBody,signature:asHex(sign('sha256',textBytes(grantBody),keyOpts(signingKey)))};
    try{checkedGrant(grant);}catch{throw invalid();}
-   await tx.write(new Map([[path,{scope,deviceId,publicKey,active:true,role:data.role,memberVersion:data.memberVersion,lastProofAt:body.issuedAt,serial}]]));
+   await tx.write(new Map([[path,{scope,deviceId,publicKey,active:true,role:data.role,memberVersion:data.memberVersion,lastProofAt:body.issuedAt,serial,selection,expiresAt:grantBody.expiresAt}]]));
    return grant;
   });
  }

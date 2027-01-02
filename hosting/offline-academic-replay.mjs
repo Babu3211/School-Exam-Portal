@@ -140,7 +140,7 @@ export function createExperimentalAcademicReplay({storage,rules,signingKey,allow
   return Object.freeze({attendanceBasis,replayAttendance});
 }
 // Opt-in handlers intended for a synthetic server only. Nothing wires these into the live server.
-export function experimentalOfflineHandlers(replay,marks=null,{adminMarks=null,classAttendance=null}={}){
+export function experimentalOfflineHandlers(replay,marks=null,{adminMarks=null,classAttendance=null,profiles=null}={}){
   const account=async fn=>{const a=await fn();if(!a)throw fail('unauthenticated','Login required');return {auth:{uid:a.uid,token:{sub:a.uid,email:a.email,email_verified:a.emailVerified===true}}};};
   return {
     'offline:attendanceBasis':async ({body,user})=>replay.attendanceBasis(await account(user),body),
@@ -150,6 +150,8 @@ export function experimentalOfflineHandlers(replay,marks=null,{adminMarks=null,c
     ...(adminMarks?{'offline:adminMarksBasis':async ({body,user})=>adminMarks.adminMarksBasis(await account(user),body),
       'offline:adminMarksReplay':async ({body,user})=>adminMarks.replayAdminMarks(await account(user),body)}:{}),
     ...(classAttendance?{'offline:classAttendanceBasis':async ({body,user})=>classAttendance.classAttendanceBasis(await account(user),body),
-      'offline:classAttendanceReplay':async ({body,user})=>classAttendance.replayClassAttendance(await account(user),body)}:{})
+      'offline:classAttendanceReplay':async ({body,user})=>classAttendance.replayClassAttendance(await account(user),body)}:{}),
+    ...(profiles?{'offline:profileBasis':async ({body,user})=>profiles.profileBasis(await account(user),body),
+      'offline:profileReplay':async ({body,user})=>profiles.replayProfile(await account(user),body)}:{})
   };
 }

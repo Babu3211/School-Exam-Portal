@@ -8,7 +8,9 @@ import {createRequire} from 'node:module';
 import {createBackend,memoryStorage} from '../backend.mjs';
 import {createAccounts,memoryAccounts} from '../accounts.mjs';
 import {createService} from '../service.mjs';
-import {encode} from '../values.mjs';
+import {encode,decode} from '../values.mjs';
+import {createExperimentalProfileEdits} from '../offline-profile-edit-replay.mjs';
+import {createExperimentalAcademicReplay,experimentalOfflineHandlers} from '../offline-academic-replay.mjs';
 import {createExperimentalOfflineDevices,experimentalDeviceHandlers} from '../offline-device-server.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const rules=readFileSync(new URL('../../v47/firestore.rules',import.meta.url),'utf8'),schoolId='999990096',uid='invented_offline_admin',scope={schoolId,uid},base='schools/'+schoolId,password='invented-only-password-47',phrase='different-local-vault-phrase-47';
@@ -21,8 +23,10 @@ await seed(base+'/students/pupil_a',{schoolId,class:'8',name:'Synthetic Pupil Di
 await seed(base+'/staff/staff_a',{schoolId,name:'Synthetic Staff Directory Name',position:'Teacher',subject:'Math',email:'excluded email'});
 await accounts.create({uid,email:uid+'@example.invalid',password});
 const signingKey=generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey,devices=createExperimentalOfflineDevices({storage,rules,signingKey,allowSchool:s=>s===schoolId,grantTtlMs:60000});
-const service=createService({backend,accounts,more:experimentalDeviceHandlers(devices)});
-const files=new Map(['offline-device-client.mjs','offline-device-contract.mjs','offline-replay-contract.mjs'].map(name=>['/'+name,readFileSync(new URL('../'+name,import.meta.url))]));
+const opts={storage,rules,signingKey:new Uint8Array(32).fill(49),allowSchool:s=>s===schoolId};
+const profiles=createExperimentalProfileEdits(opts),attendance=createExperimentalAcademicReplay(opts);
+const service=createService({backend,accounts,more:{...experimentalDeviceHandlers(devices),...experimentalOfflineHandlers(attendance,null,{profiles})}});
+const files=new Map(['offline-device-client.mjs','offline-device-contract.mjs','offline-replay-contract.mjs','offline-profile-edit-contract.mjs','offline-draft-vault.mjs','offline-attendance-sync.mjs'].map(name=>['/'+name,readFileSync(new URL('../'+name,import.meta.url))]));
 const server=createServer((req,res)=>{
  if(req.url.startsWith('/__smss/'))return void service(req,res);
  if(files.has(req.url)){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(files.get(req.url));}
@@ -62,9 +66,47 @@ try{
   return {count:rows.length,cipherBytes:row.grant.ciphertext.byteLength,extractable:row.privateKey.extractable,hasPlain:plain.includes('Synthetic Pupil Directory Name')||JSON.stringify(row).includes('Synthetic Pupil Directory Name'),hasToken:JSON.stringify(row).includes(session.token)};
  });
  assert.equal(raw.count,1);assert(raw.cipherBytes>100);assert.equal(raw.extractable,false);assert.equal(raw.hasPlain,false);assert.equal(raw.hasToken,false);
+ await page.evaluate(async()=>{
+  const {openExperimentalDraftVault}=await import('/offline-draft-vault.mjs');
+  const {createOfflineAttendanceTransport,createExperimentalAttendanceSync}=await import('/offline-attendance-sync.mjs');
+  window.vault=await openExperimentalDraftVault({scope:config.scope,phrase:config.phrase,create:true});
+  window.profileTransport=createOfflineAttendanceTransport({allowProfileEdits:true,device});
+  window.profileSelection={kind:'student',id:'pupil_a',classId:'8'};
+  window.profileBasis=await profileTransport.profileBasis({scope:config.scope,selection:profileSelection},session.token);
+  window.statuses=[];
+  window.coordinator=createExperimentalAttendanceSync({vault,scope:config.scope,getSession,transport:profileTransport,allowProfileEdits:true,onStatus:s=>statuses.push(s)});
+ });
  await context.setOffline(true);
  assert.deepEqual(await page.evaluate(()=>device.directory()),initial);
  await assert.rejects(page.evaluate(()=>device.refresh({selection,getSession,transport})));
+ // Prepare an encrypted profile change while truly offline, then sync using the
+ // existing authorized account and proof of possession of the same device.
+ const pending=await page.evaluate(async()=>{
+  const id=await vault.add({module:'profile-edit',basis:profileBasis,payload:{selection:profileSelection,changes:{section:'B'},confirmed:true}});
+  coordinator.start();return id;
+ });
+ assert.equal(decode((await backend.get(boss,[base+'/students/pupil_a']))[0].data).section,undefined);
+ await context.setOffline(false);
+ async function settle(id,kind){
+  for(let i=0;i<100;i++){
+   const found=await page.evaluate(async id=>(await vault.listSyncEntries()).find(e=>e.draft.id===id)?.settlement,id);
+   if(found?.kind===kind)return found;
+   await new Promise(r=>setTimeout(r,100));
+  }
+  throw Error('Profile settlement not received: '+JSON.stringify(await page.evaluate(()=>statuses)));
+ }
+ assert.equal((await settle(pending,'receipt')).receipt.result.atomic,true);
+ assert.equal(decode((await backend.get(boss,[base+'/students/pupil_a']))[0].data).section,'B');
+ await page.evaluate(async()=>{window.profileBasis=await profileTransport.profileBasis({scope:config.scope,selection:profileSelection},session.token);});
+ await context.setOffline(true);
+ const conflict=await page.evaluate(()=>vault.add({module:'profile-edit',basis:profileBasis,payload:{selection:profileSelection,changes:{section:'C'},confirmed:true}}));
+ const current=decode((await backend.get(boss,[base+'/students/pupil_a']))[0].data);
+ await seed(base+'/students/pupil_a',{...current,phone:'Changed online'});
+ await context.setOffline(false);
+ assert.equal((await settle(conflict,'review')).reason,'conflict');
+ assert.equal(decode((await backend.get(boss,[base+'/students/pupil_a']))[0].data).section,'B');
+ await page.evaluate(()=>{coordinator.stop();vault.lock();});
+ console.log('PASS Chromium private-device offline profile edit, reconnect proof/receipt and stale edit retained');
  // Reload document from local fixture (not claiming an App Shell test here).
  await page.evaluate(()=>device.lock());await context.setOffline(false);await page.close();
  page=await context.newPage();await page.goto(origin);await bootstrap(page,{login:false});

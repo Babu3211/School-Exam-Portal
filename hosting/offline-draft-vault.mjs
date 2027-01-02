@@ -74,7 +74,7 @@ function addBounded(db, row) {
   });
 }
 function draftOf(draft, scope) {
-  if (!draft || !['marks','attendance','admin-marks','class-attendance'].includes(draft.module) || !own(draft,'basis') || !own(draft,'payload') ||
+  if (!draft || !['marks','attendance','admin-marks','class-attendance','profile-edit'].includes(draft.module) || !own(draft,'basis') || !own(draft,'payload') ||
       draft.basis === null || typeof draft.basis !== 'object' || Array.isArray(draft.basis)) throw Error('Only reviewed academic draft envelopes are supported');
   // Snapshot is immutable, and caller cannot choose the id or owner. Future module-specific
   // validation must require precise roster, settings and record revisions; this does not authorize Save.

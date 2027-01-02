@@ -17,7 +17,7 @@ export function canonicalJson(value, depth=0) {
 }
 export function checkedDraft(draft) {
   if (!fields(draft,['schema','id','scope','module','createdAt','basis','payload']) || draft.schema!==1 || typeof draft.id!=='string' || !UUID.test(draft.id) ||
-      !['marks','attendance','admin-marks','class-attendance'].includes(draft.module) || !Number.isSafeInteger(draft.createdAt) || draft.createdAt<0 || !plain(draft.basis) || !plain(draft.payload)) throw Error('Invalid academic draft envelope');
+      !['marks','attendance','admin-marks','class-attendance','profile-edit'].includes(draft.module) || !Number.isSafeInteger(draft.createdAt) || draft.createdAt<0 || !plain(draft.basis) || !plain(draft.payload)) throw Error('Invalid academic draft envelope');
   checkedScope(draft.scope);
   const json=canonicalJson(draft);
   if(encoder.encode(json).byteLength>MAX_BYTES)throw Error('Draft exceeds replay size limit');
